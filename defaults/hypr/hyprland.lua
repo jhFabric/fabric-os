@@ -295,10 +295,13 @@ hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "File manager" })
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Float or tile window" })
 -- Fabric OS menu (as on helios): SUPER+SPACE the menu, SUPER+ALT+SPACE the
--- apps, SUPER+ESCAPE the system menu, SUPER+CTRL+O the toggles.
+-- apps, SUPER+ESCAPE and the power key the system menu, SUPER+CTRL+O the toggles.
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"), { description = "Menu" })
 hl.bind(mainMod .. " + ALT + SPACE", hl.dsp.exec_cmd(menu .. " apps"), { description = "Apps" })
 hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"), { description = "System menu" })
+-- The power key opens the same menu (logind ignores the key: defaults/logind),
+-- also while the screen is locked, as on helios.
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " system"), { locked = true, description = "Power menu" })
 hl.bind(mainMod .. " + CTRL + O", hl.dsp.exec_cmd(menu .. " toggle"), { description = "Toggles" })
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Pseudo-tile window" })
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Swap split direction" }) -- dwindle only

@@ -41,6 +41,11 @@ rm -f "$tmp"
 sudo systemctl enable greetd.service
 sudo systemctl set-default graphical.target
 
+step "Power key: system menu, not power-off"
+place "$D/logind/10-fabric-power-key.conf" /etc/systemd/logind.conf.d/10-fabric-power-key.conf sudo
+# logind reads its configuration again on SIGHUP; no restart, no logout.
+sudo systemctl kill -s HUP systemd-logind
+
 step "Fabric OS commands (/usr/local/bin)"
 sudo install -Dm755 -t /usr/local/bin "$REPO"/bin/fabric-*
 ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'
