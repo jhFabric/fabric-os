@@ -563,6 +563,13 @@
           "action": "systemctl suspend"
         },
         {
+          "id": "hibernate",
+          "label": "Hibernate",
+          "icon": "󰒲",
+          "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
+          "action": "systemctl hibernate"
+        },
+        {
           "id": "logout",
           "label": "Logout",
           "icon": "",

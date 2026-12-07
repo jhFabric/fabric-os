@@ -8,10 +8,13 @@
 #
 # Layout, matching helios today:
 #   ESP      2 GiB  vfat, label FABRIC_EFI, mounted at /boot (kernels live here)
-#   root     rest   LUKS2 → btrfs with @ @home @log @pkg @snapshots, zstd;
+#   root     rest   LUKS2 → btrfs with @ @home @log @pkg @snapshots @swap, zstd;
 #            @ is the default subvolume and / is mounted without subvol=, so
 #            `snapper rollback` (which changes the default) takes effect
-#   swap     zram (zram-generator)
+#   swap     zram (zram-generator) as the swap in use, and /swap/swapfile the
+#            size of RAM (priority 0, in @swap, outside every snapshot) for
+#            hibernation: `resume` hook, resume= and resume_offset= on the
+#            kernel command line
 #   boot     systemd-boot (bootctl: NVRAM entry "Linux Boot Manager" and the
 #            removable fallback path); entries for linux and linux-lts
 #   initrd   mkinitcpio, busybox hooks with `encrypt` (so dropbear/encryptssh
@@ -82,18 +85,29 @@ step "Filesystems and btrfs subvolumes"
 mkfs.fat -F32 -n FABRIC_EFI "$ESP"
 mkfs.btrfs -f -L fabric_root /dev/mapper/root
 mount /dev/mapper/root /mnt
-for sv in @ @home @log @pkg @snapshots; do btrfs subvolume create "/mnt/$sv" >/dev/null; done
+for sv in @ @home @log @pkg @snapshots @swap; do btrfs subvolume create "/mnt/$sv" >/dev/null; done
 # / is whatever the default subvolume is: @ now, a snapshot after a rollback.
 btrfs subvolume set-default "$(btrfs subvolume list /mnt | awk '$NF == "@" {print $2}')" /mnt
 umount /mnt
 OPTS=noatime,compress=zstd
 mount -o "$OPTS" /dev/mapper/root /mnt
-mkdir -p /mnt/{boot,home,var/log,var/cache/pacman/pkg,.snapshots}
+mkdir -p /mnt/{boot,home,var/log,var/cache/pacman/pkg,.snapshots,swap}
 mount -o "$OPTS,subvol=@home" /dev/mapper/root /mnt/home
 mount -o "$OPTS,subvol=@log" /dev/mapper/root /mnt/var/log
 mount -o "$OPTS,subvol=@pkg" /dev/mapper/root /mnt/var/cache/pacman/pkg
 mount -o "$OPTS,subvol=@snapshots" /dev/mapper/root /mnt/.snapshots
+# Its own subvolume keeps the swapfile out of every snapshot of / (a
+# subvolume with an active swapfile cannot be snapshotted). The file itself is
+# NOCOW (mkswapfile), so btrfs never compresses it.
+mount -o "$OPTS,subvol=@swap" /dev/mapper/root /mnt/swap
 mount -o fmask=0077,dmask=0077 "$ESP" /mnt/boot
+
+step "Swapfile for hibernation (the size of RAM)"
+# The live ISO runs on the machine being installed, so its RAM is the target's.
+chattr +C /mnt/swap
+btrfs filesystem mkswapfile --size "$(awk '/MemTotal/ {print $2}' /proc/meminfo)k" /mnt/swap/swapfile >/dev/null
+chmod 600 /mnt/swap/swapfile
+RESUME_OFFSET=$(btrfs inspect-internal map-swapfile -r /mnt/swap/swapfile)
 
 step "Installing packages: ${PACKAGES[*]}"
 pacstrap -K /mnt "${PACKAGES[@]}"
@@ -106,6 +120,8 @@ awk 'BEGIN { OFS = "\t" }
        for (i = 1; i <= n; i++) if (o[i] !~ /^subvol(id)?=/) out = out (out ? "," : "") o[i]
        $4 = out }
      { print }' /mnt/etc/fstab > /mnt/etc/fstab.new && mv /mnt/etc/fstab.new /mnt/etc/fstab
+# Priority 0: zram (100) is used first; the swapfile is there for hibernation.
+printf '\n# Swapfile for hibernation\n/swap/swapfile\tnone\tswap\tdefaults,pri=0\t0 0\n' >> /mnt/etc/fstab
 
 ROOT_UUID=$(blkid -s UUID -o value "$ROOT")
 
@@ -119,11 +135,12 @@ printf 'KEYMAP=%s\nXKBLAYOUT=%s\n' "$KEYMAP" "$XKBLAYOUT" > /mnt/etc/vconsole.co
 echo "$FABRIC_HOSTNAME" > /mnt/etc/hostname
 printf '[zram0]\nzram-size = ram / 2\ncompression-algorithm = zstd\n' > /mnt/etc/systemd/zram-generator.conf
 
-step "Initramfs (busybox hooks with encrypt)"
+step "Initramfs (busybox hooks with encrypt and resume)"
 cat > /mnt/etc/mkinitcpio.conf.d/fabric.conf <<'EOF'
 # Fabric OS: busybox initramfs, LUKS unlocked by the encrypt hook, so a machine
-# can swap it for netconf + dropbear + encryptssh (remote unlock).
-HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt filesystems fsck)
+# can swap it for netconf + dropbear + encryptssh (remote unlock). resume comes
+# after encrypt: the hibernation image is in the swapfile on the LUKS root.
+HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont block encrypt resume filesystems fsck)
 EOF
 arch-chroot /mnt mkinitcpio -P
 
@@ -144,7 +161,7 @@ arch-chroot /mnt systemctl enable snapper-cleanup.timer >/dev/null
 
 step "systemd-boot"
 # No rootflags=subvol=: / is the default subvolume (see above).
-CMDLINE="cryptdevice=UUID=$ROOT_UUID:root root=/dev/mapper/root rootfstype=btrfs rw"
+CMDLINE="cryptdevice=UUID=$ROOT_UUID:root root=/dev/mapper/root rootfstype=btrfs rw resume=/dev/mapper/root resume_offset=$RESUME_OFFSET"
 # From the live system, not the chroot: inside arch-chroot bootctl skips the
 # EFI variables, and with --variables=yes it cannot see the partition and
 # writes an entry with a zeroed device path (both seen 2026-12-07, systemd
