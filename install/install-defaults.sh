@@ -47,6 +47,8 @@ ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'
 
 step "Palette and shell"
 place "$D/theme/jhplateau.yaml" "$HOME/.config/fabric/palette.yaml"
+# Weather places: only the first time, the list is the user's from then on.
+[[ -e $HOME/.config/fabric/weather.json ]] || place "$D/fabric/weather.json" "$HOME/.config/fabric/weather.json"
 # The shell is replaced as a whole: it is code, not user configuration.
 rm -rf "$HOME/.config/quickshell/fabric"
 mkdir -p "$HOME/.config/quickshell"

@@ -39,7 +39,7 @@ One panel is open at a time; a click outside or Escape closes it.
 |---|---|---|
 | Indicators | `gpu-screen-recorder`, `fabric-toggle status` | click: switch off |
 | Clock | `jh-cal days` (khal) | left: calendar, right: long format |
-| Weather | Open-Meteo; place in `~/.config/fabric/weather.json` (`{"place": "Berlin"}`) | left: forecast, right: refresh |
+| Weather | Open-Meteo; places in `~/.config/fabric/weather.json` (default Aachen 52074) | left: forecast and places, right: refresh |
 | Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
 | Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: limits, right: refresh |

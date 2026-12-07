@@ -7,15 +7,20 @@ import qs.components
 // The weather as an icon beside the clock; a click shows the temperature,
 // today and the next days.
 //
-// Data: Open-Meteo (no key). The place comes from ~/.config/fabric/weather.json,
-//   { "place": "Berlin" }                      looked up by name, or
-//   { "place": "Home", "latitude": 52.5, "longitude": 13.4 }
-// Without the file the widget stays hidden.
+// Data: Open-Meteo (no key). Places come from ~/.config/fabric/weather.json:
+//   { "places": [ { "name": "Aachen (52074)", "latitude": 50.77664, "longitude": 6.08342 },
+//                 { "name": "Berlin" } ],
+//     "shown": 0 }
+// A place without coordinates is looked up by name. The bar shows place
+// `shown`; with several places the panel lists them and a click switches
+// (until the shell restarts). Without the file the widget stays hidden.
 BarButton {
   id: root
 
   readonly property string configPath: Quickshell.env("HOME") + "/.config/fabric/weather.json"
-  property var place: null          // { name, latitude, longitude }
+  property var places: []           // from weather.json
+  property int shownIndex: 0
+  property var place: null          // { name, latitude, longitude } being shown
   property var wx: null             // Open-Meteo forecast ("data" is taken by Item)
   property string problem: ""
 
@@ -52,18 +57,27 @@ BarButton {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoadFailed: root.place = null
+    onLoadFailed: { root.places = []; root.place = null }
     onLoaded: {
       let c
       try { c = JSON.parse(text()) } catch (e) { root.problem = "weather.json is not valid JSON"; return }
-      if (c.latitude !== undefined && c.longitude !== undefined) {
-        root.place = { name: c.place || "", latitude: c.latitude, longitude: c.longitude }
-        root.refresh()
-      } else if (c.place) {
-        geo.command = ["curl", "-fsS", "--max-time", "10",
-          "https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + encodeURIComponent(c.place)]
-        geo.running = true
-      }
+      root.places = (c.places || []).filter(p => p && p.name)
+      root.show(Math.max(0, Math.min(root.places.length - 1, c.shown || 0)))
+    }
+  }
+
+  function show(i) {
+    const p = places[i]
+    if (!p) { place = null; return }
+    shownIndex = i
+    wx = null
+    if (p.latitude !== undefined && p.longitude !== undefined) {
+      place = { name: p.name, latitude: p.latitude, longitude: p.longitude }
+      refresh()
+    } else {
+      geo.command = ["curl", "-fsS", "--max-time", "10",
+        "https://geocoding-api.open-meteo.com/v1/search?count=1&format=json&name=" + encodeURIComponent(p.name)]
+      geo.running = true
     }
   }
 
@@ -73,7 +87,7 @@ BarButton {
       onStreamFinished: {
         try {
           const r = JSON.parse(text).results[0]
-          root.place = { name: r.name, latitude: r.latitude, longitude: r.longitude }
+          root.place = { name: root.places[root.shownIndex].name, latitude: r.latitude, longitude: r.longitude }
           root.refresh()
         } catch (e) { root.problem = "Place not found" }
       }
@@ -113,6 +127,17 @@ BarButton {
       spacing: 4
 
       Heading { text: root.place ? root.place.name : "" }
+      Repeater {
+        model: root.places.length > 1 ? root.places : []
+        Row2 {
+          required property var modelData
+          required property int index
+          height: 28
+          text: modelData.name
+          active: index === root.shownIndex
+          onClicked: root.show(index)
+        }
+      }
       Label { visible: root.problem !== ""; text: root.problem; color: Theme.muted }
 
       Row {
