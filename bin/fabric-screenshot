@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Fabric OS :: screenshot. Saves to ~/Pictures/Screenshots, copies the image
+# to the clipboard and shows a notification whose "Edit" opens it in Satty.
+#
+#   fabric-screenshot [region|window|screen]   default: region (drag to pick;
+#                                              Escape cancels)
+set -uo pipefail
+
+dir=${FABRIC_SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}
+mkdir -p "$dir"
+file=$dir/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png
+
+case ${1:-region} in
+  region) geometry=$(slurp -d 2>/dev/null) || exit 0 ;;
+  window) geometry=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') ;;
+  screen) geometry=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"') ;;
+  *) echo "usage: fabric-screenshot [region|window|screen]" >&2; exit 2 ;;
+esac
+
+grim -g "$geometry" "$file" || exit 1
+# wl-copy stays running to serve the clipboard: keep it off our output.
+wl-copy --type image/png < "$file" >/dev/null 2>&1
+
+# The notification waits for a click in the background; "Edit" opens Satty.
+(
+  action=$(notify-send -a Screenshot -i "$file" -A edit=Edit \
+    "Screenshot copied" "Saved as ${file/#$HOME/\~}")
+  [[ $action == edit ]] && exec satty --filename "$file" --output-filename "$file" --copy-command wl-copy
+) </dev/null >/dev/null 2>&1 &
+disown

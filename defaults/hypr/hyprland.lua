@@ -309,7 +309,7 @@ end
 
 -- Example special workspace (scratchpad)
 hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
+-- SUPER+SHIFT+S is the screenshot (as on helios), not "move to scratchpad".
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -354,6 +354,14 @@ hl.bind(mainMod .. " + ALT + COMMA",         hl.dsp.exec_cmd(notify .. "dismissO
 hl.bind(mainMod .. " + SHIFT + COMMA",       hl.dsp.exec_cmd(notify .. "dismissAll"))
 hl.bind(mainMod .. " + SHIFT + ALT + COMMA", hl.dsp.exec_cmd(notify .. "history"))
 hl.bind(mainMod .. " + CTRL + ALT + COMMA",  hl.dsp.exec_cmd(notify .. "toggleDnd"))
+
+-- Screenshots (as on helios): PRINT or SUPER+SHIFT+S picks a region, copies it
+-- and saves it; the notification offers Edit (Satty). SUPER+PRINT: colour picker.
+hl.bind("PRINT",                     hl.dsp.exec_cmd("fabric-screenshot region"))
+hl.bind(mainMod .. " + SHIFT + S",   hl.dsp.exec_cmd("fabric-screenshot region"))
+hl.bind("SHIFT + PRINT",             hl.dsp.exec_cmd("fabric-screenshot window"))
+hl.bind("CTRL + PRINT",              hl.dsp.exec_cmd("fabric-screenshot screen"))
+hl.bind(mainMod .. " + PRINT",       hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
 
 
 --------------------------------
