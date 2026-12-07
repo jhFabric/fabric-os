@@ -1,0 +1,123 @@
+# Fabric OS :: what Jonas installed on helios himself, and must get back.
+#
+# Source: `user-added.txt` of jhFabric/helios-config (inventory/), 2026-12-07 —
+# explicit pacman packages minus Omarchy's install manifests and minus what its
+# migrations installed. Omarchy itself, its kernel and SDDM are left out.
+# That inventory is refreshed hourly; re-diff it before the reinstall.
+#
+# Source column: arch = official repos, aur = AUR. Packages helios got from the
+# [omarchy] repository are marked "aur (was omarchy repo)" or "arch (was
+# omarchy repo)" — check each before the reinstall.
+#
+# Install (comments must be stripped first):
+#   sed 's/#.*//' packages/helios-user.packages | tr -d '[:blank:]' \
+#     | grep -v '^$' | yay -S --needed -
+
+# --- Office, notes, calendar --------------------------------------------------
+anki                           # arch — flashcards (jh-karten-sync)
+khal                           # arch — calendar CLI (jh-cal, clock popup)
+todoman                        # arch — todo CLI (jh-todo, bar widget)
+vdirsyncer                     # arch — CalDAV/CardDAV sync
+thunderbird                    # arch — mail
+simple-scan                    # arch — scanning
+sane                           # arch — scanner backend
+sane-airscan                   # arch — network scanners
+xournalpp                      # arch — PDF annotation; plan says "leave out Xournal++" (2026-11-06): confirm
+crow-translate                 # arch — translator (SUPER+SHIFT+T)
+noto-fonts-cjk                 # arch — CJK fonts
+ttf-ia-writer                  # aur (was omarchy repo) — iA Writer fonts
+
+# --- Media -------------------------------------------------------------------
+tidal-hifi-bin                 # aur — music (jh.tidal widget)
+mpv                            # arch — video player
+vlc                            # arch — media player
+obs-studio                     # arch — recording/streaming
+kdenlive                       # arch — video editor
+gimp                           # arch — image editor
+moonlight-qt                   # arch — game streaming client
+
+# --- Communication, sync, remote ---------------------------------------------
+signal-desktop                 # arch
+discord                        # arch
+nextcloud-client               # arch
+syncthing                      # arch
+syncthingtray                  # arch
+kdeconnect                     # arch
+rustdesk                       # arch — remote desktop
+bitwarden                      # arch — password manager
+firefox                        # arch (was omarchy repo) — default browser
+chromium                       # arch (was omarchy repo) — web apps
+
+# --- Engineering -------------------------------------------------------------
+freecad                        # arch
+kicad                          # arch
+kicad-library                  # arch
+kicad-library-3d               # arch
+prusa-slicer                   # arch
+rpi-imager                     # arch
+android-tools                  # arch
+android-udev                   # arch
+
+# --- Development -------------------------------------------------------------
+visual-studio-code-bin         # aur (was omarchy repo)
+clang                          # arch
+llvm                           # arch
+php                            # arch
+mariadb                        # arch — mariadb.service enabled
+lazydocker                     # arch
+ollama-cuda                    # arch — ollama.service enabled
+# claude-code, github-cli, opencode were mise tools that Omarchy turned into
+# packages on 2026-12-07; Jonas used claude-code and gh before that.
+claude-code                    # aur (was omarchy repo) — or the native installer
+github-cli                     # arch
+
+# --- Desktop add-ons ---------------------------------------------------------
+nautilus                       # arch — file manager
+nautilus-python                # arch — Jonas's Nautilus extensions
+sushi                          # arch — Nautilus preview
+voxtype-bin                    # aur (was omarchy repo) — dictation
+wayland-pipewire-idle-inhibit  # aur — no idle while audio plays
+udiskie                        # arch — automount
+speech-dispatcher              # arch — text to speech
+espeak-ng                      # arch — text to speech
+
+# --- Games -------------------------------------------------------------------
+steam                          # arch multilib (was omarchy repo)
+proton-ge-custom-bin           # aur
+protontricks                   # arch
+opengothic                     # aur
+lib32-nvidia-utils             # arch multilib (was omarchy repo)
+lib32-vulkan-radeon            # arch multilib
+
+# --- System, boot, hardware (helios) -----------------------------------------
+# The installer's base covers most of these; listed so none is forgotten.
+base                           # arch
+linux                          # arch — the only kernel (decision 9a)
+linux-headers                  # arch
+linux-firmware                 # arch
+amd-ucode                      # arch
+nvidia-open                    # arch (extra) — built for Arch's linux kernel
+mkinitcpio                     # arch
+mkinitcpio-dropbear            # arch — remote LUKS unlock
+mkinitcpio-netconf             # arch — remote LUKS unlock
+mkinitcpio-utils               # arch — encryptssh hook
+limine                         # arch — boot loader
+efibootmgr                     # arch
+sudo                           # arch
+zram-generator                 # arch
+ntfs-3g                        # arch — Windows partition
+ntfsprogs                      # arch
+smartmontools                  # arch
+ethtool                        # arch — Wake on LAN
+wireguard-tools                # arch — jh.wireguard, jh-wg-guard
+pipewire                       # arch
+pipewire-alsa                  # arch
+pipewire-jack                  # arch
+pipewire-pulse                 # arch
+libpulse                       # arch
+gst-plugin-pipewire            # arch
+
+# Not from pacman, recorded in the inventory: mise runtimes (node, rust),
+# rustup toolchain, 15 Steam games (re-download through Steam), 13 VS Code
+# extensions (Settings Sync), web apps and wine game launchers in
+# ~/.local/share/applications.

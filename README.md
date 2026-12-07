@@ -1,0 +1,38 @@
+# Fabric OS
+
+A personal daily-driver desktop on **Arch Linux, Hyprland and Quickshell**.
+
+## Principles
+
+- **Nothing changes unless Jonas decides it.** No unattended migrations, no
+  packages installed or removed by an update, no swapped display manager or
+  boot splash. An update is `pacman -Syu` after a snapshot, nothing more.
+- **No Omarchy code.** Omarchy is only the reference for which features and
+  which look are wanted; everything here is written anew.
+- **Arch repositories and the AUR only.** No third-party package repository.
+- **No downtime.** Every change is proven in the test VM against the
+  acceptance checklist before a real machine is reinstalled.
+
+## Layout
+
+| Path | What it holds |
+|---|---|
+| `packages/` | Package lists: what the installer puts on a machine, and the inventory of what Jonas installed on helios that must come back |
+| `vm/` | Scripts for the plain-Arch test VM (QEMU/KVM, UEFI) |
+
+Planned: `install/` (installer), `defaults/` (Hyprland, foot, Plymouth, greetd
+config), `shell/` (the Quickshell bar, menu and panels).
+
+## Planning
+
+The plan, decisions and the acceptance checklist live in the wiki under
+`tasks/fabric-os/` (`plan.md`, `decisions.md`, `acceptance-checklist.md`).
+The live software inventory of each machine is written hourly by
+`jh-config-snapshot` into `jhFabric/<host>-config`, under `inventory/`.
+
+## Test VM
+
+```bash
+vm/create.sh   # once: download and verify the Arch ISO, create the disk
+vm/run.sh      # boot the VM (add --iso to boot the installer ISO)
+```

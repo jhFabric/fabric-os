@@ -1,0 +1,5 @@
+# VM images, ISOs and firmware vars live outside the repo
+# (~/.local/share/fabric-os/vm), but never commit one by accident.
+*.iso
+*.qcow2
+*.fd
