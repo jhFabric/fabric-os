@@ -67,8 +67,9 @@ if command -v ufw >/dev/null; then
   sudo ufw status | sed 's/^/  /'
 fi
 
-step "Power key: system menu, not power-off"
+step "Power key: system menu, not power-off; lid on mains power: no suspend"
 place "$D/logind/10-fabric-power-key.conf" /etc/systemd/logind.conf.d/10-fabric-power-key.conf sudo
+place "$D/logind/20-fabric-lid-on-power.conf" /etc/systemd/logind.conf.d/20-fabric-lid-on-power.conf sudo
 # logind reads its configuration again on SIGHUP; no restart, no logout.
 sudo systemctl kill -s HUP systemd-logind
 
