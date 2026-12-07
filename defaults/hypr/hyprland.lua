@@ -22,6 +22,42 @@
 ------------------
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
+
+-- Scales chosen in the bar's Displays panel survive reloads: fabric-scale
+-- saves them per output in ~/.config/fabric/hypr/scales.lua. Every monitor
+-- rule from here on, user.lua's too, passes through hl.monitor below and
+-- gets the saved scale for its output; mode and position stay as written.
+-- An output only a catch-all rule (output = "") covers gets a rule of its
+-- own after user.lua, copied from the catch-all. Rules naming an output by
+-- "desc:" are not matched; the panel saves connector names.
+local apply_saved_scales = function() end
+do
+  local saved = {}
+  local load = loadfile(os.getenv("HOME") .. "/.config/fabric/hypr/scales.lua")
+  if load then
+    local ok, t = pcall(load)
+    if ok and type(t) == "table" then saved = t end
+  end
+  local monitor, named, catchall = hl.monitor, {}, nil
+  hl.monitor = function(rule)
+    if type(rule) == "table" and type(rule.output) == "string" then
+      if rule.output == "" then catchall = rule else named[rule.output] = true end
+      if saved[rule.output] then rule.scale = saved[rule.output] end
+    end
+    return monitor(rule)
+  end
+  apply_saved_scales = function()
+    for output, scale in pairs(saved) do
+      if not named[output] then
+        local rule = { mode = "preferred", position = "auto" }
+        for k, v in pairs(catchall or {}) do rule[k] = v end
+        rule.output, rule.scale = output, scale
+        monitor(rule)
+      end
+    end
+  end
+end
+
 hl.monitor({
     output   = "",
     mode     = "preferred",
@@ -495,3 +531,6 @@ do
     dofile(path)
   end
 end
+
+-- Saved panel scales for outputs no rule named (see MONITORS).
+apply_saved_scales()

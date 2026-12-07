@@ -5,19 +5,37 @@ import Quickshell.Hyprland
 import qs
 import qs.components
 
-// The displays: each monitor with its mode, and scale presets for the one
-// picked (the focused one at first). A laptop panel also gets a brightness
-// slider (brightnessctl). Scale changes apply at once through hyprctl eval
-// and last until Hyprland reloads its config, which keeps the saved scale.
+// The displays: each monitor with its mode, and for the one picked (the
+// focused one at first) a brightness slider and scale presets. Brightness:
+// the backlight of a built-in panel or DDC/CI of an external monitor
+// (`fabric-brightness`); without either the slider stays hidden. Scales:
+// only those Hyprland accepts for the monitor's mode; a click saves it
+// (`fabric-scale`, kept across reloads) and "Forget" returns to the config's.
 BarButton {
   id: root
 
   property var monitors: []
   property string picked: ""
-  property real brightness: -1     // -1: no backlight
+  property real brightness: -1     // -1: no control for the picked monitor
+  property var saved: ({})          // fabric-scale list: output -> scale
 
-  readonly property var scales: [1, 1.25, 1.5, 1.6, 2]
+  readonly property var presets: [1, 1.25, 1.5, 1.6, 2, 3]
   readonly property var current: monitors.find(m => m.name === picked) || monitors[0] || null
+  // Hyprland wants whole logical pixels in 1/120 steps: round each preset up
+  // to the next scale that divides the mode, and drop duplicates.
+  readonly property var scales: {
+    if (!current) return presets
+    const gcd = (a, b) => b ? gcd(b, a % b) : a
+    const g = gcd(current.width * 120, current.height * 120)
+    const out = []
+    for (const s of presets) {
+      let k = Math.min(Math.round(s * 120), g)
+      while (g % k) k++
+      const v = Math.round(k / 120 * 1000) / 1000
+      if (!out.includes(v)) out.push(v)
+    }
+    return out
+  }
 
   text: Theme.glyph(0xF0379)
   active: popup.opened
@@ -27,19 +45,41 @@ BarButton {
 
   Process {
     id: read
-    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; brightnessctl -m -c backlight 2>/dev/null | head -1"]
+    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; fabric-scale list"]
     stdout: StdioCollector {
       onStreamFinished: {
-        const [mons, bl] = text.split("\n#\n")
+        const [mons, sv] = text.split("\n#\n")
         try { root.monitors = JSON.parse(mons) } catch (e) {}
+        try { root.saved = JSON.parse(sv) } catch (e) { root.saved = {} }
         if (!root.monitors.find(m => m.name === root.picked)) {
           const f = root.monitors.find(m => m.focused)
           root.picked = f ? f.name : ""
         }
-        const b = (bl || "").trim().split(",")
-        root.brightness = b.length > 3 ? parseInt(b[3]) / 100 : -1
+        root.readBrightness()
       }
     }
+  }
+
+  // DDC answers slowly (up to a second): read after each pick, write after
+  // the slider rests for a moment.
+  onPickedChanged: readBrightness()
+  function readBrightness() {
+    if (!picked) return
+    bright.command = ["fabric-brightness", "--monitor", picked, "get"]
+    bright.running = true
+  }
+  Process {
+    id: bright
+    stdout: StdioCollector {
+      onStreamFinished: { const v = parseInt(text); root.brightness = isNaN(v) ? -1 : v / 100 }
+    }
+    onExited: (code) => { if (code !== 0) root.brightness = -1 }
+  }
+  Timer {
+    id: writeBrightness
+    interval: 250
+    onTriggered: Quickshell.execDetached(["fabric-brightness", "--monitor", root.picked, "--quiet", "set",
+                                          String(Math.round(root.brightness * 100))])
   }
 
   Connections {
@@ -52,10 +92,15 @@ BarButton {
 
   function setScale(s) {
     if (!current) return
-    Quickshell.execDetached(["hyprctl", "eval", `hl.monitor({ output = "${current.name}", scale = ${s} })`])
+    Quickshell.execDetached(["fabric-scale", "set", current.name, String(s)])
     refreshLater.restart()
   }
-  Timer { id: refreshLater; interval: 500; onTriggered: root.refresh() }
+  function forgetScale() {
+    if (!current) return
+    Quickshell.execDetached(["fabric-scale", "forget", current.name])
+    refreshLater.restart()
+  }
+  Timer { id: refreshLater; interval: 1000; onTriggered: root.refresh() }
 
   Popup {
     id: popup
@@ -68,14 +113,14 @@ BarButton {
       width: parent.width
       spacing: 4
 
-      Heading { visible: root.brightness >= 0; text: "Brightness · " + Math.round(root.brightness * 100) + "%" }
+      Heading { visible: root.brightness >= 0; text: "Brightness · " + (root.current ? root.current.name + " · " : "") + Math.round(root.brightness * 100) + "%" }
       Slider {
         visible: root.brightness >= 0
         width: parent.width
         value: root.brightness
         onMoved: (v) => {
           root.brightness = Math.max(0.01, v)
-          Quickshell.execDetached(["brightnessctl", "-q", "-c", "backlight", "set", Math.round(root.brightness * 100) + "%"])
+          writeBrightness.restart()
         }
       }
 
@@ -104,6 +149,19 @@ BarButton {
             active: root.current !== null && Math.abs(root.current.scale - modelData) < 0.01
             onClicked: root.setScale(modelData)
           }
+        }
+      }
+      Label {
+        visible: root.current !== null && root.saved[root.current.name] !== undefined
+        text: "Saved for " + (root.current ? root.current.name : "") + " · Forget"
+        color: forgetMouse.containsMouse ? Theme.accent : Theme.muted
+        font.pixelSize: 11
+        MouseArea {
+          id: forgetMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.forgetScale()
         }
       }
     }

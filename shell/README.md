@@ -102,7 +102,7 @@ pointer input at all.
 | WireGuard | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |
 | Audio | PipeWire | left: devices, wheel: volume, middle: mute |
-| Displays | `hyprctl`, `brightnessctl` | left: displays, scale, brightness |
+| Displays | `hyprctl`, `bin/fabric-brightness` (backlight or DDC/CI via `ddcutil`), `bin/fabric-scale` | left: displays, brightness of the picked one, scale (saved across reloads) |
 | Power | UPower, power-profiles-daemon; only with a battery | left: battery, profile, CPU/memory |
 | Updates | `checkupdates`, `yay -Qua`; only with updates | click: `fabric-update` |
 
@@ -123,7 +123,7 @@ restart (`~/.local/state/fabric/dnd`).
 | SUPER+SHIFT+ALT+COMMA | `notifications history` |
 | SUPER+CTRL+ALT+COMMA | `notifications toggleDnd` |
 | volume, mic-mute keys (ALT: 1 %) | `bin/fabric-volume` → `osd level` |
-| brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` → `osd level` |
+| brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` (focused monitor: backlight or DDC) → `osd level` |
 | media keys | `media playPause|next|previous` |
 
 ## Wallpaper
@@ -166,6 +166,4 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
-- Displays: brightness of external monitors (DDC), the laptop display modes
-  (`jh-display-mode`, venus), keeping a changed scale across reloads
 - Notifications: keyboard control of the cards (SUPER+CTRL+COMMA on helios)
