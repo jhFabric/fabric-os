@@ -112,8 +112,8 @@ pointer input at all.
 
 The shell is the desktop's notification server. Cards stack at the top right
 of the focused monitor and leave after their timeout (5 s unless the sender
-sets one; critical ones stay); a click runs the default action, middle click
-or × dismisses. Every notification stays in the history until dismissed.
+sets one; critical ones stay); a click runs the default action, a right or
+middle click or × dismisses. Every notification stays in the history until dismissed.
 Do-not-disturb keeps cards away (critical ones still show) and survives a
 restart (`~/.local/state/fabric/dnd`).
 

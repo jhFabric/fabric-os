@@ -5,8 +5,8 @@ import qs
 import qs.components
 
 // One notification: icon, app and time, summary, body, action buttons.
-// A click on the card runs its default action; × dismisses it. In a toast the
-// timeout pauses while the pointer is on the card.
+// A click on the card runs its default action; a right or middle click, or ×,
+// dismisses it. In a toast the timeout pauses while the pointer is on the card.
 Rectangle {
   id: card
 
@@ -56,8 +56,8 @@ Rectangle {
   MouseArea {
     anchors.fill: parent
     cursorShape: Qt.PointingHandCursor
-    acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-    onClicked: (e) => { if (e.button === Qt.MiddleButton) Notifications.dismiss(card.n); else Notifications.invoke(card.n) }
+    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+    onClicked: (e) => { if (e.button === Qt.LeftButton) Notifications.invoke(card.n); else Notifications.dismiss(card.n) }
   }
 
   Row {
