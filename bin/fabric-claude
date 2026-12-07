@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Fabric OS :: Claude Code in a terminal window of its own (class fabric.claude),
+# as Omarchy's agent launcher had it: SUPER+SHIFT+CTRL+A, the apps menu
+# ("Claude Code") and the buttons in the bar's Claude panel start it.
+#
+#   fabric-claude                    a new session
+#   fabric-claude --continue         continue the latest session in that folder
+#   fabric-claude --resume           choose a past session
+#   fabric-claude --prompt "<text>"  start with this prompt
+#   fabric-claude --inline [...]     in this terminal instead of a new window
+#
+# It runs with --permission-mode auto, as on helios. Started from the home
+# folder (a key, the menu) it opens in ~/Work instead: Claude Code does not
+# remember trust for $HOME and would ask on every start. Anything after --
+# goes to claude unchanged.
+set -uo pipefail
+
+inline=false
+args=(--permission-mode auto)
+while (($#)); do
+  case $1 in
+    --inline) inline=true ;;
+    --continue|-c) args+=(--continue) ;;
+    --resume|-r) args+=(--resume) ;;
+    --prompt) prompt=${2:?--prompt needs a text}; shift ;;
+    --) shift; args+=("$@"); break ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "unknown option: $1 (fabric-claude --help)" >&2; exit 2 ;;
+  esac
+  shift
+done
+[[ -n ${prompt:-} ]] && args+=(-- "$prompt")
+
+[[ $PWD == "$HOME" && -d $HOME/Work ]] && cd "$HOME/Work"
+
+if ! command -v claude >/dev/null; then
+  msg="Claude Code is not installed. Menu › Install › Package (or AUR): claude-code"
+  if [[ -t 1 ]]; then echo "$msg" >&2
+  else notify-send -u critical -a "Claude Code" -i fabric-claude "Claude Code" "$msg"; fi
+  exit 1
+fi
+
+if [[ $inline == true ]]; then
+  printf '\e]2;Claude Code\a'
+  exec claude "${args[@]}"
+fi
+exec setsid uwsm app -- foot --app-id=fabric.claude --title="Claude Code" \
+  --working-directory="$PWD" claude "${args[@]}" </dev/null >/dev/null 2>&1

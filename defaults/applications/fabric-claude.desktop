@@ -1,0 +1,20 @@
+[Desktop Entry]
+Type=Application
+Name=Claude Code
+Comment=Start Claude Code in a terminal
+Exec=fabric-claude
+TryExec=claude
+Icon=fabric-claude
+StartupWMClass=fabric.claude
+Terminal=false
+Categories=Development;
+Keywords=agent;ai;claude;
+Actions=continue;resume;
+
+[Desktop Action continue]
+Name=Continue last session
+Exec=fabric-claude --continue
+
+[Desktop Action resume]
+Name=Choose a past session
+Exec=fabric-claude --resume

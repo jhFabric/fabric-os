@@ -37,7 +37,11 @@ key is pressed.
 Every panel opens from its button and by IPC on the focused monitor:
 `qs -c fabric ipc call bar toggle <name>` with `calendar`, `weather`,
 `claude`, `bluetooth`, `wireguard`, `network`, `audio`, `displays`, `power`.
-One panel is open at a time; a click outside or Escape closes it.
+One panel is open at a time; a click outside or Escape closes it. While a
+panel is open its bar holds the keyboard (that is how Escape reaches it), and
+the panel's outside-click grab is armed a moment after it maps: armed at once,
+Hyprland leaves the not yet existing panel off the grab and it gets no
+pointer input at all.
 
 | Widget | Data | Clicks |
 |---|---|---|
@@ -46,7 +50,7 @@ One panel is open at a time; a click outside or Escape closes it.
 | Weather | Open-Meteo; places in `~/.config/fabric/weather.json` (default Aachen 52074) | left: forecast and places, right: refresh |
 | Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
-| Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: limits, right: refresh |
+| Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: limits, New session / Continue (`fabric-claude`); right: refresh |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |
 | WireGuard | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |

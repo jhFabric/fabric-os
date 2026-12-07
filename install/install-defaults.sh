@@ -45,6 +45,13 @@ step "Fabric OS commands (/usr/local/bin)"
 sudo install -Dm755 -t /usr/local/bin "$REPO"/bin/fabric-*
 ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'
 
+step "Launchers and icons (/usr/local/share)"
+# Fabric OS's own app launchers (Claude Code), for every user of the machine.
+sudo install -Dm644 -t /usr/local/share/applications "$D"/applications/*.desktop
+sudo install -Dm644 -t /usr/local/share/icons/hicolor/scalable/apps "$D"/icons/*.svg
+sudo gtk-update-icon-cache -q -t /usr/local/share/icons/hicolor 2>/dev/null || true
+ls "$D"/applications | sed 's|^|  /usr/local/share/applications/|'
+
 step "Palette and shell"
 place "$D/theme/jhplateau.yaml" "$HOME/.config/fabric/palette.yaml"
 # Weather places: only the first time, the list is the user's from then on.

@@ -4,7 +4,8 @@ import Quickshell.Hyprland
 import qs
 
 // A panel that drops down under a bar button, in the menu's look (square card,
-// green border). A click outside it, Escape, or the button again closes it.
+// green border). A click outside it, Escape (handled by the bar, which holds
+// the keyboard while a panel is open), or the button again closes it.
 //
 //   Popup { owner: someBarButton; Column { … } }
 PopupWindow {
@@ -51,16 +52,21 @@ PopupWindow {
 
     Item {
       id: body
-      focus: true
       anchors { fill: parent; margins: popup.pad }
-      Keys.onEscapePressed: Popups.close()
     }
   }
 
   // Clicks on the bar keep the panel open, so the button can close it and
-  // another button can take over.
+  // another button can take over. The grab is armed a moment after the panel
+  // maps: armed in the same instant, the panel's surface does not exist yet,
+  // is left off the grab's list, and then gets no pointer input at all (no
+  // hover, no clicks) while the grab holds.
+  property bool grabArmed: false
+  onVisibleChanged: if (visible) armGrab.restart(); else { armGrab.stop(); grabArmed = false }
+  Timer { id: armGrab; interval: 60; onTriggered: popup.grabArmed = popup.visible }
+
   HyprlandFocusGrab {
-    active: popup.visible
+    active: popup.grabArmed
     windows: [popup, popup.owner.QsWindow.window]
     onCleared: if (Popups.current === popup) Popups.close()
   }

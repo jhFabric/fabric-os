@@ -4,6 +4,7 @@ import Quickshell.Wayland
 import qs
 import qs.widgets
 import qs.menu
+import qs.components
 
 // The top bar on one monitor, laid out like Jonas's bar on Omarchy
 // (requirement 2026-12-07: today's bar is the spec):
@@ -22,6 +23,15 @@ PanelWindow {
   implicitHeight: Theme.barHeight
   color: Theme.background
   WlrLayershell.namespace: "fabric-bar"
+  // While one of its panels is open the bar takes the keyboard, so Escape
+  // closes the panel. A panel is a popup of the bar and gets no keys itself;
+  // otherwise the bar never takes focus.
+  readonly property bool panelOpen: Popups.current !== null && Popups.current.screenName === (screen ? screen.name : "")
+  WlrLayershell.keyboardFocus: panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+  Item {
+    focus: bar.panelOpen
+    Keys.onEscapePressed: Popups.close()
+  }
 
   readonly property string bin: Quickshell.env("HOME") + "/.local/bin/"
 

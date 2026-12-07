@@ -215,7 +215,7 @@ BarButton {
         spacing: 8
         topPadding: 4
         Button2 { text: sync.running ? "Syncing…" : "Sync"; onClicked: if (!sync.running) sync.running = true }
-        Button2 { text: "Thunderbird"; onClicked: { Popups.close(); Run.cmd(root.jhCal + " open") } }
+        Button2 { text: "Thunderbird"; onClicked: { Run.cmd(root.jhCal + " open"); Popups.close() } }
       }
     }
   }

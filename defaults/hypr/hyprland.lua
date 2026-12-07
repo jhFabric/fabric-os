@@ -389,6 +389,9 @@ hl.bind(mainMod .. " + CTRL + R",         hl.dsp.exec_cmd(menu .. " reminder.set
 hl.bind(mainMod .. " + CTRL + ALT + R",   hl.dsp.exec_cmd("fabric-reminder notify"),       { description = "Show reminders" })
 hl.bind(mainMod .. " + SHIFT + CTRL + R", hl.dsp.exec_cmd("fabric-reminder clear"),        { description = "Clear reminders" })
 
+-- Claude Code in its own terminal window, as Omarchy's agent key on helios.
+hl.bind(mainMod .. " + SHIFT + CTRL + A", hl.dsp.exec_cmd("fabric-claude"), { description = "Claude Code" })
+
 -- Wallpaper picker (as on helios, both keys): the pictures in ~/Pictures/Wallpaper.
 hl.bind(mainMod .. " + CTRL + SPACE", hl.dsp.exec_cmd("qs -c fabric ipc call wallpaper pick"), { description = "Wallpaper" })
 hl.bind(mainMod .. " + CTRL + W",     hl.dsp.exec_cmd("qs -c fabric ipc call wallpaper pick"), { description = "Wallpaper" })

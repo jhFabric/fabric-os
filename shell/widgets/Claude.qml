@@ -5,7 +5,8 @@ import qs.components
 
 // Claude Code usage. The icon turns orange from 80 % of the 5-hour session
 // and red from 95 %; a left click shows the session and weekly limits with
-// their reset times and today's prompts (bin/fabric-claude-usage).
+// their reset times and today's prompts (bin/fabric-claude-usage), and opens
+// Claude Code (bin/fabric-claude): a new session or the last one continued.
 BarButton {
   id: root
 
@@ -91,8 +92,14 @@ BarButton {
       Row {
         spacing: 8
         topPadding: 2
+        Button2 { text: "New session"; onClicked: { Run.cmd("fabric-claude"); Popups.close() } }
+        Button2 { text: "Continue"; onClicked: { Run.cmd("fabric-claude --continue"); Popups.close() } }
+      }
+
+      Row {
+        spacing: 8
         Button2 { text: probe.running ? "Checking…" : "Refresh"; onClicked: root.refresh(true) }
-        Button2 { text: "claude.ai"; onClicked: { Popups.close(); Run.cmd("xdg-open https://claude.ai/settings/usage") } }
+        Button2 { text: "claude.ai"; onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
       }
     }
   }

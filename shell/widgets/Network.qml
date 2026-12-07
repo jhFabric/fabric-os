@@ -75,7 +75,7 @@ BarButton {
     if (n.inUse) return
     if (root.known.indexOf(n.ssid) >= 0) Run.cmd(`nmcli connection up id '${n.ssid.replace(/'/g, "'\\''")}'`)
     else if (n.security === "" || n.security === "--") Run.cmd(`nmcli device wifi connect '${n.ssid.replace(/'/g, "'\\''")}'`)
-    else { Popups.close(); Run.cmd(`fabric-dialog nmcli --ask device wifi connect '${n.ssid.replace(/'/g, "'\\''")}'`) }
+    else { Run.cmd(`fabric-dialog nmcli --ask device wifi connect '${n.ssid.replace(/'/g, "'\\''")}'`); Popups.close() }
   }
 
   Popup {
@@ -95,7 +95,7 @@ BarButton {
         text: root.primary ? root.primary.connection : "Offline"
         detail: root.primary ? root.primary.device + (root.address ? " · " + root.address : "") : ""
         active: root.primary !== null
-        onClicked: { Popups.close(); Run.cmd("nm-connection-editor") }
+        onClicked: { Run.cmd("nm-connection-editor"); Popups.close() }
       }
 
       Item {
