@@ -94,7 +94,7 @@ pointer input at all.
 
 | Widget | Data | Clicks |
 |---|---|---|
-| Indicators | `gpu-screen-recorder`, `fabric-toggle status` | click: switch off |
+| Indicators | `gpu-screen-recorder`, `fabric-toggle status`, `jh-lid-awake` | click: switch off; hovering left of them shows the switched-off ones dimmed, a click switches on |
 | Clock | `jh-cal days` (khal); "+ New event" for the picked day via `jh-cal new` (title, hh:mm–hh:mm, calendar chip cycling khal's calendars with its default first, guests invited by the server) | left: calendar, right: long format |
 | Weather | Open-Meteo; places in `~/.config/fabric/weather.json` (default Aachen 52074), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |

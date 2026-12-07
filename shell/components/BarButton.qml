@@ -16,6 +16,7 @@ Item {
   property color textColor: Theme.foreground
   property string tooltip: ""
   property bool active: false        // drawn as pressed, e.g. an open panel
+  readonly property bool hovered: mouse.containsMouse
 
   signal clicked(int button)
   signal scrolled(int steps)

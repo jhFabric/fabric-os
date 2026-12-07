@@ -51,11 +51,28 @@ PanelWindow {
     Workspaces { screen: bar.modelData }
   }
 
+  // Indicators hang off the left of the centred group and grow leftwards, so
+  // nothing in the middle moves when one appears (widgets/Indicators.qml).
+  Indicators {
+    id: indicators
+    anchors { right: centre.left; rightMargin: centre.spacing; verticalCenter: parent.verticalCenter }
+  }
+  // The spot whose hover shows the switched-off indicators: where they appear,
+  // plus the active ones. It lives here because hover does not reach a child
+  // that sticks out of its widget.
+  Item {
+    readonly property real reach: indicators.revealed ? 0 : indicators.hiddenWidth
+    x: indicators.x - reach
+    width: indicators.width + reach + centre.spacing
+    height: parent.height
+    HoverHandler { onHoveredChanged: indicators.zoneHovered = hovered }
+  }
+
   Row {
+    id: centre
     anchors.centerIn: parent
     spacing: Theme.gap / 2
 
-    Indicators {}
     ScriptButton {
       icon: Qt.resolvedUrl("icons/notebook.svg")
       tooltip: "JH-Notebook"
