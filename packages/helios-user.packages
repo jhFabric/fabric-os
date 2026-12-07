@@ -107,6 +107,7 @@ zram-generator                 # arch
 ntfs-3g                        # arch — Windows partition
 ntfsprogs                      # arch
 smartmontools                  # arch
+cifs-utils                     # arch — mount.cifs for the mothership share in /etc/fstab (also pulled in by gvfs-smb)
 ethtool                        # arch — Wake on LAN
 wireguard-tools                # arch — jh.wireguard, jh-wg-guard
 pipewire                       # arch
