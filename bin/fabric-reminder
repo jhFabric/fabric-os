@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Fabric OS :: desktop reminders: a notification after N minutes. Each one is a
+# transient systemd user timer, so it survives a shell restart (not a reboot).
+#
+#   fabric-reminder <minutes> [message]   remind after that many minutes
+#   fabric-reminder show                  pending reminders: "HH:MM  message"
+#   fabric-reminder count                 how many are pending (bar indicator)
+#   fabric-reminder clear                 cancel them all
+set -uo pipefail
+
+timers() {
+  systemctl --user list-units --type=timer --state=active --plain --no-legend \
+    'fabric-reminder-*' 2>/dev/null | awk '{print $1}'
+}
+
+case ${1:-} in
+  show)
+    # list-timers gives the due time in microseconds since the epoch.
+    systemctl --user list-timers 'fabric-reminder-*' --no-legend -o json 2>/dev/null |
+      jq -r '.[] | "\(.next / 1000000 | floor) \(.activates)"' |
+      while read -r due service; do
+        printf '%s  %s\n' "$(date -d "@$due" +%H:%M)" \
+          "$(systemctl --user show -P Description "$service")"
+      done | sort ;;
+  count) timers | grep -c . ;;
+  clear) for t in $(timers); do systemctl --user stop "$t"; done ;;
+  ''|-h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *)
+    minutes=$1; shift
+    [[ $minutes =~ ^[0-9]+$ ]] && (( minutes > 0 )) || { echo "minutes must be a whole number above 0" >&2; exit 2; }
+    msg=${*:-Reminder}
+    systemd-run --user --quiet --collect --unit="fabric-reminder-$(date +%s%N)" \
+      --on-active="${minutes}m" --description="$msg" \
+      notify-send -u critical -a Reminder -i alarm "Reminder" "$msg"
+    echo "Reminder at $(date -d "+$minutes min" +%H:%M): $msg" ;;
+esac
