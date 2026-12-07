@@ -6,6 +6,8 @@
 #   vm/ctl.sh shot <file.png>    screenshot of the VM display (not with --gl:
 #                                QEMU has no surface then; use grim in the guest)
 #   vm/ctl.sh cmd <monitor cmd>  any raw monitor command
+#
+# See also vm/deploy.sh (working tree into the VM) and vm/grab.sh (screenshot).
 set -euo pipefail
 
 DIR=${FABRIC_VM_DIR:-$HOME/.local/share/fabric-os/vm}
