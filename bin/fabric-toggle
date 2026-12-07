@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Fabric OS :: switch desktop states on and off. The bar shows an indicator
+# while a state is on; a click on it switches it off again.
+#
+#   fabric-toggle nightlight [on|off]    warm screen (hyprsunset, 4000 K)
+#   fabric-toggle stay-awake [on|off]    no idle lock, no sleep
+#   fabric-toggle status                 one line per state: name on|off
+#
+# Without on/off it flips the state.
+set -uo pipefail
+
+STATE=${XDG_RUNTIME_DIR:-/run/user/$UID}/fabric
+mkdir -p "$STATE"
+
+is_on() {
+  case $1 in
+    nightlight) pgrep -x hyprsunset >/dev/null ;;
+    stay-awake) [[ -f $STATE/stay-awake.pid ]] && kill -0 "$(cat "$STATE/stay-awake.pid")" 2>/dev/null ;;
+    *) return 1 ;;
+  esac
+}
+
+set_state() {
+  local name=$1 want=$2
+  case $name/$want in
+    nightlight/on)  setsid uwsm app -- hyprsunset -t 4000 >/dev/null 2>&1 & ;;
+    nightlight/off) pkill -x hyprsunset ;;
+    stay-awake/on)
+      setsid systemd-inhibit --what=idle:sleep:handle-lid-switch --who="Fabric OS" \
+        --why="Stay awake" --mode=block sleep infinity >/dev/null 2>&1 &
+      echo $! > "$STATE/stay-awake.pid" ;;
+    stay-awake/off)
+      [[ -f $STATE/stay-awake.pid ]] && kill "$(cat "$STATE/stay-awake.pid")" 2>/dev/null
+      rm -f "$STATE/stay-awake.pid" ;;
+  esac
+}
+
+case ${1:-} in
+  status)
+    for n in nightlight stay-awake; do is_on $n && echo "$n on" || echo "$n off"; done ;;
+  nightlight|stay-awake)
+    want=${2:-}
+    [[ -n $want ]] || { is_on "$1" && want=off || want=on; }
+    set_state "$1" "$want" ;;
+  *) echo "usage: fabric-toggle nightlight|stay-awake [on|off] | status" >&2; exit 2 ;;
+esac

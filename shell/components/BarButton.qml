@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import qs
 
 // One clickable slot in the bar: an icon (recoloured to the bar foreground,
@@ -75,6 +76,47 @@ Item {
     onWheel: (e) => {
       const steps = e.angleDelta.y > 0 ? -1 : e.angleDelta.y < 0 ? 1 : 0
       if (steps !== 0) root.scrolled(steps)
+    }
+    onContainsMouseChanged: {
+      if (containsMouse) tipDelay.restart()
+      else { tipDelay.stop(); root.tipShown = false }
+    }
+    onPressed: { tipDelay.stop(); root.tipShown = false }
+  }
+
+  // Tooltip: under the button after a moment's hover, never over an open panel.
+  property bool tipShown: false
+  Timer { id: tipDelay; interval: 600; onTriggered: root.tipShown = true }
+
+  LazyLoader {
+    active: root.tipShown && root.tooltip !== "" && Popups.current === null
+
+    PopupWindow {
+      anchor.item: root
+      anchor.rect.width: root.width
+      anchor.rect.height: root.height + 4
+      anchor.edges: Edges.Bottom
+      anchor.gravity: Edges.Bottom
+      anchor.adjustment: PopupAdjustment.Slide
+      implicitWidth: tip.implicitWidth + 16
+      implicitHeight: tip.implicitHeight + 10
+      visible: true
+      color: "transparent"
+
+      Rectangle {
+        anchors.fill: parent
+        color: Theme.surface
+        border.color: Theme.base02
+        border.width: 1
+        Text {
+          id: tip
+          anchors.centerIn: parent
+          text: root.tooltip
+          color: Theme.foreground
+          font.family: Theme.fontFamily
+          font.pixelSize: 12
+        }
+      }
     }
   }
 }

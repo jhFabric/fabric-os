@@ -28,12 +28,34 @@ top menu the search covers every row and every app. Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
 
-## Not yet ported (from the bar on helios)
+## Bar panels
 
-- Clock: calendar popup with khal events
-- Menu: Setup and Learn sections (keybinding viewer, SUPER+K), snapshots,
-  power-key menu, tapping SUPER alone for the apps
-- Right side: tray, WireGuard, Bluetooth, audio output, the monitor/display
-  panel, claude-code usage, lid-awake (venus)
-- Indicator toggles, notifications, OSD, emoji picker (Super+.)
-- Tooltips (`BarButton.tooltip` is set but not shown yet)
+Every panel opens from its button and by IPC on the focused monitor:
+`qs -c fabric ipc call bar toggle <name>` with `calendar`, `weather`,
+`claude`, `bluetooth`, `wireguard`, `network`, `audio`, `displays`, `power`.
+One panel is open at a time; a click outside or Escape closes it.
+
+| Widget | Data | Clicks |
+|---|---|---|
+| Indicators | `gpu-screen-recorder`, `fabric-toggle status` | click: switch off |
+| Clock | `jh-cal days` (khal) | left: calendar, right: long format |
+| Weather | Open-Meteo; place in `~/.config/fabric/weather.json` (`{"place": "Berlin"}`) | left: forecast, right: refresh |
+| Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
+| Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
+| Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: limits, right: refresh |
+| Bluetooth | BlueZ | left: devices, right: adapter on/off |
+| WireGuard | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
+| Network | NetworkManager | left: connection and Wi-Fi |
+| Audio | PipeWire | left: devices, wheel: volume, middle: mute |
+| Displays | `hyprctl`, `brightnessctl` | left: displays, scale, brightness |
+| Power | UPower, power-profiles-daemon; only with a battery | left: battery, profile, CPU/memory |
+| Updates | `checkupdates`, `yay -Qua`; only with updates | click: `fabric-update` |
+
+## Not yet ported
+
+- Calendar: "+ New event" (`jh-cal new`, with guests)
+- Shure MV7+ panel (onboard DSP, gain, monitor mix): needs its own HID tool
+- Do-not-disturb indicator: comes with Fabric OS notifications
+- Displays: brightness of external monitors (DDC), the laptop display modes
+  (`jh-display-mode`, venus), keeping a changed scale across reloads
+- Notifications, OSD, emoji picker (SUPER+.)

@@ -46,6 +46,10 @@ Singleton {
   readonly property string fontFamily: "JetBrainsMono Nerd Font"
   readonly property int fontSize: 12
 
+  // Nerd Font glyph by code point. Material Design glyphs sit above U+FFFF,
+  // which a "\uXXXX" escape cannot reach.
+  function glyph(cp) { return String.fromCodePoint(cp) }
+
   FileView {
     path: Quickshell.env("HOME") + "/.config/fabric/palette.yaml"
     watchChanges: true

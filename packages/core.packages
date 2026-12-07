@@ -73,6 +73,7 @@ jq                             # kit scripts (10 references)
 fzf                            # kit scripts, Fabric OS menu dialogs
 fwupd                          # Fabric OS menu: Update › Firmware
 chromium                       # web apps (fabric-webapp-launch)
+python                         # fabric-claude-usage (also needed by uwsm)
 ripgrep                        # kit scripts
 fd                             # kit scripts
 bat                            # kit references

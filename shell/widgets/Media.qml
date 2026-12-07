@@ -19,17 +19,17 @@ Row {
 
   // Nerd Font glyphs (Material Design): skip previous, skip next, play, pause.
   BarButton {
-    text: "\u{F04AE}"
+    text: Theme.glyph(0xF04AE)
     tooltip: "Previous"
     onClicked: if (root.player && root.player.canGoPrevious) root.player.previous()
   }
   BarButton {
-    text: "\u{F04AD}"
+    text: Theme.glyph(0xF04AD)
     tooltip: "Next"
     onClicked: if (root.player && root.player.canGoNext) root.player.next()
   }
   BarButton {
-    text: root.player && root.player.isPlaying ? "\u{F03E4}" : "\u{F040A}"
+    text: root.player && root.player.isPlaying ? Theme.glyph(0xF03E4) : Theme.glyph(0xF040A)
     tooltip: root.player ? (root.player.trackTitle || root.player.identity) : ""
     onClicked: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying()
   }

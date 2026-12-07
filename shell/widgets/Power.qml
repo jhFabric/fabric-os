@@ -1,0 +1,100 @@
+import QtQuick
+import Quickshell.Io
+import Quickshell.Services.UPower
+import qs
+import qs.components
+
+// The battery, on machines that have one, and a panel with the
+// battery, the three power profiles, and CPU and memory use.
+BarButton {
+  id: root
+
+  readonly property var battery: UPower.displayDevice
+  readonly property bool hasBattery: battery && battery.ready && battery.isLaptopBattery
+  readonly property bool charging: hasBattery && (battery.state === UPowerDeviceState.Charging
+                                                  || battery.state === UPowerDeviceState.FullyCharged)
+  readonly property int percent: hasBattery ? Math.round(battery.percentage * 100) : 0
+
+  property real cpu: 0
+  property real mem: 0
+  property var lastCpu: null
+
+  function profileGlyph(p) {
+    return p === PowerProfile.Performance ? Theme.glyph(0xF04C5)
+         : p === PowerProfile.PowerSaver ? Theme.glyph(0xF0F86) : Theme.glyph(0xF0F85)
+  }
+  function batteryGlyph() {
+    if (charging) return Theme.glyph(0xF0084)
+    const steps = [0xF008E, 0xF007A, 0xF007B, 0xF007C, 0xF007D, 0xF007E, 0xF007F, 0xF0080, 0xF0081, 0xF0082, 0xF0079]
+    return Theme.glyph(steps[Math.min(10, Math.floor(percent / 10))])
+  }
+  function duration(s) { const m = Math.round(s / 60); return Math.floor(m / 60) + " h " + (m % 60) + " min" }
+
+  // As on helios: only machines with a battery show it (venus).
+  visible: hasBattery
+  text: hasBattery ? batteryGlyph() + " " + percent + "%" : profileGlyph(PowerProfiles.profile)
+  textColor: hasBattery && !charging && percent <= 15 ? Theme.base08 : Theme.foreground
+  active: popup.opened
+  onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle() }
+
+  Process {
+    id: stats
+    command: ["bash", "-c", "head -1 /proc/stat; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const lines = text.trim().split("\n")
+        const t = lines[0].split(/\s+/).slice(1).map(Number)
+        const idle = t[3] + t[4], total = t.reduce((a, b) => a + b, 0)
+        if (root.lastCpu) root.cpu = 1 - (idle - root.lastCpu.idle) / Math.max(1, total - root.lastCpu.total)
+        root.lastCpu = { idle: idle, total: total }
+        const kb = (k) => Number((lines.find(l => l.startsWith(k)) || "0 0").split(/\s+/)[1])
+        root.mem = 1 - kb("MemAvailable") / Math.max(1, kb("MemTotal"))
+      }
+    }
+  }
+  Timer { interval: 2000; running: popup.opened; repeat: true; triggeredOnStart: true; onTriggered: stats.running = true }
+
+  Popup {
+    id: popup
+    owner: root
+    name: "power"
+    contentWidth: 260
+    onAboutToOpen: root.lastCpu = null
+
+    Column {
+      width: parent.width
+      spacing: 4
+
+      Heading { visible: root.hasBattery; text: "Battery" }
+      Row2 {
+        visible: root.hasBattery
+        icon: root.batteryGlyph()
+        text: root.percent + "%" + (root.charging ? " · charging" : "")
+        detail: !root.hasBattery ? ""
+              : root.charging && root.battery.timeToFull > 0 ? "full in " + root.duration(root.battery.timeToFull)
+              : !root.charging && root.battery.timeToEmpty > 0 ? root.duration(root.battery.timeToEmpty) + " left" : ""
+      }
+
+      Heading { text: "Power profile" }
+      Repeater {
+        model: [
+          { p: PowerProfile.PowerSaver, name: "Power saver" },
+          { p: PowerProfile.Balanced, name: "Balanced" },
+          { p: PowerProfile.Performance, name: "Performance" }
+        ]
+        Row2 {
+          required property var modelData
+          visible: modelData.p !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile
+          icon: root.profileGlyph(modelData.p)
+          text: modelData.name
+          active: PowerProfiles.profile === modelData.p
+          onClicked: PowerProfiles.profile = modelData.p
+        }
+      }
+
+      Heading { text: "System" }
+      Row2 { icon: Theme.glyph(0xF0EE0); text: "CPU"; value: Math.round(root.cpu * 100) + "%" }
+      Row2 { icon: Theme.glyph(0xF035B); text: "Memory"; value: Math.round(root.mem * 100) + "%" }
+    }
+  }
+}
