@@ -74,6 +74,14 @@ restart (`~/.local/state/fabric/dnd`).
 | brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` → `osd level` |
 | media keys | `media playPause|next|previous` |
 
+## Wallpaper
+
+`Wallpaper.qml` draws the desktop background on every screen, below all
+windows: the picture named in `~/.config/fabric/wallpaper` (one line, a path),
+cropped to fill, or the palette's background colour without one. Set it with
+`fabric-wallpaper set <image>` (`show`, `clear`); the shell picks a change up at
+once. Hyprland's own logo and default wallpaper are switched off.
+
 ## Reminders
 
 SUPER+CTRL+R opens *Reminder › Set one*, a prompt in the menu: type when, then

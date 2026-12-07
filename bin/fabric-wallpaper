@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fabric OS :: the desktop background the shell draws.
+#
+#   fabric-wallpaper set <image>   use this picture (path is stored, not copied)
+#   fabric-wallpaper show          the current picture, if any
+#   fabric-wallpaper clear         plain palette background colour
+#
+# The setting is ~/.config/fabric/wallpaper (one line); the shell watches it.
+set -uo pipefail
+conf=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/wallpaper
+case ${1:-} in
+  set)
+    img=$(realpath -e -- "${2:?image path}") || exit 1
+    file -b --mime-type -- "$img" | grep -q '^image/' || { echo "not an image: $img" >&2; exit 1; }
+    mkdir -p "${conf%/*}" && printf '%s\n' "$img" > "$conf" && echo "wallpaper: $img" ;;
+  show) [[ -s $conf ]] && cat "$conf" ;;
+  clear) rm -f -- "$conf" && echo "wallpaper: palette colour" ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

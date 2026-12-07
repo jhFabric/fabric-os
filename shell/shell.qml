@@ -5,7 +5,7 @@ import qs.menu
 import qs.notify
 import qs.osd
 
-// Fabric OS shell: one bar per monitor, the menu, notifications and the OSD. Start with
+// Fabric OS shell: wallpaper and bar per monitor, the menu, notifications, OSD. Start with
 // `qs -p <this directory>`.
 ShellRoot {
   // Singletons load on first use; these must exist from the start so their
@@ -15,6 +15,10 @@ ShellRoot {
   Toasts {}
   History {}
 
+  Variants {
+    model: Quickshell.screens
+    Wallpaper {}
+  }
   Variants {
     model: Quickshell.screens
     Bar {}
