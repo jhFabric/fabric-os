@@ -1,0 +1,76 @@
+# Fabric OS boot splash (Plymouth script module).
+#
+# The teal Arch logo on Plateau's near-black (#0f0d0d, as helios's splash),
+# the LUKS passphrase prompt below it: the encrypt hook asks through Plymouth
+# when it runs. Shutdown and reboot show the logo alone.
+
+Window.SetBackgroundTopColor(0.059, 0.051, 0.051);
+Window.SetBackgroundBottomColor(0.059, 0.051, 0.051);
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.top = Math.Int(cy - logo.image.GetHeight() / 2 - 60);
+logo.sprite.SetPosition(Math.Int(cx - logo.image.GetWidth() / 2), logo.top, 1);
+
+FONT = "Sans 13";
+prompt_y = logo.top + logo.image.GetHeight() + 60;
+
+prompt.sprite = Sprite();
+bullets.sprite = Sprite();
+message.sprite = Sprite();
+
+# Centred text in a sprite; an empty text hides the sprite.
+fun show_text(sprite, text, y, r, g, b) {
+  if (text == "") {
+    sprite.SetOpacity(0);
+    return;
+  }
+  img = Image.Text(text, r, g, b, 1, global.FONT);
+  sprite.SetImage(img);
+  sprite.SetPosition(Math.Int(global.cx - img.GetWidth() / 2), y, 2);
+  sprite.SetOpacity(1);
+}
+
+fun display_password(prompt_text, bullet_count) {
+  if (prompt_text == "") {
+    prompt_text = "Passphrase";
+  }
+  show_text(global.prompt.sprite, prompt_text, global.prompt_y, 0.54, 0.52, 0.52);
+  dots = "";
+  i = 0;
+  # ASCII on purpose: "●" and "•" render as boxes from the script module
+  # (seen 2026-12-07, Plymouth 26.134), though the font has them.
+  while (i < bullet_count) {
+    if (i > 0) {
+      dots = dots + " ";
+    }
+    dots = dots + "*";
+    i = i + 1;
+  }
+  # A dash marks the empty field.
+  if (dots == "") {
+    dots = "_";
+  }
+  show_text(global.bullets.sprite, dots, global.prompt_y + 34, 0.86, 0.85, 0.85);
+}
+
+fun display_normal() {
+  global.prompt.sprite.SetOpacity(0);
+  global.bullets.sprite.SetOpacity(0);
+}
+
+fun display_message(text) {
+  show_text(global.message.sprite, text, Window.GetY() + Window.GetHeight() - 80, 0.54, 0.52, 0.52);
+}
+
+fun hide_message(text) {
+  global.message.sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayNormalFunction(display_normal);
+Plymouth.SetMessageFunction(display_message);
+Plymouth.SetHideMessageFunction(hide_message);

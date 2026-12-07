@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=Fabric OS
+Description=Fabric OS boot splash: the teal Arch logo on near-black, with the LUKS passphrase prompt below it.
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/fabric
+ScriptFile=/usr/share/plymouth/themes/fabric/fabric.script
+ConsoleLogBackgroundColor=0x0f0d0d

@@ -8,8 +8,8 @@
 #
 # Today: greetd autologin into Hyprland (via uwsm), the Hyprland config, the
 # Base16 palette, the shell (bar and menu), the Fabric OS commands, a
-# keyring that needs no password after the autologin, and idle held off while
-# media plays.
+# keyring that needs no password after the autologin, idle held off while
+# media plays, and the Plymouth boot splash with the LUKS prompt.
 set -euo pipefail
 
 die() { echo "install-defaults: $*" >&2; exit 1; }
@@ -151,6 +151,40 @@ step "Launchers from a restored home"
 # Omarchy-only launchers move out of the apps menu (nothing is deleted). Does
 # nothing on a fresh home or on a second run.
 fabric-webapp-adopt
+
+step "Boot splash: Plymouth with the LUKS prompt"
+# Fabric OS's own theme (defaults/plymouth): the teal Arch logo on near-black;
+# the encrypt hook asks for the passphrase through Plymouth. Plymouth comes
+# with stage 2, so stage 1's initramfs has no splash yet: this step adds the
+# plymouth hook (drop-in), "quiet splash" on the boot entries, and rebuilds
+# the boot images only when something changed.
+if command -v plymouth >/dev/null; then
+  rebuild=0
+  theme=/usr/share/plymouth/themes/fabric
+  for f in fabric.plymouth fabric.script logo.png; do
+    if ! sudo cmp -s "$D/plymouth/$f" "$theme/$f"; then
+      sudo install -Dm644 "$D/plymouth/$f" "$theme/$f" && echo "  $theme/$f" && rebuild=1
+    fi
+  done
+  if [[ $(plymouth-set-default-theme) != fabric ]]; then
+    sudo plymouth-set-default-theme fabric && echo "  default theme: fabric" && rebuild=1
+  fi
+  dropin=/etc/mkinitcpio.conf.d/zz-fabric-plymouth.conf
+  if ! sudo cmp -s "$D/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"; then
+    sudo install -Dm644 "$D/mkinitcpio/zz-fabric-plymouth.conf" "$dropin" && echo "  $dropin" && rebuild=1
+  fi
+  while IFS= read -r entry; do
+    for word in quiet splash; do
+      if ! sudo grep -qE "^options .*(^| )$word( |$)" "$entry"; then
+        sudo sed -i "/^options / s/\$/ $word/" "$entry" && echo "  $entry: $word"
+      fi
+    done
+  done < <(sudo find /boot/loader/entries -name 'fabric*.conf')
+  if (( rebuild )); then
+    echo "  rebuilding the boot images"
+    sudo mkinitcpio -P >/dev/null
+  fi
+fi
 
 step "Hyprland config"
 place "$D/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua"
