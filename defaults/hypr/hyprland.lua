@@ -55,6 +55,12 @@ local menu        = "hyprlauncher"
 --   hl.exec_cmd("waybar & hyprpaper & firefox")
 -- end)
 
+-- Fabric OS shell: the bar (installed to ~/.config/quickshell/fabric by
+-- install/install-defaults.sh). uwsm app runs it as its own unit.
+hl.on("hyprland.start", function ()
+  hl.exec_cmd("uwsm app -- qs -c fabric")
+end)
+
 
 -------------------------------
 ---- ENVIRONMENT VARIABLES ----
