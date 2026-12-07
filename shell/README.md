@@ -16,6 +16,7 @@ from the repo with `qs -p shell`.
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
+| `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; SUPER+CTRL+L locks, SUPER+CTRL+I switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
 | `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
 | `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton` |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
@@ -173,5 +174,4 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
   capture menu), the hardware menu, tmux keybindings (SUPER+ALT+K), saving and
   restoring a window's width (SUPER+(ALT+)Home), full-screen desktop
   (SUPER+CTRL+ALT+F), switching the audio output and the media source
-  (SHIFT+mute, SHIFT+play), the touchpad keys and the lid switch (venus), and
-  the lock and idle keys (SUPER+CTRL+L, SUPER+CTRL+I)
+  (SHIFT+mute, SHIFT+play), the touchpad keys and the lid switch (venus)

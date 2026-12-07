@@ -1,0 +1,5 @@
+#%PAM-1.0
+# Fabric OS lock screen (shell/lock/Lock.qml reads this file from here, so
+# nothing is installed under /etc/pam.d). The password of the user who locked.
+auth     required  pam_unix.so
+account  required  pam_unix.so

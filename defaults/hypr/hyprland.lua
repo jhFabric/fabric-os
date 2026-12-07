@@ -95,6 +95,8 @@ local menu        = "qs -c fabric ipc call menu toggle"
 -- install/install-defaults.sh). uwsm app runs it as its own unit.
 hl.on("hyprland.start", function ()
   hl.exec_cmd("uwsm app -- qs -c fabric")
+  -- Lock the screen before every sleep and on `loginctl lock-session`.
+  hl.exec_cmd("uwsm app -- fabric-lock-on-sleep")
   -- Clipboard history: every copied text and image goes to cliphist.
   hl.exec_cmd("uwsm app -- wl-paste --watch cliphist store")
 end)
@@ -133,6 +135,17 @@ hl.config({
   ecosystem = {
     no_update_news  = true,
     no_donation_nag = true,
+  },
+})
+
+-- Screens switched off after an hour idle (shell/lock/Lock.qml) come back
+-- on any key or mouse move. If the shell dies while the session is locked,
+-- the screens stay locked and a restarted shell may take the lock over.
+hl.config({
+  misc = {
+    key_press_enables_dpms     = true,
+    mouse_move_enables_dpms    = true,
+    allow_session_lock_restore = true,
   },
 })
 
@@ -364,6 +377,10 @@ hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"), { descriptio
 -- also while the screen is locked, as on helios.
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " system"), { locked = true, description = "Power menu" })
 hl.bind(mainMod .. " + CTRL + O", hl.dsp.exec_cmd(menu .. " toggle"), { description = "Toggles" })
+
+-- Lock now, and the idle lock off or on (as on helios; shell/lock/Lock.qml).
+hl.bind(mainMod .. " + CTRL + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })
+hl.bind(mainMod .. " + CTRL + I", hl.dsp.exec_cmd("qs -c fabric ipc call lock toggleIdle"), { description = "Idle lock off or on" })
 
 -- Bar panels (as on helios); SUPER+SHIFT+SPACE hides and shows the bar.
 local panel = "qs -c fabric ipc call bar toggle "

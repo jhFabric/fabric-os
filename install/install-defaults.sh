@@ -7,8 +7,9 @@
 #   install/install-defaults.sh
 #
 # Today: greetd autologin into Hyprland (via uwsm), the Hyprland config, the
-# Base16 palette, the shell (bar and menu), the Fabric OS commands and a
-# keyring that needs no password after the autologin.
+# Base16 palette, the shell (bar and menu), the Fabric OS commands, a
+# keyring that needs no password after the autologin, and idle held off while
+# media plays.
 set -euo pipefail
 
 die() { echo "install-defaults: $*" >&2; exit 1; }
@@ -111,6 +112,16 @@ else
   chmod 600 "$K/Default_keyring.keyring"
   echo Default_keyring > "$K/default"
   echo "  $K/Default_keyring.keyring (no password)"
+fi
+
+step "No idle while media plays (as on helios)"
+# wayland-pipewire-idle-inhibit (AUR, helios's user packages) holds idle off
+# while audio plays, so the lock screen (shell/lock) waits; browsers inhibit
+# for video themselves. Enabled for the session when installed.
+if systemctl --user cat wayland-pipewire-idle-inhibit.service >/dev/null 2>&1; then
+  systemctl --user enable -q wayland-pipewire-idle-inhibit.service && echo "  wayland-pipewire-idle-inhibit"
+else
+  echo "  wayland-pipewire-idle-inhibit not installed: skipped"
 fi
 
 step "Launchers from a restored home"

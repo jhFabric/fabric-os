@@ -554,8 +554,7 @@
           "id": "lock",
           "label": "Lock",
           "icon": "",
-          "when": "command -v hyprlock",
-          "action": "hyprlock"
+          "action": "qs -c fabric ipc call lock lock"
         },
         {
           "id": "suspend",
