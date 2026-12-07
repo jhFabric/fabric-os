@@ -7,6 +7,10 @@
     "  provider  'emoji': the emoji picker (Enter types the emoji)",
     "  provider  'keybindings': every Hyprland binding with a description (SUPER+K)",
     "  provider  'apps': the installed applications",
+    "  provider  'prompt': what is typed is the input, not a search; needs preview",
+    "            (command printing the line to show, or failing with the reason on",
+    "            stderr) and action (run on Enter); both get the input as one",
+    "            argument. Optional hint (shown while empty) and placeholder.",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
     "description (second line, also searched).",
@@ -110,6 +114,38 @@
           "icon": "",
           "description": "Notifications only to the history",
           "action": "qs -c fabric ipc call notifications toggleDnd"
+        }
+      ]
+    },
+    {
+      "id": "reminder",
+      "label": "Reminder",
+      "icon": "󰀠",
+      "items": [
+        {
+          "id": "set",
+          "label": "Set one",
+          "icon": "󰀠",
+          "provider": "prompt",
+          "description": "15 Tea · 1h30 Call · 14:30 Meeting",
+          "placeholder": "When, then what: 15 Tea · 1h30 Call · 14:30 Meeting",
+          "hint": "15 · 45m · 2h · 1h30 · 14:30, then the message",
+          "preview": "fabric-reminder --preview",
+          "action": "fabric-reminder --set"
+        },
+        {
+          "id": "show",
+          "label": "Show all",
+          "icon": "󰀠",
+          "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
+          "action": "fabric-reminder notify"
+        },
+        {
+          "id": "clear",
+          "label": "Clear all",
+          "icon": "󰀠",
+          "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
+          "action": "fabric-reminder clear"
         }
       ]
     },

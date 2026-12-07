@@ -384,6 +384,11 @@ hl.bind(mainMod .. " + CTRL + E", hl.dsp.exec_cmd(menu .. " emoji"), { descripti
 -- Keybinding viewer: every binding above, searchable.
 hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(menu .. " keybindings"), { description = "Keybindings" })
 
+-- Reminders (as on helios): set one in the menu, show the pending ones, clear.
+hl.bind(mainMod .. " + CTRL + R",         hl.dsp.exec_cmd(menu .. " reminder.set"),        { description = "Set a reminder" })
+hl.bind(mainMod .. " + CTRL + ALT + R",   hl.dsp.exec_cmd("fabric-reminder notify"),       { description = "Show reminders" })
+hl.bind(mainMod .. " + SHIFT + CTRL + R", hl.dsp.exec_cmd("fabric-reminder clear"),        { description = "Clear reminders" })
+
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----

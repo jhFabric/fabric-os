@@ -188,11 +188,51 @@ Singleton {
     return { kind: "info", label: b.description, icon: Theme.glyph(0xF030C), image: "", description: b.keys, keys: b.keys }
   }
 
+  // ---------------------------------------------------------------- prompt
+
+  // A `prompt` menu takes what is typed as its input instead of searching:
+  // `preview` (a command, given the input as one argument) prints the line to
+  // show, or fails with the reason on stderr; Enter runs `action` the same way.
+  // The reminder menu uses it ("15 Tea", "14:30 Meeting").
+  property string promptText: ""
+  property bool promptOk: false
+  property bool promptStale: false
+
+  Process {
+    id: promptPreview
+    stdout: StdioCollector { id: previewOut }
+    stderr: StdioCollector { id: previewErr }
+    onExited: (code) => {
+      menu.promptOk = code === 0
+      menu.promptText = (code === 0 ? previewOut.text : previewErr.text).trim()
+      if (menu.promptStale) menu.runPreview()
+    }
+  }
+
+  function runPreview() {
+    if (!current || current.provider !== "prompt") return
+    if (promptPreview.running) { promptStale = true; return }
+    promptStale = false
+    if (filter.trim() === "") { promptText = ""; promptOk = false; return }
+    promptPreview.command = ["bash", "-c", current.preview + ' "$1"', "fabric-menu", filter]
+    promptPreview.running = true
+  }
+
+  onFilterChanged: runPreview()
+
+  function promptRow(node) {
+    const empty = filter.trim() === ""
+    return { kind: "prompt", node: node, icon: node.icon || "", image: "", description: "",
+             label: empty ? (node.hint || "Type, then Enter") : (promptText || "…"),
+             muted: empty || !promptOk }
+  }
+
   // Loads whatever a menu's provider lists, each time the menu is entered.
   function loadProvider(node) {
     if (node && node.provider === "clipboard") { clips = []; clipList.running = true }
     if (node && node.provider === "emoji") emojiList.running = true
     if (node && node.provider === "keybindings") bindList.running = true
+    if (node && node.provider === "prompt") { promptText = ""; promptOk = false }
   }
 
   readonly property var apps: DesktopEntries.applications.values
@@ -204,7 +244,10 @@ Singleton {
     for (const c of node.items || []) {
       if (!shown(c)) continue
       const here = crumb ? crumb + " · " + c.label : c.label
-      if (c.action) out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
+      // A prompt menu has an action too (run on Enter), but is entered like a
+      // submenu: one row either way.
+      if (c.action || c.provider === "prompt")
+        out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
       if (c.items) flatten(c, here, out)
       if (c.provider === "apps") for (const e of apps) out.push(appRow(e))
     }
@@ -222,6 +265,7 @@ Singleton {
     whenOk
     const f = filter.trim().toLowerCase()
     let all
+    if (current.provider === "prompt") return [promptRow(current)]
     if (current.provider === "apps") all = apps.map(appRow)
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
@@ -289,6 +333,11 @@ Singleton {
       filter = ""
       cursor = 0
       loadProvider(row.node)
+    } else if (row.kind === "prompt") {
+      if (!promptOk || filter.trim() === "") return
+      const input = filter.trim()
+      close()
+      Quickshell.execDetached(["bash", "-c", row.node.action + ' "$1"', "fabric-menu", input])
     } else if (row.kind === "emoji") {
       close()
       Quickshell.execDetached(["fabric-emoji", "pick", row.emoji])
@@ -355,8 +404,9 @@ Singleton {
 
       Rectangle {
         id: card
-        // Clipboard entries and emoji names are long: those lists get the wide card.
-        width: menu.current && ["clipboard", "emoji", "keybindings"].includes(menu.current.provider) ? 520 : 300
+        // Clipboard entries, emoji names, keybindings and prompt previews are long:
+        // those get the wide card.
+        width: menu.current && ["clipboard", "emoji", "keybindings", "prompt"].includes(menu.current.provider) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
@@ -381,7 +431,9 @@ Singleton {
               color: Theme.muted
               font.family: Theme.fontFamily
               font.pixelSize: 15
-              text: menu.stack.length ? "  " + menu.current.label + "…" : (menu.tree ? menu.tree.label : "")
+              text: menu.current && menu.current.provider === "prompt" && menu.current.placeholder
+                    ? "  " + menu.current.placeholder
+                    : menu.stack.length ? "  " + menu.current.label + "…" : (menu.tree ? menu.tree.label : "")
             }
 
             TextInput {
@@ -435,10 +487,14 @@ Singleton {
               required property var modelData
               required property int index
               readonly property bool selected: index === menu.cursor
-              readonly property color ink: selected ? Theme.accent : Theme.foreground
+              readonly property color ink: modelData.muted ? Theme.muted
+                                           : selected ? Theme.accent : Theme.foreground
 
               width: ListView.view.width
-              height: win.rowHeight
+              // A prompt row wraps its line (the preview, a long message) to
+              // two lines instead of cutting it off.
+              readonly property bool wraps: modelData.kind === "prompt"
+              height: wraps ? win.rowHeight + 22 : win.rowHeight
 
               Rectangle {
                 anchors.fill: parent
@@ -475,6 +531,8 @@ Singleton {
                   text: row.modelData.label
                   color: row.ink
                   elide: Text.ElideRight
+                  wrapMode: row.wraps ? Text.Wrap : Text.NoWrap
+                  maximumLineCount: row.wraps ? 2 : 1
                   font.family: Theme.fontFamily
                   font.pixelSize: 15
                 }

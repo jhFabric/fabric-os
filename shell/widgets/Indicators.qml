@@ -64,7 +64,7 @@ Row {
     text: Theme.glyph(0xF0020)          // alarm
     tooltip: root.reminders === 1 ? "1 reminder pending — click to list"
                                   : root.reminders + " reminders pending — click to list"
-    onClicked: Run.cmd("notify-send -a Reminder -i alarm 'Pending reminders' \"$(fabric-reminder show)\"")
+    onClicked: Run.cmd("fabric-reminder notify")
   }
   BarButton {
     visible: Notifications.dnd

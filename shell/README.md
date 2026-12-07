@@ -74,6 +74,21 @@ restart (`~/.local/state/fabric/dnd`).
 | brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` → `osd level` |
 | media keys | `media playPause|next|previous` |
 
+## Reminders
+
+SUPER+CTRL+R opens *Reminder › Set one*, a prompt in the menu: type when, then
+what — `15 Tea`, `45m`, `2h Stand up`, `1h30 Call`, `14:30 Meeting` (tomorrow
+if that time has passed) — and a live line shows when it will fire; Enter sets
+it. SUPER+CTRL+ALT+R lists the pending ones, SUPER+SHIFT+CTRL+R clears them;
+the menu has both while any are pending, and the bar shows an alarm icon. A
+reminder arrives as an urgent notification. `bin/fabric-reminder` does the
+work (transient systemd user timers, so a reminder survives a shell restart,
+not a logout).
+
+Prompt menus are a general menu type (`provider: "prompt"`, see the `_doc` in
+`menu/menu.json`): what is typed is the input, a `preview` command prints the
+line to show, Enter runs `action`.
+
 ## Keybinding viewer
 
 SUPER+K lists every Hyprland binding that has a `description` (all of
