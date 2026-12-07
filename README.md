@@ -19,7 +19,7 @@ A personal daily-driver desktop on **Arch Linux, Hyprland and Quickshell**.
 |---|---|
 | `packages/` | `core.packages` (the OS and its UX; the test VM gets only this plus the kit's dependencies), `apps.packages` (applications), `helios.packages` (helios hardware), `helios-user.packages` (what Jonas installed on helios), `omarchy-base-review.packages` (the confirmed triage the base list came from). All resolve in Arch repos or the AUR |
 | `install/` | `install-base.sh`: stage 1, a bootable LUKS + btrfs + systemd-boot plain Arch (linux and linux-lts, Snapper config for /) from the live ISO (wipes the whole disk; no dual-boot mode yet) |
-| `bin/` | Fabric OS commands, installed to `/usr/local/bin`: package install/remove (repos, AUR, Flatpak), web apps, system and firmware update, screenshots, clipboard history, emoji picker, volume/brightness, toggles, reminders, wallpaper, Claude Code launcher, the Setup menu's commands (defaults, security, git, keyboard, region, network, `fabric-edit`), `fabric-dialog` |
+| `bin/` | Fabric OS commands, installed to `/usr/local/bin`: package install/remove (repos, AUR, Flatpak), web apps, system and firmware update, screenshots, clipboard history, emoji picker, volume/brightness, toggles, reminders, wallpaper, Claude Code launcher, the Setup menu's commands (defaults, security, git, keyboard, region, network, `fabric-edit`), snapshots, carry-over across a reinstall, `fabric-dialog` |
 | `defaults/` | System and user defaults: greetd autologin into Hyprland, the Hyprland config, logind (power key → system menu), Fabric's own app launchers and icons; placed by `install/install-defaults.sh` (stage 3) |
 | `shell/` | The Quickshell shell: bar and menu (see `shell/README.md`) |
 | `vm/` | Scripts for the plain-Arch test VM (QEMU/KVM, UEFI); `ssh fabric-vm` reaches it on port 2222 |
@@ -39,7 +39,34 @@ The live software inventory of each machine is written hourly by
 vm/create.sh   # once: download and verify the Arch ISO, create the disk
 vm/run.sh      # boot the VM (add --iso to boot the installer ISO)
 vm/ctl.sh type 121212; vm/ctl.sh key ret   # type into the VM from outside
+vm/usb.sh plug; vm/usb.sh unplug             # a disk image as a USB stick
 ```
+
+`FABRIC_VM_DIR` selects another VM (e.g. a second one for a fresh install
+test), `FABRIC_VM_USB` another stick image, so one stick can move between VMs.
+
+## Carry-over across a reinstall
+
+`fabric-carryover` moves a machine's personal state over a reinstall on an
+encrypted USB stick: no account, no network service, no key.
+
+```bash
+fabric-carryover format /dev/sdX   # once: GPT, LUKS2, ext4 "fabric-carry"
+fabric-carryover size              # how much the home folder export copies
+fabric-carryover export            # before the reinstall (again: updates it)
+fabric-carryover import [host]     # after it; default: this host name
+```
+
+The stick holds one folder per host. Export copies the home folder without
+`~/.cache`, the Trash and what `~/.config/fabric/carryover-exclude` lists
+(rsync patterns; a leading `/` is the home folder), and from `/etc` the SSH
+and dropbear host keys, NetworkManager connections, WireGuard, CUPS printers
+and Samba credentials, plus the network mounts from `/etc/fstab`. Import puts
+those back without deleting anything, adds missing network mounts, rebuilds
+the initramfs when dropbear is in its hooks, and runs `fabric-webapp-adopt`.
+Each export also keeps all of `/etc` (`etc.tar.zst`) and the package lists,
+for reference only. Nothing personal is part of Fabric OS itself: what to
+leave out is the user's own file.
 
 ## Your own config
 

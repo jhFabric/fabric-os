@@ -17,6 +17,7 @@ cryptsetup                     # LUKS
 arch-install-scripts           # arch-chroot: fabric-snapshot rebuilds the boot files after a rollback
 snapper                        # snapshots
 efibootmgr                     # firmware boot entries (Reboot to Windows)
+rsync                          # fabric-carryover: the home folder onto the carry-over stick and back
 plymouth                       # boot splash, teal theme (decision 8a)
 greetd                         # autologin after LUKS (decision 8a)
 

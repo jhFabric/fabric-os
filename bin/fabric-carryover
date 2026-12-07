@@ -1,0 +1,261 @@
+#!/usr/bin/env bash
+# Fabric OS :: carry a machine's personal state across a reinstall on an
+# encrypted USB stick: no network service, no account, no key needed.
+#
+#   fabric-carryover format <device>  erase a USB stick and make it the
+#                                     carry-over stick (asks first)
+#   fabric-carryover size             how much an export of this machine copies
+#   fabric-carryover export           copy this machine's state onto the stick
+#   fabric-carryover import [host]    put it back after the reinstall
+#                                     (default: this machine's host name)
+#
+# The stick: GPT partition "fabric-carry", LUKS2, ext4 labelled fabric-carry.
+# It is unlocked with udisks when that is installed (asks for the passphrase
+# here), otherwise with cryptsetup; afterwards it is locked again.
+#
+# On the stick, one folder per host:
+#   <host>/home/            the home folder, without ~/.cache, the Trash and
+#                           what ~/.config/fabric/carryover-exclude lists
+#                           (rsync patterns, one per line; a leading / means
+#                           the home folder, e.g. /.local/share/Steam/)
+#   <host>/system/          state from /etc that import puts back: SSH and
+#                           dropbear host keys, NetworkManager connections,
+#                           WireGuard, CUPS printers, Samba credentials
+#   <host>/fstab-network    network mounts from /etc/fstab (import adds them)
+#   <host>/etc.tar.zst      all of /etc, for reference; import leaves it
+#   <host>/packages-*.txt   explicitly installed packages, for reference
+#   <host>/exported         when the export ran
+#
+# Export mirrors: running it again updates the stick and drops what is gone.
+# Import never deletes: it copies over what the new system has.
+set -uo pipefail
+
+LABEL=fabric-carry
+PART=/dev/disk/by-partlabel/$LABEL
+FS=/dev/disk/by-label/$LABEL
+HOST=$(cat /etc/hostname 2>/dev/null || uname -n)
+EXCLUDES=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/carryover-exclude
+# What export saves and import puts back. /etc/ssh is readable, so its host
+# keys are expanded here; the others may sit where only root can look.
+SYSTEM=(/etc/ssh/ssh_host_* /etc/dropbear /etc/NetworkManager/system-connections
+        /etc/wireguard /etc/cups/printers.conf /etc/cups/ppd /etc/samba/credentials)
+
+die() { echo -e "\e[31m$*\e[0m" >&2; exit 1; }
+note() { echo -e "\e[33m$*\e[0m"; }
+step() { echo; echo -e "\e[1m==> $*\e[0m"; }
+ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
+
+home_filter() {
+  local f=(--exclude=/.cache/ --exclude=/.local/share/Trash/)
+  [[ -f $EXCLUDES ]] && f+=(--exclude-from="$EXCLUDES")
+  printf '%s\n' "${f[@]}"
+}
+
+# ------------------------------------------------------------ the stick
+
+mnt="" opened=""
+
+open_stick() {
+  mnt=$(findmnt -rn -S "LABEL=$LABEL" -o TARGET | head -1)
+  if [[ -n $mnt ]]; then opened=no; return; fi
+  [[ -e $PART ]] || die "No carry-over stick attached (no partition named $LABEL)."
+  if command -v udisksctl >/dev/null; then
+    if [[ ! -e $FS ]]; then
+      udisksctl unlock -b "$PART" >/dev/null || die "The stick could not be unlocked."
+      udevadm settle
+    fi
+    udisksctl mount -b "$FS" >/dev/null || die "The stick could not be mounted."
+    mnt=$(findmnt -rn -S "LABEL=$LABEL" -o TARGET | head -1)
+    opened=udisks
+  else
+    [[ -e $FS ]] || sudo cryptsetup open "$PART" "$LABEL" || die "The stick could not be unlocked."
+    sudo mkdir -p "/mnt/$LABEL"
+    sudo mount "$FS" "/mnt/$LABEL" || die "The stick could not be mounted."
+    mnt=/mnt/$LABEL opened=cryptsetup
+  fi
+  [[ -n $mnt ]] || die "The stick is not mounted."
+}
+
+close_stick() {
+  [[ -n $opened ]] || return 0
+  sync
+  case $opened in
+    udisks) udisksctl unmount -b "$FS" >/dev/null && udisksctl lock -b "$PART" >/dev/null ;;
+    cryptsetup) sudo umount "/mnt/$LABEL" && sudo cryptsetup close "$LABEL" ;;
+    no) echo "The stick stays mounted at $mnt, as it was."; return ;;
+  esac && echo "The stick is locked and can be unplugged."
+}
+
+# --------------------------------------------------------------- format
+
+format() {
+  local dev=${1:-} p crypt tmp
+  [[ -n $dev ]] || die "usage: fabric-carryover format <device>, e.g. /dev/sdb (see lsblk)"
+  dev=$(readlink -f "$dev")
+  [[ -b $dev && $(lsblk -dno TYPE "$dev") == disk ]] || die "$dev is not a disk."
+  [[ $(lsblk -dno TRAN "$dev") == usb ]] || die "$dev is not a USB device."
+  [[ -z $(lsblk -no MOUNTPOINTS "$dev" | tr -d '[:space:]') ]] || die "Something on $dev is mounted."
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,MODEL "$dev"
+  echo
+  local ok; read -rp "Erase EVERYTHING on $dev? Type its name (${dev#/dev/}) to go on: " ok
+  [[ $ok == "${dev#/dev/}" ]] || die "Nothing changed."
+
+  sudo wipefs -aq "$dev" || die "Could not erase $dev."
+  # One GPT partition over the whole stick, type "Linux LUKS".
+  printf 'label: gpt\ntype=CA7D7CCB-63ED-4C53-861C-1742536059CC, name="%s"\n' "$LABEL" |
+    sudo sfdisk -q "$dev" || die "Could not partition $dev."
+  sudo udevadm settle
+  p=$(lsblk -lnpo NAME,TYPE "$dev" | awk '$2 == "part" {print $1; exit}')
+  [[ -b $p ]] || die "The new partition did not appear."
+
+  echo; echo "Choose the stick's passphrase. Keep it safe: without it nothing on the stick can be read."
+  sudo cryptsetup luksFormat -q --type luks2 --label "$LABEL-luks" "$p" || die "Encryption failed."
+  # The desktop may unlock a new LUKS partition by itself (udisks).
+  sleep 2; sudo udevadm settle
+  crypt=$(lsblk -lnpo NAME,TYPE "$p" | awk '$2 == "crypt" {print $1; exit}')
+  if [[ -z $crypt ]]; then
+    echo "Unlock it once to create the filesystem:"
+    sudo cryptsetup open "$p" "$LABEL" || die "Could not unlock."
+    crypt=/dev/mapper/$LABEL
+  fi
+  sudo mkfs.ext4 -q -L "$LABEL" -m 0 "$crypt" || die "mkfs failed."
+  tmp=$(mktemp -d)
+  sudo mount "$crypt" "$tmp" && sudo chown "$(id -u):$(id -g)" "$tmp" && sudo umount "$tmp"
+  rmdir "$tmp"
+  sudo cryptsetup close "$crypt" || note "Lock the stick before unplugging it."
+  echo; lsblk -o NAME,SIZE,FSTYPE,LABEL "$dev"
+  echo "Done: $dev is the carry-over stick."
+}
+
+# ----------------------------------------------------------------- size
+
+home_bytes() {
+  local empty out f
+  mapfile -t f < <(home_filter)
+  empty=$(mktemp -d)
+  out=$(rsync -a --dry-run --stats "${f[@]}" "$HOME/" "$empty/" 2>/dev/null)
+  rmdir "$empty"
+  awk -F': ' '/^Total file size/ {gsub(/[^0-9]/, "", $2); print $2}' <<<"$out"
+}
+
+size() {
+  local b; b=$(home_bytes)
+  echo "Home folder export: $(numfmt --to=iec "${b:-0}")B (without ~/.cache, the Trash$([[ -f $EXCLUDES ]] && echo " and what ${EXCLUDES/#$HOME/\~} lists"))."
+}
+
+# --------------------------------------------------------------- export
+
+export_() {
+  local need free dst rc f
+  open_stick; trap close_stick EXIT
+  dst=$mnt/$HOST
+  need=$(home_bytes)
+  # Room = free space plus what an earlier export of this host takes (du
+  # cannot read the root-only parts; they are small).
+  local old; old=$(du -sb "$dst" 2>/dev/null | cut -f1)
+  free=$(( $(df -B1 --output=avail "$mnt" | tail -1) + ${old:-0} ))
+  echo "Export $HOST onto the stick ($mnt):"
+  echo "  home folder  $(numfmt --to=iec "$need")B; room on the stick: $(numfmt --to=iec "$free")B"
+  echo "  from /etc    host keys, network connections, WireGuard, printers, Samba credentials, network mounts"
+  [[ -f $EXCLUDES ]] && echo "  left out     ~/.cache, the Trash and ${EXCLUDES/#$HOME/\~}" ||
+    echo "  left out     ~/.cache and the Trash (no ${EXCLUDES/#$HOME/\~})"
+  (( need < free )) || die "That does not fit."
+  ask "Go on?" || { echo "Nothing changed."; return; }
+
+  step "Home folder"
+  mkdir -p "$dst/home"
+  mapfile -t f < <(home_filter)
+  rsync -aH --delete --delete-excluded --info=progress2 "${f[@]}" "$HOME/" "$dst/home/"
+  rc=$?
+  case $rc in
+    0) ;;
+    23|24) note "Some files could not be read or vanished meanwhile (rsync $rc); the rest is copied." ;;
+    *) die "Copying the home folder failed (rsync $rc)." ;;
+  esac
+
+  step "System state from /etc (sudo)"
+  local present=() p
+  for p in "${SYSTEM[@]}"; do
+    [[ -e $p ]] || sudo test -e "$p" && present+=("$p")
+  done
+  if (( ${#present[@]} )); then
+    sudo mkdir -p "$dst/system"
+    sudo rsync -aR --delete "${present[@]}" "$dst/system/" && printf '  %s\n' "${present[@]}"
+  fi
+  awk '!/^[[:space:]]*#/ && $3 ~ /^(cifs|smb3|nfs|nfs4|fuse\.sshfs|sshfs)$/' /etc/fstab > "$dst/fstab-network"
+  [[ -s $dst/fstab-network ]] && echo "  network mounts: $(wc -l < "$dst/fstab-network")"
+  sudo tar --zstd -cpf "$dst/etc.tar.zst" -C / etc 2>/dev/null; echo "  /etc archive (reference)"
+  pacman -Qqen > "$dst/packages-repo.txt"; pacman -Qqem > "$dst/packages-aur.txt"
+  printf 'host=%s\ndate=%s\n' "$HOST" "$(date -Iseconds)" > "$dst/exported"
+
+  echo; df -h --output=used,avail "$mnt"
+  echo "Done: $HOST is on the stick."
+}
+
+# --------------------------------------------------------------- import
+
+import_() {
+  local host=${1:-$HOST} src rel s restored=()
+  open_stick; trap close_stick EXIT
+  src=$mnt/$host
+  [[ -d $src/home ]] || die "No export of $host on the stick (there: $(ls "$mnt" | grep -vx lost+found | tr '\n' ' '))."
+  echo "Import $host's export from $(sed -n 's/^date=//p' "$src/exported" 2>/dev/null) into this system ($HOST):"
+  echo "  the home folder is copied over $HOME (nothing is deleted),"
+  echo "  host keys, network connections, WireGuard, printers and Samba credentials replace this system's,"
+  echo "  network mounts are added to /etc/fstab."
+  ask "Go on?" || { echo "Nothing changed."; return; }
+
+  step "Home folder"
+  rsync -aH --info=progress2 "$src/home/" "$HOME/" || note "Not everything could be copied (rsync $?)."
+
+  step "System state (sudo)"
+  for rel in etc/ssh etc/dropbear etc/NetworkManager/system-connections etc/wireguard \
+             etc/cups/printers.conf etc/cups/ppd etc/samba/credentials; do
+    s=$src/system/$rel
+    sudo test -e "$s" || continue
+    if sudo test -d "$s"; then
+      sudo mkdir -p "/$rel" && sudo rsync -a "$s/" "/$rel/"
+    else
+      sudo mkdir -p "$(dirname "/$rel")" && sudo rsync -a "$s" "/$rel"
+    fi && restored+=("/$rel") && echo "  /$rel"
+  done
+  [[ " ${restored[*]} " == *" /etc/ssh "* ]] && sudo systemctl try-restart sshd.service
+  [[ " ${restored[*]} " == *system-connections* ]] && sudo nmcli connection reload
+  [[ " ${restored[*]} " == *cups* ]] && sudo systemctl try-restart cups.service
+  if [[ " ${restored[*]} " == *dropbear* ]]; then
+    if grep -qsE '^HOOKS=.*dropbear' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
+      sudo mkinitcpio -P >/dev/null && echo "  initramfs rebuilt with the dropbear keys"
+    else
+      note "  dropbear keys restored; remote unlock itself is not set up on this system yet"
+    fi
+  fi
+
+  if [[ -s $src/fstab-network ]]; then
+    step "Network mounts"
+    local line mp added=0
+    while IFS= read -r line; do
+      mp=$(awk '{print $2}' <<<"$line")
+      if awk -v m="$mp" '!/^[[:space:]]*#/ && $2 == m {f=1} END {exit !f}' /etc/fstab; then
+        echo "  $mp: already in /etc/fstab"
+      else
+        printf '%s\n' "$line" | sudo tee -a /etc/fstab >/dev/null && sudo mkdir -p "$mp" && echo "  $mp: added" && added=1
+      fi
+    done < "$src/fstab-network"
+    (( added )) && sudo systemctl daemon-reload
+    command -v mount.cifs >/dev/null || ! grep -q cifs "$src/fstab-network" || note "  mount.cifs is missing: install cifs-utils"
+  fi
+
+  if command -v fabric-webapp-adopt >/dev/null; then
+    step "Web apps and launchers"
+    fabric-webapp-adopt
+  fi
+  echo; echo "Done. Log out and in again (or reboot) so every program reads its restored settings."
+}
+
+case ${1:-} in
+  format) format "${2:-}" ;;
+  size) size ;;
+  export) export_ ;;
+  import) import_ "${2:-}" ;;
+  *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

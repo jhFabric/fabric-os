@@ -34,6 +34,8 @@ args=(
   -drive file="$DIR/disk.qcow2",if=virtio,format=qcow2,discard=unmap
   -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22
   -device virtio-tablet -device virtio-keyboard
+  # USB controller: vm/usb.sh plugs a disk image in as a USB stick.
+  -device qemu-xhci,id=xhci
   -audiodev pipewire,id=snd -device ich9-intel-hda -device hda-duplex,audiodev=snd
   # QEMU monitor for vm/ctl.sh: type text, send keys, take screenshots.
   -monitor unix:"$DIR/monitor.sock",server,nowait
