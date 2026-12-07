@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Fabric OS :: start Windows once (Menu › System › Reboot to Windows).
+# Windows keeps its own firmware boot entry, "Windows Boot Manager", on its
+# own EFI partition; Fabric OS never touches either. This sets that entry as
+# the firmware's one-time next boot (BootNext) and reboots: the boot after
+# Windows comes back to Fabric OS by itself. The board's boot menu at power-on
+# reaches the same entry when Linux does not start at all.
+#
+#   fabric-windows entry     print the entry's number (e.g. 0000); exit 1
+#                            when the machine has no Windows entry
+#   fabric-windows reboot    reboot into Windows once (asks for sudo)
+set -uo pipefail
+LABEL="Windows Boot Manager"
+
+entry() {
+  command -v efibootmgr >/dev/null || return 1
+  efibootmgr 2>/dev/null | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} $LABEL\(\t.*\)\{0,1\}$/\1/p" | head -1 | grep .
+}
+
+case ${1:-} in
+  entry) entry ;;
+  reboot)
+    num=$(entry) || { echo "No \"$LABEL\" entry in the firmware."; exit 1; }
+    sudo efibootmgr --bootnext "$num" >/dev/null || { echo "Could not set the next boot."; exit 1; }
+    echo "Next boot: $LABEL (Boot$num), once. Rebooting…"
+    sleep 1
+    systemctl reboot ;;
+  *) echo "usage: fabric-windows entry | reboot" >&2; exit 2 ;;
+esac

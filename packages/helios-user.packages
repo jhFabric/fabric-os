@@ -101,7 +101,6 @@ mkinitcpio-dropbear            # arch — remote LUKS unlock
 mkinitcpio-netconf             # arch — remote LUKS unlock
 mkinitcpio-utils               # arch — encryptssh hook
 limine                         # arch — boot loader
-efibootmgr                     # arch
 sudo                           # arch
 zram-generator                 # arch
 ntfs-3g                        # arch — Windows partition

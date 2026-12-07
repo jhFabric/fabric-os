@@ -548,6 +548,14 @@
           "action": "systemctl reboot --firmware-setup"
         },
         {
+          "id": "windows",
+          "label": "Reboot to Windows",
+          "icon": "󰖳",
+          "description": "Once; the next boot is Fabric OS again",
+          "when": "fabric-windows entry",
+          "action": "fabric-dialog fabric-windows reboot"
+        },
+        {
           "id": "shutdown",
           "label": "Shutdown",
           "icon": "",

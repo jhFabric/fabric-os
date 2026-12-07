@@ -33,6 +33,12 @@ top menu the search covers every row and every app. Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
 
+*System › Reboot to Windows* (only when the firmware has a "Windows Boot
+Manager" entry) sets that entry as the one-time next boot and reboots
+(`fabric-windows`); Windows' own EFI partition and entry are never touched,
+and the boot after Windows is Fabric OS again. The board's boot menu at
+power-on reaches Windows when Linux does not start.
+
 ## Setup
 
 *Menu › Setup* follows Omarchy's Setup section without Plugins, the terminal

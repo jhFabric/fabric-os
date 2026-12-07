@@ -16,6 +16,7 @@ btrfs-progs                    # root filesystem
 cryptsetup                     # LUKS
 limine                         # boot loader
 snapper                        # snapshots
+efibootmgr                     # firmware boot entries (Reboot to Windows)
 plymouth                       # boot splash, teal theme (decision 8a)
 greetd                         # autologin after LUKS (decision 8a)
 
