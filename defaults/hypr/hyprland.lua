@@ -128,6 +128,14 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -- hl.permission("/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland", "screencopy", "allow")
 -- hl.permission("/usr/(bin|local/bin)/hyprpm", "plugin", "allow")
 
+-- No update-news or donation window after a Hyprland update (as on helios).
+hl.config({
+  ecosystem = {
+    no_update_news  = true,
+    no_donation_nag = true,
+  },
+})
+
 
 -----------------------
 ---- LOOK AND FEEL ----
