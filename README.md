@@ -17,7 +17,7 @@ A personal daily-driver desktop on **Arch Linux, Hyprland and Quickshell**.
 
 | Path | What it holds |
 |---|---|
-| `packages/` | `base.packages` (every machine), `helios.packages` (helios hardware), `helios-user.packages` (what Jonas installed on helios), `omarchy-base-review.packages` (the confirmed triage the base list came from). All resolve in Arch repos or the AUR |
+| `packages/` | `core.packages` (the OS and its UX; the test VM gets only this plus the kit's dependencies), `apps.packages` (applications), `helios.packages` (helios hardware), `helios-user.packages` (what Jonas installed on helios), `omarchy-base-review.packages` (the confirmed triage the base list came from). All resolve in Arch repos or the AUR |
 | `install/` | `install-base.sh`: stage 1, a bootable LUKS + btrfs + Limine plain Arch from the live ISO (wipes the whole disk; no dual-boot mode yet) |
 | `vm/` | Scripts for the plain-Arch test VM (QEMU/KVM, UEFI); `ssh fabric-vm` reaches it on port 2222 |
 

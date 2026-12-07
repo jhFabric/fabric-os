@@ -1,11 +1,14 @@
-# Fabric OS :: base packages — what every Fabric OS machine gets.
+# Fabric OS :: core packages — the operating system and its user experience:
+# boot chain, Hyprland and the shell, hardware/audio/network/printing, fonts,
+# the capture and clipboard tools, and the CLI tools the shell and scripts call.
+# This is what the test VM gets. Applications live in apps.packages.
 #
 # Built from the confirmed triage (omarchy-base-review.packages, 2026-12-07)
 # plus the boot chain of decision 8a. Arch repositories unless in the AUR
 # section. Machine-specific packages: helios.packages, helios-user.packages.
 #
 # Install (comments must be stripped first):
-#   sed 's/#.*//' packages/base.packages | tr -d '[:blank:]' | grep -v '^$' \
+#   sed 's/#.*//' packages/core.packages | tr -d '[:blank:]' | grep -v '^$' \
 #     | yay -S --needed -
 
 # --- Boot chain (decision 8a) ---
@@ -53,22 +56,15 @@ nss-mdns                       # finds the Canon printer (ipps .local)
 cups                           # Canon MB5150 is configured
 cups-filters
 cups-pk-helper
-system-config-printer
 ufw                            # firewall is active
 wireless-regdb
 kernel-modules-hook            # modules survive a kernel update until reboot
 dosfstools                     # ESP / USB sticks
 exfatprogs                     # SD cards
-gnome-disk-utility             # disks GUI
 gvfs-mtp                       # Android phones in Nautilus
 gvfs-smb                       # smb:// in Nautilus (mothership share is mounted by fstab)
 ffmpegthumbnailer              # video thumbnails in Nautilus
 python-gobject                 # Nautilus Python extensions, kit scripts
-obsidian                       # notebook (13 kit references)
-libreoffice-fresh              # used (recently-used list)
-papers                         # PDF viewer; Evince was used, Papers is its successor
-btop                           # activity monitor
-pinta                          # quick image edits (Jonas)
 base-devel                     # AUR builds
 git
 pacman-contrib                 # paccache, checkupdates (update indicator)
@@ -84,10 +80,6 @@ bash-completion
 inotify-tools                  # wiki-device-watch.sh needs inotifywait
 socat                          # small, used for shell IPC scripts
 inetutils                      # hostname, ftp, telnet basics
-whois                          # tiny
-plocate                        # fast file search
-uv                             # Python tooling, small
-imagemagick                    # image conversion in scripts
 tesseract                      # OCR from the screenshot tool (capture text)
 tesseract-data-eng             # add tesseract-data-deu for German
 zbar                           # QR scan from the screenshot tool
@@ -95,32 +87,14 @@ qrencode                       # QR codes (e.g. Wi-Fi share)
 starship                       # prompt (Jonas, 2026-12-07)
 zoxide                         # `z` folder jumping (Jonas)
 eza                            # coloured ls (Jonas)
-tmux                           # (Jonas)
-lazygit                        # (Jonas)
-tldr                           # (Jonas)
-fastfetch                      # (Jonas)
-inxi                           # (Jonas)
-docker                         # for the future (Jonas)
-docker-compose                 # with docker
-docker-buildx                  # with docker
-yt-dlp                         # Arch extra (Jonas)
-lua51                          # LazyVim (luarocks plugins)
-luarocks                       # LazyVim
-tree-sitter-cli                # LazyVim (nvim-treesitter builds parsers with it)
 
 # --- Replacements for Omarchy software ---
 ttf-jetbrains-mono-nerd        # terminal/bar font (replaces Omarchy's nerd-basic build)
 power-profiles-daemon          # power profiles (replaces omarchy-power-profiles-daemon)
-mise                           # node and rust runtimes (replaces mise-bin)
 satty                          # screenshot annotation (replaces omasnap)
-imv                            # image viewer (replaces omaview)
-kate                           # contains KWrite, the text editor (replaces omawrite)
-qalculate-qt                   # calculator (replaces omacalc)
 qt6ct                          # Qt theming with the jhplateau scheme (replaces qtengine)
-neovim                         # with the LazyVim config from helios-config (replaces omarchy-nvim, vi)
 
 # --- AUR ---
 yay-bin                        # AUR helper, installed first (replaces Omarchy's yay)
 limine-snapper-sync            # snapshot entries in the Limine menu
 limine-mkinitcpio-hook         # rebuilds boot entries on kernel updates
-ufw-docker                     # docker and ufw together

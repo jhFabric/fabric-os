@@ -5,7 +5,7 @@
 # AUR helper yay-bin with makepkg if yay is missing, then installs every list
 # given, official and AUR packages in one yay transaction.
 #
-#   install/install-packages.sh packages/base.packages [packages/helios.packages …]
+#   install/install-packages.sh packages/core.packages [packages/apps.packages …]
 #
 # --noconfirm is passed only with --yes (unattended runs, e.g. the test VM).
 set -euo pipefail
