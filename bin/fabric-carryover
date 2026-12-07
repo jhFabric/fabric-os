@@ -20,7 +20,8 @@
 #                           the home folder, e.g. /.local/share/Steam/)
 #   <host>/system/          state from /etc that import puts back: SSH and
 #                           dropbear host keys, NetworkManager connections,
-#                           WireGuard, CUPS printers, Samba credentials
+#                           WireGuard, CUPS printers, Samba credentials,
+#                           the ufw rules
 #   <host>/fstab-network    network mounts from /etc/fstab (import adds them)
 #   <host>/etc.tar.zst      all of /etc, for reference; import leaves it
 #   <host>/packages-*.txt   explicitly installed packages, for reference
@@ -38,7 +39,8 @@ EXCLUDES=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/carryover-exclude
 # What export saves and import puts back. /etc/ssh is readable, so its host
 # keys are expanded here; the others may sit where only root can look.
 SYSTEM=(/etc/ssh/ssh_host_* /etc/dropbear /etc/NetworkManager/system-connections
-        /etc/wireguard /etc/cups/printers.conf /etc/cups/ppd /etc/samba/credentials)
+        /etc/wireguard /etc/cups/printers.conf /etc/cups/ppd /etc/samba/credentials
+        /etc/ufw/user.rules /etc/ufw/user6.rules)
 
 die() { echo -e "\e[31m$*\e[0m" >&2; exit 1; }
 note() { echo -e "\e[33m$*\e[0m"; }
@@ -210,7 +212,8 @@ import_() {
 
   step "System state (sudo)"
   for rel in etc/ssh etc/dropbear etc/NetworkManager/system-connections etc/wireguard \
-             etc/cups/printers.conf etc/cups/ppd etc/samba/credentials; do
+             etc/cups/printers.conf etc/cups/ppd etc/samba/credentials \
+             etc/ufw/user.rules etc/ufw/user6.rules; do
     s=$src/system/$rel
     sudo test -e "$s" || continue
     if sudo test -d "$s"; then
@@ -222,6 +225,7 @@ import_() {
   [[ " ${restored[*]} " == *" /etc/ssh "* ]] && sudo systemctl try-restart sshd.service
   [[ " ${restored[*]} " == *system-connections* ]] && sudo nmcli connection reload
   [[ " ${restored[*]} " == *cups* ]] && sudo systemctl try-restart cups.service
+  [[ " ${restored[*]} " == *ufw* ]] && sudo ufw reload >/dev/null 2>&1
   if [[ " ${restored[*]} " == *dropbear* ]]; then
     if grep -qsE '^HOOKS=.*dropbear' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
       sudo mkinitcpio -P >/dev/null && echo "  initramfs rebuilt with the dropbear keys"
