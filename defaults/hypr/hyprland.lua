@@ -341,7 +341,7 @@ hl.bind(mainMod .. " + W", hl.dsp.window.close(), { description = "Close window"
 
 -- Apps
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal), { description = "Terminal" })
-hl.bind(mainMod .. " + ALT + RETURN", hl.dsp.exec_cmd(terminal .. " -e tmux new-session -A -s main"), { description = "Tmux" })
+hl.bind(mainMod .. " + ALT + RETURN", hl.dsp.exec_cmd(terminal .. [[ -e sh -c 'tmux attach || tmux new -s Work']]), { description = "Tmux" })
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { description = "Browser" })
 hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("fabric-browser"), { description = "Browser" })
 hl.bind(mainMod .. " + SHIFT + ALT + B", hl.dsp.exec_cmd("fabric-browser --private"), { description = "Browser (private)" })
