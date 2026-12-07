@@ -41,6 +41,31 @@ rm -f "$tmp"
 sudo systemctl enable greetd.service
 sudo systemctl set-default graphical.target
 
+step "System services (as on helios)"
+# Printing (socket-activated), mDNS for printers and .local names, DNS through
+# systemd-resolved, power profiles, weekly TRIM, Bluetooth, time sync. A unit
+# whose package is missing is skipped. Starts now; the DNS switch is complete
+# after the next boot, when NetworkManager hands its servers to resolved.
+for u in cups.socket avahi-daemon.service systemd-resolved.service power-profiles-daemon.service \
+         fstrim.timer bluetooth.service systemd-timesyncd.service; do
+  if systemctl cat "$u" >/dev/null 2>&1; then sudo systemctl enable --now -q "$u" && echo "  $u"; fi
+done
+[[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
+  sudo ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+
+step "Firewall (ufw): incoming denied, outgoing allowed"
+# SSH stays reachable while sshd is enabled (Setup › Security › SSHD adds and
+# removes that rule later). Rules of the old system come back with
+# `fabric-carryover import`.
+if command -v ufw >/dev/null; then
+  sudo ufw default deny incoming >/dev/null
+  sudo ufw default allow outgoing >/dev/null
+  if systemctl is-enabled -q sshd.service 2>/dev/null; then sudo ufw allow ssh >/dev/null; fi
+  sudo ufw --force enable >/dev/null
+  sudo systemctl enable -q ufw.service
+  sudo ufw status | sed 's/^/  /'
+fi
+
 step "Power key: system menu, not power-off"
 place "$D/logind/10-fabric-power-key.conf" /etc/systemd/logind.conf.d/10-fabric-power-key.conf sudo
 # logind reads its configuration again on SIGHUP; no restart, no logout.

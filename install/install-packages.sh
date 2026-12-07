@@ -39,7 +39,13 @@ yay -S --needed "${yes[@]}" --answerdiff None --answerclean None --removemake "$
 
 step "Check"
 missing=()
-for p in "${pkgs[@]}"; do pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p"); done
+# A group (e.g. texlive) counts as installed when all its members are.
+installed() {
+  pacman -Qq "$1" >/dev/null 2>&1 && return
+  local members
+  members=$(pacman -Sgq "$1" 2>/dev/null) && [[ -n $members ]] && pacman -Qq $members >/dev/null 2>&1
+}
+for p in "${pkgs[@]}"; do installed "$p" || missing+=("$p"); done
 if (( ${#missing[@]} )); then
   echo "Not installed: ${missing[*]}" >&2
   exit 1
