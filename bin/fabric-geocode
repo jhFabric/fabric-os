@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Fabric OS :: find a place by name or postcode for the weather panel.
+#
+#   fabric-geocode <text> [cc,cc...]
+#
+# Prints a JSON array of matches: { name, detail, latitude, longitude,
+# country }. The optional country codes (those of the places already in the
+# list) come first; a postcode is looked up in them only, and worldwide when
+# nothing is found there. Data: OpenStreetMap's Nominatim, no key; it asks
+# clients for a name, so a generic one is sent.
+set -uo pipefail
+
+q=${1:-} cc=${2:-}
+[[ ${#q} -ge 2 ]] || { echo '[]'; exit 0; }
+API=https://nominatim.openstreetmap.org/search
+UA="fabric-os-weather/1.0"
+
+get() { curl -fsS --max-time 10 -A "$UA" -G "$API" --data-urlencode "format=jsonv2" \
+          --data-urlencode "addressdetails=1" --data-urlencode "accept-language=en" "$@"; }
+
+if [[ $q =~ ^[0-9][0-9\ -]{2,9}$ && -n $cc ]]; then
+  raw=$(get --data-urlencode "postalcode=$q" --data-urlencode "countrycodes=$cc" --data-urlencode "limit=5") || exit 1
+  [[ $raw == "[]" ]] && { raw=$(get --data-urlencode "q=$q" --data-urlencode "limit=8") || exit 1; }
+else
+  raw=$(get --data-urlencode "q=$q" --data-urlencode "limit=8") || exit 1
+fi
+
+jq --arg cc "$cc" --arg q "$q" '
+  ($cc | split(",")) as $mine
+  | map(.address as $a
+      | ($a.city // $a.town // $a.village // $a.municipality // $a.suburb // $a.county // $a.state // .name) as $place
+      | {
+          # A postcode match is named after its town, with the postcode.
+          name: (if .addresstype == "postcode" then "\($place) (\($a.postcode // $q))" else .name end),
+          detail: ([(if .addresstype == "postcode" then null else $a.postcode end),
+                    (if .addresstype == "postcode" or $place == .name then null else $place end),
+                    $a.state, $a.country] | map(select(. != null and . != "")) | join(", ")),
+          latitude: (.lat | tonumber), longitude: (.lon | tonumber),
+          country: ($a.country_code // "")
+        })
+  | unique_by([.name, .detail]) as $u
+  | ($u | map(select(.country as $c | $mine | index($c)))) + ($u | map(select(.country as $c | $mine | index($c) | not)))
+  | .[:6]' <<<"$raw"

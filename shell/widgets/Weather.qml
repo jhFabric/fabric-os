@@ -8,12 +8,16 @@ import qs.components
 // today and the next days.
 //
 // Data: Open-Meteo (no key). Places come from ~/.config/fabric/weather.json:
-//   { "places": [ { "name": "Aachen (52074)", "latitude": 50.77664, "longitude": 6.08342 },
+//   { "places": [ { "name": "Aachen (52074)", "latitude": 50.77664, "longitude": 6.08342, "country": "de" },
 //                 { "name": "Berlin" } ],
 //     "shown": 0 }
 // A place without coordinates is looked up by name. The bar shows place
-// `shown`; with several places the panel lists them and a click switches
-// (until the shell restarts). Without the file the widget stays hidden.
+// `shown`. The panel's Places section switches between places, removes them
+// (×, not the last one) and adds new ones: type a town or a postcode, Enter
+// searches (`fabric-geocode`, OpenStreetMap; postcodes in the countries of
+// the places already listed first), a click on a match adds it with its
+// coordinates and country. Every change is written back to the file. Without the file
+// the widget stays hidden.
 BarButton {
   id: root
 
@@ -23,6 +27,9 @@ BarButton {
   property var place: null          // { name, latitude, longitude } being shown
   property var wx: null             // Open-Meteo forecast ("data" is taken by Item)
   property string problem: ""
+  property var found: []            // geocoding matches for the Add field
+  property string query: ""         // what was searched
+  property string searchProblem: ""
 
   visible: place !== null
   // Only the icon, as on helios; the temperature is in the panel and the tooltip.
@@ -53,6 +60,7 @@ BarButton {
   }
 
   FileView {
+    id: config
     path: root.configPath
     watchChanges: true
     printErrors: false
@@ -61,8 +69,65 @@ BarButton {
     onLoaded: {
       let c
       try { c = JSON.parse(text()) } catch (e) { root.problem = "weather.json is not valid JSON"; return }
-      root.places = (c.places || []).filter(p => p && p.name)
-      root.show(Math.max(0, Math.min(root.places.length - 1, c.shown || 0)))
+      const places = (c.places || []).filter(p => p && p.name)
+      const shown = Math.max(0, Math.min(places.length - 1, c.shown || 0))
+      // Our own save comes back as a change: nothing to do then.
+      if (root.place && shown === root.shownIndex && JSON.stringify(places) === JSON.stringify(root.places)) return
+      root.places = places
+      root.show(shown)
+    }
+  }
+
+  function save() {
+    config.setText(JSON.stringify({ places: places, shown: shownIndex }, null, 2) + "\n")
+  }
+
+  function choose(i) {
+    if (i === shownIndex) return
+    show(i)
+    save()
+  }
+
+  function remove(i) {
+    if (places.length < 2) return
+    const p = places.slice()
+    p.splice(i, 1)
+    places = p
+    if (i < shownIndex) shownIndex--
+    else if (i === shownIndex) show(Math.min(i, p.length - 1))
+    save()
+  }
+
+  function search(text) {
+    const q = text.trim()
+    found = []; searchProblem = ""; query = q
+    if (q.length < 2) return
+    const countries = [...new Set(places.map(p => p.country).filter(c => c))].join(",")
+    geoSearch.command = ["fabric-geocode", q, countries]
+    geoSearch.running = true
+  }
+
+  // fabric-geocode already names a postcode match "Aachen (52074)".
+  function add(r) {
+    let i = places.findIndex(p => p.name === r.name)
+    if (i < 0) {
+      places = places.concat([{ name: r.name, latitude: r.latitude, longitude: r.longitude, country: r.country }])
+      i = places.length - 1
+    }
+    found = []; query = ""; addField.text = ""
+    show(i)
+    save()
+  }
+
+  Process {
+    id: geoSearch
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          root.found = JSON.parse(text)
+          root.searchProblem = root.found.length ? "" : "Nothing found for “" + root.query + "”"
+        } catch (e) { root.searchProblem = "Search unavailable" }
+      }
     }
   }
 
@@ -127,17 +192,6 @@ BarButton {
       spacing: 4
 
       Heading { text: root.place ? root.place.name : "" }
-      Repeater {
-        model: root.places.length > 1 ? root.places : []
-        Row2 {
-          required property var modelData
-          required property int index
-          height: 28
-          text: modelData.name
-          active: index === root.shownIndex
-          onClicked: root.show(index)
-        }
-      }
       Label { visible: root.problem !== ""; text: root.problem; color: Theme.muted }
 
       Row {
@@ -176,6 +230,90 @@ BarButton {
           value: Math.round(d.temperature_2m_min[index]) + "° / " + Math.round(d.temperature_2m_max[index]) + "°"
                + (d.precipitation_probability_max[index] > 20 ? "  " + d.precipitation_probability_max[index] + "%" : "")
           height: 28
+        }
+      }
+
+      Rectangle { width: parent.width; height: 1; color: Theme.base02 }
+      Heading { text: "Places" }
+
+      Repeater {
+        model: root.places
+        Row2 {
+          id: placeRow
+          required property var modelData
+          required property int index
+          height: 28
+          icon: "\uF041"
+          text: modelData.name
+          active: index === root.shownIndex
+          onClicked: root.choose(index)
+
+          // Remove; never the last place, or the widget would be gone.
+          Text {
+            visible: root.places.length > 1
+            anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+            text: "\uF00D"
+            color: removeMouse.containsMouse ? Theme.base08 : Theme.muted
+            font.family: Theme.fontFamily
+            font.pixelSize: 13
+            MouseArea {
+              id: removeMouse
+              anchors { fill: parent; margins: -6 }
+              hoverEnabled: true
+              cursorShape: Qt.PointingHandCursor
+              onClicked: root.remove(placeRow.index)
+            }
+          }
+        }
+      }
+
+      // Add a place: a town or a postcode, Enter searches.
+      Rectangle {
+        width: parent.width
+        height: 30
+        color: Theme.surface
+        border.width: 1
+        border.color: addField.activeFocus ? Theme.accent : Theme.base02
+        radius: 4
+
+        Label {
+          anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+          visible: addField.text === ""
+          text: "Add a town or postcode…"
+          color: Theme.muted
+        }
+        TextInput {
+          id: addField
+          anchors { left: parent.left; right: parent.right; leftMargin: 8; rightMargin: 8; verticalCenter: parent.verticalCenter }
+          color: Theme.foreground
+          selectionColor: Theme.base02
+          font.family: Theme.fontFamily
+          font.pixelSize: 13
+          clip: true
+          onAccepted: root.search(text)
+          Keys.onEscapePressed: (event) => {
+            // Escape clears the field first; on an empty field it closes the
+            // panel (the bar's own Escape does not reach a focused field).
+            if (text !== "" || root.found.length) { text = ""; root.found = []; root.searchProblem = "" }
+            else Popups.close()
+          }
+        }
+        MouseArea {
+          anchors.fill: parent
+          cursorShape: Qt.IBeamCursor
+          onPressed: (e) => { addField.forceActiveFocus(); e.accepted = false }
+        }
+      }
+
+      Label { visible: root.searchProblem !== ""; text: root.searchProblem; color: Theme.muted }
+      Repeater {
+        model: root.found
+        Row2 {
+          required property var modelData
+          icon: "\uF067"
+          text: modelData.name
+          detail: modelData.detail
+          onClicked: root.add(modelData)
         }
       }
     }

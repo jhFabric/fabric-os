@@ -1,6 +1,6 @@
 {
   "places": [
-    { "name": "Aachen (52074)", "latitude": 50.77664, "longitude": 6.08342 }
+    {"name": "Aachen (52074)", "latitude": 50.77664, "longitude": 6.08342, "country": "de"}
   ],
   "shown": 0
 }
