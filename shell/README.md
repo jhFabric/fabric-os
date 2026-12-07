@@ -168,3 +168,10 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 ## Not yet ported
 
 - Notifications: keyboard control of the cards (SUPER+CTRL+COMMA on helios)
+- Keys still missing from helios's set: bar panel by number (SUPER+CTRL+1…9),
+  the capture keys (screen recording, OCR, share, transcode, webcam overlay,
+  capture menu), the hardware menu, tmux keybindings (SUPER+ALT+K), saving and
+  restoring a window's width (SUPER+(ALT+)Home), full-screen desktop
+  (SUPER+CTRL+ALT+F), switching the audio output and the media source
+  (SHIFT+mute, SHIFT+play), the touchpad keys and the lid switch (venus), and
+  the lock and idle keys (SUPER+CTRL+L, SUPER+CTRL+I)

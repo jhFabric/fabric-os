@@ -7,10 +7,13 @@ import Quickshell.Hyprland
 // Which bar panel is open. Only one at a time: opening one closes the other.
 // Panels with a name can also be opened by IPC, on the focused monitor's bar:
 //   qs -c fabric ipc call bar toggle calendar
+// The bars can be hidden and shown again (SUPER+SHIFT+SPACE):
+//   qs -c fabric ipc call bar toggleVisible
 Singleton {
   id: popups
 
   property var current: null
+  property bool barVisible: true
   property var named: []           // every Popup with a name, on every bar
 
   function toggle(p) { current = current === p ? null : p }
@@ -29,5 +32,9 @@ Singleton {
       if (p) p.toggle(); else console.warn("bar: no panel named", name)
     }
     function close(): void { popups.close() }
+    function toggleVisible(): void {
+      popups.close()
+      popups.barVisible = !popups.barVisible
+    }
   }
 }

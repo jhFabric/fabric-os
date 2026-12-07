@@ -7,6 +7,9 @@
 #   fabric-display-mode laptop     laptop screen only
 #   fabric-display-mode external   external screen only
 #   fabric-display-mode status     the current mode; "single" without a pair
+#   fabric-display-mode toggle external|mirror
+#                                  that mode, or back to extend when it is on
+#                                  (SUPER+CTRL+Delete, SUPER+CTRL+ALT+Delete)
 #
 # Mirror and external-only are saved in ~/.config/fabric/hypr/display-mode.lua,
 # which hyprland.lua applies after user.lua. External-only also hooks the
@@ -87,11 +90,16 @@ hl.on(\"monitor.removed\", function(m)
   if m and m.name == \"$EXTERNAL\" then os.execute(\"fabric-display-mode recover >/dev/null 2>&1 &\") end
 end)"
     notify "External screen only: $EXTERNAL" ;;
+  toggle)
+    want=${2:-}
+    [[ $want == external || $want == mirror ]] || { echo "fabric-display-mode: toggle external|mirror" >&2; exit 2; }
+    pair
+    if [[ $("$0" status) == "$want" ]]; then exec "$0" extend; else exec "$0" "$want"; fi ;;
   recover)
     # The external of external-only mode is gone: back to the laptop panel.
     if [[ -z $EXTERNAL ]] && grep -q 'disabled' "$FILE" 2>/dev/null; then
       save ""
       notify "External screen gone: laptop screen on"
     fi ;;
-  *) sed -n '5,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) sed -n '5,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

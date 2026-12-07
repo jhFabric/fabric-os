@@ -18,6 +18,7 @@ PanelWindow {
 
   required property var modelData
   screen: modelData
+  visible: Popups.barVisible
 
   anchors { top: true; left: true; right: true }
   implicitHeight: Theme.barHeight

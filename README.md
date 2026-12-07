@@ -44,6 +44,27 @@ vm/usb.sh plug; vm/usb.sh unplug             # a disk image as a USB stick
 
 `FABRIC_VM_DIR` selects another VM (e.g. a second one for a fresh install
 test), `FABRIC_VM_USB` another stick image, so one stick can move between VMs.
+`vm/deploy.sh` copies the working tree's shell, commands and Hyprland config
+into the running VM; on a fresh install without passwordless sudo give it the
+VM user's password in `FABRIC_VM_PASSWORD`.
+
+## Keybindings
+
+The keys are the ones in use on helios (Omarchy's, minus the web apps and
+tools Jonas doesn't use), written for Fabric OS in `defaults/hypr/hyprland.lua`
+with Hyprland's own dispatchers; SUPER+K lists them all. Notes:
+
+- Workspaces are per monitor: SUPER+1…0 go to this monitor's ten (Hyprland's
+  monitor N owns the ids 10N+1…10N+10, the bar shows them as 1-10);
+  SUPER+SHIFT moves the window there, SUPER+SHIFT+ALT moves it silently.
+- Number, resize (the two keys left of BACKSPACE) and scale keys (SUPER+code 61,
+  `-` on a German layout) go by key code, so they sit on the same keys on any
+  layout.
+- Commands behind keys: `fabric-browser [--private]` (the default browser),
+  `fabric-scale up|down`, `fabric-display-mode toggle external|mirror`
+  (SUPER+CTRL+Delete, SUPER+CTRL+ALT+Delete), `fabric-battery notify`.
+- jh-desktop-kit's `bindings-fabric.lua` loads after Fabric's file and swaps
+  in its own SUPER+Q/W/E.
 
 ## Carry-over across a reinstall
 

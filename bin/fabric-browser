@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Fabric OS :: open the default browser (Menu › Setup › Defaults), as on helios
+# with SUPER+SHIFT+RETURN and SUPER+SHIFT+B.
+#
+#   fabric-browser [--private] [url...]   --private: a private window
+set -uo pipefail
+
+private=0
+[[ ${1:-} == --private ]] && { private=1; shift; }
+
+b=$(fabric-default browser)
+[[ $b == chromium || $b == firefox ]] || b=firefox
+command -v "$b" >/dev/null || b=chromium   # Chromium is in core, Firefox an app
+case $b in
+  chromium) cmd=(chromium); (( private )) && cmd+=(--incognito) ;;
+  firefox) cmd=(firefox); (( private )) && cmd+=(--private-window) ;;
+esac
+exec setsid uwsm app -- "${cmd[@]}" "$@" >/dev/null 2>&1

@@ -5,6 +5,8 @@
 #   fabric-scale list                  JSON {"DP-1": 1.5, ...}: saved scales
 #   fabric-scale set <output> <scale>  save a scale for the output and reload
 #   fabric-scale forget <output>       drop it again; the config's scale returns
+#   fabric-scale up|down               the focused monitor one preset up or down
+#                                      (SUPER+code:61 and SUPER+ALT+code:61)
 #
 # Saved in ~/.config/fabric/hypr/scales.lua, which Fabric OS's hyprland.lua
 # reads first: every monitor rule (its own, and user.lua's) gets the saved
@@ -45,7 +47,24 @@ clean() {
             if (k > g) k = g; while (g % k) k++; printf "%g\n", k / 120 }'
 }
 
+# The Displays panel's presets.
+PRESETS="1 1.25 1.5 1.6 2 3"
+
 case ${1:-} in
+  up|down)
+    read -r out cur w h < <(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.name) \(.scale) \(.width) \(.height)"')
+    [[ -n ${out:-} ]] || die "no focused monitor"
+    # The usable presets for this mode, then the next one past the current.
+    next=$(for p in $PRESETS; do clean "$p" "$w" "$h"; done | sort -un |
+      awk -v c="$cur" -v dir="$1" '
+        dir == "up"   && $1 > c + 0.001 && !found { print; found = 1 }
+        dir == "down" && $1 < c - 0.001 { last = $1 }
+        END { if (dir == "down" && last != "") print last }')
+    [[ -n $next ]] || { notify-send -a Displays -u low "$out: scale $cur" "No further step $1" 2>/dev/null; exit 0; }
+    "$0" set "$out" "$next" >/dev/null || exit 1
+    notify-send -a Displays -u low "$out: scale $next" 2>/dev/null
+    echo "$out: scale $next"
+    ;;
   list)
     entries | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}'
     ;;
@@ -65,5 +84,5 @@ case ${1:-} in
     entries | awk -F'\t' -v o="$out" '$1 != o' | write
     hyprctl reload >/dev/null
     ;;
-  *) sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
