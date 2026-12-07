@@ -59,6 +59,8 @@ local menu        = "qs -c fabric ipc call menu toggle"
 -- install/install-defaults.sh). uwsm app runs it as its own unit.
 hl.on("hyprland.start", function ()
   hl.exec_cmd("uwsm app -- qs -c fabric")
+  -- Clipboard history: every copied text and image goes to cliphist.
+  hl.exec_cmd("uwsm app -- wl-paste --watch cliphist store")
 end)
 
 
@@ -362,6 +364,10 @@ hl.bind(mainMod .. " + SHIFT + S",   hl.dsp.exec_cmd("fabric-screenshot region")
 hl.bind("SHIFT + PRINT",             hl.dsp.exec_cmd("fabric-screenshot window"))
 hl.bind("CTRL + PRINT",              hl.dsp.exec_cmd("fabric-screenshot screen"))
 hl.bind(mainMod .. " + PRINT",       hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
+
+-- Clipboard history (as on helios, both keys): Enter pastes the entry.
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"))
+hl.bind(mainMod .. " + CTRL + V",  hl.dsp.exec_cmd(menu .. " clipboard"))
 
 
 --------------------------------

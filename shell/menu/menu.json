@@ -3,7 +3,9 @@
     "Fabric OS menu. Each item: id, label, icon (Nerd Font glyph), and one of",
     "  action    shell command, run detached",
     "  items     a submenu",
+    "  provider  'clipboard': the clipboard history (Enter pastes)",
     "  provider  'apps': the installed applications",
+    "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
     "description (second line, also searched).",
     "~/.config/fabric/menu.json has the same shape and is merged on top: an item",
@@ -12,50 +14,181 @@
   "id": "root",
   "label": "Go…",
   "items": [
-    { "id": "apps", "label": "Apps", "icon": "", "provider": "apps" },
-    { "id": "install", "label": "Install", "icon": "", "items": [
-      { "id": "package", "label": "Package", "icon": "",
-        "description": "Arch repositories", "action": "fabric-dialog fabric-pkg-install" },
-      { "id": "aur", "label": "AUR", "icon": "",
-        "description": "Arch User Repository", "action": "fabric-dialog fabric-pkg-install --aur" },
-      { "id": "flatpak", "label": "Flatpak", "icon": "", "when": "command -v flatpak",
-        "description": "Flathub", "action": "fabric-dialog fabric-pkg-install --flatpak" },
-      { "id": "webapp", "label": "Web App", "icon": "",
-        "description": "A site in its own window", "action": "fabric-dialog fabric-webapp-install" }
-    ]},
-    { "id": "remove", "label": "Remove", "icon": "", "items": [
-      { "id": "package", "label": "Package", "icon": "",
-        "description": "Repositories and AUR", "action": "fabric-dialog fabric-pkg-remove" },
-      { "id": "flatpak", "label": "Flatpak", "icon": "", "when": "command -v flatpak",
-        "action": "fabric-dialog fabric-pkg-remove --flatpak" },
-      { "id": "webapp", "label": "Web App", "icon": "",
-        "action": "fabric-dialog fabric-webapp-remove" }
-    ]},
-    { "id": "toggle", "label": "Toggle", "icon": "\uF205", "items": [
-      { "id": "nightlight", "label": "Night Light", "icon": "\uF186",
-        "description": "Warm screen colours", "action": "fabric-toggle nightlight" },
-      { "id": "stay-awake", "label": "Stay Awake", "icon": "\uF0F4",
-        "description": "No idle lock, no sleep", "action": "fabric-toggle stay-awake" },
-      { "id": "dnd", "label": "Do Not Disturb", "icon": "\uF1F6",
-        "description": "Notifications only to the history",
-        "action": "qs -c fabric ipc call notifications toggleDnd" }
-    ]},
-    { "id": "update", "label": "Update", "icon": "", "items": [
-      { "id": "system", "label": "System", "icon": "",
-        "description": "Repositories, AUR and Flatpak", "action": "fabric-dialog fabric-update" },
-      { "id": "firmware", "label": "Firmware", "icon": "", "when": "command -v fwupdmgr",
-        "description": "fwupd", "action": "fabric-dialog fabric-firmware" }
-    ]},
-    { "id": "system", "label": "System", "icon": "", "items": [
-      { "id": "about", "label": "About", "icon": "", "action": "fabric-dialog fastfetch" },
-      { "id": "lock", "label": "Lock", "icon": "", "when": "command -v hyprlock",
-        "action": "hyprlock" },
-      { "id": "suspend", "label": "Suspend", "icon": "", "action": "systemctl suspend" },
-      { "id": "logout", "label": "Logout", "icon": "", "action": "uwsm stop" },
-      { "id": "reboot", "label": "Reboot", "icon": "", "action": "systemctl reboot" },
-      { "id": "firmware-setup", "label": "Reboot to BIOS", "icon": "",
-        "action": "systemctl reboot --firmware-setup" },
-      { "id": "shutdown", "label": "Shutdown", "icon": "", "action": "systemctl poweroff" }
-    ]}
+    {
+      "id": "apps",
+      "label": "Apps",
+      "icon": "",
+      "provider": "apps"
+    },
+    {
+      "id": "install",
+      "label": "Install",
+      "icon": "",
+      "items": [
+        {
+          "id": "package",
+          "label": "Package",
+          "icon": "",
+          "description": "Arch repositories",
+          "action": "fabric-dialog fabric-pkg-install"
+        },
+        {
+          "id": "aur",
+          "label": "AUR",
+          "icon": "",
+          "description": "Arch User Repository",
+          "action": "fabric-dialog fabric-pkg-install --aur"
+        },
+        {
+          "id": "flatpak",
+          "label": "Flatpak",
+          "icon": "",
+          "when": "command -v flatpak",
+          "description": "Flathub",
+          "action": "fabric-dialog fabric-pkg-install --flatpak"
+        },
+        {
+          "id": "webapp",
+          "label": "Web App",
+          "icon": "",
+          "description": "A site in its own window",
+          "action": "fabric-dialog fabric-webapp-install"
+        }
+      ]
+    },
+    {
+      "id": "remove",
+      "label": "Remove",
+      "icon": "",
+      "items": [
+        {
+          "id": "package",
+          "label": "Package",
+          "icon": "",
+          "description": "Repositories and AUR",
+          "action": "fabric-dialog fabric-pkg-remove"
+        },
+        {
+          "id": "flatpak",
+          "label": "Flatpak",
+          "icon": "",
+          "when": "command -v flatpak",
+          "action": "fabric-dialog fabric-pkg-remove --flatpak"
+        },
+        {
+          "id": "webapp",
+          "label": "Web App",
+          "icon": "",
+          "action": "fabric-dialog fabric-webapp-remove"
+        }
+      ]
+    },
+    {
+      "id": "toggle",
+      "label": "Toggle",
+      "icon": "",
+      "items": [
+        {
+          "id": "nightlight",
+          "label": "Night Light",
+          "icon": "",
+          "description": "Warm screen colours",
+          "action": "fabric-toggle nightlight"
+        },
+        {
+          "id": "stay-awake",
+          "label": "Stay Awake",
+          "icon": "",
+          "description": "No idle lock, no sleep",
+          "action": "fabric-toggle stay-awake"
+        },
+        {
+          "id": "dnd",
+          "label": "Do Not Disturb",
+          "icon": "",
+          "description": "Notifications only to the history",
+          "action": "qs -c fabric ipc call notifications toggleDnd"
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "label": "Update",
+      "icon": "",
+      "items": [
+        {
+          "id": "system",
+          "label": "System",
+          "icon": "",
+          "description": "Repositories, AUR and Flatpak",
+          "action": "fabric-dialog fabric-update"
+        },
+        {
+          "id": "firmware",
+          "label": "Firmware",
+          "icon": "",
+          "when": "command -v fwupdmgr",
+          "description": "fwupd",
+          "action": "fabric-dialog fabric-firmware"
+        }
+      ]
+    },
+    {
+      "id": "system",
+      "label": "System",
+      "icon": "",
+      "items": [
+        {
+          "id": "about",
+          "label": "About",
+          "icon": "",
+          "action": "fabric-dialog fastfetch"
+        },
+        {
+          "id": "lock",
+          "label": "Lock",
+          "icon": "",
+          "when": "command -v hyprlock",
+          "action": "hyprlock"
+        },
+        {
+          "id": "suspend",
+          "label": "Suspend",
+          "icon": "",
+          "action": "systemctl suspend"
+        },
+        {
+          "id": "logout",
+          "label": "Logout",
+          "icon": "",
+          "action": "uwsm stop"
+        },
+        {
+          "id": "reboot",
+          "label": "Reboot",
+          "icon": "",
+          "action": "systemctl reboot"
+        },
+        {
+          "id": "firmware-setup",
+          "label": "Reboot to BIOS",
+          "icon": "",
+          "action": "systemctl reboot --firmware-setup"
+        },
+        {
+          "id": "shutdown",
+          "label": "Shutdown",
+          "icon": "",
+          "action": "systemctl poweroff"
+        }
+      ]
+    },
+    {
+      "id": "clipboard",
+      "label": "Clipboard",
+      "icon": "",
+      "provider": "clipboard",
+      "hidden": true
+    }
   ]
 }

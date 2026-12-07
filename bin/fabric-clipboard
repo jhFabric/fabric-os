@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Fabric OS :: clipboard history (cliphist), used by the menu.
+#
+#   fabric-clipboard list          the newest 100 entries: "id<TAB>preview"
+#   fabric-clipboard paste <id>    put an entry back on the clipboard and paste
+#                                  it into the focused window (Ctrl+V; in a
+#                                  terminal, Ctrl+Shift+V)
+#   fabric-clipboard wipe          forget the whole history
+#
+# The history is filled by `wl-paste --watch cliphist store`, started with the
+# Hyprland session (defaults/hypr/hyprland.lua).
+set -uo pipefail
+case ${1:-} in
+  list)  cliphist list | head -100 ;;
+  paste)
+    id=${2:?id}
+    cliphist list | grep -m1 "^$id	" | cliphist decode | wl-copy >/dev/null 2>&1
+    # The menu has just closed: give the window its focus back first.
+    sleep 0.15
+    class=$(hyprctl activewindow -j | jq -r '.class // ""')
+    if [[ $class =~ ^(foot|footclient|kitty|Alacritty|com.mitchellh.ghostty)$ ]]; then
+      wtype -M ctrl -M shift v -m shift -m ctrl
+    else
+      wtype -M ctrl v -m ctrl
+    fi ;;
+  wipe) cliphist wipe ;;
+  *) echo "usage: fabric-clipboard list | paste <id> | wipe" >&2; exit 2 ;;
+esac

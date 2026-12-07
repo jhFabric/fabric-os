@@ -100,7 +100,8 @@ Singleton {
     guards.running = true
   }
 
-  function shown(node) { return !node.when || whenOk[node.when] === true }
+  // `hidden` rows exist only to be opened by IPC (the clipboard history).
+  function shown(node) { return !node.hidden && (!node.when || whenOk[node.when] === true) }
 
   // ---------------------------------------------------------------- rows
 
@@ -118,6 +119,34 @@ Singleton {
       image: entry.icon ? Quickshell.iconPath(entry.icon, true) : "",
       description: ""
     }
+  }
+
+  // ---------------------------------------------------------------- clipboard
+
+  property var clips: []           // [{ id, preview }] from fabric-clipboard list
+
+  Process {
+    id: clipList
+    command: ["fabric-clipboard", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        menu.clips = text.split("\n").filter(l => l !== "").map(l => {
+          const tab = l.indexOf("\t")
+          return { id: l.slice(0, tab), preview: l.slice(tab + 1).replace(/\s+/g, " ").trim() }
+        })
+      }
+    }
+  }
+
+  function clipRow(c) {
+    const image = /^\[\[ binary data /.test(c.preview)
+    return { kind: "clip", clip: c, label: image ? c.preview.replace(/^\[\[ binary data |\]\]$/g, "") : c.preview,
+             icon: image ? "\uF03E" : "\uF0EA", image: "", description: "" }
+  }
+
+  // Loads whatever a menu's provider lists, each time the menu is entered.
+  function loadProvider(node) {
+    if (node && node.provider === "clipboard") { clips = []; clipList.running = true }
   }
 
   readonly property var apps: DesktopEntries.applications.values
@@ -148,6 +177,9 @@ Singleton {
     const f = filter.trim().toLowerCase()
     let all
     if (current.provider === "apps") all = apps.map(appRow)
+    else if (current.provider === "clipboard") all = clips.map(clipRow)
+      .concat(clips.length ? [{ kind: "action", node: { action: "fabric-clipboard wipe" },
+                                label: "Clear history", icon: "\uF1F8", image: "", description: "" }] : [])
     else if (f !== "") all = flatten(current, "", [])
     else return (current.items || []).filter(shown).map(n => itemRow(n))
     if (f === "") return all
@@ -181,6 +213,7 @@ Singleton {
     stack = trail
     filter = ""
     cursor = 0
+    loadProvider(trail[trail.length - 1])
     opened = true
     checkConditions()
   }
@@ -207,6 +240,10 @@ Singleton {
       stack = stack.concat([row.node])
       filter = ""
       cursor = 0
+      loadProvider(row.node)
+    } else if (row.kind === "clip") {
+      close()
+      Quickshell.execDetached(["fabric-clipboard", "paste", row.clip.id])
     } else if (row.kind === "app") {
       close()
       Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
@@ -265,7 +302,8 @@ Singleton {
 
       Rectangle {
         id: card
-        width: 300
+        // Clipboard entries are long lines: that list gets the wide card.
+        width: menu.current && menu.current.provider === "clipboard" ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
