@@ -126,6 +126,9 @@ printf '\n# Swapfile for hibernation\n/swap/swapfile\tnone\tswap\tdefaults,pri=0
 ROOT_UUID=$(blkid -s UUID -o value "$ROOT")
 
 step "System configuration"
+# [multilib]: 32-bit libraries for Steam and Proton (lib32-*), as on helios and
+# venus under Omarchy.
+sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /mnt/etc/pacman.conf
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /mnt/etc/localtime
 arch-chroot /mnt hwclock --systohc
 sed -i -e "s/^#\(${LANG_DEFAULT} UTF-8\)/\1/" -e "s/^#\(${LC_TIME} UTF-8\)/\1/" /mnt/etc/locale.gen
