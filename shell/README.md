@@ -27,7 +27,8 @@ key binding can never drift apart.
 
 `qs -c fabric ipc call menu toggle <path>` opens it (`root`, `apps`,
 `install`, `system`, or a dotted path such as `install.webapp`); Hyprland binds
-SUPER+SPACE, SUPER+ALT+SPACE and SUPER+ESCAPE to it. Type to search: from the
+SUPER+SPACE, SUPER+ALT+SPACE, SUPER+ESCAPE and the power key (system menu;
+logind ignores the key, `defaults/logind/`) to it. Type to search: from the
 top menu the search covers every row and every app. Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
@@ -119,6 +120,8 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
+- Menu: the *Setup* section and *Snapshots* (Omarchy's menu, without Appearance,
+  Trigger and Learn, is the model)
 - Calendar: "+ New event" (`jh-cal new`, with guests)
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads
