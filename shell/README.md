@@ -79,5 +79,4 @@ restart (`~/.local/state/fabric/dnd`).
 - Calendar: "+ New event" (`jh-cal new`, with guests)
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads
-
 - Notifications: keyboard control of the cards (SUPER+CTRL+COMMA on helios)
