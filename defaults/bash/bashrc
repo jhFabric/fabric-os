@@ -1,0 +1,30 @@
+# ~/.bashrc :: Fabric OS (placed by install/install-defaults.sh). Your own
+# additions go into ~/.config/bash/user.bash, which this file loads last and
+# Fabric OS never writes.
+
+# Your own commands (jh-desktop-kit's scripts live there), also for
+# non-interactive shells.
+case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH=$HOME/.local/bin:$PATH ;; esac
+export PATH
+
+[[ $- != *i* ]] && return
+
+HISTSIZE=32768
+HISTFILESIZE=$HISTSIZE
+HISTCONTROL=ignoreboth:erasedups
+shopt -s histappend checkwinsize
+
+[[ -r /usr/share/bash-completion/bash_completion ]] && . /usr/share/bash-completion/bash_completion
+
+if command -v eza >/dev/null; then
+  alias ls='eza --group-directories-first'
+  alias ll='eza -l --git --group-directories-first'
+  alias la='eza -la --git --group-directories-first'
+  alias lt='eza --tree --level=2'
+fi
+command -v zoxide >/dev/null && eval "$(zoxide init bash)"
+[[ -r /usr/share/fzf/key-bindings.bash ]] && . /usr/share/fzf/key-bindings.bash
+[[ -r /usr/share/fzf/completion.bash ]] && . /usr/share/fzf/completion.bash
+command -v starship >/dev/null && eval "$(starship init bash)"
+
+[[ -r $HOME/.config/bash/user.bash ]] && . "$HOME/.config/bash/user.bash"

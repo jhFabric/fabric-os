@@ -100,6 +100,26 @@ mkdir -p "$HOME/.config/quickshell"
 cp -r "$REPO/shell" "$HOME/.config/quickshell/fabric"
 echo "  $HOME/.config/quickshell/fabric"
 
+step "Shell (bash)"
+# Fabric OS's own ~/.bashrc and ~/.bash_profile: starship, zoxide, eza, fzf
+# (Jonas, 2026-12-07). An imported Omarchy bashrc only loads Omarchy's files,
+# which are gone; it is kept as ~/.bashrc.pre-fabric. Own additions belong in
+# ~/.config/bash/user.bash.
+place "$D/bash/bashrc" "$HOME/.bashrc"
+place "$D/bash/bash_profile" "$HOME/.bash_profile"
+
+step "Omarchy leftovers in terminal configs"
+# A home brought over from Omarchy (fabric-carryover import) includes theme
+# files from ~/.local/state/omarchy and calls omarchy-* commands, which do not
+# exist here. Those lines are commented out; the file is kept as *.pre-fabric.
+for f in "$HOME/.config/foot/foot.ini" "$HOME/.config/alacritty/alacritty.toml" \
+         "$HOME/.config/kitty/kitty.conf" "$HOME/.config/tmux/tmux.conf"; do
+  [[ -f $f ]] && grep -Eq '^[[:space:]]*[^#[:space:]].*(/omarchy/|omarchy-)' "$f" || continue
+  cp -a "$f" "$f.pre-fabric"
+  sed -Ei 's/^([[:space:]]*[^#[:space:]].*(\/omarchy\/|omarchy-).*)$/# Omarchy, off in Fabric OS: \1/' "$f"
+  echo "  ${f/#$HOME/\~}"
+done
+
 step "Keyring"
 # As on helios: a keyring without a password of its own, so apps (Chromium,
 # web apps, VS Code) can store secrets after the autologin without asking.
