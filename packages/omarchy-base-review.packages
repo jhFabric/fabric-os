@@ -1,7 +1,8 @@
 # Fabric OS :: triage of the 157 packages OMARCHY'S install manifests put on
 # helios (`pacman -Qeq` ∩ omarchy-{base,other,x86_64-only}.packages, 2026-12-07).
 #
-# Verdicts (agent recommendation, Jonas confirms):
+# Verdicts — agent recommendations, confirmed by Jonas on 2026-12-07
+# (his answers replaced every DECIDE):
 #   KEEP     goes into Fabric OS as is (Arch repos unless noted)
 #   REPLACE  the job stays, done by the package named instead
 #   DECIDE   Jonas's call; the recommendation is given
@@ -38,7 +39,7 @@ pamixer                        # KEEP — volume keys / OSD
 gnome-keyring                  # KEEP — the kit's secrets (todo, checkin, vdirsyncer)
 xdg-user-dirs                  # KEEP
 qt6-imageformats               # KEEP — Qt image formats
-qtengine                       # DECIDE — themes Qt apps today (Anki, Crow, Qalculate); recommended: replace with an own Qt palette from the Base16 colours, keep until then [omarchy repo]
+qtengine                       # REPLACE → qt6ct with a jhplateau colour scheme from the Base16 palette (Jonas: as recommended) [omarchy repo]
 gnome-themes-extra             # KEEP — Adwaita-dark for GTK apps
 noto-fonts                     # KEEP
 noto-fonts-emoji               # KEEP — emoji picker
@@ -83,8 +84,8 @@ obsidian                       # KEEP — notebook (13 kit references)
 libreoffice-fresh              # KEEP — used (recently-used list)
 papers                         # KEEP — PDF viewer; Evince was used, Papers is its successor
 btop                           # KEEP — activity monitor
-pinta                          # DECIDE — simple paint program; GIMP covers it, drop unless you use it for quick edits
-localsend                      # DECIDE — keep from AUR (localsend-bin) if you send files to your phone [omarchy repo]
+pinta                          # KEEP — quick image edits (Jonas)
+localsend                      # DROP — kdeconnect does this (Jonas) [omarchy repo]
 
 # === KEEP: base tooling ======================================================
 base-devel                     # KEEP — AUR builds
@@ -119,27 +120,26 @@ omaview                        # REPLACE → imv (Arch extra), your viewer befor
 omawrite                       # REPLACE → kate (Arch extra, contains KWrite) — decision 14a [omarchy repo]
 omacalc                        # REPLACE → qalculate-qt, already on SUPER+CTRL+Q [omarchy repo]
 owe                            # REPLACE → wallpaper drawn by the own shell — decision 10b [omarchy repo]
-vi                             # REPLACE → nano or neovim for sudoedit/git; see DECIDE [omarchy repo]
+vi                             # REPLACE → neovim covers it [omarchy repo]
 
-# === DECIDE ==================================================================
+# === Decided by Jonas, 2026-12-07 ==========================================
 # Terminal comfort: Omarchy's bash rc wires these in (prompt, aliases, cd
 # jumping, ls colours). Fabric OS needs its own ~/.bashrc either way.
-starship                       # DECIDE — keep if you like the current prompt (recommended: keep)
-zoxide                         # DECIDE — `z dir` jumping (recommended: keep, tiny)
-eza                            # DECIDE — coloured ls (recommended: keep, tiny)
-tmux                           # DECIDE — drop unless you use it
-lazygit                        # DECIDE — drop unless you use it
-tldr                           # DECIDE — tiny, keep
-fastfetch                      # DECIDE — system info splash, drop
-inxi                           # DECIDE — hardware info CLI, keep for debugging
+starship                       # KEEP — prompt (Jonas, 2026-12-07)
+zoxide                         # KEEP — `z` folder jumping (Jonas)
+eza                            # KEEP — coloured ls (Jonas)
+tmux                           # KEEP (Jonas)
+lazygit                        # KEEP (Jonas)
+tldr                           # KEEP (Jonas)
+fastfetch                      # KEEP (Jonas)
+inxi                           # KEEP (Jonas)
 # Development
-docker                         # DECIDE — lazydocker is installed, but helios has 0 containers and 0 images; keep if a course needs it
-docker-compose                 # DECIDE — with docker
-docker-buildx                  # DECIDE — with docker
-yt-dlp                         # DECIDE — Arch extra; keep if you download videos [omarchy repo]
+docker                         # KEEP — for the future (Jonas)
+docker-compose                 # KEEP — with docker
+docker-buildx                  # KEEP — with docker
+yt-dlp                         # KEEP — Arch extra (Jonas)
 # Editor in the terminal (Omarchy shipped LazyVim; you work in VS Code)
-omarchy-nvim                   # DROP — Omarchy's LazyVim [omarchy repo]
-#   → recommended instead: nano (simplest) or plain neovim
+omarchy-nvim                   # REPLACE → neovim (Arch extra) + the existing LazyVim config in ~/.config/nvim, backed up in helios-config (Jonas: keep the setup) [omarchy repo]
 
 # === DROP ====================================================================
 aether                         # DROP — Omarchy theming app [omarchy repo]
@@ -166,7 +166,7 @@ signed                         # DROP — PDF signing; Firefox does it (kit rout
 tobi-try                       # DROP — "try" scratch directories [omarchy repo]
 ttfx                           # DROP — terminal text effects [omarchy repo]
 tzupdate                       # DROP — timezone by IP geolocation [omarchy repo]
-ufw-docker                     # DROP — only with docker; re-add if docker stays [omarchy repo]
+ufw-docker                     # REPLACE → ufw-docker from the AUR, since docker stays [omarchy repo]
 amdsmi                         # DROP — ROCm, for local AI on AMD
 rocminfo                       # DROP — ROCm
 rocm-smi-lib                   # DROP — ROCm
@@ -183,9 +183,9 @@ fcitx5-mozc                    # DROP
 fcitx5-qt                      # DROP
 dotnet-runtime                 # DROP — nothing installed needs it
 ruby                           # DROP — Omarchy/LazyVim tooling
-lua51                          # DROP — LazyVim
-luarocks                       # DROP — LazyVim
-tree-sitter-cli                # DROP — LazyVim
+lua51                          # KEEP — LazyVim (luarocks plugins)
+luarocks                       # KEEP — LazyVim
+tree-sitter-cli                # KEEP — LazyVim (nvim-treesitter builds parsers with it)
 python-poetry-core             # DROP — build backend, nothing needs it
 usage                          # DROP — mise completions helper
 libyaml                        # DROP — dependency, comes back if needed
