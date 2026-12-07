@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Fabric OS :: volume keys. Changes the default output (or microphone) and
+# shows the on-screen display.
+#
+#   fabric-volume up|down [step]   output ±step % (default 5), capped at 100 %
+#   fabric-volume mute             output mute on/off
+#   fabric-volume mic-mute         microphone mute on/off
+set -uo pipefail
+step=${2:-5}
+case ${1:-} in
+  up)       wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "${step}%+"; kind=volume ;;
+  down)     wpctl set-volume @DEFAULT_AUDIO_SINK@ "${step}%-"; kind=volume ;;
+  mute)     wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; kind=volume ;;
+  mic-mute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; kind=microphone ;;
+  *) echo "usage: fabric-volume up|down [step] | mute | mic-mute" >&2; exit 2 ;;
+esac
+qs -c fabric ipc call osd level "$kind" 0 >/dev/null 2>&1 || true

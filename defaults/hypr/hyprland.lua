@@ -320,18 +320,40 @@ hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 -- Laptop multimedia keys for volume and LCD brightness
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"),      { locked = true, repeating = true })
-hl.bind("XF86AudioMute",        hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"),     { locked = true, repeating = true })
-hl.bind("XF86AudioMicMute",     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),   { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessUp",  hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"),                  { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown",hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"),                  { locked = true, repeating = true })
+-- Volume and brightness keys show the Fabric OS on-screen display; ALT takes
+-- 1 % steps, SHIFT+brightness jumps to the ends (as on helios).
+local locked = { locked = true, repeating = true }
+hl.bind("XF86AudioRaiseVolume",       hl.dsp.exec_cmd("fabric-volume up"),        locked)
+hl.bind("XF86AudioLowerVolume",       hl.dsp.exec_cmd("fabric-volume down"),      locked)
+hl.bind("ALT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up 1"),      locked)
+hl.bind("ALT + XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down 1"),    locked)
+hl.bind("XF86AudioMute",              hl.dsp.exec_cmd("fabric-volume mute"),      { locked = true })
+hl.bind("XF86AudioMicMute",           hl.dsp.exec_cmd("fabric-volume mic-mute"),  { locked = true })
+hl.bind("XF86MonBrightnessUp",          hl.dsp.exec_cmd("fabric-brightness up"),       locked)
+hl.bind("XF86MonBrightnessDown",        hl.dsp.exec_cmd("fabric-brightness down"),     locked)
+hl.bind("ALT + XF86MonBrightnessUp",    hl.dsp.exec_cmd("fabric-brightness up 1"),     locked)
+hl.bind("ALT + XF86MonBrightnessDown",  hl.dsp.exec_cmd("fabric-brightness down 1"),   locked)
+hl.bind("SHIFT + XF86MonBrightnessUp",  hl.dsp.exec_cmd("fabric-brightness set 100"),  locked)
+hl.bind("SHIFT + XF86MonBrightnessDown",hl.dsp.exec_cmd("fabric-brightness set 1"),    locked)
 
--- Requires playerctl
-hl.bind("XF86AudioNext",  hl.dsp.exec_cmd("playerctl next"),       { locked = true })
-hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPlay",  hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
-hl.bind("XF86AudioPrev",  hl.dsp.exec_cmd("playerctl previous"),   { locked = true })
+-- Media keys act on the playing player (Fabric OS shell, no playerctl needed).
+local media = "qs -c fabric ipc call media "
+hl.bind("XF86AudioPlay",            hl.dsp.exec_cmd(media .. "playPause"), { locked = true })
+hl.bind("XF86AudioPause",           hl.dsp.exec_cmd(media .. "playPause"), { locked = true })
+hl.bind("XF86AudioNext",            hl.dsp.exec_cmd(media .. "next"),      { locked = true })
+hl.bind("XF86AudioPrev",            hl.dsp.exec_cmd(media .. "previous"),  { locked = true })
+hl.bind("ALT + XF86AudioPlay",      hl.dsp.exec_cmd(media .. "next"),      { locked = true })
+hl.bind("ALT + SHIFT + XF86AudioPlay", hl.dsp.exec_cmd(media .. "previous"), { locked = true })
+
+-- Notifications (as on helios): SUPER+COMMA runs or dismisses the newest,
+-- +ALT dismisses it, +SHIFT dismisses all, +SHIFT+ALT opens the history,
+-- +CTRL+ALT switches do-not-disturb.
+local notify = "qs -c fabric ipc call notifications "
+hl.bind(mainMod .. " + COMMA",               hl.dsp.exec_cmd(notify .. "act"))
+hl.bind(mainMod .. " + ALT + COMMA",         hl.dsp.exec_cmd(notify .. "dismissOne"))
+hl.bind(mainMod .. " + SHIFT + COMMA",       hl.dsp.exec_cmd(notify .. "dismissAll"))
+hl.bind(mainMod .. " + SHIFT + ALT + COMMA", hl.dsp.exec_cmd(notify .. "history"))
+hl.bind(mainMod .. " + CTRL + ALT + COMMA",  hl.dsp.exec_cmd(notify .. "toggleDnd"))
 
 
 --------------------------------

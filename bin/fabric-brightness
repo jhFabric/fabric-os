@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Fabric OS :: brightness keys for a laptop panel (brightnessctl). Changes the
+# backlight and shows the on-screen display.
+#
+#   fabric-brightness up|down [step]   ±step % (default 5); never below 1 %
+#   fabric-brightness set <percent>
+set -uo pipefail
+step=${2:-5}
+case ${1:-} in
+  up)   brightnessctl -q -c backlight set "${step}%+" ;;
+  down) brightnessctl -q -c backlight -n1 set "${step}%-" ;;
+  set)  brightnessctl -q -c backlight set "${2:?percent}%" ;;
+  *) echo "usage: fabric-brightness up|down [step] | set <percent>" >&2; exit 2 ;;
+esac
+percent=$(brightnessctl -m -c backlight 2>/dev/null | head -1 | cut -d, -f4 | tr -d %)
+[[ -n $percent ]] && qs -c fabric ipc call osd level brightness "$percent" >/dev/null 2>&1
+true

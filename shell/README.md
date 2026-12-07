@@ -1,6 +1,7 @@
 # Fabric OS shell
 
-The desktop shell (Quickshell, QML): one top bar per monitor and the menu. Installed
+The desktop shell (Quickshell, QML): one top bar per monitor, the menu, the
+notifications and the on-screen display. Installed
 to `~/.config/quickshell/fabric` by `install/install-defaults.sh`, started by
 Hyprland as `uwsm app -- qs -c fabric`. While developing, run it straight
 from the repo with `qs -p shell`.
@@ -12,6 +13,8 @@ from the repo with `qs -p shell`.
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
+| `notify/` | The notification server: cards at the top right, history, do-not-disturb |
+| `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
 | `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton` |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
 
@@ -51,10 +54,30 @@ One panel is open at a time; a click outside or Escape closes it.
 | Power | UPower, power-profiles-daemon; only with a battery | left: battery, profile, CPU/memory |
 | Updates | `checkupdates`, `yay -Qua`; only with updates | click: `fabric-update` |
 
+## Notifications and OSD
+
+The shell is the desktop's notification server. Cards stack at the top right
+of the focused monitor and leave after their timeout (5 s unless the sender
+sets one; critical ones stay); a click runs the default action, middle click
+or × dismisses. Every notification stays in the history until dismissed.
+Do-not-disturb keeps cards away (critical ones still show) and survives a
+restart (`~/.local/state/fabric/dnd`).
+
+| Keys | IPC |
+|---|---|
+| SUPER+COMMA | `notifications act`: run or dismiss the newest |
+| SUPER+ALT+COMMA | `notifications dismissOne` |
+| SUPER+SHIFT+COMMA | `notifications dismissAll` |
+| SUPER+SHIFT+ALT+COMMA | `notifications history` |
+| SUPER+CTRL+ALT+COMMA | `notifications toggleDnd` |
+| volume, mic-mute keys (ALT: 1 %) | `bin/fabric-volume` → `osd level` |
+| brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` → `osd level` |
+| media keys | `media playPause|next|previous` |
+
 ## Not yet ported
 
 - Calendar: "+ New event" (`jh-cal new`, with guests)
-- Do-not-disturb indicator: comes with Fabric OS notifications
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads
-- Notifications, OSD, emoji picker (SUPER+.)
+- Emoji picker (SUPER+.)
+- Notifications: keyboard control of the cards (SUPER+CTRL+COMMA on helios)

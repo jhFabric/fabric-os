@@ -74,6 +74,7 @@ fzf                            # kit scripts, Fabric OS menu dialogs
 fwupd                          # Fabric OS menu: Update › Firmware
 chromium                       # web apps (fabric-webapp-launch)
 python                         # fabric-claude-usage (also needed by uwsm)
+libnotify                      # notify-send, for scripts talking to the Fabric OS notifications
 ripgrep                        # kit scripts
 fd                             # kit scripts
 bat                            # kit references

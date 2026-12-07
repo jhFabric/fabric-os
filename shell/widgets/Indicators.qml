@@ -2,11 +2,12 @@ import QtQuick
 import Quickshell.Io
 import qs
 import qs.components
+import qs.notify
 
 // Small icons that appear only while a desktop state is on: screen recording,
 // night light, stay awake. A click switches the state off (recording: stops
 // and saves it). Switching on happens in the menu (Toggle) or by key.
-// Do-not-disturb joins once Fabric OS has its own notifications.
+// Do-not-disturb: notifications only reach the history while it is on.
 Row {
   id: root
 
@@ -34,6 +35,11 @@ Row {
     text: Theme.glyph(0xF044A)          // record
     textColor: Theme.base08
     onClicked: root.after("pkill -INT -x gpu-screen-recorder")
+  }
+  BarButton {
+    visible: Notifications.dnd
+    text: Theme.glyph(0xF009B)          // bell off
+    onClicked: Notifications.setDnd(false)
   }
   BarButton {
     visible: root.nightlight

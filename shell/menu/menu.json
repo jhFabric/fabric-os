@@ -35,7 +35,10 @@
       { "id": "nightlight", "label": "Night Light", "icon": "\uF186",
         "description": "Warm screen colours", "action": "fabric-toggle nightlight" },
       { "id": "stay-awake", "label": "Stay Awake", "icon": "\uF0F4",
-        "description": "No idle lock, no sleep", "action": "fabric-toggle stay-awake" }
+        "description": "No idle lock, no sleep", "action": "fabric-toggle stay-awake" },
+      { "id": "dnd", "label": "Do Not Disturb", "icon": "\uF1F6",
+        "description": "Notifications only to the history",
+        "action": "qs -c fabric ipc call notifications toggleDnd" }
     ]},
     { "id": "update", "label": "Update", "icon": "", "items": [
       { "id": "system", "label": "System", "icon": "",
