@@ -99,7 +99,7 @@ pointer input at all.
 | Weather | Open-Meteo; places in `~/.config/fabric/weather.json` (default Aachen 52074), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
-| Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: limits, New session / Continue (`fabric-claude`); right: refresh |
+| Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: slim panel — plan, prompts today, one line per limit (bar, time to reset), buttons for the usage page, Continue and New session (`fabric-claude`); right: refresh |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |
 | WireGuard | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |

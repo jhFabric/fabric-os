@@ -116,13 +116,13 @@ are there for such bindings.
 
 As Omarchy's agent launcher had it: SUPER+SHIFT+CTRL+A, the apps menu
 (*Claude Code*, with *Continue last session* and *Choose a past session*) and
-the bar's Claude panel (*New session*, *Continue*) open Claude Code in a terminal
+the bar's Claude panel (*+* for a new session, the terminal button to continue) open Claude Code in a terminal
 window of its own (`fabric-claude`, class `fabric.claude`), with
 `--permission-mode auto`. Started from the home folder it opens in `~/Work`,
 since Claude Code does not remember trust for `$HOME`. `fabric-claude --inline`
 runs it in the current terminal; `--prompt "<text>"` starts with a prompt.
 The launcher and its icon are installed to `/usr/local/share`; Claude Code
-itself is the `claude-code` package (`packages/helios-user.packages`).
+itself is the `claude-code` package (`packages/helios-user.packages`, `packages/venus-user.packages`).
 
 ## Web apps
 

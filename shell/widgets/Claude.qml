@@ -4,9 +4,11 @@ import qs
 import qs.components
 
 // Claude Code usage. The icon turns orange from 80 % of the 5-hour session
-// and red from 95 %; a left click shows the session and weekly limits with
-// their reset times and today's prompts (bin/fabric-claude-usage), and opens
-// Claude Code (bin/fabric-claude): a new session or the last one continued.
+// and red from 95 %; a left click shows a slim panel in the manner of
+// Omarchy's agents panel: plan and today's prompts, one line per limit (thin
+// bar, time until it resets; bin/fabric-claude-usage), and buttons for the
+// usage page, the last session continued and a new one (bin/fabric-claude).
+// A right click checks the usage again.
 BarButton {
   id: root
 
@@ -24,14 +26,6 @@ BarButton {
     probe.running = true
   }
 
-  function resetsIn(iso) {
-    if (!iso) return ""
-    const mins = Math.max(0, Math.round((new Date(iso) - new Date()) / 60000))
-    if (mins < 60) return "resets in " + mins + " min"
-    if (mins < 24 * 60) return "resets in " + Math.floor(mins / 60) + " h " + (mins % 60) + " min"
-    return "resets " + Qt.formatDateTime(new Date(iso), "ddd HH:mm")
-  }
-
   Process {
     id: probe
     stdout: StdioCollector {
@@ -40,18 +34,73 @@ BarButton {
   }
   Timer { interval: 5 * 60 * 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh(false) }
 
+  // "Session (5 hours)" -> "Session", "Week (all models)" -> "Week".
+  function shortLabel(label) { return String(label).replace(/ \(.*\)$/, "") }
+
+  // Time until the limit resets, compact: "47m", "3h 32m", "2d 4h".
+  function resetsIn(iso) {
+    if (!iso) return ""
+    const mins = Math.max(0, Math.round((new Date(iso) - new Date()) / 60000))
+    if (mins < 60) return mins + "m"
+    if (mins < 24 * 60) return Math.floor(mins / 60) + "h " + (mins % 60) + "m"
+    return Math.floor(mins / 1440) + "d " + Math.floor((mins % 1440) / 60) + "h"
+  }
+
   Popup {
     id: popup
     owner: root
     name: "claude"
-    contentWidth: 270
+    contentWidth: 330
     onAboutToOpen: root.refresh(false)
 
     Column {
       width: parent.width
-      spacing: 6
+      spacing: 10
 
-      Heading { text: "Claude" + (root.usage && root.usage.tier ? " · " + root.usage.tier : "") }
+      // Header: icon, name and plan, today's prompts; open usage, continue, new.
+      Item {
+        width: parent.width
+        height: 36
+        Text {
+          id: robot
+          anchors.verticalCenter: parent.verticalCenter
+          text: Theme.glyph(0xF06A9)
+          color: Theme.foreground
+          font.family: Theme.fontFamily
+          font.pixelSize: 22
+        }
+        Column {
+          anchors.left: robot.right
+          anchors.leftMargin: 12
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 1
+          Row {
+            spacing: 8
+            Label { text: "Claude"; font.pixelSize: 14 }
+            Label {
+              topPadding: 3
+              text: root.usage && root.usage.tier ? root.usage.tier : ""
+              color: Theme.muted
+              font.pixelSize: 11
+            }
+          }
+          Heading {
+            topPadding: 0; bottomPadding: 0
+            font.pixelSize: 10
+            text: probe.running ? "checking…" : root.usage ? root.usage.todayPrompts + " prompts today" : ""
+          }
+        }
+        Row {
+          anchors.right: parent.right
+          anchors.verticalCenter: parent.verticalCenter
+          spacing: 6
+          IconButton { glyph: Theme.glyph(0xF03CC); onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
+          IconButton { glyph: Theme.glyph(0xF489); onClicked: { Run.cmd("fabric-claude --continue"); Popups.close() } }
+          IconButton { glyph: "+"; onClicked: { Run.cmd("fabric-claude"); Popups.close() } }
+        }
+      }
+
+      Rectangle { width: parent.width; height: 1; color: Theme.surface }
 
       Label {
         visible: root.usage !== null && root.usage.problem !== ""
@@ -61,45 +110,35 @@ BarButton {
         color: Theme.muted
       }
 
+      // One line per limit: name, a thin bar, time until it resets.
       Repeater {
         model: root.usage ? root.usage.limits : []
-        Column {
+        Item {
           required property var modelData
           width: parent.width
-          spacing: 3
-          Item {
-            width: parent.width; height: 18
-            Label { text: modelData.label }
-            Label { anchors.right: parent.right; text: Math.round(modelData.percent * 100) + "%"; color: Theme.muted }
+          height: 18
+          Label { id: name; width: 70; anchors.verticalCenter: parent.verticalCenter; text: root.shortLabel(modelData.label) }
+          Label {
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.resetsIn(modelData.resetsAt)
+            color: Theme.muted
+            font.pixelSize: 12
           }
           Rectangle {
-            width: parent.width; height: 6; color: Theme.base02
+            anchors.left: name.right
+            anchors.right: parent.right
+            anchors.rightMargin: 64
+            anchors.verticalCenter: parent.verticalCenter
+            height: 4
+            color: Theme.surface
             Rectangle {
-              width: parent.width * Math.min(1, modelData.percent); height: parent.height
-              color: modelData.percent >= 0.95 ? Theme.base08 : modelData.percent >= 0.8 ? Theme.accent : Theme.base0B
+              width: parent.width * Math.min(1, modelData.percent)
+              height: parent.height
+              color: modelData.percent >= 0.95 ? Theme.base08 : modelData.percent >= 0.8 ? Theme.accent : Theme.foreground
             }
           }
-          Label { text: root.resetsIn(modelData.resetsAt); color: Theme.muted; font.pixelSize: 11 }
         }
-      }
-
-      Label {
-        visible: root.usage !== null
-        text: root.usage ? root.usage.todayPrompts + " prompts today" : ""
-        color: Theme.muted
-      }
-
-      Row {
-        spacing: 8
-        topPadding: 2
-        Button2 { text: "New session"; onClicked: { Run.cmd("fabric-claude"); Popups.close() } }
-        Button2 { text: "Continue"; onClicked: { Run.cmd("fabric-claude --continue"); Popups.close() } }
-      }
-
-      Row {
-        spacing: 8
-        Button2 { text: probe.running ? "Checking…" : "Refresh"; onClicked: root.refresh(true) }
-        Button2 { text: "claude.ai"; onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
       }
     }
   }
