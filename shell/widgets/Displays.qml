@@ -11,6 +11,8 @@ import qs.components
 // (`fabric-brightness`); without either the slider stays hidden. Scales:
 // only those Hyprland accepts for the monitor's mode; a click saves it
 // (`fabric-scale`, kept across reloads) and "Forget" returns to the config's.
+// A laptop with one external monitor also gets the display modes
+// (`fabric-display-mode`: extend, mirror, laptop only, external only).
 BarButton {
   id: root
 
@@ -18,6 +20,8 @@ BarButton {
   property string picked: ""
   property real brightness: -1     // -1: no control for the picked monitor
   property var saved: ({})          // fabric-scale list: output -> scale
+  property string mode: "single"    // fabric-display-mode status
+  readonly property var modes: [["extend", "Extend"], ["mirror", "Mirror"], ["laptop", "Laptop"], ["external", "External"]]
 
   readonly property var presets: [1, 1.25, 1.5, 1.6, 2, 3]
   readonly property var current: monitors.find(m => m.name === picked) || monitors[0] || null
@@ -45,10 +49,11 @@ BarButton {
 
   Process {
     id: read
-    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; fabric-scale list"]
+    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; fabric-scale list; echo '#'; fabric-display-mode status"]
     stdout: StdioCollector {
       onStreamFinished: {
-        const [mons, sv] = text.split("\n#\n")
+        const [mons, sv, md] = text.split("\n#\n")
+        root.mode = (md || "single").trim()
         try { root.monitors = JSON.parse(mons) } catch (e) {}
         try { root.saved = JSON.parse(sv) } catch (e) { root.saved = {} }
         if (!root.monitors.find(m => m.name === root.picked)) {
@@ -95,6 +100,10 @@ BarButton {
     Quickshell.execDetached(["fabric-scale", "set", current.name, String(s)])
     refreshLater.restart()
   }
+  function setMode(m) {
+    Quickshell.execDetached(["fabric-display-mode", m])
+    refreshLater.restart()
+  }
   function forgetScale() {
     if (!current) return
     Quickshell.execDetached(["fabric-scale", "forget", current.name])
@@ -121,6 +130,21 @@ BarButton {
         onMoved: (v) => {
           root.brightness = Math.max(0.01, v)
           writeBrightness.restart()
+        }
+      }
+
+      Heading { visible: root.mode !== "single"; text: "Mode" }
+      Row {
+        visible: root.mode !== "single"
+        spacing: 6
+        Repeater {
+          model: root.modes
+          Button2 {
+            required property var modelData
+            text: modelData[1]
+            active: root.mode === modelData[0]
+            onClicked: root.setMode(modelData[0])
+          }
         }
       }
 

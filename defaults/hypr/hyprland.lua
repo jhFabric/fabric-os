@@ -532,5 +532,15 @@ do
   end
 end
 
--- Saved panel scales for outputs no rule named (see MONITORS).
+-- The display mode chosen in the Displays panel (fabric-display-mode: mirror
+-- or external screen only), then saved panel scales for outputs no rule named
+-- (see MONITORS). In this order, so a saved scale never undoes a mirror.
+do
+  local path = os.getenv("HOME") .. "/.config/fabric/hypr/display-mode.lua"
+  local f = io.open(path)
+  if f then
+    f:close()
+    dofile(path)
+  end
+end
 apply_saved_scales()

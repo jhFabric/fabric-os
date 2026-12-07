@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Fabric OS :: display modes for a laptop with one external monitor (the bar's
+# Displays panel shows them when both are connected).
+#
+#   fabric-display-mode extend     both, the external to the right of the laptop
+#   fabric-display-mode mirror     the external shows the laptop screen
+#   fabric-display-mode laptop     laptop screen only
+#   fabric-display-mode external   external screen only
+#   fabric-display-mode status     the current mode; "single" without a pair
+#
+# Mirror and external-only are saved in ~/.config/fabric/hypr/display-mode.lua,
+# which hyprland.lua applies after user.lua. External-only also hooks the
+# external's removal: unplugging it runs `fabric-display-mode recover`, which
+# drops the mode and lights the laptop panel again. Laptop-only is not saved:
+# a reload or the next plug lights the external again, so a projector always
+# shows up. The built-in panel is eDP, LVDS or DSI;
+# FABRIC_DISPLAY_INTERNAL names another output (for the test VM).
+set -euo pipefail
+
+FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/display-mode.lua
+RE=${FABRIC_DISPLAY_INTERNAL:+^${FABRIC_DISPLAY_INTERNAL}\$}
+RE=${RE:-^(eDP|LVDS|DSI)-}
+
+notify() { notify-send -a "Displays" "$1" >/dev/null 2>&1 || true; }
+fail() { notify "$1"; echo "fabric-display-mode: $1" >&2; exit 1; }
+
+all=$(hyprctl monitors all -j)
+INTERNAL=$(jq -r --arg re "$RE" '[.[] | select(.name | test($re))][0].name // ""' <<<"$all")
+EXTERNAL=$(jq -r --arg re "$RE" '[.[] | select((.name | test($re) | not) and .name != "FALLBACK")][0].name // ""' <<<"$all")
+
+# The names go into Lua, so only plain connector names pass.
+for o in "$INTERNAL" "$EXTERNAL"; do
+  [[ -z $o || $o =~ ^[A-Za-z0-9._-]+$ ]] || fail "Refusing the output name $o"
+done
+
+pair() {
+  [[ -n $INTERNAL ]] || fail "No laptop screen found"
+  [[ -n $EXTERNAL ]] || fail "No external screen connected"
+}
+
+save() {   # $1 = Lua line, or empty to drop the file
+  if [[ -z $1 ]]; then
+    rm -f "$FILE"
+  else
+    mkdir -p "${FILE%/*}"
+    printf -- '-- Written by fabric-display-mode (the bar'"'"'s Displays panel).\n%s\n' "$1" > "$FILE"
+  fi
+  hyprctl reload >/dev/null
+  sleep 0.3
+}
+
+disabled() { jq -e --arg n "$1" '.[] | select(.name == $n) | .disabled' <<<"$all" >/dev/null; }
+
+case ${1:-} in
+  status)
+    if [[ -z $INTERNAL || -z $EXTERNAL ]]; then echo single
+    elif grep -q 'mirror' "$FILE" 2>/dev/null; then echo mirror
+    elif grep -q 'disabled' "$FILE" 2>/dev/null; then echo external
+    elif disabled "$EXTERNAL"; then echo laptop
+    else echo extend
+    fi ;;
+  extend)
+    pair
+    save ""
+    # Pin the layout: laptop at 0x0, the external flush right of it (logical
+    # width = pixels / scale). Partial rules keep mode and scale.
+    read -r w s < <(hyprctl monitors -j | jq -r --arg n "$INTERNAL" '.[] | select(.name == $n) | "\(.width) \(.scale)"')
+    if [[ -n ${w:-} ]]; then
+      x=$(awk -v w="$w" -v s="$s" 'BEGIN { printf "%d", w / s + 0.5 }')
+      hyprctl eval "hl.monitor({ output = \"$INTERNAL\", position = \"0x0\" })" >/dev/null
+      hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", position = \"${x}x0\" })" >/dev/null
+    fi
+    notify "Extended: $EXTERNAL right of $INTERNAL" ;;
+  mirror)
+    pair
+    save "hl.monitor({ output = \"$EXTERNAL\", mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$INTERNAL\" })"
+    notify "Mirroring $INTERNAL on $EXTERNAL" ;;
+  laptop)
+    pair
+    save ""
+    hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", disabled = true })" >/dev/null
+    notify "Laptop screen only" ;;
+  external)
+    pair
+    save "hl.monitor({ output = \"$INTERNAL\", disabled = true })
+hl.on(\"monitor.removed\", function(m)
+  if m and m.name == \"$EXTERNAL\" then os.execute(\"fabric-display-mode recover >/dev/null 2>&1 &\") end
+end)"
+    notify "External screen only: $EXTERNAL" ;;
+  recover)
+    # The external of external-only mode is gone: back to the laptop panel.
+    if [[ -z $EXTERNAL ]] && grep -q 'disabled' "$FILE" 2>/dev/null; then
+      save ""
+      notify "External screen gone: laptop screen on"
+    fi ;;
+  *) sed -n '5,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

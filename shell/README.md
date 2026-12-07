@@ -102,7 +102,7 @@ pointer input at all.
 | WireGuard | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |
 | Audio | PipeWire | left: devices, wheel: volume, middle: mute |
-| Displays | `hyprctl`, `bin/fabric-brightness` (backlight or DDC/CI via `ddcutil`), `bin/fabric-scale` | left: displays, brightness of the picked one, scale (saved across reloads) |
+| Displays | `hyprctl`, `bin/fabric-brightness` (backlight or DDC/CI via `ddcutil`), `bin/fabric-scale`, `bin/fabric-display-mode` | left: displays, brightness of the picked one, scale (saved across reloads), laptop display modes with an external screen |
 | Power | UPower, power-profiles-daemon; only with a battery | left: battery, profile, CPU/memory |
 | Updates | `checkupdates`, `yay -Qua`; only with updates | click: `fabric-update` |
 
