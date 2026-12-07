@@ -18,7 +18,7 @@ A personal daily-driver desktop on **Arch Linux, Hyprland and Quickshell**.
 | Path | What it holds |
 |---|---|
 | `packages/` | `core.packages` (the OS and its UX; the test VM gets only this plus the kit's dependencies), `apps.packages` (applications), `helios.packages` (helios hardware), `helios-user.packages` (what Jonas installed on helios), `omarchy-base-review.packages` (the confirmed triage the base list came from). All resolve in Arch repos or the AUR |
-| `install/` | `install-base.sh`: stage 1, a bootable LUKS + btrfs + Limine plain Arch from the live ISO (wipes the whole disk; no dual-boot mode yet) |
+| `install/` | `install-base.sh`: stage 1, a bootable LUKS + btrfs + systemd-boot plain Arch (linux and linux-lts, Snapper config for /) from the live ISO (wipes the whole disk; no dual-boot mode yet) |
 | `bin/` | Fabric OS commands, installed to `/usr/local/bin`: package install/remove (repos, AUR, Flatpak), web apps, system and firmware update, screenshots, clipboard history, emoji picker, volume/brightness, toggles, reminders, wallpaper, Claude Code launcher, the Setup menu's commands (defaults, security, git, keyboard, region, network, `fabric-edit`), `fabric-dialog` |
 | `defaults/` | System and user defaults: greetd autologin into Hyprland, the Hyprland config, logind (power key → system menu), Fabric's own app launchers and icons; placed by `install/install-defaults.sh` (stage 3) |
 | `shell/` | The Quickshell shell: bar and menu (see `shell/README.md`) |

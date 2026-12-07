@@ -14,7 +14,7 @@
 # --- Boot chain (decision 8a) ---
 btrfs-progs                    # root filesystem
 cryptsetup                     # LUKS
-limine                         # boot loader
+arch-install-scripts           # arch-chroot: fabric-snapshot rebuilds the boot files after a rollback
 snapper                        # snapshots
 efibootmgr                     # firmware boot entries (Reboot to Windows)
 plymouth                       # boot splash, teal theme (decision 8a)
@@ -103,5 +103,3 @@ qt6ct                          # Qt theming with the jhplateau scheme (replaces 
 
 # --- AUR ---
 yay-bin                        # AUR helper, installed first (replaces Omarchy's yay)
-limine-snapper-sync            # snapshot entries in the Limine menu
-limine-mkinitcpio-hook         # rebuilds boot entries on kernel updates

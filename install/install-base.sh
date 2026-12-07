@@ -8,11 +8,15 @@
 #
 # Layout, matching helios today:
 #   ESP      2 GiB  vfat, label FABRIC_EFI, mounted at /boot (kernels live here)
-#   root     rest   LUKS2 → btrfs with @ @home @log @pkg @snapshots, zstd
+#   root     rest   LUKS2 → btrfs with @ @home @log @pkg @snapshots, zstd;
+#            @ is the default subvolume and / is mounted without subvol=, so
+#            `snapper rollback` (which changes the default) takes effect
 #   swap     zram (zram-generator)
-#   boot     Limine (+ NVRAM entry "Fabric OS" and the removable fallback path)
+#   boot     systemd-boot (bootctl: NVRAM entry "Linux Boot Manager" and the
+#            removable fallback path); entries for linux and linux-lts
 #   initrd   mkinitcpio, busybox hooks with `encrypt` (so dropbear/encryptssh
 #            remote unlock can be added per machine)
+#   snapper  config "root" for /: numbered snapshots only, the last 5 kept
 #
 # Usage (in the live ISO):
 #   DISK=/dev/vda LUKS_PASSPHRASE=… USER_PASSWORD=… ./install-base.sh --wipe-disk
@@ -56,8 +60,8 @@ case $(grep -m1 vendor_id /proc/cpuinfo | awk '{print $3}') in
   *) UCODE="" ;;
 esac
 
-PACKAGES=(base linux linux-firmware $UCODE btrfs-progs cryptsetup limine efibootmgr
-  networkmanager sudo neovim git zram-generator man-db bash-completion)
+PACKAGES=(base linux linux-lts linux-firmware $UCODE btrfs-progs cryptsetup efibootmgr
+  snapper networkmanager sudo neovim git zram-generator man-db bash-completion)
 [[ -n $AUTHORIZED_KEY ]] && PACKAGES+=(openssh)
 # shellcheck disable=SC2206
 PACKAGES+=($EXTRA_PACKAGES)
@@ -79,9 +83,11 @@ mkfs.fat -F32 -n FABRIC_EFI "$ESP"
 mkfs.btrfs -f -L fabric_root /dev/mapper/root
 mount /dev/mapper/root /mnt
 for sv in @ @home @log @pkg @snapshots; do btrfs subvolume create "/mnt/$sv" >/dev/null; done
+# / is whatever the default subvolume is: @ now, a snapshot after a rollback.
+btrfs subvolume set-default "$(btrfs subvolume list /mnt | awk '$NF == "@" {print $2}')" /mnt
 umount /mnt
 OPTS=noatime,compress=zstd
-mount -o "$OPTS,subvol=@" /dev/mapper/root /mnt
+mount -o "$OPTS" /dev/mapper/root /mnt
 mkdir -p /mnt/{boot,home,var/log,var/cache/pacman/pkg,.snapshots}
 mount -o "$OPTS,subvol=@home" /dev/mapper/root /mnt/home
 mount -o "$OPTS,subvol=@log" /dev/mapper/root /mnt/var/log
@@ -92,6 +98,14 @@ mount -o fmask=0077,dmask=0077 "$ESP" /mnt/boot
 step "Installing packages: ${PACKAGES[*]}"
 pacstrap -K /mnt "${PACKAGES[@]}"
 genfstab -U /mnt >> /mnt/etc/fstab
+# genfstab names the subvolume / was mounted from; drop it so / follows the
+# default subvolume.
+awk 'BEGIN { OFS = "\t" }
+     $2 == "/" && $3 == "btrfs" {
+       n = split($4, o, ","); out = ""
+       for (i = 1; i <= n; i++) if (o[i] !~ /^subvol(id)?=/) out = out (out ? "," : "") o[i]
+       $4 = out }
+     { print }' /mnt/etc/fstab > /mnt/etc/fstab.new && mv /mnt/etc/fstab.new /mnt/etc/fstab
 
 ROOT_UUID=$(blkid -s UUID -o value "$ROOT")
 
@@ -113,24 +127,37 @@ HOOKS=(base udev autodetect microcode modconf kms keyboard keymap consolefont bl
 EOF
 arch-chroot /mnt mkinitcpio -P
 
-step "Limine boot loader"
-install -Dm644 /mnt/usr/share/limine/BOOTX64.EFI /mnt/boot/EFI/limine/BOOTX64.EFI
-install -Dm644 /mnt/usr/share/limine/BOOTX64.EFI /mnt/boot/EFI/BOOT/BOOTX64.EFI
-CMDLINE="cryptdevice=UUID=$ROOT_UUID:root root=/dev/mapper/root rootflags=subvol=@ rootfstype=btrfs rw"
-cat > /mnt/boot/limine.conf <<EOF
-timeout: 3
+step "Snapper (config root for /)"
+# create-config makes /.snapshots a subvolume inside /; Fabric keeps the
+# snapshots in @snapshots instead, so they survive a rollback of /.
+umount /mnt/.snapshots && rmdir /mnt/.snapshots
+arch-chroot /mnt snapper --no-dbus -c root create-config /
+btrfs subvolume delete /mnt/.snapshots >/dev/null
+mkdir /mnt/.snapshots
+mount -o "$OPTS,subvol=@snapshots" /dev/mapper/root /mnt/.snapshots
+chmod 750 /mnt/.snapshots
+sed -i -e 's/^TIMELINE_CREATE=.*/TIMELINE_CREATE="no"/' \
+       -e 's/^NUMBER_MIN_AGE=.*/NUMBER_MIN_AGE="0"/' \
+       -e 's/^NUMBER_LIMIT=.*/NUMBER_LIMIT="5"/' \
+       -e 's/^NUMBER_LIMIT_IMPORTANT=.*/NUMBER_LIMIT_IMPORTANT="5"/' /mnt/etc/snapper/configs/root
+arch-chroot /mnt systemctl enable snapper-cleanup.timer >/dev/null
 
-/Fabric OS
-    protocol: linux
-    path: boot():/vmlinuz-linux
-    cmdline: $CMDLINE
-    module_path: boot():/initramfs-linux.img
-EOF
-# No fallback entry: Arch's linux.preset builds only 'default' (verified
-# 2026-12-07); snapshots in the Limine menu are the recovery path instead.
-ESP_DISK=$DISK
-efibootmgr --create --disk "$ESP_DISK" --part 1 --label "Fabric OS" \
-  --loader '\EFI\limine\BOOTX64.EFI' --unicode >/dev/null || echo "efibootmgr failed; the fallback path EFI/BOOT/BOOTX64.EFI still boots"
+step "systemd-boot"
+# No rootflags=subvol=: / is the default subvolume (see above).
+CMDLINE="cryptdevice=UUID=$ROOT_UUID:root root=/dev/mapper/root rootfstype=btrfs rw"
+# From the live system, not the chroot: inside arch-chroot bootctl skips the
+# EFI variables, and with --variables=yes it cannot see the partition and
+# writes an entry with a zeroed device path (both seen 2026-12-07, systemd
+# 262). systemd-boot-update.service brings the binary up to the installed
+# systemd's version on boot.
+bootctl --esp-path=/mnt/boot install
+printf '%s\n' 'default fabric.conf' 'timeout 3' 'editor no' > /mnt/boot/loader/loader.conf
+printf '%s\n' 'title   Fabric OS' 'linux   /vmlinuz-linux' 'initrd  /initramfs-linux.img' \
+  "options $CMDLINE" > /mnt/boot/loader/entries/fabric.conf
+# The second kernel is the way back when an update breaks the first.
+printf '%s\n' 'title   Fabric OS (LTS kernel)' 'linux   /vmlinuz-linux-lts' 'initrd  /initramfs-linux-lts.img' \
+  "options $CMDLINE" > /mnt/boot/loader/entries/fabric-lts.conf
+arch-chroot /mnt systemctl enable systemd-boot-update.service >/dev/null
 
 step "User $FABRIC_USER"
 arch-chroot /mnt useradd -m -G wheel -s /bin/bash "$FABRIC_USER"

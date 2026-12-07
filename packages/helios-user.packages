@@ -91,16 +91,17 @@ lib32-vulkan-radeon            # arch multilib
 # --- System, boot, hardware (helios) -----------------------------------------
 # The installer's base covers most of these; listed so none is forgotten.
 base                           # arch
-linux                          # arch — the only kernel (decision 9a)
+linux                          # arch — the kernel (decision 9a)
+linux-lts                      # arch — second boot entry, the way back after a bad update (Jonas, 2026-12-07)
 linux-headers                  # arch
 linux-firmware                 # arch
 amd-ucode                      # arch
 nvidia-open                    # arch (extra) — built for Arch's linux kernel
+nvidia-open-lts                # arch (extra) — the same driver for linux-lts
 mkinitcpio                     # arch
 mkinitcpio-dropbear            # arch — remote LUKS unlock
 mkinitcpio-netconf             # arch — remote LUKS unlock
 mkinitcpio-utils               # arch — encryptssh hook
-limine                         # arch — boot loader
 sudo                           # arch
 zram-generator                 # arch
 ntfs-3g                        # arch — Windows partition
