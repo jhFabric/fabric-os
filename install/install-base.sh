@@ -125,13 +125,9 @@ timeout: 3
     path: boot():/vmlinuz-linux
     cmdline: $CMDLINE
     module_path: boot():/initramfs-linux.img
-
-/Fabric OS (fallback initramfs)
-    protocol: linux
-    path: boot():/vmlinuz-linux
-    cmdline: $CMDLINE
-    module_path: boot():/initramfs-linux-fallback.img
 EOF
+# No fallback entry: Arch's linux.preset builds only 'default' (verified
+# 2026-12-07); snapshots in the Limine menu are the recovery path instead.
 ESP_DISK=$DISK
 efibootmgr --create --disk "$ESP_DISK" --part 1 --label "Fabric OS" \
   --loader '\EFI\limine\BOOTX64.EFI' --unicode >/dev/null || echo "efibootmgr failed; the fallback path EFI/BOOT/BOOTX64.EFI still boots"
