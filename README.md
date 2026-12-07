@@ -19,10 +19,10 @@ A personal daily-driver desktop on **Arch Linux, Hyprland and Quickshell**.
 |---|---|
 | `packages/` | `core.packages` (the OS and its UX; the test VM gets only this plus the kit's dependencies), `apps.packages` (applications), `helios.packages` (helios hardware), `helios-user.packages` (what Jonas installed on helios), `omarchy-base-review.packages` (the confirmed triage the base list came from). All resolve in Arch repos or the AUR |
 | `install/` | `install-base.sh`: stage 1, a bootable LUKS + btrfs + Limine plain Arch from the live ISO (wipes the whole disk; no dual-boot mode yet) |
+| `defaults/` | System and user defaults: greetd autologin into Hyprland, the Hyprland config; placed by `install/install-defaults.sh` (stage 3) |
 | `vm/` | Scripts for the plain-Arch test VM (QEMU/KVM, UEFI); `ssh fabric-vm` reaches it on port 2222 |
 
-Planned: `defaults/` (Hyprland, foot, Plymouth, greetd
-config), `shell/` (the Quickshell bar, menu and panels).
+Planned: `shell/` (the Quickshell bar, menu and panels).
 
 ## Planning
 
@@ -36,4 +36,5 @@ The live software inventory of each machine is written hourly by
 ```bash
 vm/create.sh   # once: download and verify the Arch ISO, create the disk
 vm/run.sh      # boot the VM (add --iso to boot the installer ISO)
+vm/ctl.sh type 121212; vm/ctl.sh key ret   # type into the VM from outside
 ```

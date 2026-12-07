@@ -6,6 +6,7 @@
 #   vm/run.sh --no-gl    no virgl 3D acceleration (if the GL display fails)
 #
 # SSH into the VM: ssh -p 2222 <user>@localhost   (port 2222 -> guest 22)
+# Drive the screen from outside: vm/ctl.sh (monitor socket in the VM dir).
 # The VM gets 4 cores and 8 GiB by default; FABRIC_VM_CPUS / FABRIC_VM_MEM.
 set -euo pipefail
 
@@ -34,6 +35,8 @@ args=(
   -nic user,model=virtio-net-pci,hostfwd=tcp::2222-:22
   -device virtio-tablet -device virtio-keyboard
   -audiodev pipewire,id=snd -device ich9-intel-hda -device hda-duplex,audiodev=snd
+  # QEMU monitor for vm/ctl.sh: type text, send keys, take screenshots.
+  -monitor unix:"$DIR/monitor.sock",server,nowait
 )
 # Hyprland needs a GPU: virgl gives the guest OpenGL through the host.
 if (( gl )); then
