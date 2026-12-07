@@ -1,169 +1,195 @@
-# Fabric OS :: packages helios has explicitly installed that came from
-# OMARCHY'S install manifests, not from Jonas. Omarchy chose them; Fabric OS
-# keeps only what Jonas actually uses.
+# Fabric OS :: triage of the 157 packages OMARCHY'S install manifests put on
+# helios (`pacman -Qeq` ∩ omarchy-{base,other,x86_64-only}.packages, 2026-12-07).
 #
-# Triage: move each line Jonas wants into the installer's base list (or
-# helios-user.packages), drop the rest. "[omarchy repo]" marks packages that
-# only exist in Omarchy's repository: they are Omarchy software or Omarchy
-# builds and do not come along.
+# Verdicts (agent recommendation, Jonas confirms):
+#   KEEP     goes into Fabric OS as is (Arch repos unless noted)
+#   REPLACE  the job stays, done by the package named instead
+#   DECIDE   Jonas's call; the recommendation is given
+#   DROP     does not come along
 #
-# Source: `pacman -Qeq` ∩ /usr/share/omarchy/install/omarchy-{base,other,
-# x86_64-only}.packages on helios, 2026-12-07.
+# Evidence used: what jh-desktop-kit and the wiki scripts call, enabled
+# services, configured hardware (Canon printer over IPPS, NVIDIA RTX 4070 SUPER
+# + AMD Radeon 610M iGPU, SMB storage share), the desktop's recently-used
+# list, and Jonas's requirements in tasks/fabric-os/plan.md. Bash history is
+# too short to judge CLI tools. Everything marked [omarchy repo] only exists in
+# Omarchy's repository here.
+#
+# Once confirmed, KEEP and REPLACE lines move into the installer's base list.
 
-aether                           # Desktop theming application - extract colors from wallpapers and apply  [omarchy repo]
-alsa-utils                       # Advanced Linux Sound Architecture - Utilities
-amdsmi                           # AMD System Management Interface library
-asdcontrol                       # Control brightness on Apple Displays connected via USB-C  [omarchy repo]
-base-devel                       # Basic tools to build Arch Linux packages
-bash-completion                  # Programmable completion for the bash shell
-bat                              # Cat clone with syntax highlighting and git integration
-bluez                            # Daemons for the bluetooth protocol stack
-bluez-tools                      # A set of tools to manage Bluetooth devices for Linux
-bluez-utils                      # Development and debugging utilities for the bluetooth protocol stack
-bolt                             # Thunderbolt 3 device manager
-brightnessctl                    # Lightweight brightness control tool
-btop                             # A monitor of system resources, bpytop ported to C++
-cliamp                           # A retro terminal music player inspired by Winamp 2.x  [omarchy repo]
-cmake                            # A cross-platform open-source make system
-crun                             # A fast and lightweight fully featured OCI runtime and C library for ru
-cups                             # OpenPrinting CUPS - daemon package
-cups-filters                     # OpenPrinting CUPS Filters
-cups-pk-helper                   # A helper that makes system-config-printer use PolicyKit
-ddcutil                          # Query and change Linux monitor settings using DDC/CI and USB.
-disktree-bin                     # Disk space treemap for Omarchy  [omarchy repo]
-docker                           # Pack, ship and run any application as a lightweight container
-docker-buildx                    # Docker CLI plugin for extended build capabilities with BuildKit
-docker-compose                   # Fast, isolated development environments using Docker
-dosfstools                       # DOS filesystem utilities
-dotnet-runtime                   # The .NET Core runtime
-exfatprogs                       # exFAT filesystem userspace utilities for the Linux Kernel exfat driver
-expac                            # alpm data (pacman database) extraction utility
-eza                              # A modern replacement for ls (community fork of exa)
-fantasi                          # Make and change images with Omarchy local image models  [omarchy repo]
-fastfetch                        # A feature-rich and performance oriented neofetch like system informati
-fcitx5                           # Next generation of fcitx, cross-platform input method framework
-fcitx5-chewing                   # Chewing Wrapper for Fcitx5
-fcitx5-chinese-addons            # Addons related to Chinese, including IME previous bundled inside fcitx
-fcitx5-gtk                       # Fcitx5 gtk im module and glib based dbus client library
-fcitx5-hangul                    # Hangul Wrapper for Fcitx5
-fcitx5-mozc                      # Fcitx5 Module of A Japanese Input Method for Chromium OS, Windows, Mac
-fcitx5-qt                        # Fcitx5 Qt Library (Qt5 & Qt6 integrations)
-fd                               # Simple, fast and user-friendly alternative to find
-ffmpegthumbnailer                # Lightweight video thumbnailer that can be used by file managers
-flowtunes                        # Endless music in the genre you pick, made with Omarchy local music mod  [omarchy repo]
-foot                             # Fast, lightweight, and minimalistic Wayland terminal emulator
-fzf                              # Command-line fuzzy finder
-ghostscript                      # An interpreter for the PostScript language
-git                              # the fast distributed version control system
-gliff                            # Hyprland remote desktop over SSH (GPU H.264, 4:4:4)  [omarchy repo]
-gnome-disk-utility               # Disk Management Utility for GNOME
-gnome-keyring                    # Stores passwords and encryption keys
-gnome-themes-extra               # Extra GNOME themes (legacy HighContrast icon theme and index files for
-gpu-screen-recorder              # A shadowplay-like screen recorder for Linux. The fastest screen record
-grim                             # Screenshot utility for Wayland
-gvfs-mtp                         # Virtual filesystem implementation for GIO - MTP backend (Android, medi
-gvfs-nfs                         # Virtual filesystem implementation for GIO - NFS backend
-gvfs-smb                         # Virtual filesystem implementation for GIO - SMB/CIFS backend (Windows 
-herdr                            # Herdr terminal workspace manager for AI coding agents  [omarchy repo]
-hype                             # Simple Markdown presentations with a visual slide editor  [omarchy repo]
-hyprland                         # a highly customizable dynamic tiling Wayland compositor  [omarchy repo]
-hyprland-guiutils                # Hyprland GUI utilities
-hyprland-preview-share-picker    # An alternative share picker for hyprland with window and monitor previ  [omarchy repo]
-hyprpicker                       # A wlroots-compatible Wayland color picker that does not suck
-hyprsunset                       # An application to enable a blue-light filter on Hyprland
-imagemagick                      # An image viewing/manipulation program
-inetutils                        # A collection of common network programs
-inotify-tools                    # a C library and a set of command-line programs for Linux providing a s
-inxi                             # Full featured CLI system information tool
-jq                               # Command-line JSON processor
-kernel-modules-hook              # Keeps your system fully functional after a kernel upgrade
-kmscon                           # Kernel Mode Setting (KMS) and DRM based virtual Console Emulator  [omarchy repo]
-lazygit                          # Simple terminal UI for git commands
-less                             # A terminal based program for viewing text files
-libreoffice-fresh                # LibreOffice branch which contains new features and program enhancement
-libva-nvidia-driver              # VA-API implementation that uses NVDEC as a backend
-libvips                          # A fast image processing library with low memory needs
-libyaml                          # YAML 1.1 library
-linux-omarchy-nvidia-open        # NVIDIA open kernel modules for the Omarchy Linux (BORE CPU scheduler,   [omarchy repo]
-localsend                        # An open source cross-platform alternative to AirDrop  [omarchy repo]
-lua51                            # Powerful lightweight programming language designed for extending appli
-luarocks                         # Deployment and management system for Lua modules
-man-db                           # A utility for reading man pages
-mariadb-libs                     # MariaDB libraries
-mise-bin                         # dev tools, env vars, task runner  [omarchy repo]
-monologue                        # A simple, theme-synced webcam recorder for Omarchy  [omarchy repo]
-networkmanager                   # Network connection manager and user applications
-noto-fonts                       # Google Noto TTF fonts
-noto-fonts-emoji                 # Google Noto Color Emoji font
-nss-mdns                         # glibc plugin providing host name resolution via mDNS
-nvidia-utils                     # NVIDIA drivers utilities  [omarchy repo]
-obsidian                         # A powerful knowledge base that works on top of a local folder of plain
-omacalc                          # Dead-simple calculator built with Qt Quick  [omarchy repo]
-omacut                           # Dead-simple video length trimmer built with Qt Quick and ffmpeg  [omarchy repo]
-omarchy-boot-secure              # Opt-in Secure Boot setup and verification for Omarchy  [omarchy repo]
-omarchy-hyprland-titlebars       # Titlebars for Omarchy's floating workspaces  [omarchy repo]
-omarchy-local-ai                 # Run open models locally for Omarchy's coding agents, with curated reci  [omarchy repo]
-omarchy-nvim                     # Pre-built LazyVim configuration with cached plugins  [omarchy repo]
-omarchy-power-profiles-daemon    # Makes power profiles handling available over D-Bus (with NVIDIA RTX Sp  [omarchy repo]
-omarchy-screensaver              # Native Wayland screensaver for Omarchy  [omarchy repo]
-omarchy-themes-loops             # Live background loops for the Omarchy themes  [omarchy repo]
-omasnap                          # Native Wayland screenshot and annotation overlay for Hyprland  [omarchy repo]
-omaview                          # Omarchy's picture viewer and media player  [omarchy repo]
-omawrite                         # Dead-simple Markdown writing app built with Qt Quick  [omarchy repo]
-owe                              # High-performance wallpaper engine for Omarchy (mp4, gif, stills)  [omarchy repo]
-pacman-contrib                   # Contributed scripts and tools for pacman systems
-pamixer                          # Pulseaudio command-line mixer like amixer
-papers                           # Document viewer for PDF and other document formats aimed at the GNOME 
-pi-coding-agent                  # Pi, a terminal coding agent that works with any model provider  [omarchy repo]
-pinta                            # Drawing/editing program modeled after Paint.NET. It's goal is to provi
-playwright-cli                   # Browser automation CLI for coding agents, from Microsoft's Playwright  [omarchy repo]
-plocate                          # Alternative to locate, faster and compatible with mlocate's database.
-podman                           # A tool for managing OCI containers and pods.
-postgresql-libs                  # Sophisticated object-relational DBMS - Client binaries and libraries
-python-gobject                   # Python bindings for GLib/GObject/GIO/GTK
-python-poetry-core               # Poetry PEP 517 Build Backend & Core Utilities
-qemu-user-static-binfmt          # Binary format rules for QEMU static user mode emulation
-qrencode                         # C library for encoding data in a QR Code symbol.
-qt6-imageformats                 # Plugins for additional image formats
-qtengine                         # Easily configurable Qt6 platform theme using KDE color schemes  [omarchy repo]
-quickshell                       # Flexible toolkit for making desktop shells with QtQuick  [omarchy repo]
-ripgrep                          # A search tool that combines the usability of ag with the raw speed of 
-rocminfo                         # ROCm Application for Reporting System Info
-rocm-smi-lib                     # ROCm System Management Interface Library
-rtkit                            # Realtime Policy and Watchdog Daemon
-ruby                             # An object-oriented language for quick and easy programming
-signed                           # Sign PDFs and fill them in with text and dates  [omarchy repo]
-slurp                            # Select a region in a Wayland compositor
-socat                            # Multipurpose relay
-starship                         # The cross-shell prompt for astronauts
-system-config-printer            # A CUPS printer configuration tool and status applet
-tesseract                        # An OCR program
-tesseract-data-eng               # Tesseract OCR data (eng)
-tldr                             # Command line client for tldr, a collection of simplified man pages.
-tmux                             # Terminal multiplexer
-tobi-try                         # Fresh directories for every vibe.  [omarchy repo]
-tree-sitter-cli                  # CLI tool for developing, testing, and using Tree-sitter parsers
-ttf-jetbrains-mono-nerd-basic    # Basic JetBrains Mono Nerd Font family  [omarchy repo]
-ttfx                             # Terminal text effects as a single static binary — Rust port of termina  [omarchy repo]
-tzupdate                         # Set the system timezone based on IP geolocation  [omarchy repo]
-ufw                              # Uncomplicated and easy to use CLI tool for managing a netfilter firewa
-ufw-docker                       # To fix the Docker and UFW security flaw without disabling iptables.  [omarchy repo]
-usage                            # A specification for CLIs
-uv                               # An extremely fast Python package installer and resolver written in Rus
-uwsm                             # A standalone Wayland session manager
-vi                               # The original ex/vi text editor  [omarchy repo]
-vulkan-radeon                    # Open-source Vulkan driver for AMD GPUs
-whois                            # Intelligent WHOIS client
-wireless-regdb                   # Central Regulatory Domain Database
-wireplumber                      # Session / policy manager implementation for PipeWire
-wl-clipboard                     # Command-line copy/paste utilities for Wayland
-woff2-font-awesome               # Iconic font designed for Bootstrap - woff2 format
-wtype                            # xdotool type for wayland
-xdg-desktop-portal-gtk           # A backend implementation for xdg-desktop-portal using GTK
-xdg-desktop-portal-hyprland      # xdg-desktop-portal backend for hyprland
-xdg-terminal-exec                # Proposal for XDG Default Terminal Execution Specification and shell-ba
-xdg-user-dirs                    # Manage user directories like ~/Desktop and ~/Music
-yay                              # Yet another yogurt. Pacman wrapper and AUR helper written in go.  [omarchy repo]
-yt-dlp                           # A youtube-dl fork with additional features and fixes  [omarchy repo]
-zbar                             # Application and library for reading bar codes from various sources
-zoxide                           # A smarter cd command for your terminal
+# === KEEP: desktop stack (needed by Fabric OS itself) ========================
+hyprland                       # KEEP — compositor (Arch extra; helios has Omarchy's build)
+hyprland-guiutils              # KEEP — Hyprland dialogs
+xdg-desktop-portal-hyprland    # KEEP — screen sharing, portals
+xdg-desktop-portal-gtk         # KEEP — file chooser portal
+quickshell                     # KEEP — the shell (Arch extra; helios has Omarchy's build)
+uwsm                           # KEEP — session and env management
+xdg-terminal-exec              # KEEP — "open in terminal" → foot
+foot                           # KEEP — terminal (Jonas, 2026-12-07)
+wl-clipboard                   # KEEP — clipboard history, kit scripts (wl-copy)
+wtype                          # KEEP — Voxtype types its text through it
+hyprsunset                     # KEEP — night light toggle in the bar
+hyprpicker                     # KEEP — colour picker (kit references it)
+grim                           # KEEP — screenshots
+slurp                          # KEEP — region selection for screenshots/recording
+gpu-screen-recorder            # KEEP — screen recording (indicator in the bar)
+brightnessctl                  # KEEP — brightness OSD
+ddcutil                        # KEEP — external monitor brightness (monitor widget)
+pamixer                        # KEEP — volume keys / OSD
+gnome-keyring                  # KEEP — the kit's secrets (todo, checkin, vdirsyncer)
+xdg-user-dirs                  # KEEP
+qt6-imageformats               # KEEP — Qt image formats
+qtengine                       # DECIDE — themes Qt apps today (Anki, Crow, Qalculate); recommended: replace with an own Qt palette from the Base16 colours, keep until then [omarchy repo]
+gnome-themes-extra             # KEEP — Adwaita-dark for GTK apps
+noto-fonts                     # KEEP
+noto-fonts-emoji               # KEEP — emoji picker
+ttf-jetbrains-mono-nerd-basic  # REPLACE → ttf-jetbrains-mono-nerd (Arch extra) — terminal/bar font
+woff2-font-awesome             # KEEP — bar icons, until the shell's icon set is fixed
+
+# === KEEP: hardware, audio, network, printing ================================
+nvidia-utils                   # KEEP — Arch extra build, matches Arch's nvidia-open
+libva-nvidia-driver            # KEEP — video decode on the RTX 4070
+vulkan-radeon                  # KEEP — the Radeon 610M iGPU
+wireplumber                    # KEEP — audio
+rtkit                          # KEEP — audio realtime priority
+alsa-utils                     # KEEP
+bluez                          # KEEP — Bluetooth (bar widget)
+bluez-utils                    # KEEP — bluetoothctl
+bluez-tools                    # KEEP — bt-agent.service is enabled
+networkmanager                 # KEEP — network widget, WireGuard
+nss-mdns                       # KEEP — finds the Canon printer (ipps .local)
+cups                           # KEEP — Canon MB5150 is configured
+cups-filters                   # KEEP
+cups-pk-helper                 # KEEP
+system-config-printer          # KEEP
+ufw                            # KEEP — firewall is active
+wireless-regdb                 # KEEP
+bolt                           # KEEP — Thunderbolt/USB4 ports
+kernel-modules-hook            # KEEP — modules survive a kernel update until reboot
+dosfstools                     # KEEP — ESP / USB sticks
+exfatprogs                     # KEEP — SD cards
+gnome-disk-utility             # KEEP — disks GUI
+omarchy-power-profiles-daemon  # REPLACE → power-profiles-daemon (Arch extra) [omarchy repo]
+linux-omarchy-nvidia-open      # REPLACE → nvidia-open for Arch linux (already in helios-user) [omarchy repo]
+
+# === KEEP: file manager support (Nautilus) ===================================
+gvfs-mtp                       # KEEP — Android phones in Nautilus
+gvfs-smb                       # KEEP — smb:// in Nautilus (mothership share is mounted by fstab)
+gvfs-nfs                       # DROP — no NFS share in use
+ffmpegthumbnailer              # KEEP — video thumbnails in Nautilus
+python-gobject                 # KEEP — Nautilus Python extensions, kit scripts
+
+# === KEEP: apps Jonas uses ===================================================
+obsidian                       # KEEP — notebook (13 kit references)
+libreoffice-fresh              # KEEP — used (recently-used list)
+papers                         # KEEP — PDF viewer; Evince was used, Papers is its successor
+btop                           # KEEP — activity monitor
+pinta                          # DECIDE — simple paint program; GIMP covers it, drop unless you use it for quick edits
+localsend                      # DECIDE — keep from AUR (localsend-bin) if you send files to your phone [omarchy repo]
+
+# === KEEP: base tooling ======================================================
+base-devel                     # KEEP — AUR builds
+git                            # KEEP
+yay                            # REPLACE → yay-bin from the AUR (bootstrap step) [omarchy repo]
+pacman-contrib                 # KEEP — paccache, checkupdates (update indicator)
+expac                          # KEEP — package queries for the install/remove menu
+jq                             # KEEP — kit scripts (10 references)
+fzf                            # KEEP — kit scripts
+ripgrep                        # KEEP — kit scripts
+fd                             # KEEP — kit scripts
+bat                            # KEEP — kit references
+less                           # KEEP
+man-db                         # KEEP
+bash-completion                # KEEP
+inotify-tools                  # KEEP — wiki-device-watch.sh needs inotifywait
+socat                          # KEEP — small, used for shell IPC scripts
+inetutils                      # KEEP — hostname, ftp, telnet basics
+whois                          # KEEP — tiny
+plocate                        # KEEP — fast file search
+mise-bin                       # REPLACE → mise (Arch extra) — your node and rust [omarchy repo]
+uv                             # KEEP — Python tooling, small
+imagemagick                    # KEEP — image conversion in scripts
+tesseract                      # KEEP — OCR from the screenshot tool (capture text)
+tesseract-data-eng             # KEEP — add tesseract-data-deu for German
+zbar                           # KEEP — QR scan from the screenshot tool
+qrencode                       # KEEP — QR codes (e.g. Wi-Fi share)
+
+# === REPLACE: Omarchy apps → independent ones ================================
+omasnap                        # REPLACE → satty (Arch extra): grim+slurp+satty = screenshot with annotation [omarchy repo]
+omaview                        # REPLACE → imv (Arch extra), your viewer before 4.6 [omarchy repo]
+omawrite                       # REPLACE → kate (Arch extra, contains KWrite) — decision 14a [omarchy repo]
+omacalc                        # REPLACE → qalculate-qt, already on SUPER+CTRL+Q [omarchy repo]
+owe                            # REPLACE → wallpaper drawn by the own shell — decision 10b [omarchy repo]
+vi                             # REPLACE → nano or neovim for sudoedit/git; see DECIDE [omarchy repo]
+
+# === DECIDE ==================================================================
+# Terminal comfort: Omarchy's bash rc wires these in (prompt, aliases, cd
+# jumping, ls colours). Fabric OS needs its own ~/.bashrc either way.
+starship                       # DECIDE — keep if you like the current prompt (recommended: keep)
+zoxide                         # DECIDE — `z dir` jumping (recommended: keep, tiny)
+eza                            # DECIDE — coloured ls (recommended: keep, tiny)
+tmux                           # DECIDE — drop unless you use it
+lazygit                        # DECIDE — drop unless you use it
+tldr                           # DECIDE — tiny, keep
+fastfetch                      # DECIDE — system info splash, drop
+inxi                           # DECIDE — hardware info CLI, keep for debugging
+# Development
+docker                         # DECIDE — lazydocker is installed, but helios has 0 containers and 0 images; keep if a course needs it
+docker-compose                 # DECIDE — with docker
+docker-buildx                  # DECIDE — with docker
+yt-dlp                         # DECIDE — Arch extra; keep if you download videos [omarchy repo]
+# Editor in the terminal (Omarchy shipped LazyVim; you work in VS Code)
+omarchy-nvim                   # DROP — Omarchy's LazyVim [omarchy repo]
+#   → recommended instead: nano (simplest) or plain neovim
+
+# === DROP ====================================================================
+aether                         # DROP — Omarchy theming app [omarchy repo]
+asdcontrol                     # DROP — Apple display brightness [omarchy repo]
+cliamp                         # DROP — terminal Winamp [omarchy repo]
+disktree-bin                   # DROP — Omarchy disk treemap [omarchy repo]
+fantasi                        # DROP — AI image maker [omarchy repo]
+flowtunes                      # DROP — AI music [omarchy repo]
+gliff                          # DROP — Omarchy remote desktop [omarchy repo]
+herdr                          # DROP — agent workspace manager [omarchy repo]
+hype                           # DROP — presentations; "leave out Hype" (2026-11-06) [omarchy repo]
+hyprland-preview-share-picker  # DROP — Omarchy's share picker; the portal's own picker works [omarchy repo]
+kmscon                         # DROP — console for Omarchy's reset screen [omarchy repo]
+monologue                      # DROP — webcam recorder [omarchy repo]
+omacut                         # DROP — video trimmer; kdenlive covers it [omarchy repo]
+omarchy-boot-secure            # DROP — Secure Boot via systemd-boot [omarchy repo]
+omarchy-hyprland-titlebars     # DROP — tiling only [omarchy repo]
+omarchy-local-ai               # DROP — local model stack [omarchy repo]
+omarchy-screensaver            # DROP [omarchy repo]
+omarchy-themes-loops           # DROP — animated wallpapers [omarchy repo]
+pi-coding-agent                # DROP — AI agent never asked for [omarchy repo]
+playwright-cli                 # DROP — agent browser automation [omarchy repo]
+signed                         # DROP — PDF signing; Firefox does it (kit routes PDFs there) [omarchy repo]
+tobi-try                       # DROP — "try" scratch directories [omarchy repo]
+ttfx                           # DROP — terminal text effects [omarchy repo]
+tzupdate                       # DROP — timezone by IP geolocation [omarchy repo]
+ufw-docker                     # DROP — only with docker; re-add if docker stays [omarchy repo]
+amdsmi                         # DROP — ROCm, for local AI on AMD
+rocminfo                       # DROP — ROCm
+rocm-smi-lib                   # DROP — ROCm
+podman                         # DROP — local AI containers
+crun                           # DROP — with podman
+qemu-user-static-binfmt        # DROP — foreign-architecture emulation
+cmake                          # DROP — reinstalled by a migration after you removed it
+fcitx5                         # DROP — CJK input; the deadacute layout works through Hyprland alone (verify in the VM)
+fcitx5-chewing                 # DROP
+fcitx5-chinese-addons          # DROP
+fcitx5-gtk                     # DROP
+fcitx5-hangul                  # DROP
+fcitx5-mozc                    # DROP
+fcitx5-qt                      # DROP
+dotnet-runtime                 # DROP — nothing installed needs it
+ruby                           # DROP — Omarchy/LazyVim tooling
+lua51                          # DROP — LazyVim
+luarocks                       # DROP — LazyVim
+tree-sitter-cli                # DROP — LazyVim
+python-poetry-core             # DROP — build backend, nothing needs it
+usage                          # DROP — mise completions helper
+libyaml                        # DROP — dependency, comes back if needed
+libvips                        # DROP — dependency, comes back if needed
+mariadb-libs                   # DROP — mariadb pulls it in
+postgresql-libs                # DROP — dependency, comes back if needed
+ghostscript                    # DROP — dependency, comes back if needed
