@@ -30,6 +30,11 @@ PopupWindow {
     Popups.toggle(popup)
   }
 
+  // Keys in the panel: a field that has the keyboard gets them first; an
+  // Escape it leaves alone ends up here and closes the panel. A panel that
+  // hides its focused field calls takeKeys() so Escape keeps working.
+  function takeKeys() { body.forceActiveFocus() }
+
   anchor.item: owner
   anchor.rect.x: 0
   anchor.rect.y: 0
@@ -53,6 +58,7 @@ PopupWindow {
     Item {
       id: body
       anchors { fill: parent; margins: popup.pad }
+      Keys.onEscapePressed: Popups.close()
     }
   }
 

@@ -10,8 +10,9 @@ import qs.components
 // The calendar: a month grid with ISO week numbers; days with events carry a
 // dot, a click on a day lists its events. Events come from
 // ~/.local/bin/jh-cal (khal over the vdirsyncer store, jh-desktop-kit), so the
-// calendars stay Thunderbird's to edit: this is a read-out with a sync button.
-// Months step with the chevrons or the wheel.
+// calendars stay Thunderbird's to edit: this is a read-out with a sync button,
+// plus "+ New event" for the picked day (`jh-cal new`: khal, then sync; guests
+// are invited by the server). Months step with the chevrons or the wheel.
 BarButton {
   id: root
 
@@ -87,12 +88,78 @@ BarButton {
     onExited: root.load()
   }
 
+  // ----------------------------------------------------------- new event
+
+  // Calendars come from jh-cal once per shell session, khal's default first.
+  property bool editing: false
+  property var calendars: []
+  property string calendar: ""
+  property string newError: ""
+
+  function startNew() {
+    newError = ""
+    editing = true
+    if (!calendars.length && !calList.running) calList.running = true
+    titleField.text = ""; startField.text = ""; endField.text = ""; guestsField.text = ""
+    Qt.callLater(() => titleField.takeFocus())
+  }
+
+  function cancelNew() { editing = false; newError = ""; popup.takeKeys() }
+
+  function nextCalendar() {
+    if (!calendars.length) return
+    calendar = calendars[(calendars.indexOf(calendar) + 1) % calendars.length]
+  }
+
+  function saveNew() {
+    if (create.running) return
+    const title = titleField.text.trim()
+    if (title === "") { newError = "Title is empty"; return }
+    if (calendar === "") { newError = "No calendar (jh-cal calendars)"; return }
+    newError = ""
+    create.command = [jhCal, "new", picked, startField.text.trim(), endField.text.trim(),
+                      calendar, title, guestsField.text.trim()]
+    create.running = true
+  }
+
+  // Enter saves, Escape drops the form, Tab walks title → start → end → guests.
+  function formKey(event, next) {
+    if (event.key === Qt.Key_Escape) cancelNew()
+    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) saveNew()
+    else if (event.key === Qt.Key_Tab || event.key === Qt.Key_Backtab) { next.selectAll(); next.takeFocus() }
+    else return
+    event.accepted = true
+  }
+
+  Process {
+    id: calList
+    command: [root.jhCal, "calendars"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try {
+          const names = JSON.parse(text)
+          if (names.length) { root.calendars = names; if (!names.includes(root.calendar)) root.calendar = names[0] }
+        } catch (e) {}
+      }
+    }
+  }
+
+  Process {
+    id: create
+    stderr: StdioCollector { id: createErr }
+    onExited: (code) => {
+      if (code === 0) { root.cancelNew(); root.load() }
+      else root.newError = (createErr.text.trim() || "Could not create the event").replace(/^jh-cal new: /, "")
+    }
+  }
+
   Popup {
     id: popup
     owner: root
     name: "calendar"
     contentWidth: 340
     onAboutToOpen: {
+      root.cancelNew()
       root.month = new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
       root.picked = root.iso(clock.date)
       root.load()
@@ -181,7 +248,7 @@ BarButton {
               anchors.fill: parent
               enabled: !cellItem.weekCol
               cursorShape: Qt.PointingHandCursor
-              onClicked: root.picked = cellItem.key
+              onClicked: root.picked = cellItem.key   // an open form follows the picked day
               onWheel: (e) => root.stepMonth(e.angleDelta.y > 0 ? -1 : 1)
             }
           }
@@ -208,6 +275,72 @@ BarButton {
                : (modelData.start || "…") + (modelData.end ? "–" + modelData.end : "")
           detail: modelData.calendar + (modelData.location ? " · " + modelData.location : "")
           onClicked: Run.cmd(root.jhCal + " open")
+        }
+      }
+
+      // "+ New event": a quiet link until clicked, then a form for the picked day.
+      Label {
+        visible: !root.editing
+        text: "+ New event"
+        color: newLink.containsMouse ? Theme.accent : Theme.muted
+        font.pixelSize: 12
+        MouseArea {
+          id: newLink
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.startNew()
+        }
+      }
+
+      Column {
+        visible: root.editing
+        width: parent.width
+        spacing: 6
+        enabled: !create.running
+
+        Row {
+          width: parent.width
+          spacing: 6
+          Field {
+            id: titleField
+            width: parent.width - startField.width - endField.width - chip.width - 3 * parent.spacing
+            placeholder: "Title"
+            onKey: (e) => root.formKey(e, startField)
+          }
+          Field {
+            id: startField
+            width: 62
+            placeholder: "hh:mm"
+            onKey: (e) => root.formKey(e, endField)
+          }
+          Field {
+            id: endField
+            width: 62
+            placeholder: "hh:mm"
+            onKey: (e) => root.formKey(e, guestsField)
+          }
+          // Click cycles through the calendars.
+          Button2 {
+            id: chip
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.calendar || "…"
+            onClicked: root.nextCalendar()
+          }
+        }
+        Field {
+          id: guestsField
+          placeholder: "Invite: email, email …  (optional)"
+          onKey: (e) => root.formKey(e, titleField)
+        }
+        Label {
+          width: parent.width
+          text: create.running ? (guestsField.text.trim() !== "" ? "Saving and sending invitations…" : "Saving…")
+              : root.newError !== "" ? root.newError
+              : "Enter saves · Esc cancels · no times = all day · no end = 1 h"
+          color: root.newError !== "" && !create.running ? Theme.base08 : Theme.muted
+          font.pixelSize: 11
+          wrapMode: Text.Wrap
         }
       }
 

@@ -268,40 +268,17 @@ BarButton {
       }
 
       // Add a place: a town or a postcode, Enter searches.
-      Rectangle {
-        width: parent.width
-        height: 30
-        color: Theme.surface
-        border.width: 1
-        border.color: addField.activeFocus ? Theme.accent : Theme.base02
-        radius: 4
-
-        Label {
-          anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-          visible: addField.text === ""
-          text: "Add a town or postcode…"
-          color: Theme.muted
-        }
-        TextInput {
-          id: addField
-          anchors { left: parent.left; right: parent.right; leftMargin: 8; rightMargin: 8; verticalCenter: parent.verticalCenter }
-          color: Theme.foreground
-          selectionColor: Theme.base02
-          font.family: Theme.fontFamily
-          font.pixelSize: 13
-          clip: true
-          onAccepted: root.search(text)
-          Keys.onEscapePressed: (event) => {
-            // Escape clears the field first; on an empty field it closes the
-            // panel (the bar's own Escape does not reach a focused field).
-            if (text !== "" || root.found.length) { text = ""; root.found = []; root.searchProblem = "" }
-            else Popups.close()
-          }
-        }
-        MouseArea {
-          anchors.fill: parent
-          cursorShape: Qt.IBeamCursor
-          onPressed: (e) => { addField.forceActiveFocus(); e.accepted = false }
+      Field {
+        id: addField
+        placeholder: "Add a town or postcode…"
+        onAccepted: root.search(text)
+        onKey: (event) => {
+          if (event.key !== Qt.Key_Escape) return
+          // Escape clears the field first; on an empty field it closes the
+          // panel (the bar's own Escape does not reach a focused field).
+          if (text !== "" || root.found.length) { text = ""; root.found = []; root.searchProblem = "" }
+          else Popups.close()
+          event.accepted = true
         }
       }
 

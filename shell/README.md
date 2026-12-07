@@ -93,7 +93,7 @@ pointer input at all.
 | Widget | Data | Clicks |
 |---|---|---|
 | Indicators | `gpu-screen-recorder`, `fabric-toggle status` | click: switch off |
-| Clock | `jh-cal days` (khal) | left: calendar, right: long format |
+| Clock | `jh-cal days` (khal); "+ New event" for the picked day via `jh-cal new` (title, hh:mm–hh:mm, calendar chip cycling khal's calendars with its default first, guests invited by the server) | left: calendar, right: long format |
 | Weather | Open-Meteo; places in `~/.config/fabric/weather.json` (default Aachen 52074), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
@@ -166,7 +166,6 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
-- Calendar: "+ New event" (`jh-cal new`, with guests)
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads
 - Notifications: keyboard control of the cards (SUPER+CTRL+COMMA on helios)
