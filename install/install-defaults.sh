@@ -7,7 +7,8 @@
 #   install/install-defaults.sh
 #
 # Today: greetd autologin into Hyprland (via uwsm), the Hyprland config, the
-# Base16 palette and the shell (bar).
+# Base16 palette, the shell (bar and menu), the Fabric OS commands and a
+# keyring that needs no password after the autologin.
 set -euo pipefail
 
 die() { echo "install-defaults: $*" >&2; exit 1; }
@@ -24,7 +25,11 @@ place() {
   if "${run[@]}" test -f "$dest" && ! "${run[@]}" cmp -s "$src" "$dest"; then
     "${run[@]}" cp -a "$dest" "$dest.pre-fabric"
   fi
-  "${run[@]}" install -Dm644 "$src" "$dest"
+  # Written in place, not replaced: Hyprland reloads its config the moment
+  # the file changes and reports an error if it is briefly missing.
+  "${run[@]}" mkdir -p "$(dirname "$dest")"
+  "${run[@]}" cp "$src" "$dest"
+  "${run[@]}" chmod 644 "$dest"
   echo "  $dest"
 }
 
@@ -36,6 +41,10 @@ rm -f "$tmp"
 sudo systemctl enable greetd.service
 sudo systemctl set-default graphical.target
 
+step "Fabric OS commands (/usr/local/bin)"
+sudo install -Dm755 -t /usr/local/bin "$REPO"/bin/fabric-*
+ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'
+
 step "Palette and shell"
 place "$D/theme/jhplateau.yaml" "$HOME/.config/fabric/palette.yaml"
 # The shell is replaced as a whole: it is code, not user configuration.
@@ -43,6 +52,22 @@ rm -rf "$HOME/.config/quickshell/fabric"
 mkdir -p "$HOME/.config/quickshell"
 cp -r "$REPO/shell" "$HOME/.config/quickshell/fabric"
 echo "  $HOME/.config/quickshell/fabric"
+
+step "Keyring"
+# As on helios: a keyring without a password of its own, so apps (Chromium,
+# web apps, VS Code) can store secrets after the autologin without asking.
+# The disk encryption (LUKS) protects it. An existing keyring is never touched.
+K=$HOME/.local/share/keyrings
+if [[ -e $K/default ]]; then
+  echo "  kept: $K/$(cat "$K/default").keyring"
+else
+  mkdir -p "$K" && chmod 700 "$K"
+  printf '[keyring]\ndisplay-name=Default keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+    "$(date +%s)" > "$K/Default_keyring.keyring"
+  chmod 600 "$K/Default_keyring.keyring"
+  echo Default_keyring > "$K/default"
+  echo "  $K/Default_keyring.keyring (no password)"
+fi
 
 step "Hyprland config"
 place "$D/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua"

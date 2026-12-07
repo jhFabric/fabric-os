@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Fabric OS :: pick web apps and remove their launchers and icons.
+# Web apps are the launchers that open through fabric-webapp-launch or, for
+# launchers carried over from Omarchy, omarchy-launch-webapp.
+set -uo pipefail
+
+APPS=$HOME/.local/share/applications
+mapfile -t files < <(grep -l -E '^Exec=(fabric|omarchy)-launch-webapp|^Exec=fabric-webapp-launch' "$APPS"/*.desktop 2>/dev/null)
+(( ${#files[@]} )) || { echo "There are no web apps."; exit 0; }
+
+mapfile -t picked < <(for f in "${files[@]}"; do
+    printf '%s\t%s\n' "$(sed -n 's/^Name=//p' "$f" | head -1)" "$f"
+  done | sort | fzf --multi --delimiter '\t' --with-nth 1 --prompt "Remove web app › " \
+    --header "Tab: mark several · Enter: remove · Esc: cancel" | cut -f2)
+(( ${#picked[@]} )) || exit 130   # cancelled: fabric-dialog closes
+
+for f in "${picked[@]}"; do
+  icon=$(sed -n 's/^Icon=//p' "$f" | head -1)
+  [[ $icon == "$APPS"/icons/* ]] && rm -f "$icon"
+  rm -f "$f"
+  echo "Removed $(basename "$f" .desktop)"
+done

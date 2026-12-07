@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs
 import qs.widgets
+import qs.menu
 
 // The top bar on one monitor, laid out like Jonas's bar on Omarchy
 // (requirement 2026-12-07: today's bar is the spec):
@@ -32,8 +33,8 @@ PanelWindow {
       recolor: false
       iconScale: 0.7
       tooltip: "Menu — right click: terminal"
-      onLeft: "notify-send 'Fabric OS' 'The menu is not built yet'"
-      onRight: "xdg-terminal-exec"
+      onRight: "uwsm app -- foot"
+      onClicked: (button) => { if (button === Qt.LeftButton) Menu.toggle("root") }
     }
     Workspaces { screen: bar.modelData }
   }

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fabric OS :: firmware updates through fwupd (LVFS). Lists what is available
+# and lets fwupdmgr ask before it installs anything.
+set -uo pipefail
+fwupdmgr refresh --force || true
+fwupdmgr get-updates || { echo "No firmware updates."; exit 0; }
+fwupdmgr update

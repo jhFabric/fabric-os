@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Fabric OS :: create a web app: a launcher in the app list that opens a site
+# in its own Chromium window (fabric-webapp-launch).
+#
+#   fabric-webapp-install [name url [icon-url]]
+#
+# Without arguments it asks. The icon is a PNG URL (dashboardicons.com has
+# most services); without one the site's own touch icon or favicon is used,
+# fetched from the site itself (no third-party icon service).
+set -euo pipefail
+
+APPS=$HOME/.local/share/applications
+ICONS=$APPS/icons
+mkdir -p "$ICONS"
+
+name=${1:-}; url=${2:-}; icon_url=${3:-}
+[[ -n $name ]] || read -rp "Name: " name
+[[ -n $url ]] || read -rp "URL: " url
+[[ $# -ge 2 ]] || read -rp "Icon PNG URL (empty: the site's favicon): " icon_url
+[[ -n $name && -n $url ]] || { echo "Name and URL are needed." >&2; exit 1; }
+[[ $url == *://* ]] || url="https://$url"
+
+slug=$(echo "$name" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')
+host=$(echo "$url" | sed -E 's|^[a-z]+://([^/]+).*|\1|')
+icon=$ICONS/$slug.png
+fetched=
+for candidate in ${icon_url:+"$icon_url"} "https://$host/apple-touch-icon.png" "https://$host/favicon.ico"; do
+  if curl -fsL --max-time 15 -o "$icon" "$candidate"; then fetched=1; break; fi
+done
+if [[ -z $fetched ]]; then
+  echo "Could not download an icon; the launcher gets a generic one."
+  rm -f "$icon"; icon=applications-internet
+fi
+
+# Chromium names an --app window chrome-<host>__-<profile>; StartupWMClass
+# lets the app list match the open window to this launcher.
+cat > "$APPS/$slug.desktop" <<DESKTOP
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=$name
+Comment=$name (web app)
+Exec=fabric-webapp-launch "$url"
+StartupWMClass=chrome-${host}__-Default
+Icon=$icon
+Terminal=false
+StartupNotify=true
+X-Fabric-WebApp=true
+DESKTOP
+
+echo "Created $name: it is in Apps now."

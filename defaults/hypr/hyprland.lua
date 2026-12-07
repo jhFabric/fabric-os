@@ -37,7 +37,7 @@ hl.monitor({
 -- Set programs that you use
 local terminal    = "foot"
 local fileManager = "nautilus --new-window"
-local menu        = "hyprlauncher"
+local menu        = "qs -c fabric ipc call menu toggle"
 
 
 -------------------
@@ -284,7 +284,11 @@ local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close())
 hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
+-- Fabric OS menu (as on helios): SUPER+SPACE the menu, SUPER+ALT+SPACE the
+-- apps, SUPER+ESCAPE the system menu.
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"))
+hl.bind(mainMod .. " + ALT + SPACE", hl.dsp.exec_cmd(menu .. " apps"))
+hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
 
@@ -345,6 +349,15 @@ local suppressMaximizeRule = hl.window_rule({
     suppress_event = "maximize",
 })
 -- suppressMaximizeRule:set_enabled(false)
+
+hl.window_rule({
+    -- Fabric OS dialogs (installs, updates) float in the middle of the screen.
+    name   = "fabric-dialog",
+    match  = { class = "^fabric\\.dialog$" },
+    float  = true,
+    center = true,
+    size   = "monitor_w*0.6 monitor_h*0.65",
+})
 
 hl.window_rule({
     -- Fix some dragging issues with XWayland

@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Fabric OS :: update the system: Arch repositories and AUR (yay), then
+# Flatpak apps if Flatpak is installed. yay shows what changes and asks first.
+set -uo pipefail
+
+echo "==> Arch repositories and AUR"
+yay -Syu || exit
+if command -v flatpak >/dev/null; then
+  echo; echo "==> Flatpak"
+  flatpak update || exit
+fi
+
+# A new kernel is only used after a reboot.
+running=$(uname -r)
+if [[ ! -d /usr/lib/modules/$running ]]; then
+  echo; echo -e "\e[33mThe kernel was updated: reboot to use it.\e[0m"
+fi

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fabric OS :: open a URL as a web app: a Chromium window without browser UI,
+# with its own window class so Hyprland and the app list tell web apps apart.
+#
+#   fabric-webapp-launch <url>
+[[ -n ${1:-} ]] || { echo "usage: fabric-webapp-launch <url>" >&2; exit 2; }
+exec setsid uwsm app -- chromium --app="$1"

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Fabric OS :: pick packages and install them.
+#
+#   fabric-pkg-install            Arch repositories (pacman)
+#   fabric-pkg-install --aur      AUR (yay)
+#   fabric-pkg-install --flatpak  Flathub
+#
+# Tab marks several packages; the right pane describes the one under the
+# cursor. Nothing is installed without the package manager's own confirmation.
+set -uo pipefail
+
+case ${1:-} in
+  --aur)
+    title="AUR"
+    list() { yay -Slq aur; }
+    info='yay -Si --aur {1}'
+    install() { yay -S --needed "$@"; } ;;
+  --flatpak)
+    title="Flathub"
+    list() { flatpak remote-ls --app --columns=application flathub; }
+    info='flatpak remote-info flathub {1}'
+    install() { flatpak install flathub "$@"; } ;;
+  "")
+    title="Arch repositories"
+    list() { pacman -Slq; }
+    info='pacman -Si {1}'
+    install() { sudo pacman -S --needed "$@"; } ;;
+  *) echo "usage: fabric-pkg-install [--aur|--flatpak]" >&2; exit 2 ;;
+esac
+
+echo "Loading the package list ($title)…"
+mapfile -t picked < <(list | sort -u | fzf --multi --prompt "Install from $title › " \
+  --header "Tab: mark several · Enter: install · Esc: cancel" \
+  --preview "$info" --preview-window 'right,60%,wrap')
+(( ${#picked[@]} )) || exit 130   # cancelled: fabric-dialog closes
+install "${picked[@]}"

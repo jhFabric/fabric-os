@@ -46,7 +46,6 @@ kdeconnect                     # arch
 rustdesk                       # arch — remote desktop
 bitwarden                      # arch — password manager
 firefox                        # arch (was omarchy repo) — default browser
-chromium                       # arch (was omarchy repo) — web apps
 
 # --- Engineering -------------------------------------------------------------
 freecad                        # arch

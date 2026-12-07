@@ -1,0 +1,423 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Hyprland
+import Quickshell.Wayland
+import qs
+import qs.components
+
+// The Fabric OS menu: a keyboard-first card in the middle of the focused
+// monitor, in the look of the menu Jonas used on Omarchy (square card with a
+// green border, the row under the cursor filled and in the accent colour,
+// chevrons on submenus). Its rows come from menu.json beside this file, with
+// ~/.config/fabric/menu.json merged on top.
+//
+// Keys: type to search (from the top menu, everything including the apps),
+// Up/Down or Tab to move, Enter or Right to open, Left/Escape to go back,
+// Escape on the top menu closes. A click outside the card closes it.
+//
+// Opened from the bar's menu icon and by IPC, for key bindings:
+//   qs -c fabric ipc call menu toggle root|apps|install|remove|update|system
+Singleton {
+  id: menu
+
+  property bool opened: false
+  property var tree: null
+  property var stack: []           // submenus entered, innermost last
+  property string filter: ""
+  property int cursor: 0
+  property var whenOk: ({})        // `when` condition -> it held at the last open
+
+  readonly property var current: stack.length ? stack[stack.length - 1] : tree
+
+  // ---------------------------------------------------------------- data
+
+  readonly property string basePath: Qt.resolvedUrl("menu.json").toString().replace(/^file:\/\//, "")
+  readonly property string userPath: Quickshell.env("HOME") + "/.config/fabric/menu.json"
+
+  FileView { id: baseFile; path: menu.basePath; watchChanges: true; onFileChanged: reload(); onLoaded: menu.rebuild() }
+  FileView {
+    id: userFile; path: menu.userPath; watchChanges: true; printErrors: false
+    onFileChanged: reload(); onLoaded: menu.rebuild(); onLoadFailed: menu.rebuild()
+  }
+
+  function parse(file) {
+    try { return JSON.parse(file.text()) } catch (e) { return null }
+  }
+
+  // The user's items change the item with the same id, or are added.
+  function merge(base, extra) {
+    const out = Object.assign({}, base)
+    for (const k in extra) if (k !== "items") out[k] = extra[k]
+    if (extra.items) {
+      const items = (base.items || []).slice()
+      for (const e of extra.items) {
+        const i = items.findIndex(x => x.id === e.id)
+        if (i >= 0) items[i] = merge(items[i], e)
+        else items.push(e)
+      }
+      out.items = items
+    }
+    return out
+  }
+
+  function rebuild() {
+    const base = parse(baseFile)
+    if (!base) return
+    const user = userFile.loaded ? parse(userFile) : null
+    tree = user ? merge(base, user) : base
+    stack = []
+  }
+
+  // `when` conditions run in one bash call on every open; a row with a
+  // condition stays hidden until it has held once.
+  function conditions(node, out) {
+    if (node.when && out.indexOf(node.when) < 0) out.push(node.when)
+    for (const c of node.items || []) conditions(c, out)
+    return out
+  }
+
+  Process {
+    id: guards
+    property var conds: []
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const ok = {}
+        for (const line of text.split("\n")) if (line !== "") ok[guards.conds[Number(line)]] = true
+        menu.whenOk = ok
+      }
+    }
+  }
+
+  function checkConditions() {
+    if (!tree || guards.running) return
+    const conds = conditions(tree, [])
+    if (!conds.length) return
+    guards.conds = conds
+    guards.command = ["bash", "-c", conds.map((c, i) => `if (${c}) >/dev/null 2>&1; then echo ${i}; fi`).join("\n")]
+    guards.running = true
+  }
+
+  function shown(node) { return !node.when || whenOk[node.when] === true }
+
+  // ---------------------------------------------------------------- rows
+
+  function itemRow(node, crumb) {
+    return {
+      kind: node.items || node.provider ? "submenu" : "action",
+      node: node, label: node.label, icon: node.icon || "", image: "",
+      description: crumb !== undefined ? crumb : (node.description || "")
+    }
+  }
+
+  function appRow(entry) {
+    return {
+      kind: "app", entry: entry, label: entry.name, icon: "",
+      image: entry.icon ? Quickshell.iconPath(entry.icon, true) : "",
+      description: ""
+    }
+  }
+
+  readonly property var apps: DesktopEntries.applications.values
+    .filter(e => !e.noDisplay)
+    .sort((a, b) => a.name.localeCompare(b.name))
+
+  // Every row below a node, with where it lives as its description.
+  function flatten(node, crumb, out) {
+    for (const c of node.items || []) {
+      if (!shown(c)) continue
+      const here = crumb ? crumb + " · " + c.label : c.label
+      if (c.action) out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
+      if (c.items) flatten(c, here, out)
+      if (c.provider === "apps") for (const e of apps) out.push(appRow(e))
+    }
+    return out
+  }
+
+  function matches(row, words) {
+    const hay = (row.label + " " + row.description + " " +
+                 (row.entry ? (row.entry.genericName || "") + " " + (row.entry.keywords || []).join(" ") : "")).toLowerCase()
+    return words.every(w => hay.indexOf(w) >= 0)
+  }
+
+  readonly property var rows: {
+    if (!current) return []
+    whenOk
+    const f = filter.trim().toLowerCase()
+    let all
+    if (current.provider === "apps") all = apps.map(appRow)
+    else if (f !== "") all = flatten(current, "", [])
+    else return (current.items || []).filter(shown).map(n => itemRow(n))
+    if (f === "") return all
+    const words = f.split(/\s+/)
+    const hits = all.filter(r => matches(r, words))
+    // Rows whose label starts with the search come first.
+    return hits.filter(r => r.label.toLowerCase().startsWith(words[0]))
+      .concat(hits.filter(r => !r.label.toLowerCase().startsWith(words[0])))
+      .slice(0, 60)
+  }
+
+  onRowsChanged: cursor = Math.max(0, Math.min(cursor, rows.length - 1))
+
+  // ---------------------------------------------------------------- actions
+
+  function find(path) {
+    let node = tree, trail = []
+    if (!path || path === "root") return trail
+    for (const id of path.split(".")) {
+      node = (node.items || []).find(c => c.id === id)
+      if (!node) return null
+      trail.push(node)
+    }
+    return trail
+  }
+
+  function open(path) {
+    if (!tree) return
+    const trail = find(path)
+    if (trail === null) { console.warn("menu: no such menu", path); return }
+    stack = trail
+    filter = ""
+    cursor = 0
+    opened = true
+    checkConditions()
+  }
+
+  function close() { opened = false; filter = ""; stack = [] }
+
+  function toggle(path) {
+    const trail = find(path || "root")
+    const same = trail && trail.length === stack.length && trail.every((n, i) => n === stack[i])
+    if (opened && same) close()
+    else open(path || "root")
+  }
+
+  function back() {
+    if (filter !== "") filter = ""
+    else if (stack.length) { stack = stack.slice(0, -1); cursor = 0 }
+    else close()
+  }
+
+  function activate(index) {
+    const row = rows[index]
+    if (!row) return
+    if (row.kind === "submenu") {
+      stack = stack.concat([row.node])
+      filter = ""
+      cursor = 0
+    } else if (row.kind === "app") {
+      close()
+      Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
+    } else {
+      close()
+      Run.cmd(row.node.action)
+    }
+  }
+
+  function move(delta) {
+    if (rows.length) cursor = (cursor + delta + rows.length) % rows.length
+  }
+
+  IpcHandler {
+    target: "menu"
+    function toggle(path: string): void { menu.toggle(path) }
+    function open(path: string): void { menu.open(path) }
+    function close(): void { menu.close() }
+  }
+
+  // ---------------------------------------------------------------- window
+
+  readonly property var screen: {
+    const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
+    return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
+  }
+
+  LazyLoader {
+    active: menu.opened
+
+    PanelWindow {
+      id: win
+      screen: menu.screen
+      anchors { top: true; bottom: true; left: true; right: true }
+      color: "transparent"
+      exclusionMode: ExclusionMode.Ignore
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+      WlrLayershell.namespace: "fabric-menu"
+
+      readonly property int rowHeight: 52
+      readonly property int pad: 18
+
+      // The card can open under a resting pointer: the highlight follows the
+      // mouse only once it has moved, so the menu opens on its first row.
+      property point pointerAt: Qt.point(-1, -1)
+      function pointerMoved(item, x, y) {
+        const p = item.mapToItem(null, x, y)
+        if (pointerAt.x < 0) { pointerAt = p; return false }
+        if (p.x === pointerAt.x && p.y === pointerAt.y) return false
+        pointerAt = Qt.point(1e9, 1e9)   // moved once: follow from now on
+        return true
+      }
+
+      MouseArea { anchors.fill: parent; onClicked: menu.close() }
+
+      Rectangle {
+        id: card
+        width: 300
+        height: column.implicitHeight + 2 * win.pad
+        anchors.centerIn: parent
+        color: Theme.background
+        border.color: Theme.base0B
+        border.width: 2
+
+        MouseArea { anchors.fill: parent }   // clicks inside do not close
+
+        Column {
+          id: column
+          anchors { fill: parent; margins: win.pad }
+          spacing: 4
+
+          // Search line; shows where you are while it is empty.
+          Item {
+            width: parent.width
+            height: 34
+
+            Text {
+              anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
+              visible: input.text === ""
+              color: Theme.muted
+              font.family: Theme.fontFamily
+              font.pixelSize: 15
+              text: menu.stack.length ? "  " + menu.current.label + "…" : (menu.tree ? menu.tree.label : "")
+            }
+
+            TextInput {
+              id: input
+              anchors { left: parent.left; right: parent.right; leftMargin: 4; verticalCenter: parent.verticalCenter }
+              color: Theme.foreground
+              selectionColor: Theme.base02
+              font.family: Theme.fontFamily
+              font.pixelSize: 15
+              focus: true
+              text: menu.filter
+              onTextEdited: { menu.filter = text; menu.cursor = 0 }
+
+              Keys.onPressed: (event) => {
+                switch (event.key) {
+                case Qt.Key_Down: menu.move(1); break
+                case Qt.Key_Up: menu.move(-1); break
+                case Qt.Key_Tab: menu.move(1); break
+                case Qt.Key_Backtab: menu.move(-1); break
+                case Qt.Key_Return: case Qt.Key_Enter: menu.activate(menu.cursor); break
+                case Qt.Key_Escape: menu.back(); break
+                case Qt.Key_Right:
+                  if (text === "" && menu.rows[menu.cursor] && menu.rows[menu.cursor].kind === "submenu") menu.activate(menu.cursor)
+                  else return
+                  break
+                case Qt.Key_Left:
+                  if (text === "") menu.back(); else return
+                  break
+                case Qt.Key_Backspace:
+                  if (text === "") menu.back(); else return
+                  break
+                default: return
+                }
+                event.accepted = true
+              }
+            }
+          }
+
+          ListView {
+            id: list
+            width: parent.width
+            height: Math.min(contentHeight, Math.round(win.height * 0.7))
+            clip: true
+            model: menu.rows
+            currentIndex: menu.cursor
+            highlightMoveDuration: 0
+            boundsBehavior: Flickable.StopAtBounds
+
+            delegate: Item {
+              id: row
+              required property var modelData
+              required property int index
+              readonly property bool selected: index === menu.cursor
+              readonly property color ink: selected ? Theme.accent : Theme.foreground
+
+              width: ListView.view.width
+              height: win.rowHeight
+
+              Rectangle {
+                anchors.fill: parent
+                color: row.selected ? Theme.surface : "transparent"
+              }
+
+              // Glyph, or the app's own icon.
+              Item {
+                id: iconBox
+                width: 40
+                height: parent.height
+                Text {
+                  anchors.centerIn: parent
+                  visible: row.modelData.image === ""
+                  text: row.modelData.icon || (row.modelData.kind === "app" ? "" : "")
+                  color: row.ink
+                  font.family: Theme.fontFamily
+                  font.pixelSize: 16
+                }
+                Image {
+                  anchors.centerIn: parent
+                  visible: row.modelData.image !== ""
+                  source: row.modelData.image
+                  width: 22; height: 22
+                  sourceSize.width: 44; sourceSize.height: 44
+                  asynchronous: true
+                }
+              }
+
+              Column {
+                anchors { left: iconBox.right; leftMargin: 6; right: chevron.left; verticalCenter: parent.verticalCenter }
+                Text {
+                  width: parent.width
+                  text: row.modelData.label
+                  color: row.ink
+                  elide: Text.ElideRight
+                  font.family: Theme.fontFamily
+                  font.pixelSize: 15
+                }
+                Text {
+                  width: parent.width
+                  visible: text !== "" && menu.filter !== ""
+                  text: row.modelData.description
+                  color: Theme.muted
+                  elide: Text.ElideRight
+                  font.family: Theme.fontFamily
+                  font.pixelSize: 11
+                }
+              }
+
+              Text {
+                id: chevron
+                anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                text: row.modelData.kind === "submenu" ? "" : ""
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 15
+              }
+
+              MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onPositionChanged: (mouse) => { if (win.pointerMoved(this, mouse.x, mouse.y)) menu.cursor = row.index }
+                onClicked: menu.activate(row.index)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

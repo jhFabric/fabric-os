@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Fabric OS :: run a command in a floating terminal window and keep the window
+# open until a key is pressed, so its output can be read. A command that
+# exits 130 (cancelled) closes the window at once. Used by the menu for
+# everything interactive (installs, removals, updates).
+#
+#   fabric-dialog <command> [args…]
+#
+# The window class fabric.dialog is floated and centred by a Hyprland window
+# rule (defaults/hypr/hyprland.lua).
+if [[ ${FABRIC_DIALOG_INNER:-} != 1 ]]; then
+  exec setsid uwsm app -- foot --app-id=fabric.dialog \
+    env FABRIC_DIALOG_INNER=1 "$0" "$@"
+fi
+"$@"
+status=$?
+# 130: cancelled (Esc in fzf, Ctrl+C) — nothing to read, close at once.
+(( status == 130 )) && exit 0
+echo
+if (( status == 0 )); then
+  read -n1 -rsp $'\e[2mDone. Press any key to close.\e[0m'
+else
+  read -n1 -rsp $'\e[31mFailed (exit '"$status"$'). Press any key to close.\e[0m'
+fi
