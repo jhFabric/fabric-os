@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Fabric OS test VM :: drive the running VM through its QEMU monitor socket.
 #
-#   vm/ctl.sh type <text>        type text (letters, digits, space, - . / _ :)
+#   vm/ctl.sh type <text>        type text (letters, digits, space, - . / _ :);
+#                                on the de layout ":" arrives as "Ö" and y/z
+#                                swap: send ":" as `key shift-dot`
 #   vm/ctl.sh key <qemu-key>...  send keys, e.g. ret, esc, meta_l-ret, ctrl-alt-f2
 #   vm/ctl.sh shot <file.png>    screenshot of the VM display (not with --gl:
 #                                QEMU has no surface then; use grim in the guest)
