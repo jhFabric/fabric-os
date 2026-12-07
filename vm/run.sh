@@ -48,7 +48,10 @@ else
 fi
 if (( iso )); then
   [[ -f $DIR/archlinux-x86_64.iso ]] || { echo "no ISO: run vm/create.sh" >&2; exit 1; }
-  args+=(-cdrom "$DIR/archlinux-x86_64.iso" -boot order=d)
+  # bootindex, not -boot order=d: OVMF puts saved NVRAM entries (an installed
+  # system's "Linux Boot Manager") before -boot order, but not before bootindex.
+  args+=(-drive "file=$DIR/archlinux-x86_64.iso,media=cdrom,if=none,id=iso,readonly=on"
+         -device ide-cd,drive=iso,bootindex=0)
 fi
 
 exec qemu-system-x86_64 "${args[@]}"
