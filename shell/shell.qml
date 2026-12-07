@@ -4,9 +4,11 @@ import Quickshell
 import qs.menu
 import qs.notify
 import qs.osd
+import qs.polkit
 import qs.wallpaper
 
-// Fabric OS shell: wallpaper and bar per monitor, the menu, notifications, OSD. Start with
+// Fabric OS shell: wallpaper and bar per monitor, the menu, notifications, OSD,
+// the polkit password prompt. Start with
 // `qs -p <this directory>`.
 ShellRoot {
   // Singletons load on first use; these must exist from the start so their
@@ -16,6 +18,7 @@ ShellRoot {
   Toasts {}
   History {}
   Picker {}
+  Polkit {}
 
   Variants {
     model: Quickshell.screens

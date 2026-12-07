@@ -16,6 +16,7 @@ from the repo with `qs -p shell`.
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
+| `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
 | `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton` |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
 
