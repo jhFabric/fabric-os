@@ -14,6 +14,7 @@ from the repo with `qs -p shell`.
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
+| `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
 | `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton` |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
@@ -76,11 +77,20 @@ restart (`~/.local/state/fabric/dnd`).
 
 ## Wallpaper
 
-`Wallpaper.qml` draws the desktop background on every screen, below all
-windows: the picture named in `~/.config/fabric/wallpaper` (one line, a path),
-cropped to fill, or the palette's background colour without one. Set it with
-`fabric-wallpaper set <image>` (`show`, `clear`); the shell picks a change up at
-once. Hyprland's own logo and default wallpaper are switched off.
+The pictures to choose from are the images in `~/Pictures/Wallpaper`
+(subfolders too; JPEG, PNG, WebP, AVIF, BMP). SUPER+CTRL+SPACE or
+SUPER+CTRL+W (or *Menu › Wallpaper*) opens the picker (`wallpaper/Picker.qml`):
+a carousel over the dimmed desktop with the chosen picture large and its
+neighbours as slanted slices. ← → / Tab / the wheel move, typing filters by
+name, Enter or a click uses it, Esc clears the filter, then closes. The
+folder is read again on every open, so new pictures show at once.
+
+`wallpaper/Background.qml` draws the current picture on every screen below all
+windows, cropped to fill, and cross-fades on a change; without one it is the
+palette's background colour. The choice is `~/.config/fabric/wallpaper` (one
+line, a path). `fabric-wallpaper list | set <path or name> | next | prev |
+show | clear` does the same from a terminal; IPC target `wallpaper`: `pick`,
+`next`, `previous`. Hyprland's own logo and default wallpaper are switched off.
 
 ## Reminders
 

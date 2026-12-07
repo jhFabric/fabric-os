@@ -1,19 +1,63 @@
 #!/usr/bin/env bash
-# Fabric OS :: the desktop background the shell draws.
+# Fabric OS :: the desktop background the shell draws. The pictures to choose
+# from are the images in ~/Pictures/Wallpaper (subfolders too); the picker
+# (SUPER+CTRL+SPACE or SUPER+CTRL+W, Menu › Wallpaper) shows them.
 #
-#   fabric-wallpaper set <image>   use this picture (path is stored, not copied)
-#   fabric-wallpaper show          the current picture, if any
-#   fabric-wallpaper clear         plain palette background colour
+#   fabric-wallpaper list            every usable picture, one path per line
+#   fabric-wallpaper set <image>     use it: a path, or a name in the folder
+#   fabric-wallpaper next | prev     the following / previous one in the folder
+#   fabric-wallpaper show            the current picture, if any
+#   fabric-wallpaper clear           plain palette background colour
 #
-# The setting is ~/.config/fabric/wallpaper (one line); the shell watches it.
+# The choice is ~/.config/fabric/wallpaper (one line, a path; the shell watches
+# it). A picture outside the folder works too; it just is not in the list.
+# FABRIC_WALLPAPER_DIR changes the folder.
 set -uo pipefail
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/wallpaper
+dir=${FABRIC_WALLPAPER_DIR:-$HOME/Pictures/Wallpaper}
+
+list() {
+  [[ -d $dir ]] || return 0
+  find -L "$dir" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+    -o -iname '*.webp' -o -iname '*.avif' -o -iname '*.bmp' \) -not -path '*/.*' |
+    sort -f
+}
+
+current() { [[ -s $conf ]] && head -n1 "$conf"; }
+
+use() {
+  local img
+  img=$(realpath -e -- "$1" 2>/dev/null) || {
+    # A name in the folder: exact file name, else the first name containing it.
+    img=$(list | awk -v n="$1" 'BEGIN { n = tolower(n) }
+      { f = tolower($0); sub(/.*\//, "", f); b = f; sub(/\.[^.]*$/, "", b) }
+      f == n || b == n { print; exit }
+      !hit && index(f, n) { hit = $0 }
+      END { if (hit) print hit }' | head -n1)
+    [[ -n $img ]] || { echo "no such picture: $1 (looked in $dir)" >&2; return 1; }
+  }
+  file -b --mime-type -- "$img" | grep -q '^image/' || { echo "not an image: $img" >&2; return 1; }
+  mkdir -p "${conf%/*}" && printf '%s\n' "$img" > "$conf" && echo "wallpaper: $img"
+}
+
+step() {
+  local all cur i n
+  mapfile -t all < <(list)
+  n=${#all[@]}
+  (( n )) || { echo "no pictures in $dir" >&2; return 1; }
+  cur=$(current); i=-1
+  for k in "${!all[@]}"; do [[ ${all[k]} == "$cur" ]] && { i=$k; break; }; done
+  if (( i < 0 )); then (( $1 > 0 )) && i=0 || i=$(( n - 1 ))
+  else i=$(( (i + $1 + n) % n )); fi
+  use "${all[i]}"
+}
+
 case ${1:-} in
-  set)
-    img=$(realpath -e -- "${2:?image path}") || exit 1
-    file -b --mime-type -- "$img" | grep -q '^image/' || { echo "not an image: $img" >&2; exit 1; }
-    mkdir -p "${conf%/*}" && printf '%s\n' "$img" > "$conf" && echo "wallpaper: $img" ;;
-  show) [[ -s $conf ]] && cat "$conf" ;;
+  list) list ;;
+  set) use "${2:?image path or name}" ;;
+  next) step 1 ;;
+  prev) step -1 ;;
+  show) current ;;
   clear) rm -f -- "$conf" && echo "wallpaper: palette colour" ;;
-  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

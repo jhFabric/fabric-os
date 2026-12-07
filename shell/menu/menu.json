@@ -150,6 +150,13 @@
       ]
     },
     {
+      "id": "wallpaper",
+      "label": "Wallpaper",
+      "icon": "󰸉",
+      "description": "Pictures in ~/Pictures/Wallpaper",
+      "action": "qs -c fabric ipc call wallpaper pick"
+    },
+    {
       "id": "update",
       "label": "Update",
       "icon": "",
