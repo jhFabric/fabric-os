@@ -54,7 +54,6 @@ One panel is open at a time; a click outside or Escape closes it.
 ## Not yet ported
 
 - Calendar: "+ New event" (`jh-cal new`, with guests)
-- Shure MV7+ panel (onboard DSP, gain, monitor mix): needs its own HID tool
 - Do-not-disturb indicator: comes with Fabric OS notifications
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads
