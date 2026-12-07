@@ -40,7 +40,7 @@ EXCLUDES=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/carryover-exclude
 # keys are expanded here; the others may sit where only root can look.
 SYSTEM=(/etc/ssh/ssh_host_* /etc/dropbear /etc/NetworkManager/system-connections
         /etc/wireguard /etc/cups/printers.conf /etc/cups/ppd /etc/samba/credentials
-        /etc/ufw/user.rules /etc/ufw/user6.rules)
+        /etc/ufw/user.rules /etc/ufw/user6.rules /etc/easyroam-certs /etc/logid.cfg)
 
 die() { echo -e "\e[31m$*\e[0m" >&2; exit 1; }
 note() { echo -e "\e[33m$*\e[0m"; }
@@ -158,7 +158,7 @@ export_() {
   free=$(( $(df -B1 --output=avail "$mnt" | tail -1) + ${old:-0} ))
   echo "Export $HOST onto the stick ($mnt):"
   echo "  home folder  $(numfmt --to=iec "$need")B; room on the stick: $(numfmt --to=iec "$free")B"
-  echo "  from /etc    host keys, network connections, WireGuard, printers, Samba credentials, network mounts"
+  echo "  from /etc    host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates, logiops, network mounts"
   [[ -f $EXCLUDES ]] && echo "  left out     ~/.cache, the Trash and ${EXCLUDES/#$HOME/\~}" ||
     echo "  left out     ~/.cache and the Trash (no ${EXCLUDES/#$HOME/\~})"
   (( need < free )) || die "That does not fit."
@@ -203,7 +203,7 @@ import_() {
   [[ -d $src/home ]] || die "No export of $host on the stick (there: $(ls "$mnt" | grep -vx lost+found | tr '\n' ' '))."
   echo "Import $host's export from $(sed -n 's/^date=//p' "$src/exported" 2>/dev/null) into this system ($HOST):"
   echo "  the home folder is copied over $HOME (nothing is deleted),"
-  echo "  host keys, network connections, WireGuard, printers and Samba credentials replace this system's,"
+  echo "  host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates and logiops replace this system's,"
   echo "  network mounts are added to /etc/fstab."
   ask "Go on?" || { echo "Nothing changed."; return; }
 
@@ -213,7 +213,7 @@ import_() {
   step "System state (sudo)"
   for rel in etc/ssh etc/dropbear etc/NetworkManager/system-connections etc/wireguard \
              etc/cups/printers.conf etc/cups/ppd etc/samba/credentials \
-             etc/ufw/user.rules etc/ufw/user6.rules; do
+             etc/ufw/user.rules etc/ufw/user6.rules etc/easyroam-certs etc/logid.cfg; do
     s=$src/system/$rel
     sudo test -e "$s" || continue
     if sudo test -d "$s"; then
@@ -226,6 +226,7 @@ import_() {
   [[ " ${restored[*]} " == *system-connections* ]] && sudo nmcli connection reload
   [[ " ${restored[*]} " == *cups* ]] && sudo systemctl try-restart cups.service
   [[ " ${restored[*]} " == *ufw* ]] && sudo ufw reload >/dev/null 2>&1
+  [[ " ${restored[*]} " == *logid.cfg* ]] && sudo systemctl try-restart logid.service 2>/dev/null
   if [[ " ${restored[*]} " == *dropbear* ]]; then
     if grep -qsE '^HOOKS=.*dropbear' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
       sudo mkinitcpio -P >/dev/null && echo "  initramfs rebuilt with the dropbear keys"

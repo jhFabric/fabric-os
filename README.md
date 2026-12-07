@@ -84,7 +84,7 @@ The stick holds one folder per host. Export copies the home folder without
 `~/.cache`, the Trash and what `~/.config/fabric/carryover-exclude` lists
 (rsync patterns; a leading `/` is the home folder), and from `/etc` the SSH
 and dropbear host keys, NetworkManager connections, WireGuard, CUPS printers,
-Samba credentials and the ufw rules, plus the network mounts from `/etc/fstab`. Import puts
+Samba credentials, the ufw rules, the eduroam certificates (`/etc/easyroam-certs`) and the logiops config, plus the network mounts from `/etc/fstab`. Import puts
 those back without deleting anything, adds missing network mounts, rebuilds
 the initramfs when dropbear is in its hooks, and runs `fabric-webapp-adopt`.
 Each export also keeps all of `/etc` (`etc.tar.zst`) and the package lists,

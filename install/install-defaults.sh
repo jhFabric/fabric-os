@@ -42,13 +42,14 @@ rm -f "$tmp"
 sudo systemctl enable greetd.service
 sudo systemctl set-default graphical.target
 
-step "System services (as on helios)"
+step "System services (as on helios and venus)"
 # Printing (socket-activated), mDNS for printers and .local names, DNS through
-# systemd-resolved, power profiles, weekly TRIM, Bluetooth, time sync. A unit
+# systemd-resolved, power profiles, weekly TRIM, Bluetooth, time sync; on venus
+# also USB printers over IPP (ipp-usb) and the MX Master buttons (logid). A unit
 # whose package is missing is skipped. Starts now; the DNS switch is complete
 # after the next boot, when NetworkManager hands its servers to resolved.
 for u in cups.socket avahi-daemon.service systemd-resolved.service power-profiles-daemon.service \
-         fstrim.timer bluetooth.service systemd-timesyncd.service; do
+         fstrim.timer bluetooth.service systemd-timesyncd.service ipp-usb.service logid.service; do
   if systemctl cat "$u" >/dev/null 2>&1; then sudo systemctl enable --now -q "$u" && echo "  $u"; fi
 done
 [[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
