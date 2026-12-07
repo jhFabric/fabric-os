@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Fabric OS :: open a file in the default text editor (Menu › Setup › Config).
+# A missing file is created first, empty or from a short starting text, so the
+# editor opens on the right path.
+#
+#   fabric-edit <file>
+set -uo pipefail
+file=${1:?usage: fabric-edit <file>}
+
+if [[ ! -e $file ]]; then
+  mkdir -p "$(dirname "$file")"
+  case $file in
+    */fabric/menu.json)
+      printf '%s\n' '{' \
+        '  "_doc": "Your menu changes, merged on top of Fabric OS'"'"'s menu: an item with an existing id changes it, a new id adds a row.",' \
+        '  "items": [' \
+        '  ]' \
+        '}' >"$file" ;;
+    */hypr/user.lua)
+      printf '%s\n' '-- Your own Hyprland settings, loaded last by Fabric OS.' \
+        '-- Example: hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox"), { description = "Browser" })' >"$file" ;;
+    *) : >"$file" ;;
+  esac
+fi
+
+editor=$(xdg-mime query default text/plain 2>/dev/null)
+if [[ -n $editor ]]; then
+  exec setsid uwsm app -- "$editor" "$file" >/dev/null 2>&1
+fi
+# No default editor yet: a terminal editor in a floating window.
+for e in ${EDITOR:-} nvim vim nano vi; do
+  command -v "$e" >/dev/null && exec fabric-dialog "$e" "$file"
+done
+notify-send -a "Fabric OS" "No text editor" "Install one, then choose it in Menu › Setup › Defaults › Editor." 2>/dev/null
+exit 1

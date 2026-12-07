@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Fabric OS :: the default browser and text editor (Menu › Setup › Defaults).
+#
+#   fabric-default browser                print the current one (firefox|chromium)
+#   fabric-default browser firefox        make Firefox the default browser
+#   fabric-default editor                 print the current one (kwrite|code|nvim)
+#   fabric-default editor kwrite          make KWrite the default text editor
+#   fabric-default is browser firefox     exit 0 when it is the default
+#
+# The choice is written to ~/.config/mimeapps.list through xdg-mime: the
+# browser takes web links and HTML, the editor plain text and Markdown (other
+# file types keep whatever the user set for them).
+set -uo pipefail
+
+declare -A DESKTOP=(
+  [browser/firefox]=firefox.desktop
+  [browser/chromium]=chromium.desktop
+  [editor/kwrite]=org.kde.kwrite.desktop
+  [editor/code]=code.desktop
+  [editor/nvim]=nvim.desktop
+)
+declare -A TYPES=(
+  [browser]="x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml"
+  [editor]="text/plain text/markdown text/x-markdown"
+)
+
+current() {
+  local kind=$1 first id
+  first=${TYPES[$kind]%% *}
+  id=$(xdg-mime query default "$first" 2>/dev/null)
+  for key in "${!DESKTOP[@]}"; do
+    [[ $key == "$kind"/* && ${DESKTOP[$key]} == "$id" ]] && { echo "${key#*/}"; return; }
+  done
+  echo "${id%.desktop}"
+}
+
+installed() {
+  local id=$1 dir
+  for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" /usr/local/share /usr/share; do
+    [[ -f $dir/applications/$id ]] && return 0
+  done
+  return 1
+}
+
+set_default() {
+  local kind=$1 name=$2 id=${DESKTOP[$1/$2]:-}
+  [[ -n $id ]] || { echo "fabric-default: unknown $kind '$name'" >&2; exit 2; }
+  installed "$id" || { echo "fabric-default: $name is not installed" >&2; exit 1; }
+  for type in ${TYPES[$kind]}; do xdg-mime default "$id" "$type"; done
+  notify-send -a "Fabric OS" "Default $kind" "$name" 2>/dev/null || true
+}
+
+case ${1:-}/${2:-} in
+  browser/|editor/) current "$1" ;;
+  browser/*|editor/*) set_default "$1" "$2" ;;
+  is/*) [[ $(current "$2") == "${3:-}" ]] ;;
+  *) echo "usage: fabric-default browser|editor [name] | is browser|editor name" >&2; exit 2 ;;
+esac

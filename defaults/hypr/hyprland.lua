@@ -459,6 +459,25 @@ hl.window_rule({
 })
 
 
+---------------------------
+---- SET FROM THE MENU ----
+---------------------------
+
+-- Menu › Setup writes its choices (keyboard layout) to
+-- ~/.config/fabric/hypr/<name>.lua; they come after the defaults above and
+-- before user.lua, so the user's own file still has the last word.
+do
+  local dir = os.getenv("HOME") .. "/.config/fabric/hypr/"
+  for _, name in ipairs({ "keyboard" }) do
+    local f = io.open(dir .. name .. ".lua")
+    if f then
+      f:close()
+      dofile(dir .. name .. ".lua")
+    end
+  end
+end
+
+
 -------------------------
 ---- YOUR OWN CONFIG ----
 -------------------------

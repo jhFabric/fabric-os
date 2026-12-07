@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Fabric OS :: the keyboard layout (Menu › Setup › Keyboard › Layout).
+#
+#   fabric-keyboard                         print the layout: "de deadacute"
+#   fabric-keyboard check "de deadacute"    describe it, or fail with the reason
+#   fabric-keyboard set "de deadacute"      use it now and from now on
+#
+# Input: layouts, then variants, both comma-separated for several layouts
+# ("de,us", "de,us deadacute,"). The choice is written to
+# ~/.config/fabric/hypr/keyboard.lua, which Fabric's hyprland.lua loads before
+# the user's own user.lua.
+set -uo pipefail
+
+LST=/usr/share/X11/xkb/rules/base.lst
+OUT=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/keyboard.lua
+
+current() {
+  local l v
+  l=$(hyprctl getoption input:kb_layout 2>/dev/null | sed -n 's/^str: //p')
+  v=$(hyprctl getoption input:kb_variant 2>/dev/null | sed -n 's/^str: //p')
+  echo "$l${v:+ $v}"
+}
+
+# Description of a layout or "variant layout" pair from base.lst, empty if unknown.
+describe_layout() { awk -v k="$1" '/^! layout/{s=1;next} /^!/{s=0} s && $1==k {$1="";sub(/^ +/,"");print;exit}' "$LST"; }
+describe_variant() { awk -v k="$1" -v l="$2:" '/^! variant/{s=1;next} /^!/{s=0} s && $1==k && $2==l {$1="";$2="";sub(/^ +/,"");print;exit}' "$LST"; }
+
+check() {
+  local input=$1 layouts variants i out=()
+  read -r layouts variants _ <<<"$input"
+  [[ -n $layouts ]] || { echo "Type a layout, e.g. de deadacute" >&2; return 1; }
+  IFS=, read -ra L <<<"$layouts"
+  IFS=, read -ra V <<<"${variants:-}"
+  for i in "${!L[@]}"; do
+    local d; d=$(describe_layout "${L[i]}")
+    [[ -n $d ]] || { echo "Unknown layout '${L[i]}'" >&2; return 1; }
+    if [[ -n ${V[i]:-} ]]; then
+      local dv; dv=$(describe_variant "${V[i]}" "${L[i]}")
+      [[ -n $dv ]] || { echo "Layout ${L[i]} has no variant '${V[i]}'" >&2; return 1; }
+      d=$dv
+    fi
+    out+=("$d")
+  done
+  local s="" x
+  for x in "${out[@]}"; do s+="${s:+ · }$x"; done
+  echo "$s"
+}
+
+set_layout() {
+  check "$1" >/dev/null || return 1
+  local layouts variants
+  read -r layouts variants _ <<<"$1"
+  mkdir -p "$(dirname "$OUT")"
+  cat >"$OUT" <<EOF
+-- Written by Fabric OS (Menu › Setup › Keyboard › Layout); changed there.
+hl.config({ input = { kb_layout = "$layouts", kb_variant = "${variants:-}" } })
+EOF
+  hyprctl reload >/dev/null
+  notify-send -a "Fabric OS" "Keyboard layout" "$(check "$1")" 2>/dev/null || true
+}
+
+case ${1:-} in
+  "") current ;;
+  check) check "${2:-}" ;;
+  set) set_layout "${2:-}" ;;
+  *) echo "usage: fabric-keyboard [check|set \"layout [variant]\"]" >&2; exit 2 ;;
+esac

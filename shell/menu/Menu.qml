@@ -71,10 +71,12 @@ Singleton {
     stack = []
   }
 
-  // `when` conditions run in one bash call on every open; a row with a
-  // condition stays hidden until it has held once.
+  // `when` and `checked` conditions run in one bash call on every open; a row
+  // with a `when` stays hidden until it has held once, a row with `checked`
+  // shows a tick while it holds.
   function conditions(node, out) {
     if (node.when && out.indexOf(node.when) < 0) out.push(node.when)
+    if (node.checked && out.indexOf(node.checked) < 0) out.push(node.checked)
     for (const c of node.items || []) conditions(c, out)
     return out
   }
@@ -109,7 +111,8 @@ Singleton {
     return {
       kind: node.items || node.provider ? "submenu" : "action",
       node: node, label: node.label, icon: node.icon || "", image: "",
-      description: crumb !== undefined ? crumb : (node.description || "")
+      description: crumb !== undefined ? crumb : (node.description || ""),
+      checked: !!node.checked && whenOk[node.checked] === true
     }
   }
 
@@ -557,11 +560,12 @@ Singleton {
                 font.pixelSize: 13
               }
 
+              // A submenu shows a chevron, a `checked` row a tick while it holds.
               Text {
                 id: chevron
                 anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                text: row.modelData.kind === "submenu" ? "" : ""
-                color: Theme.muted
+                text: row.modelData.checked ? "\uF00C" : row.modelData.kind === "submenu" ? "" : ""
+                color: row.modelData.checked ? Theme.base0B : Theme.muted
                 font.family: Theme.fontFamily
                 font.pixelSize: 15
               }

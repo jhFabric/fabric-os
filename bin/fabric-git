@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Fabric OS :: set git's name and e-mail for commits (Menu › Setup › Git).
+# Asks in a terminal, offers the current values, and writes them to the user's
+# own ~/.gitconfig: Fabric OS ships no personal git settings.
+#
+#   fabric-git
+set -uo pipefail
+command -v git >/dev/null || { echo "git is not installed."; exit 1; }
+
+name=$(git config --global user.name 2>/dev/null)
+email=$(git config --global user.email 2>/dev/null)
+echo "Name and e-mail that git writes into your commits (Enter keeps a value)."
+echo
+read -rei "$name" -p "Name:   " name
+read -rei "$email" -p "E-mail: " email
+[[ -n $name ]] && git config --global user.name "$name"
+[[ -n $email ]] && git config --global user.email "$email"
+echo
+git config --global --get-regexp '^user\.' || echo "Nothing set."

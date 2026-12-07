@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Fabric OS :: DNS, host name and Wi-Fi sharing (Menu › Setup › Network).
+#
+#   fabric-network dns                     print "DHCP" or "Custom: <servers>"
+#   fabric-network dns dhcp                use the servers DHCP hands out (sudo)
+#   fabric-network dns check "<servers>"   check a list (menu preview)
+#   fabric-network dns custom "<servers>"  use these servers everywhere (sudo)
+#   fabric-network hostname check <name>   check a host name (menu preview)
+#   fabric-network hostname set <name>     rename the machine (sudo)
+#   fabric-network wifi-connected          exit 0 while on Wi-Fi
+#   fabric-network wifi-qr                 the Wi-Fi's name, password and a QR
+#                                          code a phone can scan
+#
+# Custom DNS is NetworkManager's global DNS (one conf.d file), which also
+# reaches systemd-resolved; removing the file returns to DHCP.
+set -uo pipefail
+
+CONF=/etc/NetworkManager/conf.d/20-fabric-dns.conf
+
+dns_now() {
+  if [[ -f $CONF ]]; then echo "Custom: $(sed -n 's/^servers=//p' "$CONF" | tr ',' ' ')"
+  else echo "DHCP"; fi
+}
+
+valid_ip() {
+  [[ $1 =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] && return 0
+  [[ $1 =~ ^[0-9a-fA-F:]+$ && $1 == *:*:* ]]
+}
+
+dns_check() {
+  local s ok=()
+  [[ -n ${1// /} ]] || { echo "Type one or more servers, e.g. 1.1.1.1 9.9.9.9" >&2; return 1; }
+  for s in ${1//,/ }; do
+    valid_ip "$s" || { echo "'$s' is not an IP address" >&2; return 1; }
+    ok+=("$s")
+  done
+  echo "Use ${ok[*]} (now $(dns_now))"
+}
+
+reload_nm() { sudo systemctl reload NetworkManager && echo "DNS: $(dns_now)."; }
+
+dns_set() {
+  case $1 in
+    dhcp) sudo rm -f "$CONF"; reload_nm ;;
+    custom)
+      dns_check "$2" >/dev/null || { dns_check "$2"; exit 1; }
+      local list; list=$(echo ${2//,/ } | tr ' ' ',')
+      printf '%s\n' '# Fabric OS: Menu › Setup › Network › DNS' '[global-dns-domain-*]' "servers=$list" \
+        | sudo tee "$CONF" >/dev/null
+      reload_nm ;;
+  esac
+}
+
+host_check() {
+  local n=$1
+  [[ -n $n ]] || { echo "Type the new host name" >&2; return 1; }
+  [[ $n =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] \
+    || { echo "Lowercase letters, digits and inner hyphens only, at most 63" >&2; return 1; }
+  echo "Rename $(hostnamectl hostname 2>/dev/null || hostname) to $n"
+}
+
+host_set() {
+  local new=$1 old
+  host_check "$new" >/dev/null || { host_check "$new"; exit 1; }
+  old=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname)
+  sudo hostnamectl hostname "$new" || exit 1
+  # /etc/hosts may name the machine (127.0.1.1 old): follow the rename.
+  if [[ -n $old ]] && grep -qw -- "$old" /etc/hosts; then
+    sudo sed -i -E "s/(\s)$old(\s|\$)/\1$new\2/g" /etc/hosts
+  fi
+  echo "Host name: $new. Programs started from now on see it; some only after a reboot."
+}
+
+wifi_connected() { nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^wifi:connected$'; }
+
+wifi_qr() {
+  wifi_connected || { echo "Not on Wi-Fi."; exit 1; }
+  # nmcli prints SSID, password and a terminal QR code; reading the password
+  # of a system-wide connection can need root.
+  nmcli device wifi show-password 2>/dev/null || sudo nmcli device wifi show-password
+}
+
+case ${1:-}/${2:-} in
+  dns/) dns_now ;;
+  dns/dhcp) dns_set dhcp ;;
+  dns/check) dns_check "${3:-}" ;;
+  dns/custom) dns_set custom "${3:-}" ;;
+  dns/is-dhcp) [[ ! -f $CONF ]] ;;
+  dns/is-custom) [[ -f $CONF ]] ;;
+  hostname/) hostnamectl hostname ;;
+  hostname/check) host_check "${3:-}" ;;
+  hostname/set) host_set "${3:-}" ;;
+  wifi-connected/) wifi_connected ;;
+  wifi-qr/) wifi_qr ;;
+  *) echo "usage: fabric-network dns [dhcp|check|custom \"servers\"] | hostname check|set <name> | wifi-connected | wifi-qr" >&2; exit 2 ;;
+esac

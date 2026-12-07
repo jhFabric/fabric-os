@@ -13,6 +13,7 @@
     "            argument. Optional hint (shown while empty) and placeholder.",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
+    "checked (shell condition, the row shows a tick while it holds),",
     "description (second line, also searched).",
     "~/.config/fabric/menu.json has the same shape and is merged on top: an item",
     "with an existing id changes that item, a new id adds a row."
@@ -25,6 +26,332 @@
       "label": "Apps",
       "icon": "",
       "provider": "apps"
+    },
+    {
+      "id": "setup",
+      "label": "Setup",
+      "icon": "",
+      "items": [
+        {
+          "id": "audio",
+          "label": "Audio",
+          "icon": "󰕾",
+          "action": "qs -c fabric ipc call bar toggle audio",
+          "description": "Outputs, inputs and volumes"
+        },
+        {
+          "id": "wifi",
+          "label": "Wi-Fi",
+          "icon": "󰖩",
+          "action": "qs -c fabric ipc call bar toggle network",
+          "description": "Networks and connections",
+          "when": "nmcli -t -f TYPE device | grep -qx wifi"
+        },
+        {
+          "id": "bluetooth",
+          "label": "Bluetooth",
+          "icon": "󰂯",
+          "action": "qs -c fabric ipc call bar toggle bluetooth",
+          "description": "Pair and connect devices",
+          "when": "compgen -G '/sys/class/bluetooth/*' >/dev/null"
+        },
+        {
+          "id": "power-profile",
+          "label": "Power Profile",
+          "icon": "󰉁",
+          "when": "command -v powerprofilesctl",
+          "items": [
+            {
+              "id": "power-saver",
+              "label": "Power saver",
+              "icon": "󰹡",
+              "action": "powerprofilesctl set power-saver",
+              "checked": "[[ $(powerprofilesctl get) == power-saver ]]",
+              "when": "powerprofilesctl list | grep -q \"power-saver:\""
+            },
+            {
+              "id": "balanced",
+              "label": "Balanced",
+              "icon": "󰗑",
+              "action": "powerprofilesctl set balanced",
+              "checked": "[[ $(powerprofilesctl get) == balanced ]]",
+              "when": "powerprofilesctl list | grep -q \"balanced:\""
+            },
+            {
+              "id": "performance",
+              "label": "Performance",
+              "icon": "󰓅",
+              "action": "powerprofilesctl set performance",
+              "checked": "[[ $(powerprofilesctl get) == performance ]]",
+              "when": "powerprofilesctl list | grep -q \"performance:\""
+            }
+          ]
+        },
+        {
+          "id": "displays",
+          "label": "Displays",
+          "icon": "󰍹",
+          "action": "qs -c fabric ipc call bar toggle displays",
+          "description": "Scale, brightness and arrangement"
+        },
+        {
+          "id": "defaults",
+          "label": "Defaults",
+          "icon": "󰓎",
+          "items": [
+            {
+              "id": "browser",
+              "label": "Browser",
+              "icon": "󰖟",
+              "items": [
+                {
+                  "id": "firefox",
+                  "label": "Firefox",
+                  "icon": "󰈹",
+                  "action": "fabric-default browser firefox",
+                  "checked": "fabric-default is browser firefox",
+                  "when": "[[ -f /usr/share/applications/firefox.desktop || -f /usr/local/share/applications/firefox.desktop ]]"
+                },
+                {
+                  "id": "chromium",
+                  "label": "Chromium",
+                  "icon": "󰊯",
+                  "action": "fabric-default browser chromium",
+                  "checked": "fabric-default is browser chromium",
+                  "when": "[[ -f /usr/share/applications/chromium.desktop || -f /usr/local/share/applications/chromium.desktop ]]"
+                }
+              ]
+            },
+            {
+              "id": "editor",
+              "label": "Editor",
+              "icon": "󰷉",
+              "items": [
+                {
+                  "id": "kwrite",
+                  "label": "KWrite",
+                  "icon": "󰏫",
+                  "action": "fabric-default editor kwrite",
+                  "checked": "fabric-default is editor kwrite",
+                  "when": "[[ -f /usr/share/applications/org.kde.kwrite.desktop || -f /usr/local/share/applications/org.kde.kwrite.desktop ]]"
+                },
+                {
+                  "id": "code",
+                  "label": "VS Code",
+                  "icon": "󰨞",
+                  "action": "fabric-default editor code",
+                  "checked": "fabric-default is editor code",
+                  "when": "[[ -f /usr/share/applications/code.desktop || -f /usr/local/share/applications/code.desktop ]]"
+                },
+                {
+                  "id": "nvim",
+                  "label": "Neovim",
+                  "icon": "",
+                  "action": "fabric-default editor nvim",
+                  "checked": "fabric-default is editor nvim",
+                  "when": "[[ -f /usr/share/applications/nvim.desktop || -f /usr/local/share/applications/nvim.desktop ]]"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "security",
+          "label": "Security",
+          "icon": "󰦝",
+          "items": [
+            {
+              "id": "fingerprint",
+              "label": "Fingerprint",
+              "icon": "󰈷",
+              "action": "fabric-dialog fabric-security fingerprint",
+              "description": "Unlock sudo and polkit with a finger",
+              "checked": "fabric-security is fingerprint",
+              "when": "fabric-security has-fingerprint"
+            },
+            {
+              "id": "fido2",
+              "label": "FIDO2",
+              "icon": "󰌆",
+              "action": "fabric-dialog fabric-security fido2",
+              "description": "Unlock sudo and polkit with a security key",
+              "checked": "fabric-security is fido2"
+            },
+            {
+              "id": "ssh-agent",
+              "label": "SSH Agent",
+              "icon": "󰣀",
+              "action": "fabric-dialog fabric-security ssh-agent",
+              "description": "Keep SSH key passphrases in the keyring",
+              "checked": "fabric-security is ssh-agent"
+            },
+            {
+              "id": "sshd",
+              "label": "SSHD",
+              "icon": "󰒍",
+              "action": "fabric-dialog fabric-security sshd",
+              "description": "Let others log in over SSH",
+              "checked": "fabric-security is sshd"
+            },
+            {
+              "id": "docker",
+              "label": "Sudoless Docker",
+              "icon": "󰡨",
+              "action": "fabric-dialog fabric-security docker",
+              "description": "Docker without sudo (as good as root)",
+              "checked": "fabric-security is docker",
+              "when": "getent group docker"
+            }
+          ]
+        },
+        {
+          "id": "git",
+          "label": "Git",
+          "icon": "󰊢",
+          "action": "fabric-dialog fabric-git",
+          "description": "Name and e-mail for commits"
+        },
+        {
+          "id": "config",
+          "label": "Config",
+          "icon": "󱁻",
+          "items": [
+            {
+              "id": "hyprland",
+              "label": "Hyprland",
+              "icon": "",
+              "action": "fabric-edit ~/.config/hypr/user.lua",
+              "description": "Your own settings (user.lua)"
+            },
+            {
+              "id": "nightlight",
+              "label": "Night Light",
+              "icon": "󰖔",
+              "provider": "prompt",
+              "preview": "fabric-toggle nightlight-temp check",
+              "action": "fabric-toggle nightlight-temp set",
+              "hint": "Warmth in kelvin: 1000 very warm … 6500 neutral",
+              "placeholder": "Night light warmth in kelvin…"
+            },
+            {
+              "id": "xcompose",
+              "label": "XCompose",
+              "icon": "󰌌",
+              "action": "fabric-edit ~/.XCompose",
+              "description": "Compose-key sequences, for apps started after saving"
+            },
+            {
+              "id": "menu",
+              "label": "Menu",
+              "icon": "󰍜",
+              "action": "fabric-edit ~/.config/fabric/menu.json",
+              "description": "Your rows on top of this menu"
+            }
+          ]
+        },
+        {
+          "id": "keyboard",
+          "label": "Keyboard",
+          "icon": "󰌌",
+          "items": [
+            {
+              "id": "layout",
+              "label": "Layout",
+              "icon": "󰗊",
+              "provider": "prompt",
+              "preview": "fabric-keyboard check",
+              "action": "fabric-keyboard set",
+              "hint": "Layout and variant, e.g. de deadacute or de,us",
+              "placeholder": "Keyboard layout…"
+            },
+            {
+              "id": "keybindings",
+              "label": "Keybindings",
+              "icon": "󰧹",
+              "action": "fabric-edit ~/.config/hypr/user.lua",
+              "description": "Your own bindings (user.lua)"
+            }
+          ]
+        },
+        {
+          "id": "region",
+          "label": "Region",
+          "icon": "󰇧",
+          "items": [
+            {
+              "id": "timezone",
+              "label": "Timezone",
+              "icon": "󰅐",
+              "provider": "prompt",
+              "preview": "fabric-region timezone check",
+              "action": "fabric-dialog fabric-region timezone set",
+              "hint": "A city or zone, e.g. Berlin",
+              "placeholder": "Time zone…"
+            },
+            {
+              "id": "formats",
+              "label": "Formats",
+              "icon": "󰃰",
+              "provider": "prompt",
+              "preview": "fabric-region formats check",
+              "action": "fabric-dialog fabric-region formats set",
+              "hint": "Dates, numbers, money and units, e.g. de_DE or en_GB",
+              "placeholder": "Formats…"
+            }
+          ]
+        },
+        {
+          "id": "network",
+          "label": "Network",
+          "icon": "󰌗",
+          "items": [
+            {
+              "id": "dns",
+              "label": "DNS",
+              "icon": "󰞰",
+              "items": [
+                {
+                  "id": "dhcp",
+                  "label": "DHCP",
+                  "icon": "󰑓",
+                  "action": "fabric-dialog fabric-network dns dhcp",
+                  "description": "The servers the network hands out",
+                  "checked": "fabric-network dns is-dhcp"
+                },
+                {
+                  "id": "custom",
+                  "label": "Custom",
+                  "icon": "󰏫",
+                  "provider": "prompt",
+                  "preview": "fabric-network dns check",
+                  "action": "fabric-dialog fabric-network dns custom",
+                  "hint": "Server addresses, e.g. 1.1.1.1 9.9.9.9",
+                  "placeholder": "DNS servers…",
+                  "checked": "fabric-network dns is-custom"
+                }
+              ]
+            },
+            {
+              "id": "hostname",
+              "label": "Hostname",
+              "icon": "󰓹",
+              "provider": "prompt",
+              "preview": "fabric-network hostname check",
+              "action": "fabric-dialog fabric-network hostname set",
+              "hint": "The machine's new name",
+              "placeholder": "Host name…"
+            },
+            {
+              "id": "wifi-qr",
+              "label": "Wi-Fi QR",
+              "icon": "󰐲",
+              "action": "fabric-dialog fabric-network wifi-qr",
+              "description": "Share the Wi-Fi with a phone",
+              "when": "fabric-network wifi-connected"
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "install",

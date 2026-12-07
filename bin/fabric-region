@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Fabric OS :: time zone and formats (Menu › Setup › Region).
+#
+#   fabric-region timezone                  print the time zone
+#   fabric-region timezone check <text>     the matching zone and its time, or
+#                                           fail with the reason (a menu preview)
+#   fabric-region timezone set <text>       switch to it (sudo)
+#   fabric-region formats                   print the locale used for formats
+#   fabric-region formats check <text>      the matching locale with a sample
+#   fabric-region formats set <text>        use it for dates, times, numbers,
+#                                           money, paper and units (sudo); the
+#                                           language (LANG) stays
+#
+# <text> is a part of the name: "berlin", "new york"; "de_DE", "en_GB".
+set -uo pipefail
+
+# ---------------------------------------------------------------- time zone
+
+zone_match() {   # prints the one zone that matches, or fails with the reason
+  local q=${1// /_} all hits
+  [[ -n $q ]] || { echo "Type a city or zone, e.g. Berlin" >&2; return 1; }
+  all=$(timedatectl list-timezones 2>/dev/null)
+  hits=$(grep -ix -- "$q" <<<"$all")
+  [[ -n $hits ]] || hits=$(grep -i -- "/$q\$" <<<"$all")
+  [[ -n $hits ]] || hits=$(grep -iF -- "$q" <<<"$all")
+  local n; n=$(grep -c . <<<"$hits")
+  if [[ -z $hits ]]; then echo "No time zone matches '$1'" >&2; return 1; fi
+  if ((n > 1)); then echo "$n matches: $(head -4 <<<"$hits" | paste -sd, | sed 's/,/, /g')$( ((n > 4)) && echo ' …')" >&2; return 1; fi
+  echo "$hits"
+}
+
+zone_check() {
+  local z; z=$(zone_match "$1") || return 1
+  echo "$z — $(TZ=$z date +%H:%M) there (now $(timedatectl show -p Timezone --value))"
+}
+
+zone_set() {
+  local z; z=$(zone_match "$1") || exit 1
+  sudo timedatectl set-timezone "$z" && echo "Time zone: $z, $(date +%H:%M)."
+}
+
+# ---------------------------------------------------------------- formats
+
+FORMAT_VARS=(LC_TIME LC_NUMERIC LC_MONETARY LC_PAPER LC_MEASUREMENT)
+
+formats_now() { locale 2>/dev/null | sed -n 's/^LC_TIME="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p'; }
+
+locale_match() {
+  local q=$1 hits
+  [[ -n $q ]] || { echo "Type a locale, e.g. de_DE" >&2; return 1; }
+  hits=$(grep -i -- '\.UTF-8 UTF-8$' /usr/share/i18n/SUPPORTED | cut -d' ' -f1 | grep -i -- "^${q%.UTF-8}")
+  local exact; exact=$(grep -ix -- "${q%.UTF-8}.UTF-8" <<<"$hits")
+  [[ -n $exact ]] && { echo "$exact"; return; }
+  local n; n=$(grep -c . <<<"$hits")
+  if [[ -z $hits ]]; then echo "No locale matches '$q'" >&2; return 1; fi
+  if ((n > 1)); then echo "$n matches: $(head -5 <<<"$hits" | paste -sd, | sed 's/,/, /g')$( ((n > 5)) && echo ' …')" >&2; return 1; fi
+  echo "$hits"
+}
+
+generated() { locale -a 2>/dev/null | grep -qix -- "${1/UTF-8/utf8}"; }
+
+formats_check() {
+  local l; l=$(locale_match "$1") || return 1
+  if generated "$l"; then
+    # printf reads the number in the locale's own notation.
+    local dp; dp=$(LC_ALL=$l locale decimal_point)
+    echo "$l — $(LC_ALL=$l date '+%x %X') · $(LC_ALL=$l printf "%'.2f" "1234567${dp}89")"
+  else
+    echo "$l (made available on Enter; sample after that)"
+  fi
+}
+
+formats_set() {
+  local l; l=$(locale_match "$1") || exit 1
+  if ! generated "$l"; then
+    echo "Making $l available (locale-gen)…"
+    sudo sed -i "s/^#\s*\(${l//./\\.} UTF-8\)/\1/" /etc/locale.gen
+    grep -q "^${l//./\\.} UTF-8" /etc/locale.gen || echo "$l UTF-8" | sudo tee -a /etc/locale.gen >/dev/null
+    sudo locale-gen
+  fi
+  # localectl replaces the whole set: keep LANG and every other variable.
+  local args=() line
+  while IFS= read -r line; do
+    [[ $line == *=* ]] || continue
+    [[ " ${FORMAT_VARS[*]} " == *" ${line%%=*} "* ]] && continue
+    args+=("${line//\"/}")
+  done < <(grep -E '^[A-Z_]+=' /etc/locale.conf 2>/dev/null)
+  for v in "${FORMAT_VARS[@]}"; do args+=("$v=$l"); done
+  sudo localectl set-locale "${args[@]}" && echo "Formats: $l. Apps use it from the next login."
+}
+
+case ${1:-}/${2:-} in
+  timezone/) timedatectl show -p Timezone --value ;;
+  timezone/check) zone_check "${3:-}" ;;
+  timezone/set) zone_set "${3:-}" ;;
+  formats/) formats_now ;;
+  formats/check) formats_check "${3:-}" ;;
+  formats/set) formats_set "${3:-}" ;;
+  *) echo "usage: fabric-region timezone|formats [check|set <text>]" >&2; exit 2 ;;
+esac

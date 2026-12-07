@@ -1,0 +1,192 @@
+#!/usr/bin/env bash
+# Fabric OS :: security set-up from Menu › Setup › Security. Interactive steps
+# run in a terminal (the menu starts them through fabric-dialog) and ask for
+# sudo there.
+#
+#   fabric-security fingerprint     enrol a finger; sudo and polkit accept it
+#   fabric-security fido2           register a FIDO2 key; sudo and polkit accept it
+#   fabric-security ssh-agent [on|off]   the keyring's SSH agent (gcr-ssh-agent)
+#   fabric-security sshd [on|off]        the OpenSSH server, with its ufw rule
+#   fabric-security docker [on|off]      docker without sudo (the docker group)
+#   fabric-security has-fingerprint      exit 0 when a fingerprint reader exists
+#   fabric-security is <name>            exit 0 when ssh-agent/sshd/docker/
+#                                        fingerprint/fido2 is set up
+#
+# Without on/off a toggle flips. Fingerprint and FIDO2 lines in PAM are
+# `sufficient`: the password keeps working when the finger or key fails.
+set -uo pipefail
+
+PAM_FILES=(/etc/pam.d/sudo /etc/pam.d/polkit-1)
+FIDO2_FILE=/etc/fido2/fido2
+SSH_AGENT_ENV=$HOME/.config/environment.d/60-fabric-ssh-agent.conf
+
+ask() {   # ask "Question" -> 0 on y/Y
+  local reply
+  read -rp "$1 [y/N] " reply
+  [[ $reply == [yY]* ]]
+}
+
+need_packages() {
+  local missing=()
+  for p in "$@"; do pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p"); done
+  ((${#missing[@]} == 0)) || sudo pacman -S --needed --noconfirm "${missing[@]}"
+}
+
+# Adds `auth sufficient <module…>` at the top of each PAM file, once.
+pam_add() {
+  local module=$1 line="auth      sufficient $*" f
+  for f in "${PAM_FILES[@]}"; do
+    if [[ ! -f $f ]]; then
+      [[ $f == */polkit-1 ]] || continue
+      # polkit's own file; Arch ships it under /usr/lib/pam.d.
+      if [[ -f /usr/lib/pam.d/polkit-1 ]]; then sudo cp /usr/lib/pam.d/polkit-1 "$f"
+      else printf '%s\n' 'auth      include system-auth' 'account   include system-auth' \
+        'password  include system-auth' 'session   include system-auth' | sudo tee "$f" >/dev/null
+      fi
+    fi
+    sudo grep -q "$module" "$f" || sudo sed -i "1i $line" "$f"
+  done
+}
+
+pam_remove() {
+  local f
+  for f in "${PAM_FILES[@]}"; do
+    [[ -f $f ]] && sudo sed -i "/^auth[[:space:]]\+sufficient[[:space:]]\+$1/d" "$f"
+  done
+}
+
+pam_has() { grep -qs "^auth[[:space:]]\+sufficient[[:space:]]\+$1" /etc/pam.d/sudo; }
+
+# USB vendors that make fingerprint readers (Synaptics, Goodix, Validity,
+# FPC, Elan's fingerprint line, AuthenTec, Upek, LighTuning, Egis, FocalTech).
+has_fingerprint() {
+  local vendors=" 06cb 27c6 138a 10a5 1c7a 08ff 147e 2808 2541 298d " v
+  for v in /sys/bus/usb/devices/*/idVendor; do
+    [[ -r $v && $vendors == *" $(<"$v") "* ]] && return 0
+  done
+  return 1
+}
+
+fingerprint() {
+  if pam_has pam_fprintd.so; then
+    echo "The fingerprint is set up: sudo and polkit accept it."
+    if ask "Remove it (fingerprints deleted, password only)?"; then
+      fprintd-delete "$USER" || true
+      pam_remove pam_fprintd.so
+      echo "Removed."
+    else
+      exit 130
+    fi
+    return
+  fi
+  need_packages fprintd
+  echo "Put the finger you want to use on the reader, several times, when asked."
+  fprintd-enroll "$USER" || { echo "Enrolling failed; nothing changed."; exit 1; }
+  pam_add pam_fprintd.so
+  echo
+  echo "Done: sudo and polkit now accept the fingerprint; the password still works."
+  fprintd-verify "$USER" || true
+}
+
+fido2() {
+  if pam_has pam_u2f.so; then
+    echo "A FIDO2 key is set up: sudo and polkit accept it."
+    if ask "Remove all registered keys (password only)?"; then
+      pam_remove pam_u2f.so
+      sudo rm -f "$FIDO2_FILE"
+      echo "Removed."
+    else
+      exit 130
+    fi
+    return
+  fi
+  need_packages libfido2 pam-u2f
+  if [[ -z $(fido2-token -L 2>/dev/null) ]]; then
+    echo "No FIDO2 key found. Plug it in (unlock it if it has a PIN) and try again."
+    exit 1
+  fi
+  echo "Touch the key when it blinks."
+  local entry
+  entry=$(pamu2fcfg -u "$USER") || { echo "Registering failed; nothing changed."; exit 1; }
+  sudo install -d -m755 "$(dirname "$FIDO2_FILE")"
+  echo "$entry" | sudo tee -a "$FIDO2_FILE" >/dev/null
+  pam_add pam_u2f.so cue "authfile=$FIDO2_FILE"
+  echo
+  echo "Done: sudo and polkit now accept the key; the password still works."
+}
+
+is_on() {
+  case $1 in
+    ssh-agent) systemctl --user -q is-enabled gcr-ssh-agent.socket 2>/dev/null && [[ -f $SSH_AGENT_ENV ]] ;;
+    sshd) systemctl -q is-enabled sshd.service 2>/dev/null ;;
+    docker) id -nG "$USER" | tr ' ' '\n' | grep -qx docker ;;
+    fingerprint) pam_has pam_fprintd.so ;;
+    fido2) pam_has pam_u2f.so ;;
+    *) return 2 ;;
+  esac
+}
+
+ssh_agent() {
+  if [[ $1 == on ]]; then
+    systemctl --user enable --now gcr-ssh-agent.socket
+    mkdir -p "$(dirname "$SSH_AGENT_ENV")"
+    echo 'SSH_AUTH_SOCK=${XDG_RUNTIME_DIR}/gcr/ssh' >"$SSH_AGENT_ENV"
+    echo "SSH agent on. It reaches every program after the next login; a key's"
+    echo "passphrase is asked once and can be kept in the keyring."
+  else
+    systemctl --user disable --now gcr-ssh-agent.socket
+    rm -f "$SSH_AGENT_ENV"
+    echo "SSH agent off (after the next login)."
+  fi
+}
+
+ufw_active() { sudo ufw status 2>/dev/null | grep -q '^Status: active'; }
+
+sshd() {
+  if [[ $1 == on ]]; then
+    need_packages openssh
+    sudo systemctl enable --now sshd.service
+    if command -v ufw >/dev/null && ufw_active; then sudo ufw allow ssh >/dev/null && echo "ufw: SSH allowed."; fi
+    echo "SSH server on (port 22). Logins need a key in ~/.ssh/authorized_keys or the password."
+  else
+    sudo systemctl disable --now sshd.service
+    if command -v ufw >/dev/null && ufw_active; then sudo ufw delete allow ssh >/dev/null && echo "ufw: SSH rule removed."; fi
+    echo "SSH server off. Sessions that are open now stay open."
+  fi
+}
+
+docker_group() {
+  if [[ $1 == on ]]; then
+    getent group docker >/dev/null || { echo "Docker is not installed (no docker group)."; exit 1; }
+    cat <<'EOF'
+Docker without sudo puts you in the docker group. The Docker daemon runs as
+root, so this group is as good as root without a password: any program running
+as you could mount the whole disk through a container. Handy for development,
+but it gives up the sudo prompt that protects the system now.
+
+EOF
+    ask "Enable docker without sudo?" || { echo "Nothing changed."; exit 130; }
+    sudo usermod -aG docker "$USER"
+    echo "Done. It takes effect at the next login."
+  else
+    sudo gpasswd -d "$USER" docker
+    echo "Done. Docker asks for sudo again from the next login."
+  fi
+}
+
+toggle() {   # toggle <name> <function> [on|off]
+  local want=${3:-}
+  [[ -n $want ]] || { is_on "$1" && want=off || want=on; }
+  "$2" "$want"
+}
+
+case ${1:-} in
+  fingerprint) fingerprint ;;
+  fido2) fido2 ;;
+  ssh-agent) toggle ssh-agent ssh_agent "${2:-}" ;;
+  sshd) toggle sshd sshd "${2:-}" ;;
+  docker) toggle docker docker_group "${2:-}" ;;
+  has-fingerprint) has_fingerprint ;;
+  is) is_on "${2:-}" ;;
+  *) echo "usage: fabric-security fingerprint|fido2|ssh-agent|sshd|docker [on|off] | has-fingerprint | is <name>" >&2; exit 2 ;;
+esac

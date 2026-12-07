@@ -33,6 +33,31 @@ top menu the search covers every row and every app. Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
 
+## Setup
+
+*Menu › Setup* follows Omarchy's Setup section without Plugins, the terminal
+and dictation defaults, passwordless sudo and login, Secure Boot, language and
+edition; input methods (fcitx5) are not part of Fabric OS. Rows:
+
+| Row | What it does | Command |
+|---|---|---|
+| Audio, Wi-Fi, Bluetooth, Displays | open the bar's panel (Wi-Fi and Bluetooth only with the hardware) | `qs … ipc call bar toggle <panel>` |
+| Power Profile | Power saver / Balanced / Performance, the current one ticked | `powerprofilesctl` |
+| Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown) | `fabric-default` |
+| Security | Fingerprint (only with a reader), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule), Sudoless Docker (only with a docker group) — toggles, ticked while on | `fabric-security` |
+| Git | asks for name and e-mail, writes the user's `~/.gitconfig` | `fabric-git` |
+| Config | open in the default editor: `~/.config/hypr/user.lua`, `~/.XCompose`, `~/.config/fabric/menu.json` (created with a starting text); Night Light is a prompt for its warmth in kelvin | `fabric-edit`, `fabric-toggle nightlight-temp` |
+| Keyboard | Layout: a prompt (`de deadacute`, `de,us`) checked against xkb's list, written to `~/.config/fabric/hypr/keyboard.lua`; Keybindings opens `user.lua` | `fabric-keyboard` |
+| Region | Timezone and Formats: prompts that match a part of the name (`berlin`, `de_DE`); Formats sets the five format variables and keeps `LANG`, and generates a missing locale | `fabric-region` |
+| Network | DNS: DHCP or Custom servers (NetworkManager's global DNS, `/etc/NetworkManager/conf.d/20-fabric-dns.conf`); Hostname (also follows in `/etc/hosts`); Wi-Fi QR while on Wi-Fi | `fabric-network` |
+
+Anything that needs root runs in `fabric-dialog` and asks for sudo there. The
+menu's `checked` field (a shell condition, run on every open like `when`) puts
+a tick on a row while it holds. Fabric's `hyprland.lua` loads the files the
+menu writes under `~/.config/fabric/hypr/` after its defaults and before
+`user.lua`. Not tested (no hardware in the VM): fingerprint, FIDO2, Wi-Fi QR,
+Neovim as the default editor.
+
 ## Bar panels
 
 Every panel opens from its button and by IPC on the focused monitor:
@@ -120,8 +145,8 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
-- Menu: the *Setup* section and *Snapshots* (Omarchy's menu, without Appearance,
-  Trigger and Learn, is the model)
+- Menu: *Snapshots* (Omarchy's menu, without Appearance, Trigger and Learn, is
+  the model)
 - Calendar: "+ New event" (`jh-cal new`, with guests)
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads
