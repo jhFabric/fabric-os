@@ -79,16 +79,25 @@ encrypted USB stick: no account, no network service, no key.
 fabric-carryover format /dev/sdX   # once: GPT, LUKS2, ext4 "fabric-carry"
 fabric-carryover size              # how much the home folder export copies
 fabric-carryover export            # before the reinstall (again: updates it)
-fabric-carryover import [host]     # after it; default: this host name
+fabric-carryover import [host]     # after stages 1 and 2, before stage 3; default: this host name
 ```
 
 The stick holds one folder per host. Export copies the home folder without
 `~/.cache`, the Trash and what `~/.config/fabric/carryover-exclude` lists
 (rsync patterns; a leading `/` is the home folder), and from `/etc` the SSH
 and dropbear host keys, NetworkManager connections, WireGuard, CUPS printers,
-Samba credentials, the ufw rules, the eduroam certificates (`/etc/easyroam-certs`) and the logiops config, plus the network mounts from `/etc/fstab`. Import puts
+Samba credentials, the ufw rules, the eduroam certificates (`/etc/easyroam-certs`), the logiops config and the Bluetooth pairings (`/var/lib/bluetooth`), plus the network mounts from `/etc/fstab`. Import puts
 those back without deleting anything, adds missing network mounts, rebuilds
 the initramfs when dropbear is in its hooks, and runs `fabric-webapp-adopt`.
+Syncthing comes back with its keys and settings but never with its database:
+it builds a new one, and import creates every configured folder that is
+missing (with its `.stfolder` marker), so a folder left out of the export is
+downloaded again instead of being taken for deleted. The order on a reinstall
+is stage 1, stage 2, import, stage 3, then jh-desktop-kit: stage 3 puts
+Fabric OS's own `~/.config/hypr/hyprland.lua`, `~/.bashrc` and
+`~/.bash_profile` over what an Omarchy home brings (keeping those as
+`*.pre-fabric`) and comments out Omarchy theme includes and commands in the
+foot, Alacritty, kitty and tmux configs.
 Each export also keeps all of `/etc` (`etc.tar.zst`) and the package lists,
 for reference only. Nothing personal is part of Fabric OS itself: what to
 leave out is the user's own file.

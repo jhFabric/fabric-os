@@ -21,7 +21,8 @@
 #   <host>/system/          state from /etc that import puts back: SSH and
 #                           dropbear host keys, NetworkManager connections,
 #                           WireGuard, CUPS printers, Samba credentials,
-#                           the ufw rules
+#                           the ufw rules, eduroam certificates, logiops, and
+#                           the Bluetooth pairings (/var/lib/bluetooth)
 #   <host>/fstab-network    network mounts from /etc/fstab (import adds them)
 #   <host>/etc.tar.zst      all of /etc, for reference; import leaves it
 #   <host>/packages-*.txt   explicitly installed packages, for reference
@@ -29,6 +30,17 @@
 #
 # Export mirrors: running it again updates the stick and drops what is gone.
 # Import never deletes: it copies over what the new system has.
+#
+# Syncthing: its database (index-*) never travels. Syncthing comes back with
+# its keys and settings (same device ID) but builds a new database, and import
+# creates every folder of its config that is missing, with the .stfolder
+# marker. A folder left out of the export (venus: ~/JH-Storage) is therefore
+# downloaded again; with the old database Syncthing would take the empty
+# folder for deleted files and pass the deletions on.
+#
+# Run import before stage 3 (install/install-defaults.sh): stage 3 then puts
+# Fabric OS's own Hyprland and bash files over what an Omarchy home brings and
+# keeps those as *.pre-fabric.
 set -uo pipefail
 
 LABEL=fabric-carry
@@ -40,7 +52,7 @@ EXCLUDES=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/carryover-exclude
 # keys are expanded here; the others may sit where only root can look.
 SYSTEM=(/etc/ssh/ssh_host_* /etc/dropbear /etc/NetworkManager/system-connections
         /etc/wireguard /etc/cups/printers.conf /etc/cups/ppd /etc/samba/credentials
-        /etc/ufw/user.rules /etc/ufw/user6.rules /etc/easyroam-certs /etc/logid.cfg)
+        /etc/ufw/user.rules /etc/ufw/user6.rules /etc/easyroam-certs /etc/logid.cfg /var/lib/bluetooth)
 
 die() { echo -e "\e[31m$*\e[0m" >&2; exit 1; }
 note() { echo -e "\e[33m$*\e[0m"; }
@@ -48,7 +60,8 @@ step() { echo; echo -e "\e[1m==> $*\e[0m"; }
 ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
 
 home_filter() {
-  local f=(--exclude=/.cache/ --exclude=/.local/share/Trash/)
+  local f=(--exclude=/.cache/ --exclude=/.local/share/Trash/
+           --exclude='/.local/state/syncthing/index-*' --exclude='/.config/syncthing/index-*')
   [[ -f $EXCLUDES ]] && f+=(--exclude-from="$EXCLUDES")
   printf '%s\n' "${f[@]}"
 }
@@ -158,7 +171,7 @@ export_() {
   free=$(( $(df -B1 --output=avail "$mnt" | tail -1) + ${old:-0} ))
   echo "Export $HOST onto the stick ($mnt):"
   echo "  home folder  $(numfmt --to=iec "$need")B; room on the stick: $(numfmt --to=iec "$free")B"
-  echo "  from /etc    host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates, logiops, network mounts"
+  echo "  from /etc    host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates, logiops, Bluetooth pairings, network mounts"
   [[ -f $EXCLUDES ]] && echo "  left out     ~/.cache, the Trash and ${EXCLUDES/#$HOME/\~}" ||
     echo "  left out     ~/.cache and the Trash (no ${EXCLUDES/#$HOME/\~})"
   (( need < free )) || die "That does not fit."
@@ -196,6 +209,21 @@ export_() {
 
 # --------------------------------------------------------------- import
 
+# Every Syncthing folder in the restored config gets its path and marker, so a
+# folder that was not exported is downloaded again (the database is new).
+syncthing_folders() {
+  local cfg p
+  for cfg in "$HOME/.local/state/syncthing/config.xml" "$HOME/.config/syncthing/config.xml"; do
+    [[ -f $cfg ]] || continue
+    while IFS= read -r p; do
+      [[ -n $p ]] || continue
+      p=${p/#\~/$HOME}
+      [[ -d $p/.stfolder ]] && continue
+      mkdir -p "$p/.stfolder" && echo "  Syncthing folder ready: ${p/#$HOME/\~}"
+    done < <(grep -o '<folder [^>]*path="[^"]*"' "$cfg" | sed 's/.*path="\([^"]*\)".*/\1/')
+  done
+}
+
 import_() {
   local host=${1:-$HOST} src rel s restored=()
   open_stick; trap close_stick EXIT
@@ -203,17 +231,19 @@ import_() {
   [[ -d $src/home ]] || die "No export of $host on the stick (there: $(ls "$mnt" | grep -vx lost+found | tr '\n' ' '))."
   echo "Import $host's export from $(sed -n 's/^date=//p' "$src/exported" 2>/dev/null) into this system ($HOST):"
   echo "  the home folder is copied over $HOME (nothing is deleted),"
-  echo "  host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates and logiops replace this system's,"
+  echo "  host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates, logiops and Bluetooth pairings replace this system's,"
   echo "  network mounts are added to /etc/fstab."
   ask "Go on?" || { echo "Nothing changed."; return; }
 
   step "Home folder"
-  rsync -aH --info=progress2 "$src/home/" "$HOME/" || note "Not everything could be copied (rsync $?)."
+  rsync -aH --info=progress2 --exclude='/.local/state/syncthing/index-*' --exclude='/.config/syncthing/index-*' \
+    "$src/home/" "$HOME/" || note "Not everything could be copied (rsync $?)."
+  syncthing_folders
 
   step "System state (sudo)"
   for rel in etc/ssh etc/dropbear etc/NetworkManager/system-connections etc/wireguard \
              etc/cups/printers.conf etc/cups/ppd etc/samba/credentials \
-             etc/ufw/user.rules etc/ufw/user6.rules etc/easyroam-certs etc/logid.cfg; do
+             etc/ufw/user.rules etc/ufw/user6.rules etc/easyroam-certs etc/logid.cfg var/lib/bluetooth; do
     s=$src/system/$rel
     sudo test -e "$s" || continue
     if sudo test -d "$s"; then
@@ -227,6 +257,7 @@ import_() {
   [[ " ${restored[*]} " == *cups* ]] && sudo systemctl try-restart cups.service
   [[ " ${restored[*]} " == *ufw* ]] && sudo ufw reload >/dev/null 2>&1
   [[ " ${restored[*]} " == *logid.cfg* ]] && sudo systemctl try-restart logid.service 2>/dev/null
+  [[ " ${restored[*]} " == */var/lib/bluetooth* ]] && sudo systemctl try-restart bluetooth.service 2>/dev/null
   if [[ " ${restored[*]} " == *dropbear* ]]; then
     if grep -qsE '^HOOKS=.*dropbear' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; then
       sudo mkinitcpio -P >/dev/null && echo "  initramfs rebuilt with the dropbear keys"
