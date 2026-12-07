@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Fabric OS :: open Zoom meeting links in the Zoom web client (a web app).
+# Registered for zoommtg:// and zoomus:// links by the Zoom web app's
+# MimeType; without a usable link it opens Zoom's web home.
+#
+#   fabric-webapp-zoom 'zoommtg://zoom.us/join?action=join&confno=123&pwd=abc'
+#     -> https://app.zoom.us/wc/join/123?pwd=abc
+set -uo pipefail
+
+link=${1:-}
+target="https://app.zoom.us/wc/home"
+
+if [[ ${link,,} == zoommtg://* || ${link,,} == zoomus://* ]]; then
+  query=${link#*\?}; query=${query%%#*}
+  [[ $query == "$link" ]] && query=""
+  confno="" pwd=""
+  IFS='&' read -ra pairs <<< "$query"
+  for pair in "${pairs[@]}"; do
+    case $pair in
+      confno=*) confno=${pair#confno=} ;;
+      pwd=*) pwd=${pair#pwd=} ;;
+    esac
+  done
+  # Only plain meeting numbers and already-encoded passwords go into the URL.
+  if [[ $confno =~ ^[0-9A-Za-z_-]+$ ]]; then
+    target="https://app.zoom.us/wc/join/$confno"
+    [[ $pwd =~ ^[0-9A-Za-z._~%-]+$ ]] && target+="?pwd=$pwd"
+  fi
+fi
+
+exec fabric-webapp-launch "$target"

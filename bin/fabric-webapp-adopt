@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# Fabric OS :: take over the launchers a restored home brings from Omarchy.
+# Run once after the reinstall (install-defaults.sh does); running it again
+# changes nothing.
+#
+#   fabric-webapp-adopt [--dry-run]
+#
+# - Web apps (Exec=omarchy-launch-webapp URL) start with fabric-webapp-launch
+#   and are marked X-Fabric-WebApp, so Remove › Web App lists them.
+# - The Zoom web app's link handler becomes fabric-webapp-zoom.
+# - Every other launcher in ~/.local/share/applications whose command is an
+#   omarchy-* program that does not exist here (Browser, Terminal, Editor,
+#   agents, Game Vibes, ...) moves to ~/.local/share/fabric/omarchy-launchers/
+#   so the apps menu shows no dead entries; nothing is deleted. (Not a folder
+#   inside applications/: desktop entries are found in subfolders too.)
+set -uo pipefail
+
+APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
+RETIRED=${XDG_DATA_HOME:-$HOME/.local/share}/fabric/omarchy-launchers
+dry=false; [[ ${1:-} == --dry-run ]] && dry=true
+
+say() { printf '  %-9s %s\n' "$1" "$2"; }
+changed=0
+
+shopt -s nullglob
+for f in "$APPS"/*.desktop; do
+  exec_line=$(grep -m1 '^Exec=' "$f") || continue
+  cmd=${exec_line#Exec=}; prog=${cmd%% *}
+  name=$(grep -m1 '^Name=' "$f" | cut -d= -f2-)
+
+  if [[ $prog == omarchy-launch-webapp ]]; then
+    url=${cmd#omarchy-launch-webapp }; url=${url#\"}; url=${url%\"}
+    say webapp "$name → $url"
+    $dry && continue
+    # Escape what sed's replacement treats specially (\, & and the | delimiter).
+    esc=${url//\\/\\\\}; esc=${esc//&/\\&}; esc=${esc//|/\\|}
+    sed -i "s|^Exec=.*|Exec=fabric-webapp-launch \"$esc\"|" "$f"
+    grep -q '^X-Fabric-WebApp=' "$f" || printf 'X-Fabric-WebApp=true\n' >> "$f"
+    changed=$((changed + 1))
+  elif [[ $prog == omarchy-webapp-handler-zoom ]]; then
+    say zoom "$name → fabric-webapp-zoom"
+    $dry && continue
+    sed -i 's|^Exec=.*|Exec=fabric-webapp-zoom %u|' "$f"
+    grep -q '^X-Fabric-WebApp=' "$f" || printf 'X-Fabric-WebApp=true\n' >> "$f"
+    changed=$((changed + 1))
+  elif [[ $prog == omarchy-* ]] && ! command -v "$prog" >/dev/null; then
+    say retire "$name ($prog)"
+    $dry && continue
+    mkdir -p "$RETIRED" && mv "$f" "$RETIRED/"
+    changed=$((changed + 1))
+  fi
+done
+
+$dry && exit 0
+(( changed )) && command -v update-desktop-database >/dev/null && update-desktop-database "$APPS" 2>/dev/null
+echo "fabric-webapp-adopt: $changed launcher(s) changed"

@@ -71,6 +71,12 @@ else
   echo "  $K/Default_keyring.keyring (no password)"
 fi
 
+step "Launchers from a restored home"
+# Web apps made on Omarchy start through fabric-webapp-launch from now on;
+# Omarchy-only launchers move out of the apps menu (nothing is deleted). Does
+# nothing on a fresh home or on a second run.
+fabric-webapp-adopt
+
 step "Hyprland config"
 place "$D/hypr/hyprland.lua" "$HOME/.config/hypr/hyprland.lua"
 

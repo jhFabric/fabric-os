@@ -49,3 +49,18 @@ with `~/.config` on the Lua path (`require("hypr.x")` finds
 itself only when its own config changes: after editing `user.lua`, run
 `hyprctl reload`. `bin/fabric-launch-or-focus` and `bin/fabric-terminal-cwd`
 are there for such bindings.
+
+## Web apps
+
+`fabric-webapp-install` makes a Chromium app window launcher
+(`Exec=fabric-webapp-launch "URL"`, marked `X-Fabric-WebApp=true` so
+*Remove › Web App* finds it); the menu's *Install › Web App* runs it.
+`fabric-webapp-zoom` opens `zoommtg://` and `zoomus://` meeting links in
+Zoom's web client.
+
+A home restored from Omarchy brings its launchers along: the installer's
+stage 3 runs `fabric-webapp-adopt`, which points Omarchy web apps
+(`omarchy-launch-webapp`) and the Zoom link handler at these commands and
+moves launchers of Omarchy-only programs (Browser, Terminal, Editor, agents,
+Game Vibes) to `~/.local/share/fabric/omarchy-launchers/`, out of the apps
+menu. `--dry-run` shows what it would do; a second run changes nothing.
