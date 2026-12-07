@@ -11,6 +11,10 @@
     "            (command printing the line to show, or failing with the reason on",
     "            stderr) and action (run on Enter); both get the input as one",
     "            argument. Optional hint (shown while empty) and placeholder.",
+    "  provider  'list': the lines `list` (a command) prints, as rows:",
+    "            label<TAB>detail<TAB>value; Enter runs action with the value",
+    "            as one argument. Optional empty (text when nothing is listed)",
+    "            and itemIcon.",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
     "checked (shell condition, the row shows a tick while it holds),",
@@ -515,6 +519,36 @@
           "label": "About",
           "icon": "",
           "action": "fabric-dialog fastfetch"
+        },
+        {
+          "id": "snapshots",
+          "label": "Snapshots",
+          "icon": "󰁯",
+          "description": "Snapshots of /, taken before every update",
+          "when": "[[ -f /etc/snapper/configs/root ]]",
+          "items": [
+            {
+              "id": "create",
+              "label": "Create",
+              "icon": "󰐕",
+              "provider": "prompt",
+              "preview": "fabric-snapshot check",
+              "action": "fabric-dialog fabric-snapshot create",
+              "hint": "What it is for, e.g. before trying X",
+              "placeholder": "Snapshot description…"
+            },
+            {
+              "id": "rollback",
+              "label": "Roll back",
+              "icon": "󰦛",
+              "description": "Make / what it was in a snapshot",
+              "provider": "list",
+              "list": "fabric-snapshot list",
+              "action": "fabric-dialog fabric-snapshot rollback",
+              "empty": "No snapshots yet",
+              "itemIcon": "󰁯"
+            }
+          ]
         },
         {
           "id": "lock",

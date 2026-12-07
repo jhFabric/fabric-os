@@ -46,6 +46,11 @@ place "$D/logind/10-fabric-power-key.conf" /etc/systemd/logind.conf.d/10-fabric-
 # logind reads its configuration again on SIGHUP; no restart, no logout.
 sudo systemctl kill -s HUP systemd-logind
 
+step "Snapshots: the menu lists them without a password"
+# visudo checks the rule first: a broken file in sudoers.d would lock out sudo.
+sudo visudo -cqf "$D/sudoers/20-fabric-snapshots" &&
+  sudo install -m440 "$D/sudoers/20-fabric-snapshots" /etc/sudoers.d/20-fabric-snapshots
+
 step "Fabric OS commands (/usr/local/bin)"
 sudo install -Dm755 -t /usr/local/bin "$REPO"/bin/fabric-*
 ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'

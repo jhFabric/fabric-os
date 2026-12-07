@@ -39,6 +39,21 @@ Manager" entry) sets that entry as the one-time next boot and reboots
 and the boot after Windows is Fabric OS again. The board's boot menu at
 power-on reaches Windows when Linux does not start.
 
+*System › Snapshots* (only with Snapper's `root` config) covers `/` only:
+`/home`, `/var/log` and the package cache are separate subvolumes and stay as
+they are. *Create* is a prompt for a description; `fabric-update` takes one
+("before update") before every upgrade. Snapper keeps the last 5. *Roll back*
+lists them (the generic `list` provider; one sudo rule,
+`defaults/sudoers/20-fabric-snapshots`, lets exactly that read-only list run
+without a password) and, after a confirmation, runs `snapper --ambit classic
+rollback`: a writable copy of the snapshot becomes btrfs's default subvolume,
+which `/` is mounted from (no `subvol=` in fstab or on the kernel command
+line). Kernels on the EFI partition are not in any snapshot, so the rollback
+also copies the snapshot's own kernels there and rebuilds their initramfs
+inside it (`arch-chroot`). The state before the rollback stays as a snapshot.
+Snapshots are not in the boot menu; the LTS kernel entry is the fallback when
+a new kernel does not boot (`fabric-snapshot`).
+
 ## Setup
 
 *Menu › Setup* follows Omarchy's Setup section without Plugins, the terminal
@@ -151,8 +166,6 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
-- Menu: *Snapshots* (Omarchy's menu, without Appearance, Trigger and Learn, is
-  the model)
 - Calendar: "+ New event" (`jh-cal new`, with guests)
 - Displays: brightness of external monitors (DDC), the laptop display modes
   (`jh-display-mode`, venus), keeping a changed scale across reloads

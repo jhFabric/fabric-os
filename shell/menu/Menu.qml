@@ -230,8 +230,45 @@ Singleton {
              muted: empty || !promptOk }
   }
 
+  // ---------------------------------------------------------------- list
+
+  // A `list` menu shows what its `list` command prints, one row per line:
+  // label <TAB> detail (shown on the right) <TAB> value. Enter runs `action`
+  // with the value as one argument. A failing command shows its message.
+  property var listed: []
+  property string listError: ""
+  property bool listLoading: false
+
+  Process {
+    id: listProc
+    stdout: StdioCollector { id: listOut }
+    stderr: StdioCollector { id: listErr }
+    onExited: (code) => {
+      menu.listLoading = false
+      menu.listError = code === 0 ? "" : (listErr.text.trim() || "Failed (exit " + code + ")")
+      menu.listed = code !== 0 ? [] : listOut.text.split("\n").filter(l => l !== "").map(l => {
+        const f = l.split("\t")
+        return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0] }
+      })
+    }
+  }
+
+  function listRows(node) {
+    const note = (text) => [{ kind: "info", label: text, icon: node.icon || "", image: "", description: "", muted: true }]
+    if (listLoading) return note("…")
+    if (listError !== "") return note(listError)
+    if (!listed.length) return note(node.empty || "Nothing here")
+    return listed.map(e => ({ kind: "listitem", node: node, value: e.value, label: e.label,
+                              icon: node.itemIcon || "", image: "", description: e.detail, keys: e.detail }))
+  }
+
   // Loads whatever a menu's provider lists, each time the menu is entered.
   function loadProvider(node) {
+    if (node && node.provider === "list") {
+      listed = []; listError = ""; listLoading = true
+      listProc.command = ["bash", "-c", node.list]
+      listProc.running = true
+    }
     if (node && node.provider === "clipboard") { clips = []; clipList.running = true }
     if (node && node.provider === "emoji") emojiList.running = true
     if (node && node.provider === "keybindings") bindList.running = true
@@ -269,7 +306,11 @@ Singleton {
     const f = filter.trim().toLowerCase()
     let all
     if (current.provider === "prompt") return [promptRow(current)]
-    if (current.provider === "apps") all = apps.map(appRow)
+    if (current.provider === "list") {
+      all = listRows(current)
+      if (f === "" || all[0].kind === "info") return all
+    }
+    else if (current.provider === "apps") all = apps.map(appRow)
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
@@ -350,6 +391,9 @@ Singleton {
     } else if (row.kind === "app") {
       close()
       Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
+    } else if (row.kind === "listitem") {
+      close()
+      Quickshell.execDetached(["bash", "-c", row.node.action + ' "$1"', "fabric-menu", row.value])
     } else if (row.kind === "info") {
       return                       // read-only (keybindings)
     } else {
@@ -409,7 +453,7 @@ Singleton {
         id: card
         // Clipboard entries, emoji names, keybindings and prompt previews are long:
         // those get the wide card.
-        width: menu.current && ["clipboard", "emoji", "keybindings", "prompt"].includes(menu.current.provider) ? 520 : 300
+        width: menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background

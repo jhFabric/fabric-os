@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Fabric OS :: Snapper snapshots of / (Menu › System › Snapshots).
+#
+#   fabric-snapshot list               one line per snapshot, newest first:
+#                                      "#N  description<TAB>date<TAB>N"
+#   fabric-snapshot check <text>       describe the snapshot Create would make
+#   fabric-snapshot create <text>      take a snapshot of / now (sudo)
+#   fabric-snapshot pre-update         the snapshot fabric-update takes first
+#   fabric-snapshot rollback <N>       make / what it was in snapshot N, from
+#                                      the next boot on (sudo, asks first)
+#
+# Only / is snapshotted: /home, logs and the package cache are separate
+# subvolumes and stay as they are. Snapper keeps the last 5 numbered
+# snapshots. The list runs without a password through one sudo rule for this
+# exact command (/etc/sudoers.d/20-fabric-snapshots).
+#
+# A rollback sets a writable copy of snapshot N as btrfs's default subvolume,
+# which / is mounted from. The kernels on the EFI partition are not part of
+# any snapshot, so the rollback also puts the snapshot's own kernels there and
+# rebuilds their initramfs, inside the snapshot (arch-chroot).
+set -uo pipefail
+
+LIST=(/usr/bin/snapper --csvout --separator ';' --no-headers -c root list --columns number,date,description)
+
+ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
+
+list() {
+  local out
+  out=$(sudo -n "${LIST[@]}" 2>&1) || { echo "Cannot list snapshots: $out" >&2; return 1; }
+  awk -F';' '$1 != "0" {
+      n = $1; d = substr($2, 1, 16); sub(/^[^;]*;[^;]*;/, ""); desc = $0
+      if (desc == "") desc = "(no description)"
+      printf "#%s  %s\t%s\t%s\n", n, desc, d, n
+    }' <<<"$out" | sort -t$'\t' -k3,3nr
+}
+
+check() {
+  [[ -n ${1// /} ]] || { echo "Type what the snapshot is for, e.g. before trying X" >&2; return 1; }
+  echo "Snapshot of / now: “$1”"
+}
+
+create() {
+  check "$1" >/dev/null || { check "$1"; exit 1; }
+  local n
+  n=$(sudo snapper -c root create -c number -p -d "$1") || exit 1
+  sudo snapper -c root cleanup number
+  echo "Snapshot #$n: $1"
+}
+
+pre_update() {
+  [[ -f /etc/snapper/configs/root ]] || { echo "No snapshot: Snapper has no config for /."; return 1; }
+  local n
+  n=$(sudo snapper -c root create -c number -p -d "before update") || return 1
+  sudo snapper -c root cleanup number
+  echo "Snapshot #$n taken (before update)."
+}
+
+# Puts the kernels of the subvolume mounted at $1 onto /boot and rebuilds
+# their initramfs there.
+boot_files_from() {
+  local root=$1 dir base
+  sudo mount --bind /boot "$root/boot" || return 1
+  for dir in "$root"/usr/lib/modules/*/; do
+    [[ -f $dir/pkgbase && -f $dir/vmlinuz ]] || continue
+    base=$(<"$dir/pkgbase")
+    sudo install -m644 "$dir/vmlinuz" "/boot/vmlinuz-$base" && echo "Kernel $base: $(basename "$dir")"
+  done
+  local ok=0
+  if sudo arch-chroot "$root" mkinitcpio -P &>/dev/null; then echo "Initramfs rebuilt."; else ok=1; fi
+  sudo umount "$root/boot"
+  return $ok
+}
+
+rollback() {
+  local n=${1:-} line new id dev tmp
+  [[ $n =~ ^[0-9]+$ ]] || { echo "usage: fabric-snapshot rollback <number>"; exit 2; }
+  line=$(list | awk -F'\t' -v n="$n" '$3 == n')
+  [[ -n $line ]] || { echo "There is no snapshot #$n."; exit 1; }
+  cat <<EOF
+Roll the system back to $(cut -f1 <<<"$line"), taken $(cut -f2 <<<"$line").
+
+From the next boot on, / is what it was then: programs, settings in /etc,
+installed packages. Your home folder, logs and the package cache stay as they
+are. The current state is kept as a snapshot too, so this can be undone.
+
+EOF
+  ask "Roll back to #$n?" || { echo "Nothing changed."; exit 130; }
+  sudo snapper --ambit classic rollback "$n" || exit 1
+  id=$(sudo btrfs subvolume get-default / | awk '{print $2}')
+  dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
+  tmp=$(mktemp -d)
+  if sudo mount -o "subvolid=$id" "$dev" "$tmp"; then
+    boot_files_from "$tmp" || echo -e "\e[33mThe boot files could not be rebuilt; the LTS entry may still boot.\e[0m"
+    sudo umount "$tmp"
+  fi
+  rmdir "$tmp"
+  echo
+  echo "Done: the next boot starts the rolled-back system."
+  if ask "Reboot now?"; then systemctl reboot; fi
+}
+
+case ${1:-} in
+  list) list ;;
+  check) check "${2:-}" ;;
+  create) create "${2:-}" ;;
+  pre-update) pre_update ;;
+  rollback) rollback "${2:-}" ;;
+  *) echo "usage: fabric-snapshot list | check|create <text> | pre-update | rollback <N>" >&2; exit 2 ;;
+esac

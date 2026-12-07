@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
-# Fabric OS :: update the system: Arch repositories and AUR (yay), then
-# Flatpak apps if Flatpak is installed. yay shows what changes and asks first.
+# Fabric OS :: update the system: a snapshot of / first (the way back, with
+# Menu › System › Snapshots › Roll back), then Arch repositories and AUR
+# (yay), then Flatpak apps if Flatpak is installed. yay shows what changes
+# and asks first.
 set -uo pipefail
 
+echo "==> Snapshot of /"
+fabric-snapshot pre-update || echo -e "\e[33mContinuing without a snapshot.\e[0m"
+echo
 echo "==> Arch repositories and AUR"
 yay -Syu || exit
 if command -v flatpak >/dev/null; then
