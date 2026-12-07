@@ -57,6 +57,10 @@ llvm                           # arch
 php                            # arch
 mariadb                        # arch — mariadb.service enabled
 lazydocker                     # arch
+# Omarchy installed these itself, so they were missing from venus's
+# user-added list; Jonas uses Claude Code on venus (2026-12-07).
+claude-code                    # aur (was omarchy repo) — or the native installer
+github-cli                     # arch
 
 # --- Desktop add-ons ---------------------------------------------------------
 nautilus                       # arch — file manager
