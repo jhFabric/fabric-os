@@ -169,7 +169,7 @@
               "label": "Fingerprint",
               "icon": "󰈷",
               "action": "fabric-dialog fabric-security fingerprint",
-              "description": "Unlock sudo and polkit with a finger",
+              "description": "Unlock sudo, polkit and the lock screen with a finger",
               "checked": "fabric-security is fingerprint",
               "when": "fabric-security has-fingerprint"
             },

@@ -1,0 +1,6 @@
+#%PAM-1.0
+# Fabric OS lock screen, fingerprint (runs beside fabric-lock when Setup ›
+# Security › Fingerprint is on). One try per run: the lock starts it again,
+# so every failed finger shows its message and the reader stays ready.
+auth     required  pam_fprintd.so max-tries=1 timeout=30
+account  required  pam_unix.so

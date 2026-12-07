@@ -3,7 +3,7 @@
 # run in a terminal (the menu starts them through fabric-dialog) and ask for
 # sudo there.
 #
-#   fabric-security fingerprint     enrol a finger; sudo and polkit accept it
+#   fabric-security fingerprint     enrol a finger; sudo, polkit and the lock screen accept it
 #   fabric-security fido2           register a FIDO2 key; sudo and polkit accept it
 #   fabric-security ssh-agent [on|off]   the keyring's SSH agent (gcr-ssh-agent)
 #   fabric-security sshd [on|off]        the OpenSSH server, with its ufw rule
@@ -69,7 +69,7 @@ has_fingerprint() {
 
 fingerprint() {
   if pam_has pam_fprintd.so; then
-    echo "The fingerprint is set up: sudo and polkit accept it."
+    echo "The fingerprint is set up: sudo, polkit and the lock screen accept it."
     if ask "Remove it (fingerprints deleted, password only)?"; then
       fprintd-delete "$USER" || true
       pam_remove pam_fprintd.so
@@ -84,7 +84,7 @@ fingerprint() {
   fprintd-enroll "$USER" || { echo "Enrolling failed; nothing changed."; exit 1; }
   pam_add pam_fprintd.so
   echo
-  echo "Done: sudo and polkit now accept the fingerprint; the password still works."
+  echo "Done: sudo, polkit and the lock screen now accept the fingerprint; the password still works."
   fprintd-verify "$USER" || true
 }
 

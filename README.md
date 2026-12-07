@@ -64,7 +64,9 @@ with Hyprland's own dispatchers; SUPER+K lists them all. Notes:
   `fabric-scale up|down`, `fabric-display-mode toggle external|mirror`
   (SUPER+CTRL+Delete, SUPER+CTRL+ALT+Delete), `fabric-battery notify`;
   SUPER+CTRL+L locks and SUPER+CTRL+I switches the idle lock off and on
-  through the shell (`qs -c fabric ipc call lock …`).
+  through the shell (`qs -c fabric ipc call lock …`). With Menu › Setup ›
+  Security › Fingerprint on, a known finger unlocks the lock screen as well
+  as sudo and polkit; the password always works.
 - jh-desktop-kit's `bindings-fabric.lua` loads after Fabric's file and swaps
   in its own SUPER+Q/W/E.
 

@@ -16,8 +16,11 @@ import qs.wallpaper
 //
 // The lock is Wayland's session lock: every screen gets a lock surface with
 // the wallpaper, the time and a password field; the password is checked by
-// PAM with pam/fabric-lock from this directory. If the shell dies while
-// locked, Hyprland keeps the screens locked.
+// PAM with pam/fabric-lock from this directory. When Setup › Security ›
+// Fingerprint is on (`fabric-security is fingerprint`), a second check with
+// pam/fabric-lock-fingerprint runs beside it: a known finger on the reader
+// unlocks as well, whichever comes first. If the shell dies while locked,
+// Hyprland keeps the screens locked.
 //
 //   qs -c fabric ipc call lock lock        lock now (SUPER+CTRL+L, the menu,
 //                                          fabric-lock-on-sleep)
@@ -43,7 +46,39 @@ Scope {
     error = ""
     busy = false
     sessionLock.locked = true
+    fingerCheck.running = false
+    fingerCheck.running = true
   }
+
+  function unlocked() {
+    error = ""
+    sessionLock.locked = false
+    fingerprint = false
+    fingerRestart.stop()
+    if (fprint.active) fprint.abort()
+    if (pam.active) pam.abort()
+  }
+
+  // Fingerprint: on when fabric-security set it up (pam_fprintd in sudo's
+  // PAM file); then one try at a time, started again after each result.
+  property bool fingerprint: false
+  property int fingerFastFails: 0
+  property double fingerStartedAt: 0
+  Process {
+    id: fingerCheck
+    command: ["fabric-security", "is", "fingerprint"]
+    onExited: (code) => {
+      root.fingerprint = code === 0 && sessionLock.locked
+      root.fingerFastFails = 0
+      if (root.fingerprint) root.startFinger()
+    }
+  }
+  function startFinger() {
+    if (!fingerprint || !sessionLock.locked || fprint.active) return
+    fingerStartedAt = Date.now()
+    if (!fprint.start()) fingerprint = false
+  }
+  Timer { id: fingerRestart; interval: 800; onTriggered: root.startFinger() }
 
   function submit(text) {
     if (busy || text === "") return
@@ -117,7 +152,8 @@ Scope {
         }
         Label {
           anchors.horizontalCenter: parent.horizontalCenter
-          text: root.error !== "" ? root.error : Theme.glyph(0xF033E) + "  Locked"
+          text: root.error !== "" ? root.error
+              : Theme.glyph(0xF033E) + "  Locked" + (root.fingerprint ? "  ·  " + Theme.glyph(0xF0237) + "  or use your finger" : "")
           color: root.error !== "" ? Theme.base08 : Theme.muted
           font.pixelSize: 12
         }
@@ -142,8 +178,7 @@ Scope {
       root.busy = false
       root.pending = ""
       if (result === PamResult.Success) {
-        root.error = ""
-        sessionLock.locked = false
+        root.unlocked()
       } else {
         root.error = "Wrong password"
       }
@@ -152,6 +187,32 @@ Scope {
       root.busy = false
       root.pending = ""
       root.error = "Password check failed"
+    }
+  }
+
+  PamContext {
+    id: fprint
+    configDirectory: Quickshell.shellDir + "/lock/pam"
+    config: "fabric-lock-fingerprint"
+    user: Quickshell.env("USER")
+    onPamMessage: {
+      // pam_fprintd's own words: "Place your finger…", "Failed to match…"
+      if (messageIsError && sessionLock.locked && !root.busy) root.error = message
+    }
+    onCompleted: (result) => {
+      if (result === PamResult.Success) { root.unlocked(); return }
+      if (!sessionLock.locked) return
+      // A run that ends at once (no reader, fprintd gone) more than a few
+      // times in a row means no fingerprint this time; the password stays.
+      root.fingerFastFails = Date.now() - root.fingerStartedAt < 1500 ? root.fingerFastFails + 1 : 0
+      if (root.fingerFastFails >= 3) { root.fingerprint = false; return }
+      fingerRestart.restart()
+    }
+    onError: (err) => {
+      if (!sessionLock.locked) return
+      root.fingerFastFails++
+      if (root.fingerFastFails >= 3) { root.fingerprint = false; return }
+      fingerRestart.restart()
     }
   }
 
