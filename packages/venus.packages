@@ -1,0 +1,9 @@
+# Fabric OS :: venus hardware packages (ThinkPad T14 Gen 6: AMD Ryzen AI 5 PRO
+# 340, Radeon 840M iGPU, AMD audio coprocessor, MediaTek MT7925 WLAN, USB4,
+# Synaptics 06cb:00f9 fingerprint reader). amd-ucode comes with stage 1, the
+# MT7925 firmware with linux-firmware, lib32-vulkan-radeon with venus-user.
+vulkan-radeon                  # the Radeon 840M iGPU
+sof-firmware                   # audio coprocessor firmware: internal speakers and microphones
+bolt                           # USB4 ports
+fprintd                        # fingerprint reader (enrolment after the reinstall)
+libfprint                      # its driver library

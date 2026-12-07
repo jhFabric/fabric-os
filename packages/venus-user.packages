@@ -1,0 +1,104 @@
+# Fabric OS :: what Jonas installed on venus himself, and must get back.
+#
+# Source: `user-added.txt` of venus's `~/.venus-config/inventory/`, 2026-12-07
+# (explicit pacman packages minus Omarchy's manifests), plus the Omarchy-base
+# packages venus has that helios-user.packages carries as well. Omarchy itself,
+# its kernel, Limine and SDDM are left out, as on helios. Hardware is in
+# venus.packages. Shared packages keep helios-user.packages' notes.
+#
+# Not in this list: cisco-secure-client (FH Aachen VPN). It is built from FH's
+# .deb, and the built package comes back with the home folder:
+#   sudo pacman -U ~/build/cisco-secure-client/cisco-secure-client-*.pkg.tar.zst
+#   sudo systemctl enable --now vpnagentd.service
+#
+# Install (comments must be stripped first):
+#   sed 's/#.*//' packages/venus-user.packages | tr -d '[:blank:]' \
+#     | grep -v '^$' | yay -S --needed -
+
+# --- Office, notes, calendar --------------------------------------------------
+anki                           # arch — flashcards (jh-karten-sync)
+khal                           # arch — calendar CLI (jh-cal, clock popup)
+todoman                        # arch — todo CLI (jh-todo, bar widget)
+vdirsyncer                     # arch — CalDAV/CardDAV sync
+thunderbird                    # arch — mail
+crow-translate                 # arch — translator (SUPER+SHIFT+T)
+noto-fonts-cjk                 # arch — CJK fonts
+ttf-ia-writer                  # aur (was omarchy repo) — iA Writer fonts
+
+# --- Media -------------------------------------------------------------------
+tidal-hifi-bin                 # aur — music (jh.tidal widget)
+mpv                            # arch — video player
+obs-studio                     # arch — recording/streaming
+kdenlive                       # arch — video editor
+gimp                           # arch — image editor
+
+# --- Communication, sync, remote ---------------------------------------------
+signal-desktop                 # arch
+discord                        # arch
+nextcloud-client               # arch
+syncthing                      # arch
+syncthingtray                  # arch
+kdeconnect                     # arch
+rustdesk                       # arch — remote desktop
+bitwarden                      # arch — password manager
+firefox                        # arch (was omarchy repo) — default browser
+
+# --- Engineering -------------------------------------------------------------
+freecad                        # arch
+prusa-slicer                   # arch
+rpi-imager                     # arch
+android-tools                  # arch
+android-udev                   # arch
+
+# --- Development -------------------------------------------------------------
+visual-studio-code-bin         # aur (was omarchy repo)
+clang                          # arch
+llvm                           # arch
+php                            # arch
+mariadb                        # arch — mariadb.service enabled
+lazydocker                     # arch
+
+# --- Desktop add-ons ---------------------------------------------------------
+nautilus                       # arch — file manager
+nautilus-python                # arch — Jonas's Nautilus extensions
+sushi                          # arch — Nautilus preview
+voxtype-bin                    # aur (was omarchy repo) — dictation
+wayland-pipewire-idle-inhibit  # aur — no idle while audio plays
+udiskie                        # arch — automount
+speech-dispatcher              # arch — text to speech
+espeak-ng                      # arch — text to speech
+
+# --- Games -------------------------------------------------------------------
+steam                          # arch multilib (was omarchy repo)
+lib32-vulkan-radeon            # arch multilib
+
+# --- System, boot, hardware ----------------------------------------------------
+base                           # arch
+linux                          # arch — the kernel (decision 9a)
+linux-firmware                 # arch
+amd-ucode                      # arch
+mkinitcpio                     # arch
+sudo                           # arch
+zram-generator                 # arch
+smartmontools                  # arch
+wireguard-tools                # arch — jh.wireguard, jh-wg-guard
+pipewire                       # arch
+pipewire-alsa                  # arch
+pipewire-jack                  # arch
+pipewire-pulse                 # arch
+libpulse                       # arch
+gst-plugin-pipewire            # arch
+
+# --- venus only -------------------------------------------------------------
+anydesk-bin                    # aur — remote support (AnyDesk sessions; RustDesk is in the shared part)
+audacity                       # arch — audio editor
+blender                        # arch — 3D
+davfs2                         # arch — WebDAV mounts
+ipp-usb                        # arch — USB printers over IPP (service enabled by stage 3)
+logiops                        # aur — MX Master buttons, logid (config /etc/logid.cfg comes back with the carry-over)
+nano                           # arch — editor
+pandoc-cli                     # arch — document conversion
+texlive                        # arch — package group: all of TeX Live, as on venus
+texlive-langgerman             # arch — German hyphenation and babel
+ttf-ms-fonts                   # aur — Microsoft core fonts
+usbutils                       # arch — lsusb
