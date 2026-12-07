@@ -4,6 +4,7 @@
     "  action    shell command, run detached",
     "  items     a submenu",
     "  provider  'clipboard': the clipboard history (Enter pastes)",
+    "  provider  'emoji': the emoji picker (Enter types the emoji)",
     "  provider  'apps': the installed applications",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
@@ -188,6 +189,13 @@
       "label": "Clipboard",
       "icon": "",
       "provider": "clipboard",
+      "hidden": true
+    },
+    {
+      "id": "emoji",
+      "label": "Emoji",
+      "icon": "😀",
+      "provider": "emoji",
       "hidden": true
     }
   ]

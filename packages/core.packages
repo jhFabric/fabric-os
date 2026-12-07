@@ -76,6 +76,7 @@ chromium                       # web apps (fabric-webapp-launch)
 python                         # fabric-claude-usage (also needed by uwsm)
 libnotify                      # notify-send, for scripts talking to the Fabric OS notifications
 cliphist                       # clipboard history (SUPER+SHIFT+V, SUPER+CTRL+V)
+unicode-emoji                  # emoji picker data (SUPER+PERIOD)
 ripgrep                        # kit scripts
 fd                             # kit scripts
 bat                            # kit references

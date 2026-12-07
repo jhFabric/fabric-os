@@ -144,9 +144,31 @@ Singleton {
              icon: image ? "\uF03E" : "\uF0EA", image: "", description: "" }
   }
 
+  // ---------------------------------------------------------------- emoji
+
+  property var emojis: []          // [{ emoji, name, group }] from fabric-emoji list
+
+  Process {
+    id: emojiList
+    command: ["fabric-emoji", "list"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        menu.emojis = text.split("\n").filter(l => l !== "").map(l => {
+          const f = l.split("\t")
+          return { emoji: f[0], name: f[1], group: f[2] || "" }
+        })
+      }
+    }
+  }
+
+  function emojiRow(e) {
+    return { kind: "emoji", emoji: e.emoji, label: e.name, icon: e.emoji, image: "", description: e.group }
+  }
+
   // Loads whatever a menu's provider lists, each time the menu is entered.
   function loadProvider(node) {
     if (node && node.provider === "clipboard") { clips = []; clipList.running = true }
+    if (node && node.provider === "emoji") emojiList.running = true
   }
 
   readonly property var apps: DesktopEntries.applications.values
@@ -177,6 +199,7 @@ Singleton {
     const f = filter.trim().toLowerCase()
     let all
     if (current.provider === "apps") all = apps.map(appRow)
+    else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
       .concat(clips.length ? [{ kind: "action", node: { action: "fabric-clipboard wipe" },
                                 label: "Clear history", icon: "\uF1F8", image: "", description: "" }] : [])
@@ -241,6 +264,9 @@ Singleton {
       filter = ""
       cursor = 0
       loadProvider(row.node)
+    } else if (row.kind === "emoji") {
+      close()
+      Quickshell.execDetached(["fabric-emoji", "pick", row.emoji])
     } else if (row.kind === "clip") {
       close()
       Quickshell.execDetached(["fabric-clipboard", "paste", row.clip.id])
@@ -302,8 +328,8 @@ Singleton {
 
       Rectangle {
         id: card
-        // Clipboard entries are long lines: that list gets the wide card.
-        width: menu.current && menu.current.provider === "clipboard" ? 520 : 300
+        // Clipboard entries and emoji names are long: those lists get the wide card.
+        width: menu.current && ["clipboard", "emoji"].includes(menu.current.provider) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background

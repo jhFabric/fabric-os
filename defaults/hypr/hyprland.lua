@@ -369,6 +369,10 @@ hl.bind(mainMod .. " + PRINT",       hl.dsp.exec_cmd("pkill hyprpicker || hyprpi
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"))
 hl.bind(mainMod .. " + CTRL + V",  hl.dsp.exec_cmd(menu .. " clipboard"))
 
+-- Emoji picker (as on helios): Enter types the emoji, recent ones first.
+hl.bind(mainMod .. " + PERIOD",   hl.dsp.exec_cmd(menu .. " emoji"))
+hl.bind(mainMod .. " + CTRL + E", hl.dsp.exec_cmd(menu .. " emoji"))
+
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----

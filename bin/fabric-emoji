@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Fabric OS :: emoji picker data, used by the menu (SUPER+PERIOD).
+#
+#   fabric-emoji list          "emoji<TAB>name<TAB>group", recently used first
+#   fabric-emoji pick <emoji>  type it into the focused window, copy it too,
+#                              and remember it as recently used
+#
+# The emojis are Unicode's own list (package unicode-emoji), without the
+# skin-tone variants.
+set -uo pipefail
+
+DATA=/usr/share/unicode/emoji/emoji-test.txt
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/fabric/emoji.tsv
+RECENT=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/emoji-recent
+
+build() {
+  mkdir -p "$(dirname "$CACHE")"
+  awk '
+    /^# group: / { group = substr($0, 10); next }
+    / ; fully-qualified / && !/skin tone/ {
+      line = $0; sub(/^[^#]*# /, "", line)          # "😀 E1.0 grinning face"
+      split(line, part, " ")
+      emoji = part[1]
+      name = line; sub(/^[^ ]+ E[0-9.]+ /, "", name)
+      print emoji "\t" name "\t" group
+    }' "$DATA" > "$CACHE"
+}
+
+case ${1:-} in
+  list)
+    [[ -s $CACHE && $CACHE -nt $DATA ]] || build
+    if [[ -s $RECENT ]]; then
+      # Recent ones first, in the order last used, then the rest.
+      awk -F'\t' 'NR == FNR { if (!($0 in seen)) { order[++n] = $0; seen[$0] } ; next }
+                  { row[$1] = $0; all[++m] = $1 }
+                  END { for (i = 1; i <= n; i++) if (order[i] in row) { print row[order[i]]; done[order[i]] }
+                        for (i = 1; i <= m; i++) if (!(all[i] in done)) print row[all[i]] }' \
+        <(tac "$RECENT") "$CACHE"
+    else
+      cat "$CACHE"
+    fi ;;
+  pick)
+    e=${2:?emoji}
+    printf '%s' "$e" | wl-copy >/dev/null 2>&1
+    mkdir -p "$(dirname "$RECENT")"
+    { grep -v -x -F -- "$e" "$RECENT" 2>/dev/null | tail -n 29; echo "$e"; } > "$RECENT.new" && mv "$RECENT.new" "$RECENT"
+    sleep 0.15                     # the menu has just closed: focus first
+    wtype -- "$e" ;;
+  *) echo "usage: fabric-emoji list | pick <emoji>" >&2; exit 2 ;;
+esac
