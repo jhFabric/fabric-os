@@ -481,6 +481,22 @@ local function slot(n)
   local m = hl.get_active_monitor()
   return ((m and m.id) or 0) * 10 + n
 end
+-- Hyprland gives a monitor that turns up the next free workspace number;
+-- this puts it on the first of its own ten instead, then gives the focus
+-- back. (Workspaces of an unplugged monitor stay where Hyprland moves them.)
+local function home(m)
+  if not m or not m.name or not m.id then return end
+  local ws = m.active_workspace
+  if ws and ws.id > m.id * 10 and ws.id <= m.id * 10 + 10 then return end
+  local back = hl.get_active_monitor()
+  hl.dispatch(hl.dsp.focus({ monitor = m.name }))
+  hl.dispatch(hl.dsp.focus({ workspace = tostring(m.id * 10 + 1) }))
+  if back and back.name ~= m.name then hl.dispatch(hl.dsp.focus({ monitor = back.name })) end
+end
+hl.on("monitor.added", function(m)
+  hl.timer(function() home(hl.get_monitor(m and m.name)) end, { timeout = 200, type = "oneshot" })
+end)
+for _, m in ipairs(hl.get_monitors() or {}) do home(m) end
 for i = 1, 10 do
   local key = "code:" .. (i + 9)
   hl.bind(mainMod .. " + " .. key, function()
@@ -518,14 +534,17 @@ for name, d in pairs(dirs) do
   end, { description = "Move window to the " .. name .. " monitor" })
   hl.bind(mainMod .. " + SHIFT + ALT + " .. name, function()
     local target = hl.get_monitor(d)
-    if not target then return end
+    local ws = hl.get_active_workspace()
+    if not target or not ws then return end
     hl.dispatch(hl.dsp.workspace.move({ monitor = target.name }))
     local taken = {}
-    for _, ws in ipairs(hl.get_workspaces() or {}) do taken[ws.id] = true end
+    for _, w in ipairs(hl.get_workspaces() or {}) do
+      if w.id then taken[w.id] = true end   -- special workspaces have none
+    end
     for n = 1, 10 do
       local id = target.id * 10 + n
       if not taken[id] then
-        hl.dispatch(hl.dsp.workspace.change_id({ id = id }))
+        hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(ws.id), id = id }))
         break
       end
     end
