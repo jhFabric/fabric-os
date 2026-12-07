@@ -4,15 +4,18 @@
 #
 #   vm/deploy.sh            shell + bin + defaults/hypr/hyprland.lua
 #
-# Needs `ssh fabric-vm` (see vm/run.sh for the port and key).
+# Needs `ssh fabric-vm` (see vm/run.sh for the port and key). On a VM
+# without passwordless sudo, FABRIC_VM_PASSWORD gives the VM user's password.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-tar cf - shell bin defaults | ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm '
+pw=$(printf %q "${FABRIC_VM_PASSWORD:-}")
+tar cf - shell bin defaults | ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm "PW=$pw"'
   set -e
   mkdir -p ~/fabric-os && cd ~/fabric-os && tar xf -
   mkdir -p ~/.config/quickshell/fabric
   cp -r shell/. ~/.config/quickshell/fabric/
-  sudo install -m755 -t /usr/local/bin bin/fabric-*
+  if [ -n "$PW" ]; then printf "%s\n" "$PW" | sudo -S -p "" install -m755 -t /usr/local/bin bin/fabric-*
+  else sudo install -m755 -t /usr/local/bin bin/fabric-*; fi
   cp defaults/hypr/hyprland.lua ~/.config/hypr/hyprland.lua      # in place
   export XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1
   export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr/" | head -1)
