@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Fabric OS :: the folder the focused terminal's shell is in, else $HOME.
+# For "open here" bindings: nautilus "$(fabric-terminal-cwd)".
+set -uo pipefail
+pid=$(hyprctl activewindow -j | jq -r '.pid // empty')
+shell=$([[ -n $pid ]] && pgrep -P "$pid" | tail -1)
+dir=$([[ -n $shell ]] && readlink "/proc/$shell/cwd")
+echo "${dir:-$HOME}"

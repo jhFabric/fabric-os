@@ -442,3 +442,22 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
+
+
+-------------------------
+---- YOUR OWN CONFIG ----
+-------------------------
+
+-- Personal additions live in ~/.config/hypr/user.lua, loaded last so they can
+-- change anything above (hl.unbind, then hl.bind). Fabric OS never writes it.
+-- require("hypr.x.y") finds ~/.config/hypr/x/y.lua.
+do
+  local config = os.getenv("HOME") .. "/.config"
+  package.path = config .. "/?.lua;" .. config .. "/?/init.lua;" .. package.path
+  local path = config .. "/hypr/user.lua"
+  local f = io.open(path)
+  if f then
+    f:close()
+    dofile(path)
+  end
+end

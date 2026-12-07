@@ -40,3 +40,12 @@ vm/create.sh   # once: download and verify the Arch ISO, create the disk
 vm/run.sh      # boot the VM (add --iso to boot the installer ISO)
 vm/ctl.sh type 121212; vm/ctl.sh key ret   # type into the VM from outside
 ```
+
+## Your own config
+
+Fabric OS loads `~/.config/hypr/user.lua` at the end of its Hyprland config,
+with `~/.config` on the Lua path (`require("hypr.x")` finds
+`~/.config/hypr/x.lua`). Fabric OS never writes that file. Hyprland reloads by
+itself only when its own config changes: after editing `user.lua`, run
+`hyprctl reload`. `bin/fabric-launch-or-focus` and `bin/fabric-terminal-cwd`
+are there for such bindings.

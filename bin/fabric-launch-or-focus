@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Fabric OS :: focus the window whose class matches, or start the app.
+#
+#   fabric-launch-or-focus <class-regex> <command...>
+#
+# The regex is matched against the whole class (anchored).
+set -uo pipefail
+class=${1:?class regex}; shift
+addr=$(hyprctl clients -j | jq -r --arg re "^(${class})\$" \
+  '[.[] | select(.class | test($re))] | sort_by(.focusHistoryID) | .[0].address // empty')
+if [[ -n $addr ]]; then
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+else
+  exec setsid uwsm app -- "$@" </dev/null >/dev/null 2>&1
+fi
