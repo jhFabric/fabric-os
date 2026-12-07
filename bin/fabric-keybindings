@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Fabric OS :: the keybindings Hyprland has loaded, for the viewer (SUPER+K):
+# "keys<TAB>description", one per binding that has a description.
+set -uo pipefail
+hyprctl binds -j | jq -r '
+  def mods: [ (if . / 64 % 2 >= 1 then "SUPER" else empty end),
+              (if . / 4 % 2 >= 1 then "CTRL" else empty end),
+              (if . / 8 % 2 >= 1 then "ALT" else empty end),
+              (if . % 2 >= 1 then "SHIFT" else empty end) ];
+  def keyname: {"mouse:272": "left drag", "mouse:273": "right drag",
+                "mouse_down": "scroll down", "mouse_up": "scroll up",
+                "RETURN": "Enter", "ESCAPE": "Esc", "COMMA": ",", "PERIOD": ".",
+                "SPACE": "Space", "PRINT": "Print"}[.] // (sub("^XF86"; "") );
+  .[] | select(.description != "")
+  | [ (((.modmask | mods) + [ .key | keyname ]) | join(" + ")), .description ]
+  | @tsv'

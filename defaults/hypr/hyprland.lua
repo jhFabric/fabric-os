@@ -279,99 +279,110 @@ hl.device({
 
 local mainMod = "SUPER" -- Sets "Windows" key as main modifier
 
+-- Every binding carries a description: the keybinding viewer (SUPER+K)
+-- lists them. with() adds one to a shared options table.
+local function with(opts, description)
+  local t = { description = description }
+  for k, v in pairs(opts) do t[k] = v end
+  return t
+end
+
 -- Example binds, see https://wiki.hypr.land/configuring/core/binds/ for more
-hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal))
-local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal), { description = "Terminal" })
+local closeWindowBind = hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close window" })
 -- closeWindowBind:set_enabled(false)
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("command -v hyprshutdown >/dev/null 2>&1 && hyprshutdown || hyprctl dispatch 'hl.dsp.exit()'"), { description = "Log out" })
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "File manager" })
+hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Float or tile window" })
 -- Fabric OS menu (as on helios): SUPER+SPACE the menu, SUPER+ALT+SPACE the
 -- apps, SUPER+ESCAPE the system menu, SUPER+CTRL+O the toggles.
-hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"))
-hl.bind(mainMod .. " + ALT + SPACE", hl.dsp.exec_cmd(menu .. " apps"))
-hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"))
-hl.bind(mainMod .. " + CTRL + O", hl.dsp.exec_cmd(menu .. " toggle"))
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"), { description = "Menu" })
+hl.bind(mainMod .. " + ALT + SPACE", hl.dsp.exec_cmd(menu .. " apps"), { description = "Apps" })
+hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"), { description = "System menu" })
+hl.bind(mainMod .. " + CTRL + O", hl.dsp.exec_cmd(menu .. " toggle"), { description = "Toggles" })
+hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Pseudo-tile window" })
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Swap split direction" }) -- dwindle only
 
 -- Move focus with mainMod + arrow keys
-hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }))
-hl.bind(mainMod .. " + up",    hl.dsp.focus({ direction = "up" }))
-hl.bind(mainMod .. " + down",  hl.dsp.focus({ direction = "down" }))
+hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "left" }), { description = "Focus left" })
+hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "right" }), { description = "Focus right" })
+hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "up" }), { description = "Focus up" })
+hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "down" }), { description = "Focus down" })
 
 -- Switch workspaces with mainMod + [0-9]
 -- Move active window to a workspace with mainMod + SHIFT + [0-9]
 for i = 1, 10 do
     local key = i % 10 -- 10 maps to key 0
-    hl.bind(mainMod .. " + " .. key,             hl.dsp.focus({ workspace = i}))
-    hl.bind(mainMod .. " + SHIFT + " .. key,     hl.dsp.window.move({ workspace = i }))
+    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i}), { description = "Go to workspace " .. i })
+    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i }), { description = "Move window to workspace " .. i })
 end
 
 -- Example special workspace (scratchpad)
-hl.bind(mainMod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
+hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"), { description = "Scratchpad" })
 -- SUPER+SHIFT+S is the screenshot (as on helios), not "move to scratchpad".
 
 -- Scroll through existing workspaces with mainMod + scroll
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace" })
+hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
 -- Move/resize windows with mainMod + LMB/RMB and dragging
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true, description = "Move window" })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window" })
 
 -- Laptop multimedia keys for volume and LCD brightness
 -- Volume and brightness keys show the Fabric OS on-screen display; ALT takes
 -- 1 % steps, SHIFT+brightness jumps to the ends (as on helios).
 local locked = { locked = true, repeating = true }
-hl.bind("XF86AudioRaiseVolume",       hl.dsp.exec_cmd("fabric-volume up"),        locked)
-hl.bind("XF86AudioLowerVolume",       hl.dsp.exec_cmd("fabric-volume down"),      locked)
-hl.bind("ALT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up 1"),      locked)
-hl.bind("ALT + XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down 1"),    locked)
-hl.bind("XF86AudioMute",              hl.dsp.exec_cmd("fabric-volume mute"),      { locked = true })
-hl.bind("XF86AudioMicMute",           hl.dsp.exec_cmd("fabric-volume mic-mute"),  { locked = true })
-hl.bind("XF86MonBrightnessUp",          hl.dsp.exec_cmd("fabric-brightness up"),       locked)
-hl.bind("XF86MonBrightnessDown",        hl.dsp.exec_cmd("fabric-brightness down"),     locked)
-hl.bind("ALT + XF86MonBrightnessUp",    hl.dsp.exec_cmd("fabric-brightness up 1"),     locked)
-hl.bind("ALT + XF86MonBrightnessDown",  hl.dsp.exec_cmd("fabric-brightness down 1"),   locked)
-hl.bind("SHIFT + XF86MonBrightnessUp",  hl.dsp.exec_cmd("fabric-brightness set 100"),  locked)
-hl.bind("SHIFT + XF86MonBrightnessDown",hl.dsp.exec_cmd("fabric-brightness set 1"),    locked)
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up"), with(locked, "Volume up"))
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down"), with(locked, "Volume down"))
+hl.bind("ALT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up 1"), with(locked, "Volume up 1 %"))
+hl.bind("ALT + XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down 1"), with(locked, "Volume down 1 %"))
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("fabric-volume mute"),      { locked = true, description = "Mute" })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("fabric-volume mic-mute"),  { locked = true, description = "Mute microphone" })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness up"), with(locked, "Brightness up"))
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness down"), with(locked, "Brightness down"))
+hl.bind("ALT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness up 1"), with(locked, "Brightness up 1 %"))
+hl.bind("ALT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness down 1"), with(locked, "Brightness down 1 %"))
+hl.bind("SHIFT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness set 100"), with(locked, "Full brightness"))
+hl.bind("SHIFT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness set 1"), with(locked, "Lowest brightness"))
 
 -- Media keys act on the playing player (Fabric OS shell, no playerctl needed).
 local media = "qs -c fabric ipc call media "
-hl.bind("XF86AudioPlay",            hl.dsp.exec_cmd(media .. "playPause"), { locked = true })
-hl.bind("XF86AudioPause",           hl.dsp.exec_cmd(media .. "playPause"), { locked = true })
-hl.bind("XF86AudioNext",            hl.dsp.exec_cmd(media .. "next"),      { locked = true })
-hl.bind("XF86AudioPrev",            hl.dsp.exec_cmd(media .. "previous"),  { locked = true })
-hl.bind("ALT + XF86AudioPlay",      hl.dsp.exec_cmd(media .. "next"),      { locked = true })
-hl.bind("ALT + SHIFT + XF86AudioPlay", hl.dsp.exec_cmd(media .. "previous"), { locked = true })
+hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(media .. "playPause"), { locked = true, description = "Play or pause" })
+hl.bind("XF86AudioPause", hl.dsp.exec_cmd(media .. "playPause"), { locked = true, description = "Play or pause" })
+hl.bind("XF86AudioNext", hl.dsp.exec_cmd(media .. "next"),      { locked = true, description = "Next track" })
+hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(media .. "previous"),  { locked = true, description = "Previous track" })
+hl.bind("ALT + XF86AudioPlay", hl.dsp.exec_cmd(media .. "next"),      { locked = true, description = "Next track" })
+hl.bind("ALT + SHIFT + XF86AudioPlay", hl.dsp.exec_cmd(media .. "previous"), { locked = true, description = "Previous track" })
 
 -- Notifications (as on helios): SUPER+COMMA runs or dismisses the newest,
 -- +ALT dismisses it, +SHIFT dismisses all, +SHIFT+ALT opens the history,
 -- +CTRL+ALT switches do-not-disturb.
 local notify = "qs -c fabric ipc call notifications "
-hl.bind(mainMod .. " + COMMA",               hl.dsp.exec_cmd(notify .. "act"))
-hl.bind(mainMod .. " + ALT + COMMA",         hl.dsp.exec_cmd(notify .. "dismissOne"))
-hl.bind(mainMod .. " + SHIFT + COMMA",       hl.dsp.exec_cmd(notify .. "dismissAll"))
-hl.bind(mainMod .. " + SHIFT + ALT + COMMA", hl.dsp.exec_cmd(notify .. "history"))
-hl.bind(mainMod .. " + CTRL + ALT + COMMA",  hl.dsp.exec_cmd(notify .. "toggleDnd"))
+hl.bind(mainMod .. " + COMMA", hl.dsp.exec_cmd(notify .. "act"), { description = "Act on newest notification" })
+hl.bind(mainMod .. " + ALT + COMMA", hl.dsp.exec_cmd(notify .. "dismissOne"), { description = "Dismiss notification" })
+hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.exec_cmd(notify .. "dismissAll"), { description = "Dismiss all notifications" })
+hl.bind(mainMod .. " + SHIFT + ALT + COMMA", hl.dsp.exec_cmd(notify .. "history"), { description = "Notification history" })
+hl.bind(mainMod .. " + CTRL + ALT + COMMA", hl.dsp.exec_cmd(notify .. "toggleDnd"), { description = "Do not disturb" })
 
 -- Screenshots (as on helios): PRINT or SUPER+SHIFT+S picks a region, copies it
 -- and saves it; the notification offers Edit (Satty). SUPER+PRINT: colour picker.
-hl.bind("PRINT",                     hl.dsp.exec_cmd("fabric-screenshot region"))
-hl.bind(mainMod .. " + SHIFT + S",   hl.dsp.exec_cmd("fabric-screenshot region"))
-hl.bind("SHIFT + PRINT",             hl.dsp.exec_cmd("fabric-screenshot window"))
-hl.bind("CTRL + PRINT",              hl.dsp.exec_cmd("fabric-screenshot screen"))
-hl.bind(mainMod .. " + PRINT",       hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"))
+hl.bind("PRINT", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
+hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("fabric-screenshot window"), { description = "Screenshot of the window" })
+hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("fabric-screenshot screen"), { description = "Screenshot of the screen" })
+hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"), { description = "Colour picker" })
 
 -- Clipboard history (as on helios, both keys): Enter pastes the entry.
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"))
-hl.bind(mainMod .. " + CTRL + V",  hl.dsp.exec_cmd(menu .. " clipboard"))
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
+hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
 
 -- Emoji picker (as on helios): Enter types the emoji, recent ones first.
-hl.bind(mainMod .. " + PERIOD",   hl.dsp.exec_cmd(menu .. " emoji"))
-hl.bind(mainMod .. " + CTRL + E", hl.dsp.exec_cmd(menu .. " emoji"))
+hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd(menu .. " emoji"), { description = "Emoji" })
+hl.bind(mainMod .. " + CTRL + E", hl.dsp.exec_cmd(menu .. " emoji"), { description = "Emoji" })
+
+-- Keybinding viewer: every binding above, searchable.
+hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(menu .. " keybindings"), { description = "Keybindings" })
 
 
 --------------------------------

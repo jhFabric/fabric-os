@@ -165,10 +165,34 @@ Singleton {
     return { kind: "emoji", emoji: e.emoji, label: e.name, icon: e.emoji, image: "", description: e.group }
   }
 
+  // ---------------------------------------------------------------- keybindings
+
+  property var binds: []           // [{ keys, description }] from fabric-keybindings
+
+  Process {
+    id: bindList
+    command: ["fabric-keybindings"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        menu.binds = text.split("\n").filter(l => l !== "").map(l => {
+          const f = l.split("\t")
+          return { keys: f[0], description: f[1] || "" }
+        })
+      }
+    }
+  }
+
+  // Read-only rows: the description is the label (searchable), the keys the
+  // detail; Enter does nothing.
+  function bindRow(b) {
+    return { kind: "info", label: b.description, icon: Theme.glyph(0xF030C), image: "", description: b.keys, keys: b.keys }
+  }
+
   // Loads whatever a menu's provider lists, each time the menu is entered.
   function loadProvider(node) {
     if (node && node.provider === "clipboard") { clips = []; clipList.running = true }
     if (node && node.provider === "emoji") emojiList.running = true
+    if (node && node.provider === "keybindings") bindList.running = true
   }
 
   readonly property var apps: DesktopEntries.applications.values
@@ -200,6 +224,7 @@ Singleton {
     let all
     if (current.provider === "apps") all = apps.map(appRow)
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
+    else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
       .concat(clips.length ? [{ kind: "action", node: { action: "fabric-clipboard wipe" },
                                 label: "Clear history", icon: "\uF1F8", image: "", description: "" }] : [])
@@ -273,6 +298,8 @@ Singleton {
     } else if (row.kind === "app") {
       close()
       Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
+    } else if (row.kind === "info") {
+      return                       // read-only (keybindings)
     } else {
       close()
       Run.cmd(row.node.action)
@@ -329,7 +356,7 @@ Singleton {
       Rectangle {
         id: card
         // Clipboard entries and emoji names are long: those lists get the wide card.
-        width: menu.current && ["clipboard", "emoji"].includes(menu.current.provider) ? 520 : 300
+        width: menu.current && ["clipboard", "emoji", "keybindings"].includes(menu.current.provider) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
@@ -442,7 +469,7 @@ Singleton {
               }
 
               Column {
-                anchors { left: iconBox.right; leftMargin: 6; right: chevron.left; verticalCenter: parent.verticalCenter }
+                anchors { left: iconBox.right; leftMargin: 6; right: keysText.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 Text {
                   width: parent.width
                   text: row.modelData.label
@@ -453,13 +480,23 @@ Singleton {
                 }
                 Text {
                   width: parent.width
-                  visible: text !== "" && menu.filter !== ""
+                  visible: text !== "" && menu.filter !== "" && !row.modelData.keys
                   text: row.modelData.description
                   color: Theme.muted
                   elide: Text.ElideRight
                   font.family: Theme.fontFamily
                   font.pixelSize: 11
                 }
+              }
+
+              // A keybinding row shows its keys on the right.
+              Text {
+                id: keysText
+                anchors { right: chevron.left; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                text: row.modelData.keys || ""
+                color: Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 13
               }
 
               Text {

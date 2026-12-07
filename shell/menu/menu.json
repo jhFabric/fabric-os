@@ -5,6 +5,7 @@
     "  items     a submenu",
     "  provider  'clipboard': the clipboard history (Enter pastes)",
     "  provider  'emoji': the emoji picker (Enter types the emoji)",
+    "  provider  'keybindings': every Hyprland binding with a description (SUPER+K)",
     "  provider  'apps': the installed applications",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
@@ -196,6 +197,13 @@
       "label": "Emoji",
       "icon": "😀",
       "provider": "emoji",
+      "hidden": true
+    },
+    {
+      "id": "keybindings",
+      "label": "Keybindings",
+      "icon": "󰌌",
+      "provider": "keybindings",
       "hidden": true
     }
   ]

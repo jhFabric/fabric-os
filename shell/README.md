@@ -74,6 +74,12 @@ restart (`~/.local/state/fabric/dnd`).
 | brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` → `osd level` |
 | media keys | `media playPause|next|previous` |
 
+## Keybinding viewer
+
+SUPER+K lists every Hyprland binding that has a `description` (all of
+`defaults/hypr/hyprland.lua` do; give new ones one too), searchable by name or
+keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
+
 ## Not yet ported
 
 - Calendar: "+ New event" (`jh-cal new`, with guests)
