@@ -147,6 +147,18 @@ for f in "$HOME/.config/foot/foot.ini" "$HOME/.config/alacritty/alacritty.toml" 
   echo "  ${f/#$HOME/\~}"
 done
 
+step "Omarchy's compose include in ~/.XCompose"
+# Omarchy's ~/.XCompose includes /usr/share/omarchy/default/xcompose; the
+# missing file fails the whole table, so dead keys and Compose stop working
+# in every app (venus, 2026-12-08). The include becomes the locale's own
+# table ("%L"); the user's sequences stay. Kept as ~/.XCompose.pre-fabric.
+xc=$HOME/.XCompose
+if [[ -f $xc ]] && grep -q '^include "/usr/share/omarchy/' "$xc"; then
+  cp -a "$xc" "$xc.pre-fabric"
+  sed -i -e 's|^include "/usr/share/omarchy/.*"$|include "%L"|' -e '/omarchy-restart-xcompose/d' "$xc"
+  echo "  ~/.XCompose"
+fi
+
 step "Keyring"
 # As on helios: a keyring without a password of its own, so apps (Chromium,
 # web apps, VS Code) can store secrets after the autologin without asking.
