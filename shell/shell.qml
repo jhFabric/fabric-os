@@ -7,9 +7,10 @@ import qs.osd
 import qs.lock
 import qs.polkit
 import qs.wallpaper
+import qs.pipette
 
 // Fabric OS shell: wallpaper and bar per monitor, the menu, notifications, OSD,
-// the polkit password prompt, the lock screen and idle. Start with
+// the polkit password prompt, the lock screen and idle, the pipette. Start with
 // `qs -p <this directory>`.
 ShellRoot {
   // Singletons load on first use; these must exist from the start so their
@@ -21,6 +22,7 @@ ShellRoot {
   Picker {}
   Polkit {}
   Lock {}
+  Pipette {}
 
   Variants {
     model: Quickshell.screens

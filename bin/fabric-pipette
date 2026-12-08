@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Fabric OS :: pipette (SUPER+SHIFT+C). Freezes the screen and shows the colour
+# under the pointer; a click copies it, Tab switches hex/rgb, Esc closes
+# (shell/pipette/Pipette.qml). This script takes a full-resolution picture of
+# every monitor for it.
+set -uo pipefail
+dir=${XDG_RUNTIME_DIR:-/tmp}/fabric-pipette
+mkdir -p "$dir"
+rm -f "$dir"/*.png
+while read -r name; do
+  grim -o "$name" "$dir/$name.png" || exit 1
+done < <(hyprctl monitors -j | jq -r '.[].name')
+exec qs -c fabric ipc call pipette open "$dir"
