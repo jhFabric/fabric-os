@@ -23,9 +23,12 @@ BarButton {
     return p === PowerProfile.Performance ? Theme.glyph(0xF04C5)
          : p === PowerProfile.PowerSaver ? Theme.glyph(0xF0F86) : Theme.glyph(0xF0F85)
   }
+  // The battery fills in tenths, empty below 10 %, on battery and while
+  // charging alike (Jonas, 2026-12-08); charging adds the bolt.
   function batteryGlyph() {
-    if (charging) return Theme.glyph(0xF0084)
-    const steps = [0xF008E, 0xF007A, 0xF007B, 0xF007C, 0xF007D, 0xF007E, 0xF007F, 0xF0080, 0xF0081, 0xF0082, 0xF0079]
+    const steps = charging
+      ? [0xF089F, 0xF089C, 0xF0086, 0xF0087, 0xF0088, 0xF089D, 0xF0089, 0xF089E, 0xF008A, 0xF008B, 0xF0085]
+      : [0xF008E, 0xF007A, 0xF007B, 0xF007C, 0xF007D, 0xF007E, 0xF007F, 0xF0080, 0xF0081, 0xF0082, 0xF0079]
     return Theme.glyph(steps[Math.min(10, Math.floor(percent / 10))])
   }
   function duration(s) { const m = Math.round(s / 60); return Math.floor(m / 60) + " h " + (m % 60) + " min" }
