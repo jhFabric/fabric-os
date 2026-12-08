@@ -159,6 +159,15 @@ if [[ -f $xc ]] && grep -q '^include "/usr/share/omarchy/' "$xc"; then
   echo "  ~/.XCompose"
 fi
 
+step "Dead unit links from a restored home"
+# A home brought over from Omarchy enables Omarchy's user services
+# (omarchy-sleep-lock, owed, ...) through links in ~/.config/systemd/user/
+# *.wants that point at packages Fabric OS does not install. They do
+# nothing but fail; only links whose target is gone are removed.
+while IFS= read -r -d '' link; do
+  rm -f "$link" && echo "  ${link/#$HOME/\~}"
+done < <(find "$HOME/.config/systemd/user" -path '*.wants/*' -xtype l -print0 2>/dev/null)
+
 step "Keyring"
 # As on helios: a keyring without a password of its own, so apps (Chromium,
 # web apps, VS Code) can store secrets after the autologin without asking.
