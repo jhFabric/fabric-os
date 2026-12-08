@@ -645,6 +645,12 @@ hl.bind("ALT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness up 1"), 
 hl.bind("ALT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness down 1"), with(locked, "Brightness down 1 %"))
 hl.bind("SHIFT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness set 100"), with(locked, "Full brightness"))
 hl.bind("SHIFT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness set 1"), with(locked, "Lowest brightness"))
+
+-- Laptop lid: closing locks and switches the built-in panel off, opening
+-- switches it on again (fabric-lid). Sleep is logind's part: on battery it
+-- suspends, on mains power or with lid awake the machine keeps running.
+hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("fabric-lid close"), { locked = true, description = "Lid closed" })
+hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("fabric-lid open"), { locked = true, description = "Lid opened" })
 -- Keyboard backlight on laptops that have one.
 local kbd = "brightnessctl -q -d '*::kbd_backlight' set "
 hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(kbd .. "10%+"), with(locked, "Keyboard light up"))
