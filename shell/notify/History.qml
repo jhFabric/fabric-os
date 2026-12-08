@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import qs
 import qs.components
 
-// The notification history (SUPER+SHIFT+ALT+COMMA): every notification not yet
+// The notification history (from the bar): every notification not yet
 // dismissed, newest first, with do-not-disturb and "Clear all". Escape or a
 // click outside closes it.
 PanelWindow {

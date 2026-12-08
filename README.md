@@ -50,25 +50,32 @@ VM user's password in `FABRIC_VM_PASSWORD`.
 
 ## Keybindings
 
-The keys are the ones in use on helios (Omarchy's, minus the web apps and
-tools Jonas doesn't use), written for Fabric OS in `defaults/hypr/hyprland.lua`
-with Hyprland's own dispatchers; SUPER+K lists them all. Notes:
+The rule (Jonas, 2026-12-08): every system shortcut is META (the Windows key,
+`SUPER` in Hyprland) + key, and the only extension is META + SHIFT + key. No
+CTRL, no ALT, no AltGr, so an app's own shortcuts never collide with the
+desktop's. The one exception is ALT+TAB, back and forth between the last two
+workspaces. Keys without a modifier are only the dedicated ones (volume,
+brightness, media, PRINT, the lid); SHIFT refines them (1 % steps, the window
+screenshot). Everything else is meant for launcher commands, not keys.
+`defaults/hypr/hyprland.lua` holds the set; META+K lists it. Notes:
 
-- Workspaces are per monitor: SUPER+1…0 go to this monitor's ten (Hyprland's
+- Workspaces are per monitor: META+1…0 go to this monitor's ten (Hyprland's
   monitor N owns the ids 10N+1…10N+10, the bar shows them as 1-10);
-  SUPER+SHIFT moves the window there, SUPER+SHIFT+ALT moves it silently.
-- Number, resize (the two keys left of BACKSPACE) and scale keys (SUPER+code 61,
-  `-` on a German layout) go by key code, so they sit on the same keys on any
-  layout.
-- Commands behind keys: `fabric-browser [--private]` (the default browser),
-  `fabric-scale up|down`, `fabric-display-mode toggle external|mirror`
-  (SUPER+CTRL+Delete, SUPER+CTRL+ALT+Delete), `fabric-battery notify`;
-  SUPER+CTRL+L locks and SUPER+CTRL+I switches the idle lock off and on
-  through the shell (`qs -c fabric ipc call lock …`). With Menu › Setup ›
-  Security › Fingerprint on, a known finger unlocks the lock screen as well
-  as sudo and polkit; the password always works.
+  META+SHIFT moves the window there. META+SHIFT+arrows moves a window, past a
+  monitor's edge onto the next monitor.
+- Number, resize (the two keys left of BACKSPACE), Quake console (the key left
+  of 1) and scale keys (META+code 61, `-` on a German layout) go by key code,
+  so they sit on the same keys on any layout.
+- Capture: PRINT / META+SHIFT+S a region, SHIFT+PRINT the window, META+PRINT
+  the screen (`fabric-screenshot`); META+SHIFT+B starts and stops a screen
+  recording (`fabric-screenrecord`, a red dot in the bar while it runs);
+  META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
+  recognition (`fabric-ocr`) has no key.
+- META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known
+  finger unlocks the lock screen as well as sudo and polkit; the password
+  always works.
 - jh-desktop-kit's `bindings-fabric.lua` loads after Fabric's file and swaps
-  in its own SUPER+Q/W/E.
+  in its own META+Q/E and the personal apps.
 
 ## Carry-over across a reinstall
 
@@ -114,7 +121,7 @@ are there for such bindings.
 
 ## Claude Code
 
-As Omarchy's agent launcher had it: SUPER+SHIFT+CTRL+A, the apps menu
+The apps menu
 (*Claude Code*, with *Continue last session* and *Choose a past session*) and
 the bar's Claude panel (*+* for a new session, the terminal button to continue) open Claude Code in a terminal
 window of its own (`fabric-claude`, class `fabric.claude`), with

@@ -5,7 +5,7 @@ import Quickshell.Wayland
 import qs
 import qs.components
 
-// The wallpaper picker (SUPER+CTRL+SPACE, SUPER+CTRL+W, Menu › Wallpaper): the
+// The wallpaper picker (Menu › Wallpaper): the
 // pictures in ~/Pictures/Wallpaper as a carousel over the dimmed desktop, the
 // chosen one large in the middle, its neighbours as slanted slices.
 //

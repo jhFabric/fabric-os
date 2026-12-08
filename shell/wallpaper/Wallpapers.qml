@@ -5,7 +5,7 @@ import Quickshell.Io
 
 // The wallpaper state: the current picture (~/.config/fabric/wallpaper, set by
 // bin/fabric-wallpaper) and the pictures in ~/Pictures/Wallpaper to choose
-// from. IPC target "wallpaper": pick (open the picker, as SUPER+CTRL+SPACE
+// from. IPC target "wallpaper": pick (open the picker, as Menu › Wallpaper
 // does), next, previous.
 Singleton {
   id: root

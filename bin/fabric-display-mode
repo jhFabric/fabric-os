@@ -9,7 +9,7 @@
 #   fabric-display-mode status     the current mode; "single" without a pair
 #   fabric-display-mode toggle external|mirror
 #                                  that mode, or back to extend when it is on
-#                                  (SUPER+CTRL+Delete, SUPER+CTRL+ALT+Delete)
+#                                  (the Displays panel)
 #
 # Mirror and external-only are saved in ~/.config/fabric/hypr/display-mode.lua,
 # which hyprland.lua applies after user.lua. External-only also hooks the

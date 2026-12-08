@@ -12,7 +12,7 @@ import qs.wallpaper
 // (DPMS; any key or mouse move switches them on). Apps that inhibit idle
 // (video in a browser, wayland-pipewire-idle-inhibit while audio plays) and
 // Stay awake (a logind idle inhibitor, `fabric-toggle stay-awake`) hold both
-// off. SUPER+CTRL+I switches the idle lock off and on for this session.
+// off. Menu › Toggles switches the idle lock off and on for this session.
 //
 // The lock is Wayland's session lock: every screen gets a lock surface with
 // the wallpaper, the time and a password field; the password is checked by
@@ -22,7 +22,7 @@ import qs.wallpaper
 // unlocks as well, whichever comes first. If the shell dies while locked,
 // Hyprland keeps the screens locked.
 //
-//   qs -c fabric ipc call lock lock        lock now (SUPER+CTRL+L, the menu,
+//   qs -c fabric ipc call lock lock        lock now (SUPER+SHIFT+L, the menu,
 //                                          fabric-lock-on-sleep)
 //   qs -c fabric ipc call lock isLocked    true | false
 //   qs -c fabric ipc call lock toggleIdle  idle lock off / on

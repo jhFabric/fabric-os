@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: the desktop background the shell draws. The pictures to choose
 # from are the images in ~/Pictures/Wallpaper (subfolders too); the picker
-# (SUPER+CTRL+SPACE or SUPER+CTRL+W, Menu › Wallpaper) shows them.
+# (Menu › Wallpaper) shows them.
 #
 #   fabric-wallpaper list            every usable picture, one path per line
 #   fabric-wallpaper set <image>     use it: a path, or a name in the folder

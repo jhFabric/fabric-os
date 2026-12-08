@@ -6,7 +6,7 @@
 #   fabric-scale set <output> <scale>  save a scale for the output and reload
 #   fabric-scale forget <output>       drop it again; the config's scale returns
 #   fabric-scale up|down               the focused monitor one preset up or down
-#                                      (SUPER+code:61 and SUPER+ALT+code:61)
+#                                      (SUPER+code:61 and SUPER+SHIFT+code:61)
 #
 # Saved in ~/.config/fabric/hypr/scales.lua, which Fabric OS's hyprland.lua
 # reads first: every monitor rule (its own, and user.lua's) gets the saved

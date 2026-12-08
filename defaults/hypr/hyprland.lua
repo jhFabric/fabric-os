@@ -353,72 +353,59 @@ hl.device({
 ---- KEYBINDINGS ----
 ---------------------
 
-local mainMod = "SUPER" -- Sets "Windows" key as main modifier
+local mainMod = "SUPER" -- the Windows key, called META in Fabric OS's docs
 
--- Every binding carries a description: the keybinding viewer (SUPER+K)
--- lists them. with() adds one to a shared options table.
+-- The rule (Jonas, 2026-12-08): every system shortcut is META + key, and the
+-- only extension is META + SHIFT + key. No CTRL, no ALT, no AltGr, so no app
+-- shortcut ever collides with one. The single exception is ALT+TAB, back and
+-- forth between the last two workspaces. Keys without a modifier are only the
+-- dedicated ones (volume, brightness, media, PRINT, lid); SHIFT refines them.
+-- Everything else is a launcher command, not a key.
+--
+-- Every binding carries a description: the keybinding viewer (META+K) lists
+-- them. with() adds one to a shared options table.
 local function with(opts, description)
   local t = { description = description }
   for k, v in pairs(opts) do t[k] = v end
   return t
 end
 
--- The bindings in use on helios (the acceptance checklist is the target,
--- Jonas, 2026-12-07). Window keys use Hyprland's own dispatchers; anything
--- else calls a Fabric OS command or the shell's IPC.
-
--- SUPER+Q and SUPER+W close the window (jh-desktop-kit swaps in its own).
+-- META+Q closes the window (jh-desktop-kit swaps in its own). META+W is
+-- deliberately free (Jonas, 2026-12-08).
 hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close window" })
-hl.bind(mainMod .. " + W", hl.dsp.window.close(), { description = "Close window" })
 
 -- Apps
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal), { description = "Terminal" })
-hl.bind(mainMod .. " + ALT + RETURN", hl.dsp.exec_cmd(terminal .. [[ -e sh -c 'tmux attach || tmux new -s Work']]), { description = "Tmux" })
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { description = "Browser" })
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("fabric-browser"), { description = "Browser" })
-hl.bind(mainMod .. " + SHIFT + ALT + B", hl.dsp.exec_cmd("fabric-browser --private"), { description = "Browser (private)" })
--- The editors: the default one (Menu › Setup › Defaults) and KWrite, which
--- replaces Omawrite on its key.
+-- The editors: the default one (Menu › Setup › Defaults) and KWrite.
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime query default text/plain)"]]), { description = "Editor" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("uwsm app -- kwrite"), { description = "Text editor (KWrite)" })
--- Omacalc's keys open Qalculate! (decision: qalculate-qt replaces omacalc).
 local calculator = "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt"
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
 hl.bind("XF86Calculator", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "File manager" })
 
--- Fabric OS menu (as on helios): SUPER+SPACE the menu, SUPER+ALT+SPACE the
--- apps, SUPER+ESCAPE and the power key the system menu, SUPER+CTRL+O the toggles.
+-- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:
+-- jh-desktop-kit), META+ESCAPE and the power key the system menu.
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"), { description = "Menu" })
-hl.bind(mainMod .. " + ALT + SPACE", hl.dsp.exec_cmd(menu .. " apps"), { description = "Apps" })
 hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"), { description = "System menu" })
 -- The power key opens the same menu (logind ignores the key: defaults/logind),
--- also while the screen is locked, as on helios.
+-- also while the screen is locked.
 hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " system"), { locked = true, description = "Power menu" })
-hl.bind(mainMod .. " + CTRL + O", hl.dsp.exec_cmd(menu .. " toggle"), { description = "Toggles" })
 
--- Lock now, and the idle lock off or on (as on helios; shell/lock/Lock.qml).
-hl.bind(mainMod .. " + CTRL + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })
-hl.bind(mainMod .. " + CTRL + I", hl.dsp.exec_cmd("qs -c fabric ipc call lock toggleIdle"), { description = "Idle lock off or on" })
+-- Lock now (shell/lock/Lock.qml).
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })
 
--- Bar panels (as on helios); SUPER+SHIFT+SPACE hides and shows the bar.
-local panel = "qs -c fabric ipc call bar toggle "
-hl.bind(mainMod .. " + CTRL + A", hl.dsp.exec_cmd(panel .. "audio"), { description = "Audio" })
-hl.bind(mainMod .. " + CTRL + B", hl.dsp.exec_cmd(panel .. "bluetooth"), { description = "Bluetooth" })
-hl.bind(mainMod .. " + CTRL + D", hl.dsp.exec_cmd(panel .. "displays"), { description = "Displays" })
-hl.bind(mainMod .. " + CTRL + N", hl.dsp.exec_cmd(panel .. "network"), { description = "Network" })
-hl.bind(mainMod .. " + CTRL + P", hl.dsp.exec_cmd(panel .. "power"), { description = "Power" })
-hl.bind(mainMod .. " + CTRL + ALT + D", hl.dsp.exec_cmd(panel .. "calendar"), { description = "Calendar" })
-hl.bind(mainMod .. " + CTRL + ALT + W", hl.dsp.exec_cmd(panel .. "weather"), { description = "Weather" })
+-- META+SHIFT+SPACE hides and shows the bar.
 hl.bind(mainMod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs -c fabric ipc call bar toggleVisible"), { description = "Hide or show the bar" })
 
 -- Keyboard layouts set in Menu › Setup › Keyboard: next and previous.
 hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })
 hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all prev"), { description = "Previous keyboard layout" })
 
--- Universal clipboard (as on helios): SUPER+C/V/X/A send the app's own
--- shortcut, CTRL+SHIFT+C/V in a terminal. Down and up are sent apart, which
--- keeps Hyprland from leaving the synthetic key held.
+-- Universal clipboard: META+C/V/X/A send the app's own shortcut,
+-- CTRL+SHIFT+C/V in a terminal. Down and up are sent apart, which keeps
+-- Hyprland from leaving the synthetic key held.
 local terminals = { foot = true, footclient = true, kitty = true, Alacritty = true, ["com.mitchellh.ghostty"] = true }
 local function shortcut(mods, key, termMods)
   return function()
@@ -434,19 +421,13 @@ hl.bind(mainMod .. " + C", shortcut("CTRL", "C", "CTRL SHIFT"), { description = 
 hl.bind(mainMod .. " + V", shortcut("CTRL", "V", "CTRL SHIFT"), { description = "Paste" })
 hl.bind(mainMod .. " + X", shortcut("CTRL", "X"), { description = "Cut" })
 hl.bind(mainMod .. " + A", shortcut("CTRL", "A"), { description = "Select all" })
+hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
 
--- Windows. Tiling only (requirement 2026-11-09): SUPER+T still floats one
--- window, as on helios, but no key changes a workspace's layout.
+-- Windows. Tiling only (requirement 2026-11-09): META+T still floats one
+-- window, but no key changes a workspace's layout.
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Toggle window split" })
 hl.bind(mainMod .. " + T", hl.dsp.window.float({ action = "toggle" }), { description = "Float or tile window" })
 hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" }), { description = "Full screen" })
-hl.bind(mainMod .. " + ALT + F", hl.dsp.window.fullscreen({ mode = "maximized" }), { description = "Full width" })
-hl.bind(mainMod .. " + CTRL + F", function()
-  -- The app believes it is full screen; Hyprland keeps it in its tile.
-  local w = hl.get_active_window()
-  local on = w and w.fullscreen_client == 2
-  hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 0, client = on and 0 or 2 }))
-end, { description = "Tiled full screen" })
 -- Pop out: the window floats 1300x900 in the middle, pinned on top on every
 -- workspace; again, and it goes back into its tile.
 hl.bind(mainMod .. " + O", function()
@@ -464,55 +445,29 @@ hl.bind(mainMod .. " + O", function()
   end
 end, { description = "Pop window out (float and pin)" })
 
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }), { description = "Focus left" })
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }), { description = "Focus right" })
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }), { description = "Focus up" })
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }), { description = "Focus down" })
-hl.bind(mainMod .. " + SHIFT + left", hl.dsp.window.swap({ direction = "l" }), { description = "Swap window left" })
-hl.bind(mainMod .. " + SHIFT + right", hl.dsp.window.swap({ direction = "r" }), { description = "Swap window right" })
-hl.bind(mainMod .. " + SHIFT + up", hl.dsp.window.swap({ direction = "u" }), { description = "Swap window up" })
-hl.bind(mainMod .. " + SHIFT + down", hl.dsp.window.swap({ direction = "d" }), { description = "Swap window down" })
-
-hl.bind("ALT + TAB", hl.dsp.window.cycle_next(), { description = "Next window" })
-hl.bind("ALT + TAB", hl.dsp.window.bring_to_top(), { description = "Raise the focused window" })
-hl.bind("ALT + SHIFT + TAB", hl.dsp.window.cycle_next({ next = false }), { description = "Previous window" })
-hl.bind("ALT + SHIFT + TAB", hl.dsp.window.alter_zorder({ mode = "bottom" }), { description = "Lower the old window" })
-hl.bind("CTRL + ALT + TAB", hl.dsp.focus({ monitor = "+1" }), { description = "Next monitor" })
-hl.bind("CTRL + ALT + SHIFT + TAB", hl.dsp.focus({ monitor = "-1" }), { description = "Previous monitor" })
-
--- Resize with the two keys left of BACKSPACE (key codes 20 and 21, - and =
--- on a US layout, ß and ´ on a German one): they move the split line between
--- the window and its neighbour, left/right, with SHIFT up/down; SUPER by
--- 100 px, +ALT 25 px, +CTRL 300 px.
-for _, step in ipairs({ { "", 100, "" }, { " + ALT", 25, " a little" }, { " + CTRL", 300, " a lot" } }) do
-  local mods, px, how = step[1], step[2], step[3]
-  hl.bind(mainMod .. mods .. " + code:20", hl.dsp.window.resize({ x = -px, y = 0, relative = true }), { description = "Split left" .. how })
-  hl.bind(mainMod .. mods .. " + code:21", hl.dsp.window.resize({ x = px, y = 0, relative = true }), { description = "Split right" .. how })
-  hl.bind(mainMod .. mods .. " + SHIFT + code:20", hl.dsp.window.resize({ x = 0, y = -px, relative = true }), { description = "Split up" .. how })
-  hl.bind(mainMod .. mods .. " + SHIFT + code:21", hl.dsp.window.resize({ x = 0, y = px, relative = true }), { description = "Split down" .. how })
+-- Focus with META+arrows; META+SHIFT+arrows moves the window that way, and
+-- past the edge of a monitor onto the next one (helios's two screens).
+local dirs = { left = "l", right = "r", up = "u", down = "d" }
+for name, d in pairs(dirs) do
+  hl.bind(mainMod .. " + " .. name, hl.dsp.focus({ direction = d }), { description = "Focus " .. name })
+  hl.bind(mainMod .. " + SHIFT + " .. name, hl.dsp.window.move({ direction = d }), { description = "Move window " .. name })
 end
 
--- Groups (tabbed windows).
+-- Resize with the two keys left of BACKSPACE (key codes 20 and 21, ß and ´ on
+-- a German layout): they move the split line by 100 px, left/right, with
+-- SHIFT up/down.
+hl.bind(mainMod .. " + code:20", hl.dsp.window.resize({ x = -100, y = 0, relative = true }), { description = "Split left" })
+hl.bind(mainMod .. " + code:21", hl.dsp.window.resize({ x = 100, y = 0, relative = true }), { description = "Split right" })
+hl.bind(mainMod .. " + SHIFT + code:20", hl.dsp.window.resize({ x = 0, y = -100, relative = true }), { description = "Split up" })
+hl.bind(mainMod .. " + SHIFT + code:21", hl.dsp.window.resize({ x = 0, y = 100, relative = true }), { description = "Split down" })
+
+-- Groups (tabbed windows): META+G groups; the tabs are clicked.
 hl.bind(mainMod .. " + G", hl.dsp.group.toggle(), { description = "Group or ungroup" })
-hl.bind(mainMod .. " + ALT + G", hl.dsp.window.move({ out_of_group = true }), { description = "Move window out of its group" })
-hl.bind(mainMod .. " + ALT + left", hl.dsp.window.move({ into_group = "l" }), { description = "Into the group on the left" })
-hl.bind(mainMod .. " + ALT + right", hl.dsp.window.move({ into_group = "r" }), { description = "Into the group on the right" })
-hl.bind(mainMod .. " + ALT + up", hl.dsp.window.move({ into_group = "u" }), { description = "Into the group above" })
-hl.bind(mainMod .. " + ALT + down", hl.dsp.window.move({ into_group = "d" }), { description = "Into the group below" })
-hl.bind(mainMod .. " + ALT + TAB", hl.dsp.group.next(), { description = "Next window in group" })
-hl.bind(mainMod .. " + ALT + SHIFT + TAB", hl.dsp.group.prev(), { description = "Previous window in group" })
-hl.bind(mainMod .. " + CTRL + left", hl.dsp.group.prev(), { description = "Previous window in group" })
-hl.bind(mainMod .. " + CTRL + right", hl.dsp.group.next(), { description = "Next window in group" })
-hl.bind(mainMod .. " + ALT + mouse_down", hl.dsp.group.next(), { description = "Next window in group" })
-hl.bind(mainMod .. " + ALT + mouse_up", hl.dsp.group.prev(), { description = "Previous window in group" })
-for i = 1, 5 do
-  hl.bind(mainMod .. " + ALT + code:" .. (i + 9), hl.dsp.group.active({ index = i }), { description = "Group window " .. i })
-end
 
--- Workspaces per monitor (as on helios): every monitor owns ten workspaces,
--- monitor N (Hyprland's id) the ids 10N+1 … 10N+10, and the bar shows them
--- as 1-10 (shell/widgets/Workspaces.qml). Keys 1-0 by key code, so they are
--- the same keys on any layout.
+-- Workspaces per monitor: every monitor owns ten workspaces, monitor N
+-- (Hyprland's id) the ids 10N+1 … 10N+10, and the bar shows them as 1-10
+-- (shell/widgets/Workspaces.qml). Keys 1-0 by key code, so they are the same
+-- keys on any layout.
 local function slot(n)
   local m = hl.get_active_monitor()
   return ((m and m.id) or 0) * 10 + n
@@ -541,60 +496,22 @@ for i = 1, 10 do
   hl.bind(mainMod .. " + SHIFT + " .. key, function()
     hl.dispatch(hl.dsp.window.move({ workspace = tostring(slot(i)) }))
   end, { description = "Move window to workspace " .. i })
-  hl.bind(mainMod .. " + SHIFT + ALT + " .. key, function()
-    hl.dispatch(hl.dsp.window.move({ workspace = tostring(slot(i)), follow = false }))
-  end, { description = "Move window silently to workspace " .. i })
 end
 hl.bind(mainMod .. " + TAB", hl.dsp.focus({ workspace = "m+1" }), { description = "Next workspace" })
 hl.bind(mainMod .. " + SHIFT + TAB", hl.dsp.focus({ workspace = "m-1" }), { description = "Previous workspace" })
-hl.bind(mainMod .. " + CTRL + TAB", hl.dsp.focus({ workspace = "previous_per_monitor" }), { description = "Former workspace" })
+-- The one exception to the META rule: ALT+TAB goes back and forth between
+-- the last two workspaces of the monitor.
+hl.bind("ALT + TAB", hl.dsp.focus({ workspace = "previous_per_monitor" }), { description = "Last workspace (back and forth)" })
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "m+1" }), { description = "Next workspace" })
 hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "m-1" }), { description = "Previous workspace" })
 
--- Close every window and go to workspace 1 of this monitor.
-hl.bind("CTRL + ALT + DELETE", function()
-  for _, w in ipairs(hl.get_windows() or {}) do
-    hl.dispatch(hl.dsp.window.close({ window = "address:" .. w.address }))
-  end
-  hl.dispatch(hl.dsp.focus({ workspace = tostring(slot(1)) }))
-end, { description = "Close all windows" })
-
--- To the monitor in a direction: the window (SHIFT+CTRL) or the whole
--- workspace (SHIFT+ALT), which then takes the first free number in that
--- monitor's block so the bar there lists it.
-local dirs = { left = "l", right = "r", up = "u", down = "d" }
-for name, d in pairs(dirs) do
-  hl.bind(mainMod .. " + SHIFT + CTRL + " .. name, function()
-    local target = hl.get_monitor(d)
-    if target then hl.dispatch(hl.dsp.window.move({ monitor = target.name })) end
-  end, { description = "Move window to the " .. name .. " monitor" })
-  hl.bind(mainMod .. " + SHIFT + ALT + " .. name, function()
-    local target = hl.get_monitor(d)
-    local ws = hl.get_active_workspace()
-    if not target or not ws then return end
-    hl.dispatch(hl.dsp.workspace.move({ monitor = target.name }))
-    local taken = {}
-    for _, w in ipairs(hl.get_workspaces() or {}) do
-      if w.id then taken[w.id] = true end   -- special workspaces have none
-    end
-    for n = 1, 10 do
-      local id = target.id * 10 + n
-      if not taken[id] then
-        hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(ws.id), id = id }))
-        break
-      end
-    end
-  end, { description = "Move workspace to the " .. name .. " monitor" })
-end
-
--- Scratchpad and Quake console (special workspaces).
+-- Scratchpad and Quake console (special workspaces); the console's key is
+-- the one left of 1 (^ on a German layout).
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("scratchpad"), { description = "Scratchpad" })
-hl.bind(mainMod .. " + ALT + S", hl.dsp.window.move({ workspace = "special:scratchpad", follow = false }), { description = "Move window to the scratchpad" })
 hl.bind(mainMod .. " + code:49", hl.dsp.workspace.toggle_special("qconsole"), { description = "Quake console" })
 hl.bind(mainMod .. " + SHIFT + code:49", hl.dsp.window.move({ workspace = "special:qconsole", follow = false }), { description = "Move window to the Quake console" })
--- SUPER+SHIFT+S is the screenshot (as on helios), not "move to scratchpad".
 
--- Look of the focused window or of all windows (as on helios).
+-- Look of the focused window or of all windows.
 local translucent = {}
 hl.bind(mainMod .. " + BACKSPACE", function()
   local w = hl.get_active_window()
@@ -613,116 +530,81 @@ hl.bind(mainMod .. " + SHIFT + BACKSPACE", function()
     hl.config({ general = { gaps_in = 0, gaps_out = 0 } })
   end
 end, { description = "Gaps on or off" })
-local square = false
-hl.bind(mainMod .. " + CTRL + BACKSPACE", function()
-  square = not square
-  hl.config({ layout = { single_window_aspect_ratio = square and { 1, 1 } or { 0, 0 } } })
-end, { description = "Single window: square or full width" })
 
--- Screen zoom around the pointer.
-hl.bind(mainMod .. " + CTRL + Z", function()
+-- Screen zoom around the pointer: META+Z one step further, META+SHIFT+Z back.
+hl.bind(mainMod .. " + Z", function()
   hl.config({ cursor = { zoom_factor = (hl.get_config("cursor.zoom_factor") or 1) + 1 } })
 end, { description = "Zoom in" })
-hl.bind(mainMod .. " + CTRL + ALT + Z", function()
+hl.bind(mainMod .. " + SHIFT + Z", function()
   hl.config({ cursor = { zoom_factor = 1 } })
 end, { description = "Reset zoom" })
 
--- Move and resize windows with SUPER + left or right mouse button.
+-- Move and resize windows with META + left or right mouse button.
 hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(),   { mouse = true, description = "Move window" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window" })
 
--- Short notes on request: the time and date, the battery.
-hl.bind(mainMod .. " + CTRL + ALT + T", hl.dsp.exec_cmd([[notify-send -a Clock -u low "$(date '+%A %H:%M')" "$(date '+%-d. %B %Y · W%V')"]]), { description = "Show the time" })
-hl.bind(mainMod .. " + CTRL + ALT + B", hl.dsp.exec_cmd("fabric-battery notify"), { description = "Show the battery" })
-
--- Displays: scale of the focused monitor one step up or down (code 61 is the
--- key right of the full stop, - on a German layout); with a laptop and one
--- external screen, external only and mirroring on or off.
+-- Display scale of the focused monitor one step up or down (code 61 is the
+-- key right of the full stop, - on a German layout).
 hl.bind(mainMod .. " + code:61", hl.dsp.exec_cmd("fabric-scale up"), { description = "Display scale up" })
-hl.bind(mainMod .. " + ALT + code:61", hl.dsp.exec_cmd("fabric-scale down"), { description = "Display scale down" })
-hl.bind(mainMod .. " + CTRL + Delete", hl.dsp.exec_cmd("fabric-display-mode toggle external"), { description = "Laptop screen off or on" })
-hl.bind(mainMod .. " + CTRL + ALT + Delete", hl.dsp.exec_cmd("fabric-display-mode toggle mirror"), { description = "Mirroring on or off" })
+hl.bind(mainMod .. " + SHIFT + code:61", hl.dsp.exec_cmd("fabric-scale down"), { description = "Display scale down" })
 
--- Laptop multimedia keys for volume and LCD brightness
--- Volume and brightness keys show the Fabric OS on-screen display; ALT takes
--- 1 % steps, SHIFT+brightness jumps to the ends (as on helios).
+-- Volume and brightness keys show the Fabric OS on-screen display; SHIFT
+-- takes 1 % steps.
 local locked = { locked = true, repeating = true }
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up"), with(locked, "Volume up"))
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down"), with(locked, "Volume down"))
-hl.bind("ALT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up 1"), with(locked, "Volume up 1 %"))
-hl.bind("ALT + XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down 1"), with(locked, "Volume down 1 %"))
+hl.bind("SHIFT + XF86AudioRaiseVolume", hl.dsp.exec_cmd("fabric-volume up 1"), with(locked, "Volume up 1 %"))
+hl.bind("SHIFT + XF86AudioLowerVolume", hl.dsp.exec_cmd("fabric-volume down 1"), with(locked, "Volume down 1 %"))
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("fabric-volume mute"),      { locked = true, description = "Mute" })
 hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("fabric-volume mic-mute"),  { locked = true, description = "Mute microphone" })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness up"), with(locked, "Brightness up"))
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness down"), with(locked, "Brightness down"))
-hl.bind("ALT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness up 1"), with(locked, "Brightness up 1 %"))
-hl.bind("ALT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness down 1"), with(locked, "Brightness down 1 %"))
-hl.bind("SHIFT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness set 100"), with(locked, "Full brightness"))
-hl.bind("SHIFT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness set 1"), with(locked, "Lowest brightness"))
+hl.bind("SHIFT + XF86MonBrightnessUp", hl.dsp.exec_cmd("fabric-brightness up 1"), with(locked, "Brightness up 1 %"))
+hl.bind("SHIFT + XF86MonBrightnessDown", hl.dsp.exec_cmd("fabric-brightness down 1"), with(locked, "Brightness down 1 %"))
 
 -- Laptop lid: closing locks and switches the built-in panel off, opening
 -- switches it on again (fabric-lid). Sleep is logind's part: on battery it
 -- suspends, on mains power or with lid awake the machine keeps running.
 hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("fabric-lid close"), { locked = true, description = "Lid closed" })
 hl.bind("switch:off:Lid Switch", hl.dsp.exec_cmd("fabric-lid open"), { locked = true, description = "Lid opened" })
--- Keyboard backlight on laptops that have one.
+-- Keyboard backlight on laptops that have keys for it.
 local kbd = "brightnessctl -q -d '*::kbd_backlight' set "
 hl.bind("XF86KbdBrightnessUp", hl.dsp.exec_cmd(kbd .. "10%+"), with(locked, "Keyboard light up"))
 hl.bind("XF86KbdBrightnessDown", hl.dsp.exec_cmd(kbd .. "10%-"), with(locked, "Keyboard light down"))
-hl.bind("CTRL + XF86MonBrightnessUp", hl.dsp.exec_cmd(kbd .. "10%+"), with(locked, "Keyboard light up"))
-hl.bind("CTRL + XF86MonBrightnessDown", hl.dsp.exec_cmd(kbd .. "10%-"), with(locked, "Keyboard light down"))
 hl.bind("XF86KbdLightOnOff", hl.dsp.exec_cmd([[d='*::kbd_backlight'; if [ "$(brightnessctl -d "$d" get)" -gt 0 ]; then brightnessctl -q -d "$d" set 0; else brightnessctl -q -d "$d" set 100%; fi]]), { locked = true, description = "Keyboard light on or off" })
 
--- Media keys act on the playing player (Fabric OS shell, no playerctl needed).
+-- Media keys act on the player that last started playing (shell/Players.qml,
+-- the same one as the bar's media buttons).
 local media = "qs -c fabric ipc call media "
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(media .. "playPause"), { locked = true, description = "Play or pause" })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd(media .. "playPause"), { locked = true, description = "Play or pause" })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd(media .. "next"),      { locked = true, description = "Next track" })
 hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(media .. "previous"),  { locked = true, description = "Previous track" })
-hl.bind("ALT + XF86AudioPlay", hl.dsp.exec_cmd(media .. "next"),      { locked = true, description = "Next track" })
-hl.bind("ALT + SHIFT + XF86AudioPlay", hl.dsp.exec_cmd(media .. "previous"), { locked = true, description = "Previous track" })
 
--- Notifications (as on helios): SUPER+COMMA runs or dismisses the newest,
--- +ALT dismisses it, +SHIFT dismisses all, +SHIFT+ALT opens the history,
--- +CTRL+ALT switches do-not-disturb.
+-- Notifications: META+COMMA runs or dismisses the newest, META+SHIFT+COMMA
+-- dismisses all. History and do-not-disturb are in the bar.
 local notify = "qs -c fabric ipc call notifications "
 hl.bind(mainMod .. " + COMMA", hl.dsp.exec_cmd(notify .. "act"), { description = "Act on newest notification" })
-hl.bind(mainMod .. " + ALT + COMMA", hl.dsp.exec_cmd(notify .. "dismissOne"), { description = "Dismiss notification" })
 hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.exec_cmd(notify .. "dismissAll"), { description = "Dismiss all notifications" })
-hl.bind(mainMod .. " + SHIFT + ALT + COMMA", hl.dsp.exec_cmd(notify .. "history"), { description = "Notification history" })
-hl.bind(mainMod .. " + CTRL + ALT + COMMA", hl.dsp.exec_cmd(notify .. "toggleDnd"), { description = "Do not disturb" })
 
--- Screenshots (as on helios): PRINT or SUPER+SHIFT+S picks a region, copies it
--- and saves it; the notification offers Edit (Satty). SUPER+PRINT: colour picker.
+-- Screenshots: PRINT or META+SHIFT+S picks a region, SHIFT+PRINT takes the
+-- window, META+PRINT the screen; each is copied and saved, and the
+-- notification offers Edit (Satty).
 hl.bind("PRINT", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
-hl.bind(mainMod .. " + CTRL + ALT + C", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("fabric-screenshot window"), { description = "Screenshot of the window" })
-hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("fabric-screenshot screen"), { description = "Screenshot of the screen" })
-hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("pkill hyprpicker || hyprpicker -a"), { description = "Colour picker" })
+hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("fabric-screenshot screen"), { description = "Screenshot of the screen" })
+-- Screen recording: the same key starts (pick a monitor or a region) and
+-- stops it; the bar's red dot stops it too.
+hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("fabric-screenrecord"), { description = "Screen recording start or stop" })
+-- Pipette: the colour under the pointer; click copies, Tab hex ↔ rgb.
+hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("fabric-pipette"), { description = "Pipette (colour picker)" })
 
--- Clipboard history (as on helios, both keys): Enter pastes the entry.
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
-hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
-
--- Emoji picker (as on helios): Enter types the emoji, recent ones first.
+-- Emoji picker: Enter types the emoji, recent ones first.
 hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd(menu .. " emoji"), { description = "Emoji" })
-hl.bind(mainMod .. " + CTRL + E", hl.dsp.exec_cmd(menu .. " emoji"), { description = "Emoji" })
 
 -- Keybinding viewer: every binding above, searchable.
 hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(menu .. " keybindings"), { description = "Keybindings" })
-
--- Reminders (as on helios): set one in the menu, show the pending ones, clear.
-hl.bind(mainMod .. " + CTRL + R",         hl.dsp.exec_cmd(menu .. " reminder.set"),        { description = "Set a reminder" })
-hl.bind(mainMod .. " + CTRL + ALT + R",   hl.dsp.exec_cmd("fabric-reminder notify"),       { description = "Show reminders" })
-hl.bind(mainMod .. " + SHIFT + CTRL + R", hl.dsp.exec_cmd("fabric-reminder clear"),        { description = "Clear reminders" })
-
--- Claude Code in its own terminal window, as Omarchy's agent key on helios.
-hl.bind(mainMod .. " + SHIFT + CTRL + A", hl.dsp.exec_cmd("fabric-claude"), { description = "Claude Code" })
-
--- Wallpaper picker (as on helios, both keys): the pictures in ~/Pictures/Wallpaper.
-hl.bind(mainMod .. " + CTRL + SPACE", hl.dsp.exec_cmd("qs -c fabric ipc call wallpaper pick"), { description = "Wallpaper" })
-hl.bind(mainMod .. " + CTRL + W",     hl.dsp.exec_cmd("qs -c fabric ipc call wallpaper pick"), { description = "Wallpaper" })
 
 
 --------------------------------

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: the battery as a short note (SUPER+CTRL+ALT+B, as on helios).
+# Fabric OS :: the battery as a short note (no key; the bar's power panel shows the same).
 #
 #   fabric-battery          print "84 %, discharging, 3 h 12 min left"
 #   fabric-battery notify   show it as a notification

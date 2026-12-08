@@ -16,7 +16,7 @@ from the repo with `qs -p shell`.
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
-| `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; SUPER+CTRL+L locks, SUPER+CTRL+I switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
+| `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; META+SHIFT+L locks, Menu › Toggles switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
 | `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
 | `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton` |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
@@ -29,7 +29,7 @@ key binding can never drift apart.
 
 `qs -c fabric ipc call menu toggle <path>` opens it (`root`, `apps`,
 `install`, `system`, or a dotted path such as `install.webapp`); Hyprland binds
-SUPER+SPACE, SUPER+ALT+SPACE, SUPER+ESCAPE and the power key (system menu;
+META+SPACE, META+ESCAPE and the power key (system menu;
 logind ignores the key, `defaults/logind/`) to it. Type to search: from the
 top menu the search covers every row and every app. Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
@@ -119,20 +119,18 @@ restart (`~/.local/state/fabric/dnd`).
 
 | Keys | IPC |
 |---|---|
-| SUPER+COMMA | `notifications act`: run or dismiss the newest |
-| SUPER+ALT+COMMA | `notifications dismissOne` |
-| SUPER+SHIFT+COMMA | `notifications dismissAll` |
-| SUPER+SHIFT+ALT+COMMA | `notifications history` |
-| SUPER+CTRL+ALT+COMMA | `notifications toggleDnd` |
-| volume, mic-mute keys (ALT: 1 %) | `bin/fabric-volume` → `osd level` |
-| brightness keys (ALT: 1 %, SHIFT: ends) | `bin/fabric-brightness` (focused monitor: backlight or DDC) → `osd level` |
-| media keys | `media playPause|next|previous` |
+| META+COMMA | `notifications act`: run or dismiss the newest |
+| META+SHIFT+COMMA | `notifications dismissAll` |
+| — | `notifications dismissOne`, `history`, `toggleDnd` (bar) |
+| volume, mic-mute keys (SHIFT: 1 %) | `bin/fabric-volume` → `osd level` |
+| brightness keys (SHIFT: 1 %) | `bin/fabric-brightness` (focused monitor: backlight or DDC) → `osd level` |
+| media keys | `media playPause|next|previous`: the player that last started playing (`Players.qml`) |
+| META+SHIFT+C | `pipette open <dir>` through `bin/fabric-pipette` |
 
 ## Wallpaper
 
 The pictures to choose from are the images in `~/Pictures/Wallpaper`
-(subfolders too; JPEG, PNG, WebP, AVIF, BMP). SUPER+CTRL+SPACE or
-SUPER+CTRL+W (or *Menu › Wallpaper*) opens the picker (`wallpaper/Picker.qml`):
+(subfolders too; JPEG, PNG, WebP, AVIF, BMP). *Menu › Wallpaper* opens the picker (`wallpaper/Picker.qml`):
 a carousel over the dimmed desktop with the chosen picture large and its
 neighbours as slanted slices. ← → / Tab / the wheel move, typing filters by
 name, Enter or a click uses it, Esc clears the filter, then closes. The
@@ -147,10 +145,10 @@ show | clear` does the same from a terminal; IPC target `wallpaper`: `pick`,
 
 ## Reminders
 
-SUPER+CTRL+R opens *Reminder › Set one*, a prompt in the menu: type when, then
+*Menu › Reminder › Set one* opens, a prompt in the menu: type when, then
 what — `15 Tea`, `45m`, `2h Stand up`, `1h30 Call`, `14:30 Meeting` (tomorrow
 if that time has passed) — and a live line shows when it will fire; Enter sets
-it. SUPER+CTRL+ALT+R lists the pending ones, SUPER+SHIFT+CTRL+R clears them;
+it. `fabric-reminder notify` lists the pending ones, `fabric-reminder clear` clears them;
 the menu has both while any are pending, and the bar shows an alarm icon. A
 reminder arrives as an urgent notification. `bin/fabric-reminder` does the
 work (transient systemd user timers, so a reminder survives a shell restart,
@@ -162,16 +160,11 @@ line to show, Enter runs `action`.
 
 ## Keybinding viewer
 
-SUPER+K lists every Hyprland binding that has a `description` (all of
+META+K lists every Hyprland binding that has a `description` (all of
 `defaults/hypr/hyprland.lua` do; give new ones one too), searchable by name or
 keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
-- Notifications: keyboard control of the cards (SUPER+CTRL+COMMA on helios)
-- Keys still missing from helios's set: bar panel by number (SUPER+CTRL+1…9),
-  the capture keys (screen recording, OCR, share, transcode, webcam overlay,
-  capture menu), the hardware menu, tmux keybindings (SUPER+ALT+K), saving and
-  restoring a window's width (SUPER+(ALT+)Home), full-screen desktop
-  (SUPER+CTRL+ALT+F), switching the audio output and the media source
-  (SHIFT+mute, SHIFT+play), the touchpad keys and the lid switch (venus)
+- Launcher commands (keywords for any command, Menu › Setup › Launcher ›
+  Commands): the place for everything without a key under the META rule
