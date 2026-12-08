@@ -175,6 +175,22 @@ if [[ -f $xd ]] && grep -q 'custom_picker_binary = hyprland-preview-share-picker
   echo "  ~/.config/hypr/xdph.conf"
 fi
 
+step "Dead links and browser hosts into Omarchy"
+# Omarchy links its agent skills into ~/.claude, ~/.codex, ~/.pi and others,
+# and registers browser native-messaging hosts (copy URL, yt-dlp) in every
+# Chromium-family profile. All point into /usr/share/omarchy; here they
+# are dead, and an agent lists a skill it cannot read.
+while IFS= read -r -d '' l; do
+  [[ -e $l ]] && continue
+  rm -f -- "$l" && echo "  ${l/#$HOME/\~}"
+done < <(find "$HOME" -xdev -maxdepth 5 -type l -lname '/usr/share/omarchy/*' -print0 2>/dev/null)
+for f in "$HOME"/.config/{,*/}*/NativeMessagingHosts/com.omarchy.*.json \
+         "$HOME"/.mozilla/native-messaging-hosts/com.omarchy.*.json; do
+  [[ -f $f ]] || continue
+  [[ -e $(jq -r '.path // empty' "$f" 2>/dev/null) ]] && continue
+  rm -f -- "$f" && echo "  ${f/#$HOME/\~}"
+done
+
 step "Omarchy's compose include in ~/.XCompose"
 # Omarchy's ~/.XCompose includes /usr/share/omarchy/default/xcompose; the
 # missing file fails the whole table, so dead keys and Compose stop working
