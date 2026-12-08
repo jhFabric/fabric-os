@@ -147,12 +147,33 @@ step "Omarchy leftovers in terminal and Chromium configs"
 # then opened with "Failed to load extension" (venus, 2026-12-08).
 for f in "$HOME/.config/foot/foot.ini" "$HOME/.config/alacritty/alacritty.toml" \
          "$HOME/.config/kitty/kitty.conf" "$HOME/.config/tmux/tmux.conf" \
-         "$HOME/.config/chromium-flags.conf"; do
+         "$HOME/.config/ghostty/config" "$HOME/.config/chromium-flags.conf"; do
   [[ -f $f ]] && grep -Eq '^[[:space:]]*[^#[:space:]].*(/omarchy/|omarchy-)' "$f" || continue
   cp -a "$f" "$f.pre-fabric"
   sed -Ei 's/^([[:space:]]*[^#[:space:]].*(\/omarchy\/|omarchy-).*)$/# Omarchy, off in Fabric OS: \1/' "$f"
   echo "  ${f/#$HOME/\~}"
 done
+
+step "Omarchy handlers in link and screen-share settings"
+# Omarchy's ~/.config/hyprland-mimeapps.list sends http(s) to
+# omarchy-browser.desktop, which does not exist here: links from apps then
+# open nowhere or in a fallback. Those lines go, and a list left with no
+# entry goes too, so mimeapps.list (Firefox) decides. Its xdph.conf names
+# hyprland-preview-share-picker, an Omarchy package; without it the portal's
+# own picker is used.
+ml=$HOME/.config/hyprland-mimeapps.list
+if [[ -f $ml ]] && grep -q '=omarchy-' "$ml"; then
+  cp -a "$ml" "$ml.pre-fabric"
+  sed -i '/=omarchy-[^;]*\.desktop$/d' "$ml"
+  grep -q '^[^#[]' "$ml" || rm -f "$ml"
+  echo "  ~/.config/hyprland-mimeapps.list"
+fi
+xd=$HOME/.config/hypr/xdph.conf
+if [[ -f $xd ]] && grep -q 'custom_picker_binary = hyprland-preview-share-picker' "$xd" &&
+   ! command -v hyprland-preview-share-picker >/dev/null; then
+  sed -i '/custom_picker_binary = hyprland-preview-share-picker/d' "$xd"
+  echo "  ~/.config/hypr/xdph.conf"
+fi
 
 step "Omarchy's compose include in ~/.XCompose"
 # Omarchy's ~/.XCompose includes /usr/share/omarchy/default/xcompose; the
