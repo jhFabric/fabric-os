@@ -6,6 +6,8 @@
 #   fabric-claude                    a new session
 #   fabric-claude --continue         continue the latest session in that folder
 #   fabric-claude --resume           choose a past session
+#   fabric-claude --agents           the session overview (`claude agents`):
+#                                    running, waiting and finished sessions
 #   fabric-claude --prompt "<text>"  start with this prompt
 #   fabric-claude --inline [...]     in this terminal instead of a new window
 #
@@ -17,14 +19,16 @@ set -uo pipefail
 
 inline=false
 args=(--permission-mode auto)
+sub=()
 while (($#)); do
   case $1 in
     --inline) inline=true ;;
     --continue|-c) args+=(--continue) ;;
     --resume|-r) args+=(--resume) ;;
+    --agents) sub=(agents) ;;
     --prompt) prompt=${2:?--prompt needs a text}; shift ;;
     --) shift; args+=("$@"); break ;;
-    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "unknown option: $1 (fabric-claude --help)" >&2; exit 2 ;;
   esac
   shift
@@ -42,7 +46,7 @@ fi
 
 if [[ $inline == true ]]; then
   printf '\e]2;Claude Code\a'
-  exec claude "${args[@]}"
+  exec claude "${sub[@]}" "${args[@]}"
 fi
 exec setsid uwsm app -- foot --app-id=fabric.claude --title="Claude Code" \
-  --working-directory="$PWD" claude "${args[@]}" </dev/null >/dev/null 2>&1
+  --working-directory="$PWD" claude "${sub[@]}" "${args[@]}" </dev/null >/dev/null 2>&1

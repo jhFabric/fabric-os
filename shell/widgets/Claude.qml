@@ -7,8 +7,9 @@ import qs.components
 // and red from 95 %; a left click shows a slim panel in the manner of
 // Omarchy's agents panel: plan and today's prompts, one line per limit (thin
 // bar, time until it resets; bin/fabric-claude-usage), and buttons for the
-// usage page, the last session continued and a new one (bin/fabric-claude).
-// A right click checks the usage again.
+// usage page, the last session continued and a new one (bin/fabric-claude);
+// a right click on the icon opens the session overview.
+// A middle click checks the usage again.
 BarButton {
   id: root
 
@@ -18,7 +19,13 @@ BarButton {
   text: Theme.glyph(0xF06A9)
   textColor: session >= 0.95 ? Theme.base08 : session >= 0.8 ? Theme.accent : Theme.foreground
   active: popup.opened
-  onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle(); else refresh(true) }
+  // Left click: the panel; right click: Claude Code's session overview
+  // (`claude agents`, as on helios); middle click: usage again.
+  onClicked: (button) => {
+    if (button === Qt.LeftButton) popup.toggle()
+    else if (button === Qt.RightButton) Run.cmd("fabric-claude --agents")
+    else refresh(true)
+  }
 
   function refresh(force) {
     if (probe.running) return
@@ -94,9 +101,9 @@ BarButton {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           spacing: 6
-          IconButton { glyph: Theme.glyph(0xF03CC); onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
-          IconButton { glyph: Theme.glyph(0xF489); onClicked: { Run.cmd("fabric-claude --continue"); Popups.close() } }
-          IconButton { glyph: "+"; onClicked: { Run.cmd("fabric-claude"); Popups.close() } }
+          IconButton { glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
+          IconButton { glyph: Theme.glyph(0xF489); tooltip: "Claude Code: continue the last session"; onClicked: { Run.cmd("fabric-claude --continue"); Popups.close() } }
+          IconButton { glyph: "+"; tooltip: "Claude Code: new session"; onClicked: { Run.cmd("fabric-claude"); Popups.close() } }
         }
       }
 
