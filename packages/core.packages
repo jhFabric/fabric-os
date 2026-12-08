@@ -104,3 +104,4 @@ qt6ct                          # Qt theming with the jhplateau scheme (replaces 
 
 # --- AUR ---
 yay-bin                        # AUR helper, installed first (replaces Omarchy's yay)
+yaru-icon-theme                # icons: Yaru-prussiangreen as on helios (Jonas, 2026-12-08; Omarchy shipped it)

@@ -108,6 +108,16 @@ mkdir -p "$HOME/.config/quickshell"
 cp -r "$REPO/shell" "$HOME/.config/quickshell/fabric"
 echo "  $HOME/.config/quickshell/fabric"
 
+step "Icon theme"
+# Yaru in the teal variant, as Omarchy's jhplateau theme had it on helios
+# (Jonas, 2026-12-08). Without the package GTK falls back to heavy
+# placeholder icons, so the setting waits for it.
+if [[ -d /usr/share/icons/Yaru-prussiangreen ]]; then
+  gsettings set org.gnome.desktop.interface icon-theme Yaru-prussiangreen && echo "  Yaru-prussiangreen"
+else
+  echo "  yaru-icon-theme missing (stage 2's core packages): icon theme left as it is"
+fi
+
 step "Shell (bash)"
 # Fabric OS's own ~/.bashrc and ~/.bash_profile: starship, zoxide, eza, fzf
 # (Jonas, 2026-12-07). An imported Omarchy bashrc only loads Omarchy's files,
