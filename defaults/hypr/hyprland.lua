@@ -751,6 +751,17 @@ hl.window_rule({
     size   = "monitor_w*0.6 monitor_h*0.65",
 })
 
+-- Steam games (window class steam_app_<id>) start in fullscreen instead of
+-- as a tile beside Steam, and keep the idle lock and the screensaver off
+-- while they are fullscreen (Jonas, 2026-12-08).
+hl.window_rule({
+    name  = "fabric-games",
+    match = { class = "^steam_app_[0-9]+$" },
+
+    fullscreen   = true,
+    idle_inhibit = "fullscreen",
+})
+
 hl.window_rule({
     -- Fix some dragging issues with XWayland
     name  = "fix-xwayland-drags",
