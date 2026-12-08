@@ -37,7 +37,9 @@ BarButton {
   }
   function kindGlyph(n) {
     switch (kind(n)) {
-      case "bt-headphones": return Theme.glyph(0xF0970)
+      // Bluetooth or wired: the same headphones; the Bluetooth variant of
+      // the glyph is drawn smaller than the other icons.
+      case "bt-headphones":
       case "headphones":    return Theme.glyph(0xF02CB)
       case "headset":       return Theme.glyph(0xF02CE)
       case "screen":        return Theme.glyph(0xF0379)
