@@ -153,6 +153,16 @@ hl.config({
   },
 })
 
+-- X11 apps (Steam, games) draw at the screen's own pixels instead of being
+-- stretched by the monitor scale; they size themselves through GDK_SCALE
+-- (the kit's host files). Without it Steam came out about three times as
+-- big on venus (scale 1.5 times GDK_SCALE 2). As on helios.
+hl.config({
+  xwayland = {
+    force_zero_scaling = true,
+  },
+})
+
 
 -----------------------
 ---- LOOK AND FEEL ----
