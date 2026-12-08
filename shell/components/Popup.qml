@@ -71,9 +71,11 @@ PopupWindow {
   onVisibleChanged: if (visible) armGrab.restart(); else { armGrab.stop(); grabArmed = false }
   Timer { id: armGrab; interval: 60; onTriggered: popup.grabArmed = popup.visible }
 
+  // While a screenshot is taken (Popups.held) the grab is off, so the
+  // region picker taking the focus does not close the panel.
   HyprlandFocusGrab {
-    active: popup.grabArmed
+    active: popup.grabArmed && !Popups.held
     windows: [popup, popup.owner.QsWindow.window]
-    onCleared: if (Popups.current === popup) Popups.close()
+    onCleared: if (Popups.current === popup && !Popups.held) Popups.close()
   }
 }
