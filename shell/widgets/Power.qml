@@ -35,7 +35,8 @@ BarButton {
 
   // As on helios: only machines with a battery show it (venus).
   visible: hasBattery
-  text: hasBattery ? batteryGlyph() + " " + percent + "%" : profileGlyph(PowerProfiles.profile)
+  // Glyph only; the percentage is in the panel (Jonas, 2026-12-08).
+  text: hasBattery ? batteryGlyph() : profileGlyph(PowerProfiles.profile)
   textColor: hasBattery && !charging && percent <= 15 ? Theme.base08 : Theme.foreground
   active: popup.opened
   onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle() }
