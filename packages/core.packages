@@ -26,7 +26,15 @@ hyprland                       # compositor (Arch extra; helios has Omarchy's bu
 hyprland-guiutils              # Hyprland dialogs
 xdg-desktop-portal-hyprland    # screen sharing, portals
 xdg-desktop-portal-gtk         # file chooser portal
-quickshell                     # the shell (Arch extra; helios has Omarchy's build)
+quickshell                     # the shell (Arch extra; rebuilt by fabric-quickshell-rebuild when Qt moves on)
+# Quickshell's build tools (packages/quickshell/PKGBUILD makedepends)
+cli11
+cmake
+ninja
+qt6-shadertools
+spirv-tools
+vulkan-headers
+wayland-protocols
 uwsm                           # session and env management
 xdg-terminal-exec              # "open in terminal" → foot
 foot                           # terminal (Jonas, 2026-12-07)

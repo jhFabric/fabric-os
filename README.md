@@ -147,3 +147,17 @@ points the Zoom link handler at `fabric-webapp-zoom` and
 deletes the old web app launchers and those of Omarchy-only programs
 (Browser, Terminal, Editor, agents, Game Vibes), which would be dead entries
 in the apps menu. `--dry-run` shows what it would do; a second run changes nothing.
+
+## Quickshell and Qt updates
+
+Quickshell uses Qt's private API and must be built against the exact Qt
+version that is installed; Arch does not always rebuild its `quickshell`
+after a Qt update. `fabric-update` therefore ends with
+`fabric-quickshell-rebuild`: it compares the Qt version Quickshell was built
+against with `qt6-base` and, when they differ, builds Quickshell from
+`packages/quickshell/PKGBUILD` (Arch's recipe, placed by stage 3 in
+`/usr/local/share/fabric/quickshell/`), installs it and restarts the bar.
+The recipe's pkgrel is `1.1`, so Arch's own rebuild (`-2`) replaces it. A
+failed build changes nothing and leaves a notification. `--check` only
+reports, `--force` rebuilds anyway. When Arch ships a new Quickshell
+release, take its PKGBUILD again and keep the lines marked "Fabric OS".

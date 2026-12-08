@@ -91,6 +91,12 @@ step "Fabric OS commands (/usr/local/bin)"
 sudo install -Dm755 -t /usr/local/bin "$REPO"/bin/fabric-*
 ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'
 
+step "Quickshell's build recipe (/usr/local/share/fabric)"
+# fabric-quickshell-rebuild builds Quickshell from it when it does not match
+# the installed Qt (packages/quickshell/PKGBUILD explains why).
+sudo install -Dm644 -t /usr/local/share/fabric/quickshell "$REPO"/packages/quickshell/PKGBUILD
+echo "  /usr/local/share/fabric/quickshell/PKGBUILD"
+
 step "Launchers and icons (/usr/local/share)"
 # Fabric OS's own app launchers (Claude Code), for every user of the machine.
 sudo install -Dm644 -t /usr/local/share/applications "$D"/applications/*.desktop

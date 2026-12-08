@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fabric OS :: update the system: a snapshot of / first (the way back, with
 # Menu › System › Snapshots › Roll back), then Arch repositories and AUR
-# (yay), then Flatpak apps if Flatpak is installed. yay shows what changes
-# and asks first.
+# (yay), then Flatpak apps if Flatpak is installed, then Quickshell rebuilt
+# if it no longer matches Qt. yay shows what changes and asks first.
 set -uo pipefail
 
 echo "==> Snapshot of /"
@@ -14,6 +14,11 @@ if command -v flatpak >/dev/null; then
   echo; echo "==> Flatpak"
   flatpak update || exit
 fi
+
+# Quickshell must match the installed Qt; Arch does not always rebuild it
+# after a Qt update (fabric-quickshell-rebuild).
+echo; echo "==> Quickshell against Qt"
+fabric-quickshell-rebuild
 
 # A new kernel is only used after a reboot.
 running=$(uname -r)
