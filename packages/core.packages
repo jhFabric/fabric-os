@@ -98,8 +98,9 @@ bash-completion
 inotify-tools                  # wiki-device-watch.sh needs inotifywait
 socat                          # small, used for shell IPC scripts
 inetutils                      # hostname, ftp, telnet basics
-tesseract                      # OCR from the screenshot tool (capture text)
-tesseract-data-eng             # add tesseract-data-deu for German
+tesseract                      # OCR: fabric-ocr ("Texterkennung")
+tesseract-data-eng             # OCR in English
+tesseract-data-deu             # OCR in German (umlauts; Jonas, 2026-12-08)
 zbar                           # QR scan from the screenshot tool
 qrencode                       # QR codes (e.g. Wi-Fi share)
 starship                       # prompt (Jonas, 2026-12-07)

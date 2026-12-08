@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Fabric OS :: text from the screen. Drag a region (Escape cancels); the text
+# in it is read with Tesseract (German and English) and copied to the
+# clipboard. No key of its own (Jonas, 2026-12-08): a launcher command,
+# "Texterkennung" / "Extract Text".
+#
+#   fabric-ocr [region]      region: a grim geometry instead of the picker
+set -uo pipefail
+
+langs=${FABRIC_OCR_LANGS:-deu+eng}
+# Use only the languages whose data is installed (tesseract-data-*).
+have=$(tesseract --list-langs 2>/dev/null | tail -n +2)
+langs=$(tr '+' '\n' <<<"$langs" | grep -Fxf <(echo "$have") | paste -sd+)
+[[ -n $langs ]] || { notify-send -a "Text recognition" -u critical "No OCR language installed" "Install tesseract-data-deu or tesseract-data-eng."; exit 1; }
+
+hold() { qs -c fabric ipc call bar hold "$1" >/dev/null 2>&1; }
+hold true
+trap 'hold false' EXIT
+geometry=${1:-$(slurp -d 2>/dev/null)} || exit 0
+[[ -n $geometry ]] || exit 0
+hold false
+
+# Tesseract reads small screen text better at twice the size.
+text=$(grim -g "$geometry" -s 2 - | tesseract - - -l "$langs" --psm 6 2>/dev/null \
+  | sed -e 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+
+if [[ -z ${text//[[:space:]]/} ]]; then
+  notify-send -a "Text recognition" "No text found" "Nothing readable in the region."
+  exit 0
+fi
+printf '%s' "$text" | wl-copy >/dev/null 2>&1
+preview=$(head -c 200 <<<"$text")
+notify-send -a "Text recognition" "Text copied" "$preview"
