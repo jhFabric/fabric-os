@@ -144,6 +144,10 @@ hl.config({
 hl.config({
   misc = {
     key_press_enables_dpms     = true,
+    -- A window that asks to be activated gets the focus, on its workspace
+    -- (as on helios): a link from a web app shows the browser it opened in.
+    -- The kit's rules keep the notebook and TIDAL from popping out this way.
+    focus_on_activate          = true,
     mouse_move_enables_dpms    = true,
     allow_session_lock_restore = true,
   },
