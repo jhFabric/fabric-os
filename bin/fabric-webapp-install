@@ -27,15 +27,20 @@ prepare() {
 // Fabric OS: links that leave a web app open in the default browser.
 user_pref("firefoxpwa.openOutOfScopeInDefaultBrowser", true);
 JS
-  grep -qs legacyUserProfileCustomizations "$js" || cat >> "$js" <<'JS'
-// Fabric OS: the web app's own title bar is hidden (chrome/userChrome.css).
-user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+  # The title bar is hidden by PWAsForFirefox itself (CTRL+ALT shows it):
+  # hiding it with userChrome.css left permission prompts (WhatsApp's
+  # persistent storage) without an anchor, flickering and unclickable.
+  grep -qs enableHidingIconBar "$js" || cat >> "$js" <<'JS'
+// Fabric OS: PWAsForFirefox hides the web app's title bar (xulstore.json).
+user_pref("firefoxpwa.enableHidingIconBar", true);
 JS
-  [[ -f $PROFILE/chrome/userChrome.css ]] || cat > "$PROFILE/chrome/userChrome.css" <<'CSS'
-/* Fabric OS: web apps without PWAsForFirefox's title bar, borderless.
-   Closing is Hyprland's (SUPER+W). */
-#navigator-toolbox { visibility: collapse !important; }
-CSS
+  python3 - "$PROFILE/xulstore.json" <<'PY'
+import json, os, sys
+p = sys.argv[1]
+d = json.load(open(p)) if os.path.exists(p) else {}
+d.setdefault("chrome://browser/content/browser.xhtml", {}).setdefault("TabsToolbar", {})["collapsed"] = "true"
+json.dump(d, open(p, "w"))
+PY
 }
 
 name=${1:-}; url=${2:-}; icon_url=${3:-}
@@ -77,7 +82,9 @@ print(urljoin(sys.argv[1], sys.argv[2]))' "$base" "$manifest")
 args=(--name "$name")
 [[ -n $icon_url ]] && args+=(--icon-url "$icon_url")
 if [[ -n $manifest ]] && curl -fsL --max-time 15 -o /dev/null "$manifest"; then
-  firefoxpwa site install "$manifest" --start-url "$url" "${args[@]}"
+  # The manifest's own start URL: the one given may lie outside the app's
+  # scope (Jellyfin's / redirects to /web/), and would open in the browser.
+  firefoxpwa site install "$manifest" "${args[@]}"
 else
   firefoxpwa site install --document-url "$url" "${args[@]}"
 fi
