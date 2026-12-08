@@ -22,7 +22,14 @@ Singleton {
   property bool dnd: false
   property bool historyOpen: false
   property var toasts: []                    // notifications showing a card, newest first
-  property var arrivedAt: ({})               // notification id -> ms since epoch
+  // notification id -> ms since epoch; kept across a shell reload, when the
+  // server hands its notifications to the new shell again.
+  property alias arrivedAt: kept.arrivedAt
+  PersistentProperties {
+    id: kept
+    reloadableId: "fabricNotifications"
+    property var arrivedAt: ({})
+  }
 
   readonly property var history: server.trackedNotifications.values.slice().reverse()
   readonly property int maxHistory: 100
@@ -40,6 +47,9 @@ Singleton {
 
     onNotification: (n) => {
       n.tracked = true
+      // Carried over from before a shell reload: back into the history only,
+      // not on screen again as a new card.
+      if (n.lastGeneration) return
       root.arrivedAt[n.id] = Date.now()
       if (!root.dnd || n.urgency === NotificationUrgency.Critical)
         root.toasts = [n].concat(root.toasts.filter(t => t !== n)).slice(0, 5)
