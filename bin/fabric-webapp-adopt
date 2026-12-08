@@ -53,7 +53,12 @@ for f in "$APPS"/*.desktop; do
     sed -i 's|^Exec=.*|Exec=fabric-webapp-zoom %u|' "$f"
     grep -q '^X-Fabric-WebApp=' "$f" || printf 'X-Fabric-WebApp=true\n' >> "$f"
     changed=$((changed + 1))
-  elif [[ $prog == omarchy-* ]] && ! command -v "$prog" >/dev/null; then
+  elif dead=$(grep -oE '(^|[[:space:]])omarchy-[A-Za-z0-9_-]+' <<< "$cmd" | head -1 | tr -d '[:space:]') \
+       && [[ -n $dead ]] && ! command -v "$dead" >/dev/null; then
+    # An Omarchy command anywhere in the line: the program itself
+    # (omarchy-launch-browser) or behind a wrapper (xdg-terminal-exec -e
+    # omarchy-launch-docker-tui).
+    prog=$dead
     say delete "$name ($prog)"
     $dry && continue
     drop "$f"
