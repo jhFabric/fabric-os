@@ -130,8 +130,9 @@ itself is the `claude-code` package (`packages/helios-user.packages`, `packages/
 (`firefoxpwa`): the site in a Firefox window of its own, with its own window
 class and launcher, from the site's manifest when it has one. All web apps
 share one firefoxpwa profile, prepared on the first run: its title bar is
-hidden by PWAsForFirefox itself (CTRL+ALT shows it, SUPER+W closes the
-window), and links that leave a
+hidden (`userChrome.css`; SUPER+W closes the window) and comes back only
+while a permission prompt is open, so the prompt can be answered. Links
+that leave a
 site open in the default browser, which Hyprland focuses on its workspace
 (`focus_on_activate`). The menu's *Install › Web App* runs it, *Remove › Web
 App* runs `fabric-webapp-remove`. `fabric-webapp-launch URL` opens a URL in
