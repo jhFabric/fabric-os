@@ -390,7 +390,10 @@ Singleton {
       Quickshell.execDetached(["fabric-clipboard", "paste", row.clip.id])
     } else if (row.kind === "app") {
       close()
-      Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
+      // uwsm refuses desktop IDs with spaces ("Home Space.desktop", Steam's
+      // game launchers): those run by their command line.
+      if (/\s/.test(row.entry.id)) Quickshell.execDetached(["uwsm", "app", "--"].concat(row.entry.command))
+      else Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
     } else if (row.kind === "listitem") {
       close()
       Quickshell.execDetached(["bash", "-c", row.node.action + ' "$1"', "fabric-menu", row.value])
