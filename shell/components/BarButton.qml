@@ -42,8 +42,10 @@ Item {
     height: root.iconBox
     source: root.icon
     fillMode: Image.PreserveAspectFit
-    sourceSize.width: Math.round(root.iconBox * 2)
-    sourceSize.height: Math.round(root.iconBox * 2)
+    // Rasterised at the screen's own pixel size: a larger raster scaled down
+    // blurs the fine gaps of an icon like the notebook's (Obsidian) facets.
+    sourceSize.width: Math.round(root.iconBox * Screen.devicePixelRatio)
+    sourceSize.height: Math.round(root.iconBox * Screen.devicePixelRatio)
     smooth: true
     layer.enabled: root.recolor
   }

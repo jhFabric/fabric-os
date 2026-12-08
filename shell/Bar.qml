@@ -74,7 +74,7 @@ PanelWindow {
     spacing: Theme.gap / 2
 
     ScriptButton {
-      icon: Qt.resolvedUrl("icons/notebook.svg")
+      icon: Qt.resolvedUrl("icons/notebook.png")
       tooltip: "JH-Notebook"
       onLeft: bar.bin + "jh-notebook"
     }
