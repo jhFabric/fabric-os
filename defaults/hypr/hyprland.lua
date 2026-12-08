@@ -306,6 +306,11 @@ hl.config({
         kb_options = "",
         kb_rules   = "",
 
+        -- Key repeat: 40 per second after 250 ms (Jonas, 2026-12-08: Hyprland's
+        -- 25 after 600 ms made arrow-key cursoring slow).
+        repeat_rate  = 40,
+        repeat_delay = 250,
+
         follow_mouse = 1,
 
         sensitivity = 0, -- -1.0 - 1.0, 0 means no modification.
