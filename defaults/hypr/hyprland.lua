@@ -751,16 +751,27 @@ hl.window_rule({
     size   = "monitor_w*0.6 monitor_h*0.65",
 })
 
--- Steam games (window class steam_app_<id>) start in fullscreen instead of
--- as a tile beside Steam, and keep the idle lock and the screensaver off
--- while they are fullscreen (Jonas, 2026-12-08).
-hl.window_rule({
-    name  = "fabric-games",
-    match = { class = "^steam_app_[0-9]+$" },
-
-    fullscreen   = true,
-    idle_inhibit = "fullscreen",
-})
+-- Steam games start in fullscreen instead of as a tile beside Steam, and
+-- keep the idle lock and the screensaver off while their window is open
+-- (Jonas, 2026-12-08). A game's window class is its own (Brotato, Godot;
+-- steam_app_<id> only under Proton), so a game is told by the SteamGameId
+-- that Steam puts into its environment; Steam's own windows have none.
+local function steam_game(pid)
+  local f = pid and io.open("/proc/" .. pid .. "/environ", "rb")
+  if not f then return false end
+  local env = f:read("a"); f:close()
+  local id = env:match("%zSteamGameId=(%d+)%z") or env:match("^SteamGameId=(%d+)%z")
+  return id ~= nil and id ~= "0"
+end
+hl.on("window.open", function(w)
+  if not (w and steam_game(w.pid)) then return end
+  local target = "address:" .. w.address
+  hl.dispatch(hl.dsp.focus({ window = target }))
+  hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen" }))
+  -- idle_inhibit 1: as long as the window exists. 3 ("while fullscreen")
+  -- stayed on after leaving fullscreen in a test, so it is not claimed.
+  hl.dispatch(hl.dsp.window.set_prop({ prop = "idle_inhibit", value = 1 }))
+end)
 
 hl.window_rule({
     -- Fix some dragging issues with XWayland
