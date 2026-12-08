@@ -23,6 +23,13 @@ D=$REPO/defaults
 place() {
   local src=$1 dest=$2 run=()
   [[ ${3:-} == sudo ]] && run=(sudo)
+  # A link belongs to whoever placed it (jh-desktop-kit's link.sh): cp would
+  # write through it into that repository (venus's ~/.bash_profile,
+  # 2026-12-07). Such a file is left alone.
+  if "${run[@]}" test -L "$dest"; then
+    echo "  $dest: kept, a link to $("${run[@]}" readlink "$dest")"
+    return 0
+  fi
   if "${run[@]}" test -f "$dest" && ! "${run[@]}" cmp -s "$src" "$dest"; then
     "${run[@]}" cp -a "$dest" "$dest.pre-fabric"
   fi
