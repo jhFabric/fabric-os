@@ -126,12 +126,15 @@ step "Shell (bash)"
 place "$D/bash/bashrc" "$HOME/.bashrc"
 place "$D/bash/bash_profile" "$HOME/.bash_profile"
 
-step "Omarchy leftovers in terminal configs"
+step "Omarchy leftovers in terminal and Chromium configs"
 # A home brought over from Omarchy (fabric-carryover import) includes theme
 # files from ~/.local/state/omarchy and calls omarchy-* commands, which do not
 # exist here. Those lines are commented out; the file is kept as *.pre-fabric.
+# Chromium's flags loaded extensions from /usr/share/omarchy: every web app
+# then opened with "Failed to load extension" (venus, 2026-12-08).
 for f in "$HOME/.config/foot/foot.ini" "$HOME/.config/alacritty/alacritty.toml" \
-         "$HOME/.config/kitty/kitty.conf" "$HOME/.config/tmux/tmux.conf"; do
+         "$HOME/.config/kitty/kitty.conf" "$HOME/.config/tmux/tmux.conf" \
+         "$HOME/.config/chromium-flags.conf"; do
   [[ -f $f ]] && grep -Eq '^[[:space:]]*[^#[:space:]].*(/omarchy/|omarchy-)' "$f" || continue
   cp -a "$f" "$f.pre-fabric"
   sed -Ei 's/^([[:space:]]*[^#[:space:]].*(\/omarchy\/|omarchy-).*)$/# Omarchy, off in Fabric OS: \1/' "$f"
