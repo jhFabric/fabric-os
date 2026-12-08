@@ -3,7 +3,7 @@
 # run in a terminal (the menu starts them through fabric-dialog) and ask for
 # sudo there.
 #
-#   fabric-security fingerprint     enrol a finger; sudo, polkit and the lock screen accept it
+#   fabric-security fingerprint     enrol a finger (again: add one or remove all); sudo, polkit and the lock screen accept it
 #   fabric-security fido2           register a FIDO2 key; sudo and polkit accept it
 #   fabric-security ssh-agent [on|off]   the keyring's SSH agent (gcr-ssh-agent)
 #   fabric-security sshd [on|off]        the OpenSSH server, with its ufw rule
@@ -67,24 +67,43 @@ has_fingerprint() {
   return 1
 }
 
+# Pick a finger that is not enrolled yet and enrol it. fprintd-enroll without
+# -f always takes the right index finger, so a second run only replaced it.
+enrol_finger() {
+  local enrolled finger
+  enrolled=$(fprintd-list "$USER" 2>/dev/null | sed -n 's/^ - #[0-9]*: //p')
+  finger=$(for f in right-index-finger right-middle-finger right-thumb right-ring-finger \
+                    right-little-finger left-index-finger left-middle-finger left-thumb \
+                    left-ring-finger left-little-finger; do
+             grep -qx "$f" <<< "$enrolled" || echo "$f"
+           done | fzf --prompt "Finger › " --header "Enrolled: ${enrolled//$'\n'/, }" --height 14) \
+    || return 130
+  echo "Put your $finger on the reader, several times, when asked."
+  fprintd-enroll -f "$finger" "$USER"
+}
+
 fingerprint() {
   if pam_has pam_fprintd.so; then
     echo "The fingerprint is set up: sudo, polkit and the lock screen accept it."
-    if ask "Remove it (fingerprints deleted, password only)?"; then
-      fprintd-delete "$USER" || true
-      pam_remove pam_fprintd.so
-      echo "Removed."
-    else
-      exit 130
-    fi
+    echo "Enrolled: $(fprintd-list "$USER" 2>/dev/null | sed -n 's/^ - #[0-9]*: //p' | paste -sd, - | sed 's/,/, /g')"
+    case $(printf '%s\n' "Add a finger" "Remove all (password only)" | fzf --prompt "Fingerprint › " --height 6) in
+      "Add a finger")
+        enrol_finger || exit $?
+        echo "Added."; fprintd-verify "$USER" || true ;;
+      "Remove all"*)
+        fprintd-delete "$USER" || true
+        pam_remove pam_fprintd.so
+        echo "Removed." ;;
+      *) exit 130 ;;
+    esac
     return
   fi
   need_packages fprintd
-  echo "Put the finger you want to use on the reader, several times, when asked."
-  fprintd-enroll "$USER" || { echo "Enrolling failed; nothing changed."; exit 1; }
+  enrol_finger || { echo "Enrolling failed; nothing changed."; exit 1; }
   pam_add pam_fprintd.so
   echo
   echo "Done: sudo, polkit and the lock screen now accept the fingerprint; the password still works."
+  echo "Menu › Setup › Security › Fingerprint again adds more fingers."
   fprintd-verify "$USER" || true
 }
 
