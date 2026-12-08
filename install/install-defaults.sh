@@ -52,6 +52,14 @@ for u in cups.socket avahi-daemon.service systemd-resolved.service power-profile
          fstrim.timer bluetooth.service systemd-timesyncd.service ipp-usb.service logid.service; do
   if systemctl cat "$u" >/dev/null 2>&1; then sudo systemctl enable --now -q "$u" && echo "  $u"; fi
 done
+# logid misses a Bluetooth mouse that connects while it runs: a udev rule
+# restarts it shortly after a Logitech device appears.
+if systemctl cat logid.service >/dev/null 2>&1 &&
+   ! cmp -s "$D/udev/90-fabric-logid.rules" /etc/udev/rules.d/90-fabric-logid.rules; then
+  sudo install -Dm644 "$D/udev/90-fabric-logid.rules" /etc/udev/rules.d/90-fabric-logid.rules
+  sudo udevadm control --reload
+  echo "  udev rule: logid restart for Logitech devices"
+fi
 [[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
   sudo ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
 
