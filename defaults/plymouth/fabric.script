@@ -2,8 +2,8 @@
 #
 # The teal Arch logo on Plateau's near-black (#0f0d0d, as helios's splash).
 # When the encrypt hook asks for the LUKS passphrase: a square entry field
-# with a teal border below the logo, a lock to its left, one dot per typed
-# character, no prompt text. Messages show small at the bottom. Shutdown and
+# with a teal border below the logo (no lock: Jonas, 2026-12-08), one dot
+# per typed character, no prompt text. Messages show small at the bottom. Shutdown and
 # reboot show the logo alone. The images come from make-images.py; text is
 # avoided because the script module draws non-ASCII characters as boxes.
 
@@ -16,10 +16,6 @@ logo.sprite = Sprite(logo.image);
 entry.image = Image("entry.png");
 entry.sprite = Sprite(entry.image);
 entry.sprite.SetOpacity(0);
-
-lock.image = Image("lock.png");
-lock.sprite = Sprite(lock.image);
-lock.sprite.SetOpacity(0);
 
 bullet.image = Image("bullet.png");
 bullet.sprites = [];
@@ -54,10 +50,6 @@ fun layout() {
   global.entry.y = global.logo.y + global.logo.image.GetHeight() + 48;
   global.entry.sprite.SetPosition(global.entry.x, global.entry.y, 10);
 
-  lx = global.entry.x - global.lock.image.GetWidth() - 15;
-  ly = global.entry.y + Math.Int((global.entry.image.GetHeight() - global.lock.image.GetHeight()) / 2);
-  global.lock.sprite.SetPosition(lx, ly, 10);
-
   i = 0;
   while (global.bullet.sprites[i]) {
     place_bullet(i);
@@ -74,7 +66,6 @@ fun refresh() {
 
 fun display_password(prompt_text, count) {
   global.entry.sprite.SetOpacity(1);
-  global.lock.sprite.SetOpacity(1);
   if (count > global.bullet.max) {
     count = global.bullet.max;
   }
@@ -95,7 +86,6 @@ fun display_password(prompt_text, count) {
 
 fun display_normal() {
   global.entry.sprite.SetOpacity(0);
-  global.lock.sprite.SetOpacity(0);
   i = 0;
   while (global.bullet.sprites[i]) {
     global.bullet.sprites[i].SetOpacity(0);

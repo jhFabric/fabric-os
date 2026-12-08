@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Draws the Plymouth theme's images (entry.png, lock.png, bullet.png) in the
+# Draws the Plymouth theme's images (entry.png, bullet.png) in the
 # Plateau palette. Not installed; run it again after changing a colour or size:
 #   python3 defaults/plymouth/make-images.py
 # Needs python-pillow. Drawn at 4x and scaled down for smooth edges.
@@ -28,24 +28,6 @@ def entry(w=300, h=48, border=2):
     save(img, w, h, "entry.png")
 
 
-def lock(w=30, h=38):
-    img = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    # Shackle: an arch of stroke t above the body.
-    t = 4 * S
-    sx0, sx1 = 6 * S, (w - 6) * S
-    d.arc([sx0, 1 * S, sx1, (1 + (sx1 - sx0) / S) * S], 180, 360, fill=TEAL, width=t)
-    mid = (1 + (sx1 - sx0) / S / 2) * S
-    d.rectangle([sx0, mid, sx0 + t - 1, 18 * S], fill=TEAL)
-    d.rectangle([sx1 - t + 1, mid, sx1, 18 * S], fill=TEAL)
-    # Body with a keyhole cut out.
-    d.rounded_rectangle([0, 16 * S, w * S - 1, h * S - 1], radius=3 * S, fill=TEAL)
-    cx = w * S / 2
-    d.ellipse([cx - 3 * S, 22 * S, cx + 3 * S, 28 * S], fill=(0, 0, 0, 0))
-    d.rectangle([cx - 1.4 * S, 26 * S, cx + 1.4 * S, 32 * S], fill=(0, 0, 0, 0))
-    save(img, w, h, "lock.png")
-
-
 def bullet(size=10):
     img = Image.new("RGBA", (size * S, size * S), (0, 0, 0, 0))
     ImageDraw.Draw(img).ellipse([0, 0, size * S - 1, size * S - 1], fill=LIGHT)
@@ -54,6 +36,5 @@ def bullet(size=10):
 
 if __name__ == "__main__":
     entry()
-    lock()
     bullet()
-    print("entry.png lock.png bullet.png written to", HERE)
+    print("entry.png bullet.png written to", HERE)

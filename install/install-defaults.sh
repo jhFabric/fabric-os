@@ -188,7 +188,9 @@ step "Boot splash: Plymouth with the LUKS prompt"
 if command -v plymouth >/dev/null; then
   rebuild=0
   theme=/usr/share/plymouth/themes/fabric
-  for f in fabric.plymouth fabric.script logo.png entry.png lock.png bullet.png; do
+  # lock.png: dropped 2026-12-08, removed from earlier installs.
+  [[ -e $theme/lock.png ]] && sudo rm -f "$theme/lock.png" && rebuild=1
+  for f in fabric.plymouth fabric.script logo.png entry.png bullet.png; do
     if ! sudo cmp -s "$D/plymouth/$f" "$theme/$f"; then
       sudo install -Dm644 "$D/plymouth/$f" "$theme/$f" && echo "  $theme/$f" && rebuild=1
     fi
