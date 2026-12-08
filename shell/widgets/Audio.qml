@@ -19,13 +19,36 @@ BarButton {
 
   readonly property real volume: sink && sink.audio ? sink.audio.volume : 0
   readonly property bool muted: sink && sink.audio ? sink.audio.muted : true
-  readonly property bool headphones: sink !== null && /head|mv7|airpod|buds/i.test(name(sink))
+  readonly property bool headphones: kind(sink) === "bt-headphones" || kind(sink) === "headphones"
 
   function name(n) { return n ? (n.description || n.nickname || n.name || "") : "" }
+
+  // What a device is, for its icon: Bluetooth audio, wired headphones or a
+  // headset, a screen over HDMI/DisplayPort, else a speaker (output) or a
+  // microphone (input).
+  function kind(n) {
+    if (!n) return ""
+    const id = (n.name || "") + " " + name(n)
+    if (/^bluez_/.test(n.name || "")) return "bt-headphones"
+    if (/hdmi|displayport/i.test(id)) return "screen"
+    if (/headset/i.test(id)) return "headset"
+    if (/head|airpod|buds/i.test(id)) return "headphones"
+    return n.isSink ? "speaker" : "microphone"
+  }
+  function kindGlyph(n) {
+    switch (kind(n)) {
+      case "bt-headphones": return Theme.glyph(0xF0970)
+      case "headphones":    return Theme.glyph(0xF02CB)
+      case "headset":       return Theme.glyph(0xF02CE)
+      case "screen":        return Theme.glyph(0xF0379)
+      case "speaker":       return Theme.glyph(0xF04C3)
+    }
+    return Theme.glyph(0xF036C)
+  }
   function setVolume(v) { if (sink && sink.audio) { sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)) } }
 
   text: muted ? Theme.glyph(0xF075F)
-      : headphones ? Theme.glyph(0xF02CB)
+      : headphones ? kindGlyph(sink)
       : volume < 0.34 ? Theme.glyph(0xF057F) : volume < 0.67 ? Theme.glyph(0xF0580) : Theme.glyph(0xF057E)
   textColor: muted ? Theme.muted : Theme.foreground
   active: popup.opened
@@ -65,7 +88,7 @@ BarButton {
         model: root.sinks
         Row2 {
           required property var modelData
-          icon: Theme.glyph(0xF04C3)
+          icon: root.kindGlyph(modelData)
           text: root.name(modelData)
           active: modelData === root.sink
           onClicked: Pipewire.preferredDefaultAudioSink = modelData
@@ -96,7 +119,7 @@ BarButton {
         model: root.sources
         Row2 {
           required property var modelData
-          icon: Theme.glyph(0xF036C)
+          icon: root.kindGlyph(modelData)
           text: root.name(modelData)
           active: modelData === root.source
           onClicked: Pipewire.preferredDefaultAudioSource = modelData

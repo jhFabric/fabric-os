@@ -37,7 +37,7 @@ Rectangle {
     const m = Math.floor((Date.now() - d) / 60000)
     return m < 1 ? "now" : m < 60 ? m + " min" : Qt.formatTime(d, "HH:mm")
   }
-  readonly property date arrived: new Date(Notifications.arrivedAt[n.id] || Date.now())
+  readonly property date arrived: new Date((Notifications.arrivedAt || {})[n.id] || Date.now())
 
   Timer {
     running: card.toast && Notifications.timeout(card.n) > 0 && !hover.hovered
