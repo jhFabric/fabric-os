@@ -76,7 +76,7 @@ fzf                            # kit scripts, Fabric OS menu dialogs
 fwupd                          # Fabric OS menu: Update › Firmware
 firefox                        # web apps run in it (firefoxpwa); hosts list it as their browser too
 firefoxpwa                     # web apps: fabric-webapp-install / -launch
-chromium                       # emergency browser for what Firefox cannot do; fabric-webapp-launch fallback
+chromium                       # emergency browser for what Firefox cannot do (WLED installer, ...)
 python                         # fabric-claude-usage (also needed by uwsm)
 libnotify                      # notify-send, for scripts talking to the Fabric OS notifications
 cliphist                       # clipboard history (SUPER+SHIFT+V, SUPER+CTRL+V)

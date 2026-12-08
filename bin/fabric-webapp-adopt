@@ -7,20 +7,25 @@
 #
 # - Web apps (Exec=omarchy-launch-webapp URL, or Fabric's earlier Chromium
 #   web apps, Exec=fabric-webapp-launch URL) are made again as firefoxpwa web
-#   apps (fabric-webapp-install) under the same name; the old launcher moves
-#   to the folder below. Without network or firefoxpwa the launcher stays and
-#   still works (fabric-webapp-launch falls back to Chromium); a later run
-#   picks it up.
+#   apps (fabric-webapp-install) under the same name; the old launcher and
+#   its icon are deleted. Without network or firefoxpwa the launcher stays
+#   and still opens the site (fabric-webapp-launch falls back to the default
+#   browser); a later run picks it up.
 # - The Zoom web app's link handler becomes fabric-webapp-zoom.
 # - Every other launcher in ~/.local/share/applications whose command is an
 #   omarchy-* program that does not exist here (Browser, Terminal, Editor,
-#   agents, Game Vibes, ...) moves to ~/.local/share/fabric/omarchy-launchers/
-#   so the apps menu shows no dead entries; nothing is deleted. (Not a folder
-#   inside applications/: desktop entries are found in subfolders too.)
+#   agents, Game Vibes, ...) is deleted, so the apps menu shows no dead
+#   entries (Jonas, 2026-12-08: a folder of retired launchers was useless).
 set -uo pipefail
 
 APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
-RETIRED=${XDG_DATA_HOME:-$HOME/.local/share}/fabric/omarchy-launchers
+
+# Delete a launcher and the icon it kept in applications/icons.
+drop() {
+  local icon; icon=$(sed -n 's/^Icon=//p' "$1" | head -1)
+  [[ $icon == "$APPS"/icons/* ]] && rm -f "$icon"
+  rm -f "$1"
+}
 dry=false; [[ ${1:-} == --dry-run ]] && dry=true
 
 say() { printf '  %-9s %s\n' "$1" "$2"; }
@@ -37,7 +42,7 @@ for f in "$APPS"/*.desktop; do
     say webapp "$name → $url (Firefox web app)"
     $dry && continue
     if command -v firefoxpwa >/dev/null && fabric-webapp-install "$name" "$url" "" >/dev/null 2>&1; then
-      mkdir -p "$RETIRED" && mv "$f" "$RETIRED/"
+      drop "$f"
       changed=$((changed + 1))
     else
       say kept "$name: firefoxpwa install failed, the Chromium launcher stays"
@@ -49,9 +54,9 @@ for f in "$APPS"/*.desktop; do
     grep -q '^X-Fabric-WebApp=' "$f" || printf 'X-Fabric-WebApp=true\n' >> "$f"
     changed=$((changed + 1))
   elif [[ $prog == omarchy-* ]] && ! command -v "$prog" >/dev/null; then
-    say retire "$name ($prog)"
+    say delete "$name ($prog)"
     $dry && continue
-    mkdir -p "$RETIRED" && mv "$f" "$RETIRED/"
+    drop "$f"
     changed=$((changed + 1))
   fi
 done

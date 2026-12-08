@@ -134,14 +134,14 @@ hidden (`userChrome.css`; SUPER+W closes the window), and links that leave a
 site open in the default browser, which Hyprland focuses on its workspace
 (`focus_on_activate`). The menu's *Install › Web App* runs it, *Remove › Web
 App* runs `fabric-webapp-remove`. `fabric-webapp-launch URL` opens a URL in
-the web app for its site, or in a borderless Chromium window when there is
-none (Chromium stays as the emergency browser). `fabric-webapp-zoom` opens
+the web app for its site, or in the default browser when there is none.
+Chromium stays installed as an emergency browser only. `fabric-webapp-zoom` opens
 `zoommtg://` and `zoomus://` meeting links in Zoom's web client.
 
 A home restored from Omarchy brings its launchers along: the installer's
 stage 3 runs `fabric-webapp-adopt`, which makes Omarchy's Chromium web apps
 (`omarchy-launch-webapp`) again as Firefox web apps (a new sign-in in each),
 points the Zoom link handler at `fabric-webapp-zoom` and
-moves launchers of Omarchy-only programs (Browser, Terminal, Editor, agents,
-Game Vibes) to `~/.local/share/fabric/omarchy-launchers/`, out of the apps
-menu. `--dry-run` shows what it would do; a second run changes nothing.
+deletes the old web app launchers and those of Omarchy-only programs
+(Browser, Terminal, Editor, agents, Game Vibes), which would be dead entries
+in the apps menu. `--dry-run` shows what it would do; a second run changes nothing.
