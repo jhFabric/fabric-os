@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
-import Quickshell.Services.Mpris
 import Quickshell.Wayland
 import qs
 
@@ -15,8 +14,8 @@ import qs
 // then call `qs -c fabric ipc call osd level <kind> <percent>`.
 //
 // Also the media keys: `qs -c fabric ipc call media playPause|next|previous`
-// act on the player that is playing, else the first that can be controlled
-// (the same choice as the bar's media buttons).
+// act on the player that last started playing (Players.qml, the same one as
+// the bar's media buttons).
 Singleton {
   id: osd
 
@@ -50,15 +49,11 @@ Singleton {
     function level(kind: string, percent: int): void { osd.show(kind, percent) }
   }
 
-  readonly property var player: {
-    const list = Mpris.players.values
-    return list.find(p => p.isPlaying) || list.find(p => p.canControl) || null
-  }
   IpcHandler {
     target: "media"
-    function playPause(): void { if (osd.player && osd.player.canTogglePlaying) osd.player.togglePlaying() }
-    function next(): void { if (osd.player && osd.player.canGoNext) osd.player.next() }
-    function previous(): void { if (osd.player && osd.player.canGoPrevious) osd.player.previous() }
+    function playPause(): void { Players.playPause() }
+    function next(): void { Players.next() }
+    function previous(): void { Players.previous() }
   }
 
   LazyLoader {

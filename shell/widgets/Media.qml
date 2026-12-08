@@ -1,19 +1,14 @@
 import QtQuick
-import Quickshell.Services.Mpris
 import qs
 import qs.components
 
-// Previous / next / play-pause for the player that is playing, or else the
-// first one that can be controlled. Hidden while no player is running.
+// Previous / next / play-pause for the player that last started playing
+// (Players.qml, the same one the media keys control). Hidden while no player
+// is running.
 Row {
   id: root
 
-  readonly property var player: {
-    const list = Mpris.players.values
-    for (let i = 0; i < list.length; i++) if (list[i].isPlaying) return list[i]
-    for (let i = 0; i < list.length; i++) if (list[i].canControl) return list[i]
-    return null
-  }
+  readonly property var player: Players.player
 
   visible: player !== null
 
@@ -21,16 +16,16 @@ Row {
   BarButton {
     text: Theme.glyph(0xF04AE)
     tooltip: "Previous"
-    onClicked: if (root.player && root.player.canGoPrevious) root.player.previous()
+    onClicked: Players.previous()
   }
   BarButton {
     text: Theme.glyph(0xF04AD)
     tooltip: "Next"
-    onClicked: if (root.player && root.player.canGoNext) root.player.next()
+    onClicked: Players.next()
   }
   BarButton {
     text: root.player && root.player.isPlaying ? Theme.glyph(0xF03E4) : Theme.glyph(0xF040A)
     tooltip: root.player ? (root.player.trackTitle || root.player.identity) : ""
-    onClicked: if (root.player && root.player.canTogglePlaying) root.player.togglePlaying()
+    onClicked: Players.playPause()
   }
 }
