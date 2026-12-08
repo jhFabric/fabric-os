@@ -14,8 +14,8 @@ import qs.notify
 // appear dimmed when the pointer comes to the spot left of the shown icons
 // (as on helios's bar, Jonas 2026-12-07); a click there switches the state
 // on (reminder: opens Menu › Reminder › Set one). Recording and the remote
-// session only ever show while on: Fabric has no recording start yet, and a
-// remote session is not switched on from here.
+// session only ever show while on: a recording starts with SUPER+SHIFT+B
+// (fabric-screenrecord), a remote session is not switched on from here.
 //
 // The bar anchors this widget's right edge to the centred group, so it grows
 // leftwards and nothing in the middle moves (Jonas, 2026-12-08). The dimmed
@@ -90,7 +90,7 @@ Item {
   }
   function switchOff(id) {
     switch (id) {
-      case "recording":  after("pkill -INT -x gpu-screen-recorder"); break
+      case "recording":  after("fabric-screenrecord stop"); break
       case "reminder":   Run.cmd("fabric-reminder notify"); break
       case "dnd":        Notifications.setDnd(false); break
       case "nightlight": after("fabric-toggle nightlight off"); break

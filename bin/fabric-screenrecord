@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Fabric OS :: screen recording with gpu-screen-recorder. The same key starts
+# and stops it (SUPER+SHIFT+B); while it runs the bar shows a red dot that
+# stops it too (widgets/Indicators.qml, which finds the recorder running). Starting asks for what to record: click a monitor or drag a
+# region (Escape cancels). Saved to ~/Videos/Screenrecordings as MP4,
+# 60 fps, with the pointer, without sound — `--audio` adds what the
+# speakers play.
+#
+#   fabric-screenrecord [toggle|start|stop] [--audio]   default: toggle
+set -uo pipefail
+
+dir=${FABRIC_SCREENRECORD_DIR:-$HOME/Videos/Screenrecordings}
+state=${XDG_RUNTIME_DIR:-/tmp}/fabric-screenrecord
+
+action=toggle audio=0
+for a in "$@"; do
+  case $a in
+    toggle|start|stop) action=$a ;;
+    --audio) audio=1 ;;
+    *) echo "usage: fabric-screenrecord [toggle|start|stop] [--audio]" >&2; exit 2 ;;
+  esac
+done
+
+running() { [[ -f $state.pid ]] && kill -0 "$(<"$state.pid")" 2>/dev/null; }
+
+stop() {
+  running || { rm -f "$state.pid" "$state.file"; return 0; }
+  local pid file
+  pid=$(<"$state.pid"); file=$(<"$state.file")
+  kill -INT "$pid"
+  # The recorder finishes the file on SIGINT; wait for it, at most 10 s.
+  for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  rm -f "$state.pid" "$state.file"
+  if [[ -s $file ]]; then
+    (
+      choice=$(notify-send -a "Screen recording" -i video-x-generic \
+        -A open=Open -A folder="Show in folder" \
+        "Recording saved" "${file/#$HOME/\~}")
+      case $choice in
+        open) exec xdg-open "$file" ;;
+        folder) exec nautilus --select "$file" ;;
+      esac
+    ) </dev/null >/dev/null 2>&1 &
+    disown
+  else
+    notify-send -a "Screen recording" -u critical "Recording failed" "No video was written."
+  fi
+}
+
+start() {
+  running && return 0
+  local geometry file
+  # A monitor by click, or a region by drag; slurp -o offers the monitors.
+  geometry=${FABRIC_SCREENRECORD_GEOMETRY:-$(slurp -o -d -f '%wx%h+%x+%y' 2>/dev/null)} || exit 0
+  [[ -n $geometry ]] || exit 0
+  mkdir -p "$dir"
+  file=$dir/screenrecording-$(date +%Y-%m-%d_%H-%M-%S).mp4
+  local args=(-w region -region "$geometry" -f 60 -cursor yes -o "$file")
+  (( audio )) && args+=(-a default_output)
+  setsid gpu-screen-recorder "${args[@]}" </dev/null >"$state.log" 2>&1 &
+  echo $! >"$state.pid"
+  echo "$file" >"$state.file"
+  sleep 0.5
+  if ! running; then
+    rm -f "$state.pid" "$state.file"
+    notify-send -a "Screen recording" -u critical "Recording did not start" "$(tail -n 3 "$state.log")"
+    exit 1
+  fi
+}
+
+case $action in
+  start) start ;;
+  stop) stop ;;
+  toggle) if running; then stop; else start; fi ;;
+esac
