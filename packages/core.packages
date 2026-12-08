@@ -62,8 +62,8 @@ bluez                          # Bluetooth (bar widget)
 bluez-utils                    # bluetoothctl
 bluez-tools                    # bt-agent.service is enabled
 networkmanager                 # network widget, WireGuard
-nss-mdns                       # finds the Canon printer (ipps .local)
-cups                           # Canon MB5150 is configured
+nss-mdns                       # resolves .local printers (ipps://<name>.local)
+cups                           # printing; network printers driverless (IPP Everywhere)
 cups-filters
 cups-pk-helper
 ufw                            # firewall is active
