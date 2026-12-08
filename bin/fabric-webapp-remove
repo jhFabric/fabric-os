@@ -1,22 +1,39 @@
 #!/usr/bin/env bash
-# Fabric OS :: pick web apps and remove their launchers and icons.
-# Web apps are the launchers that open through fabric-webapp-launch or, for
-# launchers carried over from Omarchy, omarchy-launch-webapp.
+# Fabric OS :: pick web apps and remove them: firefoxpwa web apps are
+# uninstalled (launcher, icons and their site data), and launchers left from
+# the Chromium web apps (fabric-webapp-launch, omarchy-launch-webapp) are
+# deleted with their icons.
 set -uo pipefail
 
 APPS=$HOME/.local/share/applications
-mapfile -t files < <(grep -l -E '^Exec=(fabric|omarchy)-launch-webapp|^Exec=fabric-webapp-launch' "$APPS"/*.desktop 2>/dev/null)
-(( ${#files[@]} )) || { echo "There are no web apps."; exit 0; }
+config=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/config.json
 
-mapfile -t picked < <(for f in "${files[@]}"; do
-    printf '%s\t%s\n' "$(sed -n 's/^Name=//p' "$f" | head -1)" "$f"
-  done | sort | fzf --multi --delimiter '\t' --with-nth 1 --prompt "Remove web app › " \
-    --header "Tab: mark several · Enter: remove · Esc: cancel" | cut -f2)
+# name <TAB> kind <TAB> id-or-file
+list() {
+  [[ -f $config ]] && python3 - "$config" <<'PY'
+import json, sys
+for sid, site in json.load(open(sys.argv[1])).get("sites", {}).items():
+    print(f"{site['config'].get('name') or sid}\tffpwa\t{sid}")
+PY
+  grep -l -E '^Exec=(fabric|omarchy)-launch-webapp|^Exec=fabric-webapp-launch' "$APPS"/*.desktop 2>/dev/null \
+    | while read -r f; do printf '%s (Chromium)\tlauncher\t%s\n' "$(sed -n 's/^Name=//p' "$f" | head -1)" "$f"; done
+}
+
+entries=$(list | sort)
+[[ -n $entries ]] || { echo "There are no web apps."; exit 0; }
+
+mapfile -t picked < <(fzf --multi --delimiter '\t' --with-nth 1 --prompt "Remove web app › " \
+  --header "Tab: mark several · Enter: remove · Esc: cancel" <<< "$entries")
 (( ${#picked[@]} )) || exit 130   # cancelled: fabric-dialog closes
 
-for f in "${picked[@]}"; do
-  icon=$(sed -n 's/^Icon=//p' "$f" | head -1)
-  [[ $icon == "$APPS"/icons/* ]] && rm -f "$icon"
-  rm -f "$f"
-  echo "Removed $(basename "$f" .desktop)"
+for line in "${picked[@]}"; do
+  IFS=$'\t' read -r name kind ref <<< "$line"
+  if [[ $kind == ffpwa ]]; then
+    firefoxpwa site uninstall --quiet "$ref" >/dev/null
+  else
+    icon=$(sed -n 's/^Icon=//p' "$ref" | head -1)
+    [[ $icon == "$APPS"/icons/* ]] && rm -f "$icon"
+    rm -f "$ref"
+  fi
+  echo "Removed $name"
 done

@@ -1,7 +1,30 @@
 #!/usr/bin/env bash
-# Fabric OS :: open a URL as a web app: a Chromium window without browser UI,
-# with its own window class so Hyprland and the app list tell web apps apart.
+# Fabric OS :: open a URL in its web app: the firefoxpwa web app on the same
+# site (fabric-webapp-install) opens at that URL. A site without a web app
+# opens in a borderless Chromium window, the emergency route that Chromium is
+# kept for (Jonas, 2026-12-08).
 #
 #   fabric-webapp-launch <url>
 [[ -n ${1:-} ]] || { echo "usage: fabric-webapp-launch <url>" >&2; exit 2; }
-exec setsid uwsm app -- chromium --app="$1"
+url=$1
+
+config=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/config.json
+id=
+if command -v firefoxpwa >/dev/null && [[ -f $config ]]; then
+  id=$(python3 - "$config" "$url" <<'PY'
+import json, sys
+from urllib.parse import urlsplit
+host = urlsplit(sys.argv[2]).netloc.lower()
+for sid, site in json.load(open(sys.argv[1])).get("sites", {}).items():
+    c = site.get("config", {})
+    for u in (c.get("start_url"), c.get("document_url"), c.get("manifest_url")):
+        if u and urlsplit(u).netloc.lower() == host:
+            print(sid); sys.exit()
+PY
+)
+fi
+
+if [[ -n $id ]]; then
+  exec setsid uwsm app -- firefoxpwa site launch "$id" --url "$url"
+fi
+exec setsid uwsm app -- chromium --app="$url"

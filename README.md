@@ -126,15 +126,22 @@ itself is the `claude-code` package (`packages/helios-user.packages`, `packages/
 
 ## Web apps
 
-`fabric-webapp-install` makes a Chromium app window launcher
-(`Exec=fabric-webapp-launch "URL"`, marked `X-Fabric-WebApp=true` so
-*Remove › Web App* finds it); the menu's *Install › Web App* runs it.
-`fabric-webapp-zoom` opens `zoommtg://` and `zoomus://` meeting links in
-Zoom's web client.
+`fabric-webapp-install` makes a web app with PWAsForFirefox
+(`firefoxpwa`): the site in a Firefox window of its own, with its own window
+class and launcher, from the site's manifest when it has one. All web apps
+share one firefoxpwa profile, prepared on the first run: its title bar is
+hidden (`userChrome.css`; SUPER+W closes the window), and links that leave a
+site open in the default browser, which Hyprland focuses on its workspace
+(`focus_on_activate`). The menu's *Install › Web App* runs it, *Remove › Web
+App* runs `fabric-webapp-remove`. `fabric-webapp-launch URL` opens a URL in
+the web app for its site, or in a borderless Chromium window when there is
+none (Chromium stays as the emergency browser). `fabric-webapp-zoom` opens
+`zoommtg://` and `zoomus://` meeting links in Zoom's web client.
 
 A home restored from Omarchy brings its launchers along: the installer's
-stage 3 runs `fabric-webapp-adopt`, which points Omarchy web apps
-(`omarchy-launch-webapp`) and the Zoom link handler at these commands and
+stage 3 runs `fabric-webapp-adopt`, which makes Omarchy's Chromium web apps
+(`omarchy-launch-webapp`) again as Firefox web apps (a new sign-in in each),
+points the Zoom link handler at `fabric-webapp-zoom` and
 moves launchers of Omarchy-only programs (Browser, Terminal, Editor, agents,
 Game Vibes) to `~/.local/share/fabric/omarchy-launchers/`, out of the apps
 menu. `--dry-run` shows what it would do; a second run changes nothing.

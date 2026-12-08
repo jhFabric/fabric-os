@@ -5,8 +5,12 @@
 #
 #   fabric-webapp-adopt [--dry-run]
 #
-# - Web apps (Exec=omarchy-launch-webapp URL) start with fabric-webapp-launch
-#   and are marked X-Fabric-WebApp, so Remove › Web App lists them.
+# - Web apps (Exec=omarchy-launch-webapp URL, or Fabric's earlier Chromium
+#   web apps, Exec=fabric-webapp-launch URL) are made again as firefoxpwa web
+#   apps (fabric-webapp-install) under the same name; the old launcher moves
+#   to the folder below. Without network or firefoxpwa the launcher stays and
+#   still works (fabric-webapp-launch falls back to Chromium); a later run
+#   picks it up.
 # - The Zoom web app's link handler becomes fabric-webapp-zoom.
 # - Every other launcher in ~/.local/share/applications whose command is an
 #   omarchy-* program that does not exist here (Browser, Terminal, Editor,
@@ -28,15 +32,16 @@ for f in "$APPS"/*.desktop; do
   cmd=${exec_line#Exec=}; prog=${cmd%% *}
   name=$(grep -m1 '^Name=' "$f" | cut -d= -f2-)
 
-  if [[ $prog == omarchy-launch-webapp ]]; then
-    url=${cmd#omarchy-launch-webapp }; url=${url#\"}; url=${url%\"}
-    say webapp "$name → $url"
+  if [[ $prog == omarchy-launch-webapp || $prog == fabric-webapp-launch ]]; then
+    url=${cmd#"$prog" }; url=${url#\"}; url=${url%\"}
+    say webapp "$name → $url (Firefox web app)"
     $dry && continue
-    # Escape what sed's replacement treats specially (\, & and the | delimiter).
-    esc=${url//\\/\\\\}; esc=${esc//&/\\&}; esc=${esc//|/\\|}
-    sed -i "s|^Exec=.*|Exec=fabric-webapp-launch \"$esc\"|" "$f"
-    grep -q '^X-Fabric-WebApp=' "$f" || printf 'X-Fabric-WebApp=true\n' >> "$f"
-    changed=$((changed + 1))
+    if command -v firefoxpwa >/dev/null && fabric-webapp-install "$name" "$url" "" >/dev/null 2>&1; then
+      mkdir -p "$RETIRED" && mv "$f" "$RETIRED/"
+      changed=$((changed + 1))
+    else
+      say kept "$name: firefoxpwa install failed, the Chromium launcher stays"
+    fi
   elif [[ $prog == omarchy-webapp-handler-zoom ]]; then
     say zoom "$name → fabric-webapp-zoom"
     $dry && continue

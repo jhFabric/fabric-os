@@ -1,51 +1,84 @@
 #!/usr/bin/env bash
-# Fabric OS :: create a web app: a launcher in the app list that opens a site
-# in its own Chromium window (fabric-webapp-launch).
+# Fabric OS :: create a web app: a site in a window of its own, run by Firefox
+# through PWAsForFirefox (firefoxpwa). Links that leave the site open in the
+# default browser, which gets the focus (Jonas, 2026-12-08).
 #
 #   fabric-webapp-install [name url [icon-url]]
 #
-# Without arguments it asks. The icon is a PNG URL (dashboardicons.com has
-# most services); without one the site's own touch icon or favicon is used,
-# fetched from the site itself (no third-party icon service).
+# Without arguments it asks. The site's web app manifest gives icon and scope
+# when it has one; otherwise the page itself is installed. An icon URL (a PNG,
+# dashboardicons.com has most services) replaces the site's icon.
+#
+# The first run also prepares firefoxpwa: the runtime linked to the system
+# Firefox (updated with it by pacman) and the shared web app profile without
+# PWAsForFirefox's title bar (Hyprland closes the window, SUPER+W).
 set -euo pipefail
 
-APPS=$HOME/.local/share/applications
-ICONS=$APPS/icons
-mkdir -p "$ICONS"
+command -v firefoxpwa >/dev/null || { echo "firefoxpwa is missing (stage 2's core packages)." >&2; exit 1; }
+
+FFPWA=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa
+PROFILE=$FFPWA/profiles/00000000000000000000000000
+
+prepare() {
+  [[ -e $FFPWA/runtime/application.ini ]] || firefoxpwa runtime install --link >/dev/null
+  mkdir -p "$PROFILE/chrome"
+  local js=$PROFILE/user.js
+  grep -qs openOutOfScopeInDefaultBrowser "$js" || cat >> "$js" <<'JS'
+// Fabric OS: links that leave a web app open in the default browser.
+user_pref("firefoxpwa.openOutOfScopeInDefaultBrowser", true);
+JS
+  grep -qs legacyUserProfileCustomizations "$js" || cat >> "$js" <<'JS'
+// Fabric OS: the web app's own title bar is hidden (chrome/userChrome.css).
+user_pref("toolkit.legacyUserProfileCustomizations.stylesheets", true);
+JS
+  [[ -f $PROFILE/chrome/userChrome.css ]] || cat > "$PROFILE/chrome/userChrome.css" <<'CSS'
+/* Fabric OS: web apps without PWAsForFirefox's title bar, borderless.
+   Closing is Hyprland's (SUPER+W). */
+#navigator-toolbox { visibility: collapse !important; }
+CSS
+}
 
 name=${1:-}; url=${2:-}; icon_url=${3:-}
 [[ -n $name ]] || read -rp "Name: " name
 [[ -n $url ]] || read -rp "URL: " url
-[[ $# -ge 2 ]] || read -rp "Icon PNG URL (empty: the site's favicon): " icon_url
+[[ $# -ge 2 ]] || read -rp "Icon PNG URL (empty: the site's own): " icon_url
 [[ -n $name && -n $url ]] || { echo "Name and URL are needed." >&2; exit 1; }
 [[ $url == *://* ]] || url="https://$url"
-
-slug=$(echo "$name" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | sed 's/^-//; s/-$//')
 host=$(echo "$url" | sed -E 's|^[a-z]+://([^/]+).*|\1|')
-icon=$ICONS/$slug.png
-fetched=
-for candidate in ${icon_url:+"$icon_url"} "https://$host/apple-touch-icon.png" "https://$host/favicon.ico"; do
-  if curl -fsL --max-time 15 -o "$icon" "$candidate"; then fetched=1; break; fi
-done
-if [[ -z $fetched ]]; then
-  echo "Could not download an icon; the launcher gets a generic one."
-  rm -f "$icon"; icon=applications-internet
+
+prepare
+
+# One web app per site: a second run (fabric-webapp-adopt) changes nothing.
+if [[ -f $FFPWA/config.json ]] && python3 - "$FFPWA/config.json" "$url" <<'PY'
+import json, sys
+from urllib.parse import urlsplit
+host = urlsplit(sys.argv[2]).netloc.lower()
+for site in json.load(open(sys.argv[1])).get("sites", {}).values():
+    c = site.get("config", {})
+    if any(u and urlsplit(u).netloc.lower() == host
+           for u in (c.get("start_url"), c.get("document_url"), c.get("manifest_url"))):
+        sys.exit(0)
+sys.exit(1)
+PY
+then
+  echo "$host already has a web app."; exit 0
 fi
 
-# Chromium names an --app window chrome-<host>__-<profile>; StartupWMClass
-# lets the app list match the open window to this launcher.
-cat > "$APPS/$slug.desktop" <<DESKTOP
-[Desktop Entry]
-Version=1.0
-Type=Application
-Name=$name
-Comment=$name (web app)
-Exec=fabric-webapp-launch "$url"
-StartupWMClass=chrome-${host}__-Default
-Icon=$icon
-Terminal=false
-StartupNotify=true
-X-Fabric-WebApp=true
-DESKTOP
+# The manifest the page links to, made absolute against the address the page
+# ended up at (Jellyfin redirects to /web/).
+page=$(curl -fsL --max-time 15 -w '\n%{url_effective}' "$url" 2>/dev/null || true)
+base=$(tail -n1 <<< "$page"); [[ $base == *://* ]] || base=$url
+manifest=$(grep -oiE '<link[^>]*rel="?manifest"?[^>]*>' <<< "$page" | head -1 \
+  | grep -oiE 'href="[^"]+"' | cut -d'"' -f2 || true)
+[[ -n $manifest ]] && manifest=$(python3 -c 'import sys
+from urllib.parse import urljoin
+print(urljoin(sys.argv[1], sys.argv[2]))' "$base" "$manifest")
 
+args=(--name "$name")
+[[ -n $icon_url ]] && args+=(--icon-url "$icon_url")
+if [[ -n $manifest ]] && curl -fsL --max-time 15 -o /dev/null "$manifest"; then
+  firefoxpwa site install "$manifest" --start-url "$url" "${args[@]}"
+else
+  firefoxpwa site install --document-url "$url" "${args[@]}"
+fi
 echo "Created $name: it is in Apps now."

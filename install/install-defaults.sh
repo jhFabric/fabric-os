@@ -168,9 +168,9 @@ else
 fi
 
 step "Launchers from a restored home"
-# Web apps made on Omarchy start through fabric-webapp-launch from now on;
-# Omarchy-only launchers move out of the apps menu (nothing is deleted). Does
-# nothing on a fresh home or on a second run.
+# Web apps made on Omarchy (Chromium) are made again as Firefox web apps
+# (firefoxpwa); Omarchy-only launchers move out of the apps menu (nothing is
+# deleted). Does nothing on a fresh home or on a second run.
 fabric-webapp-adopt
 
 step "Boot splash: Plymouth with the LUKS prompt"
