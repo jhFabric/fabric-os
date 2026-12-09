@@ -3,3 +3,4 @@
 *.iso
 *.qcow2
 *.fd
+pkg/*/.SRCINFO
