@@ -11,7 +11,8 @@ from the repo with `qs -p shell`.
 | Path | What |
 |---|---|
 | `shell.qml` | Entry: one `Bar` per screen, loads the menu |
-| `Bar.qml` | Bar layout: left menu + workspaces, center notebook + todo + clock, right media + TIDAL |
+| `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
+| `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
 | `Features.qml` | The optional parts chosen in Menu › Features, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`) |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below) |
@@ -24,9 +25,31 @@ from the repo with `qs -p shell`.
 | `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton`, `Obsidian` (vault picker: own icon, or right click on the notebook button, per Menu › Features; `bin/fabric-obsidian`) |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
 
-The bar's behaviour stays in the jh-desktop-kit scripts (`jh-notebook`,
-`jh-todo`, `jh-tidal`): a bar button only calls them, so the button and the
-key binding can never drift apart.
+## Bar layout
+
+`bar.json` names what each group shows; `~/.config/fabric/bar.json` replaces
+any of its keys (`left`, `center`, `right`, `indicators`) and follows live.
+An entry is:
+
+- a built-in widget id: `menu`, `workspaces`, `obsidian`, `clock`, `weather`,
+  `tray`, `keyboard`, `media`, `claude`, `wireguard`, `bluetooth`,
+  `displays`, `audio`, `network`, `power`;
+- an object with an `id` and settings, e.g.
+  `{"id": "clock", "calendarCommand": "~/bin/my-cal"}` or
+  `{"id": "obsidian", "overlay": "~/bin/notebook"}`;
+- a command button: `{"type": "button", "icon": "todo.svg" or a path,
+  "tooltip": "…", "left": "<command>", "right": "<command>"}`;
+- a plugin's widget, `"<plugin>.<widget>"` (`fabric-plugin list`).
+
+`indicators` holds the indicator group's settings, e.g.
+`{"lidAwake": "<command on|off|status>"}`. A leading `~/` in a setting is the
+home folder. Keys a widget does not have are reported in the shell's log.
+
+The clock's calendar is a provider command (`calendarCommand`):
+`days YYYY-MM-DD N` prints `{"days": {"YYYY-MM-DD": [events]}}`, `calendars`
+the calendar names (default first), `new DAY HH:MM HH:MM CALENDAR TITLE
+GUESTS` creates an event, `sync` and `open`. Without one the calendar shows
+the month only.
 
 ## Menu
 

@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+#
+# fabric-plugin — the plugins of Fabric OS.
+#
+#   fabric-plugin list [--json]     installed plugins (the shell reads --json)
+#   fabric-plugin info ID           one plugin's plugin.json and folder
+#   fabric-plugin enable ID         use it again
+#   fabric-plugin disable ID        keep it installed, but unused
+#   fabric-plugin path ID           its folder
+#
+# A plugin is a folder with a plugin.json:
+#   {
+#     "id": "example", "name": "Example", "version": "1.0.0", "api": 1,
+#     "description": "One sentence.",
+#     "widgets": { "button": "Button.qml" }     bar widgets, as "example.button" in bar.json
+#   }
+# Plugins come from /usr/share/fabric/plugins/<id> (packages, fabric-plugin-<id>)
+# and ~/.local/share/fabric/plugins/<id> (the user's own; same id wins).
+# Which are switched off is the user's ~/.config/fabric/plugins.json
+# ({"disabled": [ids]}); the shell follows that file live.
+# The plugin API this Fabric OS offers is 1; a plugin for another api is
+# listed but not loaded.
+set -euo pipefail
+
+API=1
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/plugins.json
+DIRS=(/usr/share/fabric/plugins "${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins")
+
+die() { echo "fabric-plugin: $*" >&2; exit 1; }
+command -v jq >/dev/null || die "jq is missing"
+
+# Every plugin as one JSON object, later folders overriding earlier ones.
+registry() {
+  local disabled='[]' d f
+  # An empty or broken plugins.json counts as "nothing switched off".
+  [[ -s $CONF ]] && disabled=$(jq -c '(.disabled // []) | arrays' "$CONF" 2>/dev/null) || true
+  [[ -n $disabled ]] || disabled='[]'
+  {
+    for d in "${DIRS[@]}"; do
+      for f in "$d"/*/plugin.json; do
+        [[ -f $f ]] || continue
+        jq -c --arg dir "${f%/plugin.json}" '. + {dir: $dir}' "$f" 2>/dev/null ||
+          echo "fabric-plugin: $f is not valid JSON" >&2
+      done
+    done
+  } | jq -cs --argjson disabled "$disabled" --argjson api "$API" '
+      map(select(.id)) | map(. as $p | {key: .id, value: ($p
+        + {enabled: (($disabled | index($p.id)) == null and ($p.api // 0) == $api)}
+        + {widgets: (($p.widgets // {}) | with_entries(.value = ($p.dir + "/" + .value)))})})
+      | from_entries'
+}
+
+save_disabled() {   # $1: jq filter on the disabled list
+  mkdir -p "$(dirname "$CONF")"
+  local cur='{}'
+  [[ -s $CONF ]] && jq -e 'objects' "$CONF" >/dev/null 2>&1 && cur=$(cat "$CONF")
+  jq ".disabled = ((.disabled // []) | $1)" <<<"$cur" >"$CONF.tmp" && mv "$CONF.tmp" "$CONF"
+}
+
+known() { registry | jq -e --arg id "$1" 'has($id)' >/dev/null || die "no plugin '$1' (fabric-plugin list)"; }
+
+case ${1:-} in
+  list)
+    if [[ ${2:-} == --json ]]; then registry
+    else
+      registry | jq -r 'to_entries[] | .value |
+        "\(.id)\t\(.version // "-")\t\(if .enabled then "on" else "off" end)\t\(.name // "")\t\(.dir)"' |
+        column -t -s $'\t' -N ID,VERSION,STATE,NAME,FOLDER 2>/dev/null || true
+    fi ;;
+  info) known "${2:-}"; registry | jq --arg id "$2" '.[$id]' ;;
+  path) known "${2:-}"; registry | jq -r --arg id "$2" '.[$id].dir' ;;
+  enable) known "${2:-}"; save_disabled "map(select(. != \"$2\"))"; echo "$2: on" ;;
+  disable) known "${2:-}"; save_disabled "(. + [\"$2\"]) | unique"; echo "$2: off" ;;
+  *) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

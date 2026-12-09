@@ -13,8 +13,9 @@ import qs.components
 // Menu › Features › Obsidian sets what the clicks do:
 //   picker   left click the vault picker, right click the overlay (default)
 //   overlay  left click the overlay, right click the vault picker
-// The overlay is `overlay`, a command (jh-desktop-kit's jh-notebook); without
-// one both clicks open the picker. META+SHIFT+O runs `fabric-obsidian pick`,
+// The overlay is `overlay`, a command set in bar.json
+// ({"id": "obsidian", "overlay": "<command>"}); without one both clicks
+// open the picker. META+SHIFT+O runs `fabric-obsidian pick`,
 // which opens this panel by name.
 BarButton {
   id: root
@@ -24,9 +25,10 @@ BarButton {
   property int sel: 0
 
   icon: Qt.resolvedUrl("../icons/notebook.png")
+  property string overlayName: "Notebook"  // what the overlay is called in the tooltip
   tooltip: overlay === "" ? "Obsidian vaults"
-         : Features.obsidian === "overlay" ? "JH-Notebook — right click: vaults"
-         : "Obsidian vaults — right click: JH-Notebook"
+         : Features.obsidian === "overlay" ? overlayName + " — right click: vaults"
+         : "Obsidian vaults — right click: " + overlayName
   active: popup.opened
   onClicked: (button) => {
     const picker = overlay === "" || (Features.obsidian === "overlay") === (button === Qt.RightButton)

@@ -10,5 +10,5 @@ editing history away.
 | [0002](0002-a-pacman-package.md) | A pacman package; `fabric-setup` and `fabric-user-init` as explicit steps | accepted |
 | [0003](0003-configuration-layers-and-the-update-contract.md) | Defaults are read, not copied; updates only add | accepted |
 | [0004](0004-installation-on-plain-arch.md) | Installed on plain Arch (archinstall); own base installer optional | accepted |
-| [0005](0005-core-and-plugins.md) | Core and plugins, `plugin.json`, the bar as configuration | proposed |
+| [0005](0005-core-and-plugins.md) | Core and plugins, `plugin.json`, the bar as configuration | accepted |
 | [0006](0006-license.md) | MIT license | accepted |

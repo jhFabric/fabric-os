@@ -1,0 +1,45 @@
+pragma Singleton
+
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+// The installed plugins, as `fabric-plugin list --json` reports them:
+// { "<id>": { "dir": …, "name": …, "widgets": { "<name>": "<file>" }, … } }.
+// Read again whenever ~/.config/fabric/plugins.json changes (fabric-plugin
+// touches it after an install, a removal, enable or disable).
+Singleton {
+  id: plugins
+
+  property var registry: ({})
+
+  // "<plugin>.<widget>" → file URL of the widget's QML, or "" when unknown.
+  function widget(ref) {
+    const dot = ref.indexOf(".")
+    if (dot < 1) return ""
+    const p = registry[ref.slice(0, dot)]
+    const f = p && p.enabled !== false && p.widgets ? p.widgets[ref.slice(dot + 1)] : ""
+    return f ? "file://" + f : ""
+  }
+
+  function refresh() { if (!list.running) list.running = true }
+
+  Process {
+    id: list
+    command: ["fabric-plugin", "list", "--json"]
+    running: true
+    stdout: StdioCollector {
+      onStreamFinished: {
+        try { plugins.registry = text.trim() === "" ? {} : (JSON.parse(text) || {}) }
+        catch (e) { console.warn("fabric-plugin list:", e); plugins.registry = {} }
+      }
+    }
+  }
+
+  FileView {
+    path: Quickshell.env("HOME") + "/.config/fabric/plugins.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: plugins.refresh()
+  }
+}

@@ -1,6 +1,7 @@
 # ADR 0005 — Core and plugins
 
-Status: proposed (2026-12-09) — the plugin interface is the next step of v0.1
+Status: accepted (2026-12-09) — bar layout and plugin widgets in v0.1; menu
+rows, commands, key bindings and units from plugins follow
 
 ## Context
 
@@ -36,3 +37,20 @@ by id, so a user's bar is a file in the user's dotfiles.
   its own widgets as a plugin.
 - New features arrive as plugins and never replace a user's workflow
   (ADR 0003).
+
+## Implementation in v0.1
+
+- `shell/bar.json` is the shipped layout; `~/.config/fabric/bar.json` replaces
+  any of its keys (`left`, `center`, `right`, `indicators`). Entries are
+  built-in ids, objects with an `id` and widget settings, command buttons
+  (`{"type": "button", …}`) or plugin widgets (`"<plugin>.<widget>"`).
+- Personal commands are settings, never code: the clock's calendar provider
+  (`calendarCommand`), the Obsidian overlay (`overlay`), the lid-awake
+  indicator (`indicators.lidAwake`).
+- `fabric-plugin list --json` is the registry the shell reads; plugins with
+  another `api` than the running one are listed, not loaded. Switching a
+  plugin off is `~/.config/fabric/plugins.json`, which the shell follows.
+- Not yet split out: the widgets named plugins above still ship in the core
+  package as built-ins; moving them into `fabric-plugin-<id>` packages is a
+  later release and changes no user's `bar.json`, only where a widget's
+  file lives.

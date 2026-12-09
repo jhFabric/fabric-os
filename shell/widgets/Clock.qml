@@ -8,11 +8,17 @@ import qs.components
 // format (date, ISO week, year) and back.
 //
 // The calendar: a month grid with ISO week numbers; days with events carry a
-// dot, a click on a day lists its events. Events come from
-// ~/.local/bin/jh-cal (khal over the vdirsyncer store, jh-desktop-kit), so the
-// calendars stay Thunderbird's to edit: this is a read-out with a sync button,
-// plus "+ New event" for the picked day (`jh-cal new`: khal, then sync; guests
-// are invited by the server). Months step with the chevrons or the wheel.
+// dot, a click on a day lists its events. Months step with the chevrons or
+// the wheel.
+//
+// Events come from a calendar provider, a command set in bar.json as
+// {"id": "clock", "calendarCommand": "<command>"}; without one the calendar
+// shows no events. The provider answers:
+//   <cmd> days YYYY-MM-DD N    JSON {"days": {"YYYY-MM-DD": [events…]}} for N days
+//   <cmd> calendars            one calendar name per line, the default first
+//   <cmd> new DAY HH:MM HH:MM CALENDAR TITLE GUESTS   create an event
+//   <cmd> sync                 sync with the server
+//   <cmd> open                 open the calendar app
 BarButton {
   id: root
 
@@ -20,7 +26,7 @@ BarButton {
   property string formatAlt: "d MMMM 'W'ww yyyy"
   property bool alt: false
 
-  readonly property string jhCal: Quickshell.env("HOME") + "/.local/bin/jh-cal"
+  property string calendarCommand: ""
 
   SystemClock { id: clock; precision: SystemClock.Minutes }
 
@@ -67,7 +73,8 @@ BarButton {
   }
 
   function load() {
-    events.command = [jhCal, "days", iso(gridStart), "42"]
+    if (calendarCommand === "") { calError = "No calendar set up"; days = {}; return }
+    events.command = [calendarCommand, "days", iso(gridStart), "42"]
     events.running = true
   }
 
@@ -76,21 +83,21 @@ BarButton {
     stdout: StdioCollector {
       onStreamFinished: {
         try { root.days = JSON.parse(text).days || {}; root.calError = "" }
-        catch (e) { root.calError = "Calendar unavailable (jh-cal)" }
+        catch (e) { root.calError = "Calendar unavailable" }
       }
     }
-    onExited: (code) => { if (code !== 0) root.calError = "Calendar unavailable (jh-cal)" }
+    onExited: (code) => { if (code !== 0) root.calError = "Calendar unavailable" }
   }
 
   Process {
     id: sync
-    command: [root.jhCal, "sync"]
+    command: [root.calendarCommand, "sync"]
     onExited: root.load()
   }
 
   // ----------------------------------------------------------- new event
 
-  // Calendars come from jh-cal once per shell session, khal's default first.
+  // Calendars come from the provider once per shell session, its default first.
   property bool editing: false
   property var calendars: []
   property string calendar: ""
@@ -115,9 +122,9 @@ BarButton {
     if (create.running) return
     const title = titleField.text.trim()
     if (title === "") { newError = "Title is empty"; return }
-    if (calendar === "") { newError = "No calendar (jh-cal calendars)"; return }
+    if (calendar === "") { newError = "No calendar"; return }
     newError = ""
-    create.command = [jhCal, "new", picked, startField.text.trim(), endField.text.trim(),
+    create.command = [calendarCommand, "new", picked, startField.text.trim(), endField.text.trim(),
                       calendar, title, guestsField.text.trim()]
     create.running = true
   }
@@ -133,7 +140,7 @@ BarButton {
 
   Process {
     id: calList
-    command: [root.jhCal, "calendars"]
+    command: [root.calendarCommand, "calendars"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {
@@ -149,7 +156,7 @@ BarButton {
     stderr: StdioCollector { id: createErr }
     onExited: (code) => {
       if (code === 0) { root.cancelNew(); root.load() }
-      else root.newError = (createErr.text.trim() || "Could not create the event").replace(/^jh-cal new: /, "")
+      else root.newError = (createErr.text.trim() || "Could not create the event").replace(/^\S+ new: /, "")
     }
   }
 
@@ -274,13 +281,13 @@ BarButton {
           value: modelData.allDay ? "all day"
                : (modelData.start || "…") + (modelData.end ? "–" + modelData.end : "")
           detail: modelData.calendar + (modelData.location ? " · " + modelData.location : "")
-          onClicked: Run.cmd(root.jhCal + " open")
+          onClicked: Run.cmd(root.calendarCommand + " open")
         }
       }
 
       // "+ New event": a quiet link until clicked, then a form for the picked day.
       Label {
-        visible: !root.editing
+        visible: !root.editing && root.calendarCommand !== ""
         text: "+ New event"
         color: newLink.containsMouse ? Theme.accent : Theme.muted
         font.pixelSize: 12
@@ -345,10 +352,11 @@ BarButton {
       }
 
       Row {
+        visible: root.calendarCommand !== ""
         spacing: 8
         topPadding: 4
         Button2 { text: sync.running ? "Syncing…" : "Sync"; onClicked: if (!sync.running) sync.running = true }
-        Button2 { text: "Thunderbird"; onClicked: { Run.cmd(root.jhCal + " open"); Popups.close() } }
+        Button2 { text: "Open calendar"; onClicked: { Run.cmd(root.calendarCommand + " open"); Popups.close() } }
       }
     }
   }

@@ -1,9 +1,9 @@
 import QtQuick
 import qs.components
 
-// An icon that runs a script: the bar handles for the notebook, the todo pad
-// and TIDAL. The scripts (jh-desktop-kit, ~/.local/bin) decide what a click
-// does, so the button and the matching key binding can never drift apart.
+// An icon that runs a command per click: bar.json's {"type": "button"}
+// entries. The command decides what a click does, so a button and a key
+// binding that run the same command can never drift apart.
 BarButton {
   property string onLeft: ""
   property string onRight: ""

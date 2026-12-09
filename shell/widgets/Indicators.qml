@@ -24,9 +24,11 @@ import qs.notify
 // child that sticks out of its widget.
 //
 // Remote session: someone is connected in through RustDesk (its connection
-// manager, `rustdesk --cm`, runs for exactly that time). Lid awake: the
-// jh-desktop-kit script jh-lid-awake (venus) keeps the laptop running with the
-// lid closed; offered only where that script exists.
+// manager, `rustdesk --cm`, runs for exactly that time). Lid awake: a command
+// that keeps a laptop running with the lid closed (`lidAwakeCmd on|off`, its
+// state from `lidAwakeCmd status`, which prints "on" while on), set in bar.json
+// as "indicators": {"lidAwake": "<command>"}; offered only when it is set and
+// executable.
 Item {
   id: root
 
@@ -38,7 +40,7 @@ Item {
   property bool lidAwake: false
   property bool lidAwakeAvailable: false
 
-  readonly property string lidAwakeCmd: "$HOME/.local/bin/jh-lid-awake"
+  property string lidAwakeCmd: ""
 
   // ------------------------------------------------------------ indicators
 
@@ -179,8 +181,9 @@ Item {
     command: ["bash", "-c", "pgrep -x gpu-screen-recorder >/dev/null && echo recording on; "
       + "pgrep -f '^rustdesk --cm' >/dev/null && echo remote on; "
       + "echo reminders $(fabric-reminder count); "
-      + "[ -x " + root.lidAwakeCmd + " ] && echo lid-awake available; "
-      + "systemctl --user is-active --quiet jh-lid-awake && echo lid-awake on; "
+      + (root.lidAwakeCmd === "" ? "" :
+         "c=" + JSON.stringify(root.lidAwakeCmd) + "; [ -x \"$c\" ] && echo lid-awake available"
+         + " && \"$c\" status 2>/dev/null | grep -qiw on && echo lid-awake on; ")
       + "fabric-toggle status"]
     stdout: StdioCollector {
       onStreamFinished: {

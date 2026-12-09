@@ -1,0 +1,21 @@
+{
+  "_doc": [
+    "Fabric OS bar layout. ~/.config/fabric/bar.json has the same shape and is",
+    "laid over this file: each key it names (left, center, right, indicators)",
+    "replaces the shipped one, keys it leaves out stay as shipped.",
+    "An entry is a widget id (\"clock\"), or an object with an id and the",
+    "widget's settings ({\"id\": \"clock\", \"calendar\": \"~/bin/my-cal\"}).",
+    "Built-in ids: menu, workspaces, obsidian, clock, weather, tray, keyboard,",
+    "media, claude, wireguard, bluetooth, displays, audio, network, power.",
+    "{\"type\": \"button\", \"icon\": …, \"tooltip\": …, \"left\": …, \"right\": …}",
+    "is a button that runs a command per click; icon is a file path or a name",
+    "from the shell's icons folder. A plugin's widget is \"<plugin>.<widget>\"",
+    "(fabric-plugin list). indicators: settings of the indicator group left of",
+    "the centre, e.g. {\"lidAwake\": \"~/bin/lid-awake\"}.",
+    "A ~/ at the start of a setting is the home folder."
+  ],
+  "left": ["menu", "workspaces"],
+  "center": ["clock", "weather"],
+  "right": ["tray", "keyboard", "media", "bluetooth", "displays", "audio", "network", "power"],
+  "indicators": {}
+}

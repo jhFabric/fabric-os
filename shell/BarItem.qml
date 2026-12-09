@@ -1,0 +1,82 @@
+import QtQuick
+import qs
+import qs.widgets
+
+// One entry of bar.json: a built-in widget by id, a command button
+// ({"type": "button"}), or a plugin's widget ("<plugin>.<widget>"). The
+// entry's other keys are set as the widget's properties (a leading ~/ is the
+// home folder); keys the widget does not have are ignored with a warning.
+//
+// The bar's rows have no spacing of their own: each entry brings `gap` around
+// itself, and an entry whose widget is hidden takes no room at all, so a
+// widget that has nothing to show (no battery, no tray icons) leaves no hole.
+Item {
+  id: cell
+
+  required property var spec          // string id or object
+  required property var screen        // this bar's ShellScreen
+  property real gap: 0                // room around the widget, half each side
+
+  readonly property bool shown: slot.item !== null && slot.item.visible
+  width: shown ? slot.width + gap : 0
+  height: slot.height
+
+  readonly property var entry: typeof spec === "string" ? { id: spec } : (spec || {})
+  readonly property string kind: entry.type === "button" ? "button" : (entry.id || "")
+
+  readonly property var builtin: ({
+    "menu": menuC, "workspaces": workspacesC, "obsidian": obsidianC, "clock": clockC,
+    "weather": weatherC, "tray": trayC, "keyboard": keyboardC, "media": mediaC,
+    "claude": claudeC, "wireguard": wireguardC, "bluetooth": bluetoothC,
+    "displays": displaysC, "audio": audioC, "network": networkC, "power": powerC,
+    "button": buttonC
+  })
+
+  readonly property string pluginUrl: builtin[kind] ? "" : Plugins.widget(kind)
+  // Warn once the plugin list is in and the id is still unknown.
+  readonly property bool unknown: kind !== "" && !builtin[kind] && pluginUrl === ""
+                                  && Object.keys(Plugins.registry).length > 0
+  onUnknownChanged: if (unknown) console.warn("bar.json: no widget", JSON.stringify(kind))
+
+  Loader {
+    id: slot
+    x: cell.gap / 2
+    sourceComponent: builtin[kind] || (pluginUrl !== "" ? Qt.createComponent(pluginUrl) : null)
+
+    onLoaded: {
+      // Plugin widgets get the screen as a plain property when they have one.
+      if (!builtin[kind] && "screen" in slot.item) slot.item.screen = cell.screen
+      const skip = ["id", "type"]
+      const map = { left: "onLeft", right: "onRight" }      // button keys
+      for (const key in entry) {
+        if (skip.includes(key) || key.startsWith("_")) continue
+        let prop = kind === "button" && map[key] ? map[key] : key
+        let value = BarLayout.expand(entry[key])
+        if (kind === "button" && key === "icon" && typeof value === "string" && !value.includes("/"))
+          value = Qt.resolvedUrl("icons/" + value)
+        else if (kind === "button" && key === "icon")
+          value = "file://" + value
+        if (prop in slot.item) slot.item[prop] = value
+        else console.warn("bar.json:", kind, "has no setting", key)
+      }
+    }
+
+  }
+
+  Component { id: menuC; MenuButton {} }
+  Component { id: workspacesC; Workspaces { screen: cell.screen } }
+  Component { id: obsidianC; Obsidian {} }
+  Component { id: clockC; Clock {} }
+  Component { id: weatherC; Weather {} }
+  Component { id: trayC; Tray {} }
+  Component { id: keyboardC; KeyboardLayout {} }
+  Component { id: mediaC; Media {} }
+  Component { id: claudeC; Claude {} }
+  Component { id: wireguardC; WireGuard {} }
+  Component { id: bluetoothC; Bluetooth {} }
+  Component { id: displaysC; Displays {} }
+  Component { id: audioC; Audio {} }
+  Component { id: networkC; Network {} }
+  Component { id: powerC; Power {} }
+  Component { id: buttonC; ScriptButton {} }
+}
