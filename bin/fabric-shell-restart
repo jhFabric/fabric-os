@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+#
+# fabric-shell-restart — start Fabric's shell (qs -c fabric) again, so it runs
+# the files and the Quickshell build installed now.
+#
+#   fabric-shell-restart              restart it (start it when it is not running)
+#   fabric-shell-restart --if-running only when it runs (install.sh, updates)
+#   fabric-shell-restart --pending    the restart deferred by a lock, if any
+#                                     (the lock screen runs this on unlock)
+#
+# The lock screen is part of the shell: stopping the shell while the screen is
+# locked leaves Hyprland's "lock screen app died" screen. So while it is
+# locked nothing is stopped; the restart is noted in
+# ~/.local/state/fabric/shell-restart and happens at the next unlock.
+#
+# The shell is stopped with SIGTERM, not `qs kill`: an IPC quit runs
+# Quickshell's teardown, which can crash (0.3.2). The new shell starts once
+# the old one is gone, and this waits until it runs, so two restarts in a row
+# never leave two shells. From outside the session (a TTY, SSH, a timer) the
+# session's variables come from the systemd user manager, where uwsm keeps them.
+set -uo pipefail
+
+PENDING=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/shell-restart
+PATTERN='^(/usr/bin/)?qs -c fabric$'
+
+mode=always
+case ${1:-} in
+  "") ;;
+  --if-running) mode=if-running ;;
+  --pending) mode=pending ;;
+  *) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac
+
+if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
+  while IFS='=' read -r k v; do
+    case $k in WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|XDG_CURRENT_DESKTOP) export "$k=$v" ;; esac
+  done < <(systemctl --user show-environment 2>/dev/null)
+fi
+[[ -n ${WAYLAND_DISPLAY:-} ]] || { echo "fabric-shell-restart: no Wayland session" >&2; exit 1; }
+
+running() { pgrep -f "$PATTERN" >/dev/null; }
+
+case $mode in
+  pending) [[ -e $PENDING ]] || exit 0; rm -f "$PENDING" ;;
+  if-running) running || exit 0 ;;
+esac
+
+if running && [[ $(qs -c fabric ipc call lock isLocked 2>/dev/null) == true ]]; then
+  mkdir -p "${PENDING%/*}" && touch "$PENDING"
+  echo "fabric-shell-restart: the screen is locked; the shell restarts at the next unlock"
+  exit 0
+fi
+
+pkill -f "$PATTERN"
+for _ in {1..50}; do running || break; sleep 0.1; done
+running && { pkill -KILL -f "$PATTERN"; sleep 0.2; }
+
+setsid uwsm app -- qs -c fabric >/dev/null 2>&1 </dev/null &
+for _ in {1..50}; do running && exit 0; sleep 0.1; done
+echo "fabric-shell-restart: the shell did not start (see: qs -c fabric log)" >&2
+exit 1

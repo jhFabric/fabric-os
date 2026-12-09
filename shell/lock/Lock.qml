@@ -20,7 +20,8 @@ import qs.wallpaper
 // Fingerprint is on (`fabric-security is fingerprint`), a second check with
 // pam/fabric-lock-fingerprint runs beside it: a known finger on the reader
 // unlocks as well, whichever comes first. If the shell dies while locked,
-// Hyprland keeps the screens locked.
+// Hyprland keeps the screens locked; so fabric-shell-restart defers a restart
+// asked for while locked, and the unlock runs it (`--pending`).
 //
 //   qs -c fabric ipc call lock lock        lock now (SUPER+SHIFT+L, the menu,
 //                                          fabric-lock-on-sleep)
@@ -57,6 +58,7 @@ Scope {
     fingerRestart.stop()
     if (fprint.active) fprint.abort()
     if (pam.active) pam.abort()
+    Quickshell.execDetached(["fabric-shell-restart", "--pending"])
   }
 
   // Fingerprint: on when fabric-security set it up (pam_fprintd in sudo's

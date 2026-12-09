@@ -7,6 +7,8 @@
 #   fabric-quickshell-rebuild           rebuild if needed, then restart the shell
 #   fabric-quickshell-rebuild --check   report only (exit 0: matches, 1: rebuild needed)
 #   fabric-quickshell-rebuild --force   rebuild even if it matches
+#   fabric-quickshell-rebuild --no-restart   rebuild if needed, leave the shell
+#                                       (install.sh restarts it once at the end)
 #
 # The recipe is Arch's PKGBUILD with a pkgrel of 1.1, so Arch's own rebuild
 # (-2) replaces it later (/usr/share/fabric/quickshell/PKGBUILD, from
@@ -47,18 +49,9 @@ pkg=$(ls "$BUILD"/quickshell-[0-9]*.pkg.tar.zst 2>/dev/null | head -1)
 sudo pacman -U --noconfirm "$pkg" || fail "Installing the rebuilt Quickshell failed."
 rm -rf "$BUILD"
 
-# The running shell still uses the old binary: start it again.
-# Only Fabric's bar: Voxtype runs its own Quickshell (qs -p ...), which picks
-# up the new build at its next start.
-if pkill -f '^(/usr/bin/)?qs -c fabric$'; then
-  sleep 1
-  # Run from outside the session (a TTY, SSH, a timer) this has no
-  # WAYLAND_DISPLAY; uwsm keeps the session's variables in the user manager.
-  if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
-    while IFS='=' read -r k v; do
-      [[ $k == @(WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|XDG_CURRENT_DESKTOP) ]] && export "$k=$v"
-    done < <(systemctl --user show-environment 2>/dev/null)
-  fi
-  setsid uwsm app -- qs -c fabric >/dev/null 2>&1 < /dev/null &
-fi
+# The running shell still uses the old binary: start it again (not while
+# the screen is locked; fabric-shell-restart then waits for the unlock).
+# Only Fabric's shell: Voxtype runs its own Quickshell (qs -p ...), which
+# picks up the new build at its next start.
+[[ $mode == --no-restart ]] || fabric-shell-restart --if-running
 echo "Quickshell rebuilt against Qt $qt."

@@ -24,8 +24,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `fabric-plugin on ID` for menu conditions.
 
 ### Fixed
-- `./install.sh` restarts the bar with SIGTERM instead of `qs kill`: an IPC
-  quit runs Quickshell's teardown, which can crash and show a crash dialog.
+- The shell is restarted in one place, `fabric-shell-restart`: never while
+  the screen is locked (the lock screen is part of the shell; the restart
+  then happens at the unlock), with SIGTERM instead of `qs kill` (whose
+  teardown can crash Quickshell 0.3.2), and waiting for the new shell, so
+  an update that also rebuilds Quickshell no longer leaves two shells.
+- `./install.sh` finds missing dependencies with `pacman -T`, so a provider
+  such as `yay-bin` counts.
 
 ## 0.1.0 — 2026-12-09
 

@@ -31,7 +31,6 @@ ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm "PW=$pw"'
   hyprctl reload >/dev/null; sleep 1
   errors=$(hyprctl configerrors | tr -d "\n")
   [ -z "$errors" ] || echo "hyprland config errors: $errors"
-  pkill -x qs || true; sleep 0.5
-  hyprctl dispatch "hl.dsp.exec_cmd(\"uwsm app -- qs -c fabric\")" >/dev/null
+  fabric-shell-restart
   sleep 2.5
   qs -c fabric log 2>/dev/null | grep -E "WARN|ERROR|Configuration Loaded" | grep -v org.bluez | tail -8 || true'
