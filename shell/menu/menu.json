@@ -313,7 +313,7 @@
               "id": "theme",
               "label": "Color Theme",
               "icon": "󰏘",
-              "description": "Base16 themes for the whole desktop",
+              "description": "Base16 themes for the whole desktop, each light and dark",
               "items": [
                 {
                   "id": "choose",
@@ -326,27 +326,6 @@
                   "itemIcon": "󰏘",
                   "empty": "No themes",
                   "description": "Shell, windows, terminals, apps and boot splash"
-                },
-                {
-                  "id": "catalog",
-                  "label": "Add from tinted-theming",
-                  "icon": "󰇚",
-                  "provider": "list",
-                  "list": "fabric-theme catalog",
-                  "action": "out=$(fabric-theme add \"$1\" 2>&1); notify-send -a \"Fabric OS\" \"Colour theme\" \"$out\"",
-                  "itemIcon": "󰏘",
-                  "empty": "Catalogue not reachable",
-                  "description": "About 300 Base16 schemes, both variants"
-                },
-                {
-                  "id": "add",
-                  "label": "Add from file or URL",
-                  "icon": "󰈔",
-                  "provider": "prompt",
-                  "preview": "fabric-theme add-check",
-                  "action": "out=$(fabric-theme add \"$1\" 2>&1); notify-send -a \"Fabric OS\" \"Colour theme\" \"$out\"",
-                  "hint": "A Base16 .yaml file or its URL; a missing light or dark variant is derived",
-                  "placeholder": "File or URL…"
                 },
                 {
                   "id": "new",

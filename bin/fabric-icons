@@ -7,8 +7,8 @@
 #   fabric-icons current         the theme in use
 #   fabric-icons is NAME         true while NAME is in use
 #   fabric-icons set NAME        use NAME in GTK, Qt (qt6ct/qt5ct) and KDE apps
-#   fabric-icons own NAME        a new own theme on top of the one in use:
-#                                ~/.local/share/icons/NAME, inheriting it;
+#   fabric-icons own NAME [BASE] a new own theme on top of BASE (default: the
+#                                one in use): ~/.local/share/icons/NAME;
 #                                icons put into it win over the inherited ones
 #   fabric-icons own-check NAME  menu preview for own
 #   fabric-icons catalog         installable themes (Arch and AUR) as rows
@@ -18,24 +18,14 @@
 set -uo pipefail
 
 # Installable icon themes: package<TAB>source<TAB>what it looks like.
-CATALOG="adwaita-icon-theme	Arch	GNOME's own, flat and calm
-papirus-icon-theme	Arch	Material-like, flat, very complete (folder colours: papirus-folders)
-breeze-icons	Arch	KDE's flat icons
-elementary-icon-theme	Arch	elementary OS, rounded
-deepin-icon-theme	Arch	deepin, soft gradients
-yaru-icon-theme	AUR	Ubuntu's, ten colour variants (Fabric OS's default: Prussian green)
-papirus-folders	AUR	recolours Papirus's folders (teal, orange, …)
-tela-icon-theme	AUR	Material-inspired, colourful, rounded
-tela-circle-icon-theme-git	AUR	Tela with round app icons
-colloid-icon-theme-git	AUR	Material-inspired, colour variants
-qogir-icon-theme	AUR	flat, light gradients
-kora-icon-theme	AUR	semi-flat with soft shadows
-fluent-icon-theme-git	AUR	Windows 11-like
-whitesur-icon-theme	AUR	macOS-like
-la-capitaine-icon-theme	AUR	macOS- and Material-inspired
-numix-circle-icon-theme-git	AUR	round app icons
-vimix-icon-theme	AUR	Material, colour variants
-zafiro-icon-theme	AUR	minimal flat, colour variants"
+# The most used icon themes on Linux (Arch's own packages, AUR votes).
+CATALOG="papirus-icon-theme	Arch	Papirus: flat, Material-like, the most complete
+adwaita-icon-theme	Arch	Adwaita: GNOME's own
+breeze-icons	Arch	Breeze: KDE's own
+yaru-icon-theme	AUR	Yaru: Ubuntu's, ten colour variants (Fabric OS's default: Prussian green)
+tela-icon-theme	AUR	Tela: Material-inspired, colourful
+numix-circle-icon-theme-git	AUR	Numix Circle: round app icons
+kora-icon-theme	AUR	Kora: semi-flat with soft shadows"
 
 own_dirs() { echo "${XDG_DATA_HOME:-$HOME/.local/share}/icons" "$HOME/.icons"; }
 sys_dirs() { echo /usr/local/share/icons /usr/share/icons; }
@@ -100,17 +90,18 @@ set_theme() {
 }
 
 own_check() {
-  local name=${1:-}
+  local name=${1:-} base=${2:-}
   [[ -n $name ]] || { echo "A name for the new theme" >&2; return 1; }
   [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9\ _.-]*$ ]] || { echo "Letters, digits, space, - _ . only" >&2; return 1; }
   exists "$name" && { echo "'$name' exists already" >&2; return 1; }
-  echo "New own theme '$name' on top of $(current)"
+  [[ -z $base ]] || exists "$base" || { echo "No icon theme '$base' to build on" >&2; return 1; }
+  echo "New own theme '$name' on top of ${base:-$(current)}"
 }
 
 own() {
-  own_check "$1" >/dev/null || { own_check "$1"; return 1; }
-  local name=$1 base dir
-  base=$(current)
+  own_check "$1" "${2:-}" >/dev/null || { own_check "$1" "${2:-}"; return 1; }
+  local name=$1 base=${2:-} dir
+  [[ -n $base ]] || base=$(current)
   dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/$name"
   mkdir -p "$dir/scalable/apps" "$dir/scalable/places"
   cat >"$dir/index.theme" <<EOF
@@ -151,8 +142,8 @@ case ${1:-} in
   current) current ;;
   is) [[ $(current) == "${2:-}" ]] ;;
   set) set_theme "${2:?usage: fabric-icons set NAME}" ;;
-  own) own "${2:-}" ;;
-  own-check) own_check "${2:-}" ;;
+  own) own "${2:-}" "${3:-}" ;;
+  own-check) own_check "${2:-}" "${3:-}" ;;
   catalog)
     while IFS=$'\t' read -r pkg src what; do
       if pacman -Qq "$pkg" >/dev/null 2>&1; then src="installed"; fi
