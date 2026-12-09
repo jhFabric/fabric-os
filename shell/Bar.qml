@@ -10,8 +10,8 @@ import qs.components
 // (requirement 2026-12-07: today's bar is the spec):
 //   left    menu icon, workspaces
 //   center  indicators, notebook, todo, clock, weather
-//   right   tray, keyboard layout, media, TIDAL, Claude, Bluetooth,
-//           WireGuard, network, audio, displays, power
+//   right   tray, keyboard layout, media, TIDAL, Claude, WireGuard,
+//           Bluetooth, network, audio, displays, power
 // Widgets still to come are listed in shell/README.md.
 PanelWindow {
   id: bar
@@ -102,8 +102,8 @@ PanelWindow {
       onRight: "pkill -x -o tidal-hifi"
     }
     Claude {}
-    Bluetooth {}
     WireGuard {}
+    Bluetooth {}
     Network {}
     Audio {}
     Displays {}
