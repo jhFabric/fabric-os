@@ -106,7 +106,6 @@ pointer input at all.
 | Audio | PipeWire | left: devices, wheel: volume, middle: mute |
 | Displays | `hyprctl`, `bin/fabric-brightness` (backlight or DDC/CI via `ddcutil`), `bin/fabric-scale`, `bin/fabric-display-mode` | left: displays, brightness of the picked one, scale (saved across reloads), laptop display modes with an external screen |
 | Power | UPower, power-profiles-daemon; only with a battery | left: battery, profile, CPU/memory |
-| Updates | `checkupdates`, `yay -Qua`; only with updates | click: `fabric-update` |
 
 ## Notifications and OSD
 
@@ -114,6 +113,12 @@ The shell is the desktop's notification server. Cards stack at the top right
 of the focused monitor and leave after their timeout (5 s unless the sender
 sets one; critical ones stay); a click runs the default action, a right or
 middle click or × dismisses. Every notification stays in the history until dismissed.
+
+Pending updates (`checkupdates`, `yay -Qua`) are no bar widget but one
+notification (`notify/UpdateNotice.qml`): checked 30 s after the session
+starts and after every wake from sleep, it lists the packages, and a click
+runs `fabric-update` in a dialog. A later check replaces it, or closes it once
+nothing is pending; a current system gets none.
 Do-not-disturb keeps cards away (critical ones still show) and survives a
 restart (`~/.local/state/fabric/dnd`).
 
