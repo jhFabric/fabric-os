@@ -19,7 +19,7 @@ import qs.components
 // Escape on the top menu closes. A click outside the card closes it.
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
-//   qs -c fabric ipc call menu toggle root|apps.launcher|apps.install|update|system.control|…
+//   qs -c fabric ipc call menu toggle root|apps.launcher|apps.install|update|system|…
 //   (a dotted path of ids; `apps` alone is the launcher, as before)
 //
 // Besides apps and rows the search finds launcher commands (commands.json)

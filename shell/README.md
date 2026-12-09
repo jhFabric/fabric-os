@@ -33,12 +33,12 @@ Sections (2026-12-09, Jonas's layout): **Apps** (Install, Remove, Launcher),
 User), **Tools** (Toggle, Features, Reminder), **Updates** (All, Fabric OS —
 planned, Arch, AUR, Flatpak, Firmware), **Wiki** (the system's docs,
 `docs/`, installed to `/usr/local/share/doc/fabric-os`), **System** (About,
-Snapshots, Control: lock … shutdown).
+Snapshots, then lock … shutdown).
 
 `qs -c fabric ipc call menu toggle <path>` opens it (`root`, a dotted path such
-as `apps.install.webapp` or `system.control`; `apps` alone is the launcher, as
+as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher, as
 before the regrouping); Hyprland binds META+SPACE to the top menu, META+ESCAPE
-and the power key to System › Control (logind ignores the key,
+and the power key to System (logind ignores the key,
 `defaults/logind/`). Type to search: the top menu and the launcher (tapping
 META) search the same — every row, every launcher command and every app.
 Interactive actions run

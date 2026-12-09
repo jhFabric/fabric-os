@@ -145,6 +145,13 @@ rm -rf "$HOME/.config/quickshell/fabric"
 mkdir -p "$HOME/.config/quickshell"
 cp -r "$REPO/shell" "$HOME/.config/quickshell/fabric"
 echo "  $HOME/.config/quickshell/fabric"
+# A running shell loses its file watchers when the folder is replaced and
+# keeps showing the old menu (venus, 2026-12-09): restart it.
+if pgrep -f "qs -c fabric$" >/dev/null && [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+  qs kill -c fabric >/dev/null 2>&1
+  setsid uwsm app -- qs -c fabric >/dev/null 2>&1 &
+  echo "  shell restarted"
+fi
 
 step "Icon theme"
 # Yaru in the teal variant, as Omarchy's jhplateau theme had it on helios

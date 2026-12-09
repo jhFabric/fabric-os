@@ -405,10 +405,10 @@ hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "File m
 -- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:
 -- jh-desktop-kit), META+ESCAPE and the power key the system menu.
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"), { description = "Menu" })
-hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system.control"), { description = "System menu" })
+hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"), { description = "System menu" })
 -- The power key opens the same menu (logind ignores the key: defaults/logind),
 -- also while the screen is locked.
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " system.control"), { locked = true, description = "Power menu" })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " system"), { locked = true, description = "Power menu" })
 
 -- Lock now (shell/lock/Lock.qml).
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })

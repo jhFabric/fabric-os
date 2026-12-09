@@ -1058,62 +1058,55 @@
           ]
         },
         {
-          "id": "control",
-          "label": "Control",
+          "id": "lock",
+          "label": "Lock",
+          "icon": "",
+          "action": "qs -c fabric ipc call lock lock"
+        },
+        {
+          "id": "suspend",
+          "label": "Suspend",
+          "icon": "",
+          "action": "systemctl suspend"
+        },
+        {
+          "id": "hibernate",
+          "label": "Hibernate",
+          "icon": "󰒲",
+          "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
+          "action": "systemctl hibernate"
+        },
+        {
+          "id": "logout",
+          "label": "Logout",
+          "icon": "",
+          "action": "uwsm stop"
+        },
+        {
+          "id": "reboot",
+          "label": "Reboot",
+          "icon": "",
+          "action": "systemctl reboot"
+        },
+        {
+          "id": "firmware-setup",
+          "label": "Reboot to BIOS",
+          "icon": "",
+          "action": "systemctl reboot --firmware-setup"
+        },
+        {
+          "id": "windows",
+          "label": "Reboot to Windows",
+          "icon": "󰖳",
+          "description": "Once; the next boot is Fabric OS again",
+          "when": "fabric-windows entry",
+          "action": "fabric-dialog fabric-windows reboot"
+        },
+        {
+          "id": "shutdown",
+          "label": "Shutdown",
           "icon": "",
-          "items": [
-            {
-              "id": "lock",
-              "label": "Lock",
-              "icon": "",
-              "action": "qs -c fabric ipc call lock lock"
-            },
-            {
-              "id": "suspend",
-              "label": "Suspend",
-              "icon": "",
-              "action": "systemctl suspend"
-            },
-            {
-              "id": "hibernate",
-              "label": "Hibernate",
-              "icon": "󰒲",
-              "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
-              "action": "systemctl hibernate"
-            },
-            {
-              "id": "logout",
-              "label": "Logout",
-              "icon": "",
-              "action": "uwsm stop"
-            },
-            {
-              "id": "reboot",
-              "label": "Reboot",
-              "icon": "",
-              "action": "systemctl reboot"
-            },
-            {
-              "id": "firmware-setup",
-              "label": "Reboot to BIOS",
-              "icon": "",
-              "action": "systemctl reboot --firmware-setup"
-            },
-            {
-              "id": "windows",
-              "label": "Reboot to Windows",
-              "icon": "󰖳",
-              "description": "Once; the next boot is Fabric OS again",
-              "when": "fabric-windows entry",
-              "action": "fabric-dialog fabric-windows reboot"
-            },
-            {
-              "id": "shutdown",
-              "label": "Shutdown",
-              "icon": "",
-              "action": "systemctl poweroff"
-            }
-          ]
+          "action": "systemctl poweroff"
         }
       ]
     },

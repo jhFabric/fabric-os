@@ -21,7 +21,7 @@ It describes Fabric OS itself, independent of any particular machine.
 | Tools | Toggles, optional features, reminders |
 | Updates | Everything at once, or one source: Arch repositories, AUR, Flatpak, firmware |
 | Wiki | This documentation |
-| System | About, snapshots, and Control: lock, suspend, log out, reboot, shut down |
+| System | About and snapshots, then lock, suspend, log out, reboot, shut down |
 
 Typing in the menu or in the launcher (tapping META) searches the same
 things: apps, commands and every menu entry.
