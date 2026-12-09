@@ -46,6 +46,7 @@ install:
 check:
 	@for f in bin/* libexec/* install.sh contrib/*/*; do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
-	@if command -v shellcheck >/dev/null; then shellcheck -S error bin/* libexec/* install.sh; \
+	@if command -v shellcheck >/dev/null; then \
+	  shellcheck -S error $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh contrib/*/* vm/*.sh); \
 	  else echo "shellcheck not installed: skipped"; fi
 	@echo "check: ok"

@@ -52,7 +52,7 @@ hypr=$CONFIG/hypr/hyprland.lua
 if [[ ! -e $hypr && ! -L $hypr ]]; then
   install -Dm644 "$SKEL/.config/hypr/hyprland.lua" "$hypr"
   say "~/.config/hypr/hyprland.lua (loads $SHARE/hypr/hyprland.lua)"
-elif [[ -f $hypr && ! -L $hypr ]] && head -1 "$hypr" | grep -q '^-- Fabric OS :: Hyprland defaults'; then
+elif [[ -f $hypr && ! -L $hypr && $(head -1 "$hypr") == '-- Fabric OS :: Hyprland defaults'* ]]; then
   # A full copy placed by the pre-v0.1 installer: Fabric's file now lives in
   # /usr/share. Written in place, because Hyprland reloads the moment the
   # file changes and reports an error if it is briefly missing.
@@ -67,7 +67,7 @@ rc=$HOME/.bashrc
 if [[ -L $rc ]]; then
   : # A link belongs to whoever placed it (a dotfiles repository): left alone.
 elif ! grep -qsF '/usr/share/fabric/bash/bashrc' "$rc"; then
-  if [[ -f $rc ]] && head -1 "$rc" | grep -q '^# ~/.bashrc :: Fabric OS'; then
+  if [[ -f $rc && $(head -1 "$rc") == '# ~/.bashrc :: Fabric OS'* ]]; then
     # The pre-v0.1 installer's full copy: back to Arch's own ~/.bashrc.
     cp -a "$rc" "$rc.pre-fabric"
     cp /etc/skel/.bashrc "$rc"
