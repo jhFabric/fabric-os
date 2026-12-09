@@ -14,6 +14,11 @@ import qs.pipette
 // update notice. Start with
 // `qs -p <this directory>`.
 ShellRoot {
+  // The packaged shell does not reload itself: a package update replaces its
+  // files one by one, and a reload in between fails and takes the lock screen
+  // with it. fabric-shell-restart starts the new version instead. A copy in
+  // ~/.config/quickshell/fabric (development) still reloads on every change.
+  settings.watchFiles: Quickshell.shellDir.startsWith(Quickshell.env("HOME") + "/")
   // Singletons load on first use; these must exist from the start so their
   // IPC handlers answer the key bindings and the notification server runs.
   readonly property var services: [Menu, Notifications, Osd, Wallpapers]
