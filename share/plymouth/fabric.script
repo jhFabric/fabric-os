@@ -1,8 +1,8 @@
 # Fabric OS boot splash (Plymouth script module).
 #
-# The teal Arch logo on Plateau's near-black (#0f0d0d, as helios's splash).
+# The teal Arch logo on Plateau's near-black (#0f0d0d).
 # When the encrypt hook asks for the LUKS passphrase: a square entry field
-# with a teal border below the logo (no lock: Jonas, 2026-12-08), one dot
+# with a teal border below the logo (no lock icon), one dot
 # per typed character, no prompt text. Messages show small at the bottom. Shutdown and
 # reboot show the logo alone. The images come from make-images.py; text is
 # avoided because the script module draws non-ASCII characters as boxes.

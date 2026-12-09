@@ -7,8 +7,7 @@ import Quickshell.Io
 // starts and after every wake from sleep. With updates, one notification lists
 // them and a click on it runs `fabric-update` in a dialog; a later check
 // replaces it, and closes it once nothing is pending. Nothing is shown while
-// the system is current. (Replaced the bar's update counter on 2026-12-09,
-// which went stale between its hourly checks.)
+// the system is current.
 //
 // The notification goes over D-Bus to this shell's own notification server
 // (gdbus call … Notify), so its id is known at once; its click arrives as the

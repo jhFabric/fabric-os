@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fabric OS :: open the default browser (Menu › Setup › Defaults), as on helios
-# with SUPER+SHIFT+RETURN and SUPER+SHIFT+B.
+# Fabric OS :: open the default browser (Menu › Setup › Defaults);
+# META+SHIFT+RETURN and META+SHIFT+B.
 #
 #   fabric-browser [--private] [url...]   --private: a private window
 set -uo pipefail

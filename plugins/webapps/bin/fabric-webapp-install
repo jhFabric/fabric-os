@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: create a web app: a site in a window of its own, run by Firefox
 # through PWAsForFirefox (firefoxpwa). Links that leave the site open in the
-# default browser, which gets the focus (Jonas, 2026-12-08).
+# default browser, which gets the focus.
 #
 #   fabric-webapp-install [name url [icon-url]]
 #
@@ -29,8 +29,8 @@ user_pref("firefoxpwa.openOutOfScopeInDefaultBrowser", true);
 JS
   # The title bar is hidden by userChrome.css and comes back while a
   # permission prompt is open: the prompt hangs off the bar's notifications
-  # button and, with the bar gone, flickered and took no clicks (WhatsApp,
-  # 2026-12-08; PWAsForFirefox's own hiding has the same fault).
+  # button and, with the bar gone, flickered and took no clicks
+  # (PWAsForFirefox's own hiding has the same fault).
   grep -qs legacyUserProfileCustomizations "$js" || cat >> "$js" <<'JS'
 // Fabric OS: the web app's title bar shows only while a permission prompt
 // is open (chrome/userChrome.css).

@@ -11,7 +11,7 @@ import qs.components
 // listed; 6-10 only while they exist. The one the monitor shows is a filled
 // square, one with windows a digit, an empty one a dim digit.
 //
-// Tiling only (requirement 2026-11-09): a click only switches workspace, it
+// Tiling only: a click only switches workspace, it
 // never changes a layout mode. The wheel steps through the list, stopping at
 // either end.
 Row {

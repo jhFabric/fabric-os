@@ -1,6 +1,6 @@
 <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>Obsidian</title>
 <!-- Obsidian's mark (Simple Icons) with the gaps between its facets widened by
-     a mask, so they stay visible at bar size (Fabric OS, 2026-12-08).
+     a mask, so they stay visible at bar size.
      Quickshell's SVG renderer ignores masks: the bar uses notebook.png,
      made with  rsvg-convert -w 96 -h 96 notebook.svg -o notebook.png -->
 <defs><mask id="gaps" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">

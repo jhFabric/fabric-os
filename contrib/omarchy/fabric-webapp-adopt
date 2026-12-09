@@ -15,7 +15,7 @@
 # - Every other launcher in ~/.local/share/applications whose command is an
 #   omarchy-* program that does not exist here (Browser, Terminal, Editor,
 #   agents, Game Vibes, ...) is deleted, so the apps menu shows no dead
-#   entries (Jonas, 2026-12-08: a folder of retired launchers was useless).
+#   entries.
 set -uo pipefail
 
 APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications

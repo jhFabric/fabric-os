@@ -6,17 +6,7 @@
 -- changed only where Fabric OS differs: foot, Nautilus, German layout with
 -- only ´ as a dead key, META+Return for the terminal and META+Q to close.
 
--- This is an example Hyprland Lua config file.
--- Refer to the wiki for more information.
--- https://wiki.hypr.land/configuring/
-
--- Please note not all available settings / options are set here.
--- For a full list, see the wiki
-
--- You can (and should!!) split this configuration into multiple files
--- Create your files separately and then require them like this:
--- require("myColors")
-
+-- Reference: https://wiki.hypr.land/configuring/
 
 ------------------
 ---- MONITORS ----
@@ -66,7 +56,6 @@ hl.monitor({
     scale    = "auto",
 })
 
-
 ---------------------
 ---- MY PROGRAMS ----
 ---------------------
@@ -76,21 +65,11 @@ local terminal    = "foot"
 local fileManager = "nautilus --new-window"
 local menu        = "qs -c fabric ipc call menu toggle"
 
-
 -------------------
 ---- AUTOSTART ----
 -------------------
 
 -- See https://wiki.hypr.land/configuring/core/autostart/
-
--- Autostart necessary processes (like notifications daemons, status bars, etc.)
--- Or execute your favorite apps at launch like this:
---
--- hl.on("hyprland.start", function () 
---   hl.exec_cmd(terminal)
---   hl.exec_cmd("nm-applet")
---   hl.exec_cmd("waybar & hyprpaper & firefox")
--- end)
 
 -- Fabric OS shell: the bar, menu, notifications and lock screen, from
 -- /usr/share/fabric/shell (`qs -c fabric` finds it through
@@ -111,7 +90,6 @@ hl.on("hyprland.start", function ()
   hl.exec_cmd([[uwsm app -- wl-paste --watch sh -c 'cat >/dev/null; wl-paste --list-types >"$XDG_RUNTIME_DIR/fabric-clipboard-types" 2>/dev/null || : >"$XDG_RUNTIME_DIR/fabric-clipboard-types"']])
 end)
 
-
 -------------------------------
 ---- ENVIRONMENT VARIABLES ----
 -------------------------------
@@ -124,26 +102,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 -- Menu › Setup › Cosmetics › Icons write.
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
-
------------------------
------ PERMISSIONS -----
------------------------
-
--- See https://wiki.hypr.land/configuring/core/advanced-configuration/permissions/
--- Please note permission changes here require a Hyprland restart and are not applied on-the-fly
--- for security reasons
-
--- hl.config({
---   ecosystem = {
---     enforce_permissions = true,
---   },
--- })
-
--- hl.permission("/usr/(bin|local/bin)/grim", "screencopy", "allow")
--- hl.permission("/usr/(lib|libexec|lib64)/xdg-desktop-portal-hyprland", "screencopy", "allow")
--- hl.permission("/usr/(bin|local/bin)/hyprpm", "plugin", "allow")
-
--- No update-news or donation window after a Hyprland update (as on helios).
+-- No update-news or donation window after a Hyprland update.
 hl.config({
   ecosystem = {
     no_update_news  = true,
@@ -157,28 +116,25 @@ hl.config({
 hl.config({
   misc = {
     key_press_enables_dpms     = true,
-    -- A window that asks to be activated gets the focus, on its workspace
-    -- (as on helios): a link from a web app shows the browser it opened in.
-    -- The kit's rules keep the notebook and TIDAL from popping out this way.
+    -- A window that asks to be activated gets the focus, on its workspace:
+    -- a link from a web app shows the browser it opened in.
     focus_on_activate          = true,
     mouse_move_enables_dpms    = true,
     allow_session_lock_restore = true,
-    -- No system sounds (Jonas, 2026-12-09): the Wayland system bell, e.g.
-    -- cursor-left in an empty terminal prompt, stays silent.
+    -- No system bell (e.g. cursor-left in an empty terminal prompt).
     bell_sound                 = "none",
   },
 })
 
 -- X11 apps (Steam, games) draw at the screen's own pixels instead of being
 -- stretched by the monitor scale; they size themselves through GDK_SCALE
--- (the kit's host files). Without it Steam came out about three times as
--- big on venus (scale 1.5 times GDK_SCALE 2). As on helios.
+-- (set per host). Without it an X11 app is scaled twice (monitor scale
+-- times GDK_SCALE).
 hl.config({
   xwayland = {
     force_zero_scaling = true,
   },
 })
-
 
 -----------------------
 ---- LOOK AND FEEL ----
@@ -193,7 +149,7 @@ hl.config({
         border_size = 2,
 
         col = {
-            active_border   = "rgba(4b8b8bff)",  -- palette base0B, as on helios
+            active_border   = "rgba(4b8b8bff)",  -- palette base0B
             inactive_border = "rgba(595959aa)",
         },
 
@@ -207,7 +163,7 @@ hl.config({
     },
 
     decoration = {
-        rounding       = 0,  -- square corners, as on helios
+        rounding       = 0,  -- square corners
         rounding_power = 2,
 
         -- Change transparency of focused and unfocused windows
@@ -262,24 +218,6 @@ hl.animation({ leaf = "workspacesIn",  enabled = true,  speed = 1.21, bezier = "
 hl.animation({ leaf = "workspacesOut", enabled = true,  speed = 1.94, bezier = "almostLinear", style = "fade" })
 hl.animation({ leaf = "zoomFactor",    enabled = true,  speed = 7,    bezier = "quick" })
 
--- Ref https://wiki.hypr.land/configuring/core/rules/workspace-rules/
--- "Smart gaps" / "No gaps when only"
--- uncomment all if you wish to use that.
--- hl.workspace_rule({ workspace = "w[tv1]", gaps_out = 0, gaps_in = 0 })
--- hl.workspace_rule({ workspace = "f[1]",   gaps_out = 0, gaps_in = 0 })
--- hl.window_rule({
---     name  = "no-gaps-wtv1",
---     match = { float = false, workspace = "w[tv1]" },
---     border_size = 0,
---     rounding    = 0,
--- })
--- hl.window_rule({
---     name  = "no-gaps-f1",
---     match = { float = false, workspace = "f[1]" },
---     border_size = 0,
---     rounding    = 0,
--- })
-
 -- See https://wiki.hypr.land/configuring/layouts/dwindle-layout/ for more
 hl.config({
     dwindle = {
@@ -309,14 +247,12 @@ hl.config({
     misc = {
         force_default_wallpaper = 0,     -- the Fabric OS shell draws the wallpaper (fabric-wallpaper)
         disable_hyprland_logo   = true,  -- no Hyprland logo behind the wallpaper
-        -- Boot shows only Lenovo, Plymouth, the disk password and the desktop
-        -- (Jonas, 2026-12-09): no splash text at the bottom before the shell
-        -- draws the wallpaper, and the empty background in Plymouth's colour.
+        -- From Plymouth straight to the desktop: no splash text before the
+        -- shell draws the wallpaper, the empty background in Plymouth's colour.
         disable_splash_rendering = true,
         background_color        = 0xff0f0d0d,  -- Plymouth's background (fabric.script)
     },
 })
-
 
 ----------------
 ---- LAYERS ----
@@ -327,7 +263,6 @@ hl.config({
         allow_new_top_layers_over_existing_fullscreen = true, -- Set to false to make newly mapped top layers render below existing covering fullscreen window
     },
 })
-
 
 ---------------
 ---- INPUT ----
@@ -341,8 +276,8 @@ hl.config({
         kb_options = "",
         kb_rules   = "",
 
-        -- Key repeat: 40 per second after 250 ms (Jonas, 2026-12-08: Hyprland's
-        -- 25 after 600 ms made arrow-key cursoring slow).
+        -- Key repeat 40/s after 250 ms (Hyprland's 25 after 600 ms is slow
+        -- for cursoring with the arrow keys).
         repeat_rate  = 40,
         repeat_delay = 250,
 
@@ -362,21 +297,13 @@ hl.gesture({
     action = "workspace"
 })
 
--- Example per-device config
--- See https://wiki.hypr.land/configuring/core/devices/ for more
-hl.device({
-    name        = "epic-mouse-v1",
-    sensitivity = -0.5,
-})
-
-
 ---------------------
 ---- KEYBINDINGS ----
 ---------------------
 
 local mainMod = "SUPER" -- the Windows key, called META in Fabric OS's docs
 
--- The rule (Jonas, 2026-12-08): every system shortcut is META + key, and the
+-- The rule: every system shortcut is META + key, and the
 -- only extension is META + SHIFT + key. No CTRL, no ALT, no AltGr, so no app
 -- shortcut ever collides with one. The single exception is ALT+TAB, back and
 -- forth between the last two workspaces. Keys without a modifier are only the
@@ -391,8 +318,7 @@ local function with(opts, description)
   return t
 end
 
--- META+Q closes the window (jh-desktop-kit swaps in its own). META+W is
--- deliberately free (Jonas, 2026-12-08).
+-- META+Q closes the window (a profile may bind its own). META+W is left free.
 hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close window" })
 
 -- Apps
@@ -401,8 +327,7 @@ hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { des
 -- The editors: the default one (Menu › Setup › Defaults) and KWrite.
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime query default text/plain)"]]), { description = "Editor" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("uwsm app -- kwrite"), { description = "Text editor (KWrite)" })
--- The calculator on META+R: Qalculate! (Jonas, 2026-12-09). Launcher math
--- (typing "= 19% of 240") may follow in the launcher project.
+-- The calculator on META+R: Qalculate!
 local calculator = "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt"
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
 hl.bind("XF86Calculator", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
@@ -430,7 +355,7 @@ hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all 
 -- CTRL+SHIFT+C/V in a terminal. Down and up are sent apart, which keeps
 -- Hyprland from leaving the synthetic key held.
 -- A window is a terminal by its class or by its process: foot also runs
--- under its own app-ids (fabric.claude, fabric.dialog, jh-todo), where a
+-- under its own app-ids (e.g. fabric.claude, fabric.dialog), where a
 -- plain CTRL+C would interrupt instead of copy.
 local terminals = { foot = true, footclient = true, kitty = true, Alacritty = true, ["com.mitchellh.ghostty"] = true }
 local terminalProcs = { foot = true, kitty = true, alacritty = true, ghostty = true }
@@ -497,7 +422,7 @@ hl.bind(mainMod .. " + X", shortcut("CTRL", "X"), { description = "Cut" })
 hl.bind(mainMod .. " + A", shortcut("CTRL", "A"), { description = "Select all" })
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
 
--- Windows. Tiling only (requirement 2026-11-09): META+T still floats one
+-- Windows. Tiling only: META+T still floats one
 -- window, but no key changes a workspace's layout.
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Toggle window split" })
 hl.bind(mainMod .. " + T", hl.dsp.window.float({ action = "toggle" }), { description = "Float or tile window" })
@@ -520,7 +445,7 @@ hl.bind(mainMod .. " + O", function()
 end, { description = "Pop window out (float and pin)" })
 
 -- Focus with META+arrows; META+SHIFT+arrows moves the window that way, and
--- past the edge of a monitor onto the next one (helios's two screens).
+-- past the edge of a monitor onto the next one.
 local dirs = { left = "l", right = "r", up = "u", down = "d" }
 for name, d in pairs(dirs) do
   hl.bind(mainMod .. " + " .. name, hl.dsp.focus({ direction = d }), { description = "Focus " .. name })
@@ -572,7 +497,7 @@ for i = 1, 10 do
   end, { description = "Move window to workspace " .. i })
 end
 -- META+TAB opens a new, empty workspace on this monitor (the first empty one
--- of its ten), META+SHIFT+TAB takes the window along (Jonas, 2026-12-08).
+-- of its ten), META+SHIFT+TAB takes the window along.
 local function empty_slot()
   local m = hl.get_active_monitor()
   local base = ((m and m.id) or 0) * 10
@@ -707,23 +632,18 @@ hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd(menu .. " emoji"), { description
 -- Keybinding viewer: every binding above, searchable.
 hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(menu .. " keybindings"), { description = "Keybindings" })
 
-
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----
 --------------------------------
 
 -- See https://wiki.hypr.land/configuring/core/rules/
 
--- Example window rules that are useful
-
-local suppressMaximizeRule = hl.window_rule({
-    -- Ignore maximize requests from all apps. You'll probably like this.
+hl.window_rule({
+    -- Apps do not maximize themselves; tiling decides the size.
     name  = "suppress-maximize-events",
     match = { class = ".*" },
-
     suppress_event = "maximize",
 })
--- suppressMaximizeRule:set_enabled(false)
 
 hl.window_rule({
     -- Fabric OS dialogs (installs, updates) float in the middle of the screen.
@@ -735,8 +655,8 @@ hl.window_rule({
 })
 
 -- Steam games start in fullscreen instead of as a tile beside Steam, and
--- keep the idle lock and the screensaver off while their window is open
--- (Jonas, 2026-12-08). A game's window class is its own (Brotato, Godot;
+-- keep the idle lock and the screensaver off while their window is open.
+-- A game's window class is its own (Brotato, Godot;
 -- steam_app_<id> only under Proton), so a game is told by the SteamGameId
 -- that Steam puts into its environment; Steam's own windows have none.
 local function steam_game(pid)
@@ -771,14 +691,6 @@ hl.window_rule({
     no_focus = true,
 })
 
--- Layer rules also return a handle.
--- local overlayLayerRule = hl.layer_rule({
---     name  = "no-anim-overlay",
---     match = { namespace = "^my-overlay$" },
---     no_anim = true,
--- })
--- overlayLayerRule:set_enabled(false)
-
 -- Hyprland-run windowrule
 hl.window_rule({
     name  = "move-hyprland-run",
@@ -787,7 +699,6 @@ hl.window_rule({
     move  = "20 monitor_h-120",
     float = true,
 })
-
 
 ---------------------------
 ---- SET FROM THE MENU ----
@@ -806,7 +717,6 @@ do
     end
   end
 end
-
 
 -------------------------
 ---- YOUR OWN CONFIG ----

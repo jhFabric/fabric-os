@@ -77,7 +77,7 @@ VM user's password in `FABRIC_VM_PASSWORD`.
 
 ## Keybindings
 
-The rule (Jonas, 2026-12-08): every system shortcut is META (the Windows key,
+The rule: every system shortcut is META (the Windows key,
 `SUPER` in Hyprland) + key, and the only extension is META + SHIFT + key. No
 CTRL, no ALT, no AltGr, so an app's own shortcuts never collide with the
 desktop's. The one exception is ALT+TAB, back and forth between the last two

@@ -34,15 +34,15 @@
 # Syncthing: its database (index-*) never travels. Syncthing comes back with
 # its keys and settings (same device ID) but builds a new database, and import
 # creates every folder of its config that is missing, with the .stfolder
-# marker. A folder left out of the export (venus: ~/JH-Storage) is therefore
+# marker. A folder left out of the export is therefore
 # downloaded again; with the old database Syncthing would take the empty
 # folder for deleted files and pass the deletions on.
 #
 # Nextcloud: the client's config comes back, its sync journal (.sync_*.db)
-# lives inside each synced folder. A folder left out of the export (venus:
-# ~/Kulturspeicher) has no journal then; import creates it empty, so the
-# client starts a fresh sync that only downloads (venus 2026-12-08: without
-# the folder the client stops with "folder doesn't exist"). The journal also
+# lives inside each synced folder. A folder left out of the export has no
+# journal then; import creates it empty, so the client starts a fresh sync
+# that only downloads (without the folder the client stops with "folder
+# doesn't exist"). The journal also
 # holds which subfolders were deselected: choose them again after the
 # reinstall, before the first sync is through. A journal must never travel
 # without its files: the client would take them for deleted and delete them

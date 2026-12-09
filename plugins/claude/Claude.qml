@@ -20,7 +20,7 @@ BarButton {
   textColor: session >= 0.95 ? Theme.base08 : session >= 0.8 ? Theme.accent : Theme.foreground
   active: popup.opened
   // Left click: the panel; right click: Claude Code's session overview
-  // (`claude agents`, as on helios); middle click: usage again.
+  // (`claude agents`); middle click: usage again.
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
     else if (button === Qt.RightButton) Run.cmd("fabric-claude --agents")

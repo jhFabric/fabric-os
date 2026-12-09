@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Fabric OS :: what the laptop lid does in the session (Hyprland's lid switch
-# binds call this; Jonas, 2026-12-08: as Omarchy did on venus).
+# binds call this).
 #
 #   fabric-lid close   lock the session and switch the laptop panel off
 #   fabric-lid open    switch the laptop panel on again (the lock stays)
 #
 # Whether the machine also sleeps is logind's part: on battery it suspends,
 # on mains power it keeps running (defaults/logind), and the lid-awake toggle
-# (jh-lid-awake) keeps it running on battery too. Only the built-in panel
+# (bar.json's lidAwake command) keeps it running on battery too. Only the built-in panel
 # (eDP, LVDS or DSI) is switched, so an external monitor stays on.
 set -uo pipefail
 

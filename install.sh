@@ -58,8 +58,9 @@ else
 fi
 
 step "Files from an install before v0.1 (/usr/local)"
-# Fabric OS used to copy itself into /usr/local, which pacman does not know
-# and which comes first in PATH, so those copies would hide the package's.
+# Installs before v0.1 copied Fabric OS into /usr/local, which pacman does
+# not know and which comes first in PATH, so those copies would hide the
+# package's.
 # Only files no package owns are removed; the sudoers and logind files go
 # first because the package now ships them itself.
 legacy=(/usr/local/share/fabric /usr/local/share/doc/fabric-os

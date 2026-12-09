@@ -13,8 +13,8 @@ set -uo pipefail
 LABEL="Windows Boot Manager"
 
 # Only an entry whose EFI partition exists in this machine counts: a disk
-# that once held Windows leaves its entry in the firmware (venus,
-# 2026-12-09), and the menu must not offer Windows there.
+# that once held Windows leaves its entry in the firmware, and the menu must
+# not offer Windows then.
 entry() {
   command -v efibootmgr >/dev/null || return 1
   local num uuid

@@ -11,14 +11,14 @@ import qs.notify
 // it; reminders: lists them).
 //
 // The states that can be switched on from here stay hidden while off and
-// appear dimmed when the pointer comes to the spot left of the shown icons
-// (as on helios's bar, Jonas 2026-12-07); a click there switches the state
-// on (reminder: opens Menu › Tools › Reminder › Set one). Recording and the remote
-// session only ever show while on: a recording starts with SUPER+SHIFT+B
+// appear dimmed when the pointer comes to the spot left of the shown icons;
+// a click there switches the state on (reminder: opens Menu › Tools ›
+// Reminder › Set one). Recording and the remote session only ever show
+// while on: a recording starts with META+SHIFT+B
 // (fabric-screenrecord), a remote session is not switched on from here.
 //
 // The bar anchors this widget's right edge to the centred group, so it grows
-// leftwards and nothing in the middle moves (Jonas, 2026-12-08). The dimmed
+// leftwards and nothing in the middle moves. The dimmed
 // icons come in a block left of the active ones, so those keep their place
 // too. The spot that reveals them sits in Bar.qml: hover does not reach a
 // child that sticks out of its widget.

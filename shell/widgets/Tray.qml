@@ -4,16 +4,16 @@ import Quickshell.Services.SystemTray
 import qs
 import qs.components
 
-// The system tray, folded behind a chevron as on helios: a click on the
+// The system tray, folded behind a chevron: a click on the
 // chevron shows or hides the icons. Left click activates an icon, right click
-// opens its menu. Icons in `hidden` (tray item ids) never show — TIDAL's,
-// which has its own button. Open, the icons fold away 3 s after the pointer
+// opens its menu. Icons in `hidden` (tray item ids, set in bar.json:
+// {"id": "tray", "hidden": [ids]}) never show. Open, the icons fold away 3 s after the pointer
 // has left the tray (counting at once, if it opened without the pointer) —
 // except while one of their menus is open; the 3 s start again when it closes.
 Row {
   id: root
 
-  property var hidden: ["tidal-hifi_status_icon_1"]
+  property var hidden: []
   property bool open: false
   // The QsMenuAnchor whose menu is open, or null. Tracked by the anchor
   // itself, so it is right whether the menu closes by a pick, Escape or a

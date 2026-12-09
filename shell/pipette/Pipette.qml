@@ -14,8 +14,8 @@ import qs
 // fabric-pipette saves a screenshot of every monitor (grim -o, full
 // resolution) and calls `qs -c fabric ipc call pipette open <dir>`. Each
 // monitor shows its picture; a Canvas holding the same picture answers the
-// pixel under the pointer. As slim as Jonas asked for (2026-12-08): no lens,
-// no history, two formats.
+// pixel under the pointer. Deliberately slim: no lens, no history, two
+// formats.
 Scope {
   id: root
 

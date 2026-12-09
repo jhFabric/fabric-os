@@ -9,9 +9,8 @@ import qs
 import qs.components
 
 // The Fabric OS menu: a keyboard-first card in the middle of the focused
-// monitor, in the look of the menu Jonas used on Omarchy (square card with a
-// green border, the row under the cursor filled and in the accent colour,
-// chevrons on submenus). Its rows come from menu.json beside this file, then
+// monitor (square card with a green border, the row under the cursor filled
+// and in the accent colour, chevrons on submenus). Its rows come from menu.json beside this file, then
 // the "menu" of every plugin that is on (plugin.json), then
 // ~/.config/fabric/menu.json, each merged on top by id. A row a plugin or the
 // user adds can carry "after" or "before" (a sibling's id) for its place.
@@ -540,8 +539,7 @@ Singleton {
 
   // ---------------------------------------------------------------- actions
 
-  // Paths from before the menu was regrouped (2026-12-09), still used by
-  // key bindings: `apps` (tapping META) is the launcher.
+  // Short paths for key bindings: `apps` (tapping META) is the launcher.
   readonly property var aliases: ({ "apps": "apps.launcher" })
 
   function find(path) {

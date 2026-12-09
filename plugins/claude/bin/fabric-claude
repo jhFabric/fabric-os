@@ -11,7 +11,7 @@
 #   fabric-claude --prompt "<text>"  start with this prompt
 #   fabric-claude --inline [...]     in this terminal instead of a new window
 #
-# It runs with --permission-mode auto, as on helios. Started from the home
+# It runs with --permission-mode auto. Started from the home
 # folder (a key, the menu) it opens in ~/Claude, Claude Code's working folder,
 # instead (created when missing): Claude Code does not remember trust for
 # $HOME and would ask on every start. Anything after -- goes to claude

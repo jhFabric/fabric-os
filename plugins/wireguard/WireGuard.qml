@@ -5,7 +5,7 @@ import qs
 import qs.components
 import "Nm.js" as Nm
 
-// WireGuard tunnels, as on helios (jh.wireguard): every tunnel is a
+// WireGuard tunnels: every tunnel is a
 // NetworkManager profile of type wireguard, switched with nmcli, which needs
 // no password for a local wheel user. The icon is green while a tunnel is up.
 // Left click: the tunnel list; right click: switch the main tunnel (the one

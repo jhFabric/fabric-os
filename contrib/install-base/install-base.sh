@@ -3,10 +3,10 @@
 #
 # Runs as root in the Arch live ISO. It WIPES the whole target disk, so it
 # refuses to run anywhere but the live ISO, and only with --wipe-disk.
-# (helios keeps Windows on the same NVMe: its reinstall needs a partition-
-# preserving mode, which this first version does not have yet.)
+# (A disk shared with Windows needs a partition-preserving mode, which this
+# version does not have.)
 #
-# Layout, matching helios today:
+# Layout:
 #   ESP      2 GiB  vfat, label FABRIC_EFI, mounted at /boot (kernels live here)
 #   root     rest   LUKS2 → btrfs with @ @home @log @pkg @snapshots @swap, zstd;
 #            @ is the default subvolume and / is mounted without subvol=, so
@@ -126,8 +126,7 @@ printf '\n# Swapfile for hibernation\n/swap/swapfile\tnone\tswap\tdefaults,pri=0
 ROOT_UUID=$(blkid -s UUID -o value "$ROOT")
 
 step "System configuration"
-# [multilib]: 32-bit libraries for Steam and Proton (lib32-*), as on helios and
-# venus under Omarchy.
+# [multilib]: 32-bit libraries for Steam and Proton (lib32-*).
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /mnt/etc/pacman.conf
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /mnt/etc/localtime
 arch-chroot /mnt hwclock --systohc
@@ -167,7 +166,7 @@ step "systemd-boot"
 CMDLINE="cryptdevice=UUID=$ROOT_UUID:root root=/dev/mapper/root rootfstype=btrfs rw resume=/dev/mapper/root resume_offset=$RESUME_OFFSET"
 # From the live system, not the chroot: inside arch-chroot bootctl skips the
 # EFI variables, and with --variables=yes it cannot see the partition and
-# writes an entry with a zeroed device path (both seen 2026-12-07, systemd
+# writes an entry with a zeroed device path (both seen with systemd
 # 262). systemd-boot-update.service brings the binary up to the installed
 # systemd's version on boot.
 bootctl --esp-path=/mnt/boot install

@@ -14,7 +14,7 @@ import qs
 // critical notifications show a card; all of them still reach the history.
 // DND survives a restart (~/.local/state/fabric/dnd).
 //
-// IPC, for the key bindings (as on helios, SUPER+COMMA family):
+// IPC, for the key bindings (META+COMMA family):
 //   qs -c fabric ipc call notifications act|dismissOne|dismissAll|history|toggleDnd
 Singleton {
   id: root

@@ -7,7 +7,7 @@ import qs
 import qs.components
 import qs.wallpaper
 
-// Lock screen and idle (Jonas, 2026-12-07: helios's values). After 300 s
+// Lock screen and idle. After 300 s
 // without input the session locks, after 3600 s the screens switch off
 // (DPMS; any key or mouse move switches them on). Apps that inhibit idle
 // (video in a browser, wayland-pipewire-idle-inhibit while audio plays) and

@@ -10,7 +10,7 @@
 #
 # Obsidian serves every vault from one process and keeps one window per vault,
 # so "open" first looks for that window. A vault whose window lives in a
-# special workspace — the JH Notebook overlay of jh-desktop-kit (SUPER+N) — is
+# special workspace (a notebook overlay a profile sets up) is
 # moved out onto the current workspace as a normal window: Obsidian cannot give
 # the same vault a second window. The overlay's own key takes it back.
 #

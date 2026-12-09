@@ -24,7 +24,7 @@ BarButton {
          : p === PowerProfile.PowerSaver ? Theme.glyph(0xF0F86) : Theme.glyph(0xF0F85)
   }
   // The battery fills in tenths, empty below 10 %, on battery and while
-  // charging alike (Jonas, 2026-12-08); charging adds the bolt.
+  // charging alike; charging adds the bolt.
   function batteryGlyph() {
     const steps = charging
       ? [0xF089F, 0xF089C, 0xF0086, 0xF0087, 0xF0088, 0xF089D, 0xF0089, 0xF089E, 0xF008A, 0xF008B, 0xF0085]
@@ -33,9 +33,9 @@ BarButton {
   }
   function duration(s) { const m = Math.round(s / 60); return Math.floor(m / 60) + " h " + (m % 60) + " min" }
 
-  // As on helios: only machines with a battery show it (venus).
+  // Only machines with a battery show it.
   visible: hasBattery
-  // Glyph only; the percentage is in the panel (Jonas, 2026-12-08).
+  // Glyph only; the percentage is in the panel.
   text: hasBattery ? batteryGlyph() : profileGlyph(PowerProfiles.profile)
   textColor: hasBattery && !charging && percent <= 15 ? Theme.base08 : Theme.foreground
   active: popup.opened

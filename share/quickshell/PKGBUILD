@@ -44,9 +44,8 @@ makedepends=(cli11
 _archive="$pkgname-$pkgver"
 # Fabric OS: no -debug package.
 options=(!debug)
-# Fabric OS: git.outfoxxed.me answered
-# HTTP 500 on 2026-12-07, so the source comes from the GitHub mirror Omarchy
-# builds from, pinned to the commit tagged v0.3.2.
+# Fabric OS: the source comes from the GitHub mirror (upstream's own git
+# host was unreliable), pinned to the commit tagged v0.3.2.
 source=("$pkgname::git+https://github.com/quickshell-mirror/quickshell.git#commit=4f508be500dea6e5732cc3d50382a0048b17e7b1")
 sha256sums=('SKIP')
 

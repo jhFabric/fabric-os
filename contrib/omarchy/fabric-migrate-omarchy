@@ -29,7 +29,7 @@ step "Omarchy leftovers in terminal and Chromium configs"
 # files from ~/.local/state/omarchy and calls omarchy-* commands, which do not
 # exist here. Those lines are commented out; the file is kept as *.pre-fabric.
 # Chromium's flags loaded extensions from /usr/share/omarchy: every web app
-# then opened with "Failed to load extension" (venus, 2026-12-08).
+# then opened with "Failed to load extension".
 for f in "$HOME/.config/foot/foot.ini" "$HOME/.config/alacritty/alacritty.toml" \
          "$HOME/.config/kitty/kitty.conf" "$HOME/.config/tmux/tmux.conf" \
          "$HOME/.config/ghostty/config" "$HOME/.config/chromium-flags.conf"; do
@@ -79,7 +79,7 @@ done
 step "Omarchy's compose include in ~/.XCompose"
 # Omarchy's ~/.XCompose includes /usr/share/omarchy/default/xcompose; the
 # missing file fails the whole table, so dead keys and Compose stop working
-# in every app (venus, 2026-12-08). The include becomes the locale's own
+# in every app. The include becomes the locale's own
 # table ("%L"); the user's sequences stay. Kept as ~/.XCompose.pre-fabric.
 xc=$HOME/.XCompose
 if [[ -f $xc ]] && grep -q '^include "/usr/share/omarchy/' "$xc"; then

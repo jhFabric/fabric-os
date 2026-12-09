@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Services.Mpris
 
 // The one media player the bar's buttons and the media keys act on: the one
-// that last started playing (Jonas, 2026-12-08) — pausing it keeps it the
+// that last started playing — pausing it keeps it the
 // target, so play resumes the same app, and another app takes over only by
 // starting to play itself. Until anything has played, the one playing now,
 // else the first that can be controlled.

@@ -16,7 +16,7 @@ from PIL import Image, ImageDraw
 HERE = Path(__file__).resolve().parent
 S = 4  # supersampling factor
 
-BG = (0x0F, 0x0D, 0x0D, 255)      # splash background, as helios's splash
+BG = (0x0F, 0x0D, 0x0D, 255)      # splash background
 FIELD = (0x1B, 0x18, 0x18, 255)   # base00
 TEAL = (0x4B, 0x8B, 0x8B, 255)    # base0B
 LIGHT = (0xE7, 0xDF, 0xDF, 255)   # base06

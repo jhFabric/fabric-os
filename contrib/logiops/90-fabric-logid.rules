@@ -1,6 +1,6 @@
 # Fabric OS :: restart logid a few seconds after a Logitech HID device appears.
 # logid 0.3.5 gives up on a Bluetooth mouse that connects while it runs
 # ("Failed to add device /dev/hidrawN after 5 tries"), so the MX Master's
-# remapped buttons stay dead until a restart (venus, 2026-12-08). The delay
+# remapped buttons stay dead until a restart. The delay
 # lets the device settle; placed by stage 3 only where logiops is installed.
 ACTION=="add", SUBSYSTEM=="hidraw", KERNELS=="*:046D:*", RUN+="/usr/bin/systemd-run --no-block --on-active=3 --unit=fabric-logid-restart --collect /usr/bin/systemctl restart logid.service"

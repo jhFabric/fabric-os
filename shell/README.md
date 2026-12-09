@@ -53,7 +53,7 @@ the month only.
 
 ## Menu
 
-Sections (2026-12-09, Jonas's layout): **Apps** (Install, Remove, Launcher),
+Sections: **Apps** (Install, Remove, Launcher),
 **Setup** (Control Center, Cosmetics, Defaults, Launcher, Security, Config,
 User), **Tools** (Toggle, Features, Reminder), **Updates** (All, Fabric OS —
 planned, Arch, AUR, Flatpak, Firmware), **Wiki** (the system's docs,
@@ -140,10 +140,10 @@ pointer input at all.
 
 | Widget | Data | Clicks |
 |---|---|---|
-| Indicators | `gpu-screen-recorder`, `fabric-toggle status`, `jh-lid-awake` | click: switch off; hovering left of them shows the switched-off ones dimmed, a click switches on |
+| Indicators | `gpu-screen-recorder`, `fabric-toggle status`, bar.json's `lidAwake` command | click: switch off; hovering left of them shows the switched-off ones dimmed, a click switches on |
 | Clock | the calendar provider (`calendarCommand` in `bar.json`); "+ New event" for the picked day via the provider's `new` (title, hh:mm–hh:mm, calendar chip cycling the provider's calendars, default first); without a provider only the month | left: calendar, right: long format |
 | Weather (plugin) | Open-Meteo; places in `~/.config/fabric/weather.json` (none until one is added), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
-| Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
+| Tray | StatusNotifier items; bar.json's `hidden` ids never show | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
 | Claude (plugin) | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: slim panel — plan, prompts today, one line per limit (bar, time to reset), buttons for the usage page, Continue and New session (`fabric-claude`); right: refresh |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |

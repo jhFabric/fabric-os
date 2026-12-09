@@ -32,7 +32,7 @@ BarButton {
   property string searchProblem: ""
 
   visible: place !== null
-  // Only the icon, as on helios; the temperature is in the panel and the tooltip.
+  // Only the icon; the temperature is in the panel and the tooltip.
   text: wx ? glyphFor(wx.current.weather_code, wx.current.is_day) : "\uF0C2"
   tooltip: wx ? Math.round(wx.current.temperature_2m) + "° " + words(wx.current.weather_code) : ""
   active: popup.opened

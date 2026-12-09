@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: text from the screen. Drag a region (Escape cancels); the text
 # in it is read with Tesseract (German and English) and copied to the
-# clipboard. No key of its own (Jonas, 2026-12-08): a launcher command,
-# "Texterkennung" / "Extract Text".
+# clipboard. A launcher command ("Texterkennung" / "Extract Text"), no key.
 #
 #   fabric-ocr [region]      region: a grim geometry instead of the picker
 set -uo pipefail

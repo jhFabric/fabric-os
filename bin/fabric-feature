@@ -13,12 +13,13 @@
 # Settings live in ~/.config/fabric/features.json, read live by the shell
 # (shell/Features.qml). Which settings exist, their values and defaults come
 # from the plugins: "settings" in plugin.json, e.g.
-#   "settings": { "obsidian": { "default": "picker", "values": ["picker", "overlay"] } } The apps installed here (the translator) also run
-# without Fabric OS, each from its own repository; their source is kept in
-# ~/.local/share/fabric/sources/<name> (before v0.2: …/fabric/plugins/<name>,
-# now the place of Fabric plugins, see fabric-plugin). An app installs per user into
-# ~/.local/share/fabric-<name>/ and keeps its install.sh there, so
-# "install.sh --uninstall" works without the source.
+#   "settings": { "obsidian": { "default": "picker", "values": ["picker", "overlay"] } }
+#
+# The apps installed here (the translator) also run without Fabric OS, each
+# from its own repository. The source is kept in
+# ~/.local/share/fabric/sources/<name> (an older clone in …/fabric/plugins/<name>
+# keeps being used); the app installs into ~/.local/share/fabric-<name>/ with
+# its install.sh, so "install.sh --uninstall" works without the source.
 
 set -euo pipefail
 
@@ -71,7 +72,6 @@ case "$cmd" in
   install)
     [[ -n ${REPO[$name]+x} ]] || die "unknown plugin '$name'"
     dir="$SRC/$name"
-    # A clone from before v0.2 stays where it is and keeps being used.
     [[ ! -d $dir && -d $OLD_SRC/$name/.git ]] && dir="$OLD_SRC/$name"
     if [[ -d $dir/.git ]]; then
       echo ":: Updating $name"
