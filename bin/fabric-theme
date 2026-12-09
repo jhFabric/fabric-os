@@ -48,7 +48,10 @@ CHOICE = CONFIG / "fabric/theme.conf"
 PALETTE = CONFIG / "fabric/palette.yaml"
 OUT = STATE / "fabric/theme"
 HOOKS = CONFIG / "fabric/hooks/theme.d"
-DEFAULT = ("jhplateau", "dark")
+DEFAULT = ("plateau", "dark")
+# Themes that were renamed: a theme.conf naming the old slug keeps working
+# without an update writing the user's file (ADR 0003).
+RENAMED = {"jhplateau": "plateau"}
 SLOTS = [f"base0{c}" for c in "0123456789ABCDEF"]
 
 
@@ -133,6 +136,8 @@ def choice():
             k, _, v = line.partition("=")
             if k.strip() == "theme" and v.strip():
                 slug = v.strip()
+                if slug in RENAMED and not theme_dir(slug):
+                    slug = RENAMED[slug]
             if k.strip() == "mode" and v.strip() in ("dark", "light"):
                 mode = v.strip()
     except OSError:

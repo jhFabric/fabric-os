@@ -1,9 +1,9 @@
-# JHPlateau dark — Atelier Plateau by Bram de Haan,
+# Plateau dark — Atelier Plateau by Bram de Haan,
 # https://atelierbram.github.io/syntax-highlighting/atelier-schemes/plateau/
 # Fabric OS roles: background base00, foreground base06 (base05 is too dim
 # for bar chrome), accent base09, active border base0B.
-scheme: "JHPlateau"
-author: "Bram de Haan (Atelier Plateau), adapted by Jonas"
+scheme: "Plateau"
+author: "Bram de Haan (Atelier Plateau), adapted for Fabric OS"
 variant: "dark"
 base00: "1b1818"
 base01: "292424"

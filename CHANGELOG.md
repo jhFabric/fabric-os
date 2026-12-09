@@ -4,6 +4,12 @@ Fabric OS follows semantic versioning; before 1.0 the minor number carries
 what a major one would. What an update may and may not change is the update
 contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
+## Unreleased
+
+### Changed
+- The default colour theme `jhplateau` is now `plateau` (Atelier Plateau);
+  a `theme.conf` that names `jhplateau` keeps working.
+
 ## 0.1.0 — 2026-12-09
 
 The architecture release: Fabric OS becomes a package for any Arch system.

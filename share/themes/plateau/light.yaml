@@ -1,7 +1,7 @@
-# JHPlateau light — Atelier Plateau Light by Bram de Haan: the dark scheme's
+# Plateau light — Atelier Plateau Light by Bram de Haan: the dark scheme's
 # eight greys in reverse order, the accents unchanged (the Atelier way).
-scheme: "JHPlateau"
-author: "Bram de Haan (Atelier Plateau Light), adapted by Jonas"
+scheme: "Plateau"
+author: "Bram de Haan (Atelier Plateau Light), adapted for Fabric OS"
 variant: "light"
 base00: "f4ecec"
 base01: "e7dfdf"
