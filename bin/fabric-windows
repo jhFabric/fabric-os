@@ -12,9 +12,17 @@
 set -uo pipefail
 LABEL="Windows Boot Manager"
 
+# Only an entry whose EFI partition exists in this machine counts: a disk
+# that once held Windows leaves its entry in the firmware (venus,
+# 2026-12-09), and the menu must not offer Windows there.
 entry() {
   command -v efibootmgr >/dev/null || return 1
-  efibootmgr 2>/dev/null | sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} $LABEL\(\t.*\)\{0,1\}$/\1/p" | head -1 | grep .
+  local num uuid
+  while IFS=$'\t' read -r num uuid; do
+    [[ -n $uuid && -e /dev/disk/by-partuuid/${uuid,,} ]] && { echo "$num"; return 0; }
+  done < <(efibootmgr 2>/dev/null |
+    sed -n "s/^Boot\([0-9A-Fa-f]\{4\}\)\*\{0,1\} $LABEL\t.*HD([0-9]*,GPT,\([0-9A-Fa-f-]*\),.*/\1\t\2/p")
+  return 1
 }
 
 case ${1:-} in

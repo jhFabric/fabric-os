@@ -121,6 +121,11 @@ step "Quickshell's build recipe (/usr/local/share/fabric)"
 sudo install -Dm644 -t /usr/local/share/fabric/quickshell "$REPO"/packages/quickshell/PKGBUILD
 echo "  /usr/local/share/fabric/quickshell/PKGBUILD"
 
+step "Documentation (/usr/local/share/doc/fabric-os)"
+# What Menu › Wiki opens.
+sudo install -Dm644 -t /usr/local/share/doc/fabric-os "$REPO"/docs/*.md
+ls "$REPO"/docs | sed 's|^|  /usr/local/share/doc/fabric-os/|'
+
 step "Launchers and icons (/usr/local/share)"
 # Fabric OS's own app launchers (Claude Code), for every user of the machine.
 sudo install -Dm644 -t /usr/local/share/applications "$D"/applications/*.desktop
