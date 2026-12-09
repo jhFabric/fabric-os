@@ -1028,6 +1028,7 @@
               "label": "Roll back",
               "icon": "󰦛",
               "description": "Make / what it was in a snapshot",
+              "when": "fabric-snapshot can-rollback",
               "provider": "list",
               "list": "fabric-snapshot list",
               "action": "fabric-dialog fabric-snapshot rollback",

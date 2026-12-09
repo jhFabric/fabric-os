@@ -8,6 +8,7 @@
 #   fabric-snapshot pre-update         the snapshot fabric-update takes first
 #   fabric-snapshot rollback <N>       make / what it was in snapshot N, from
 #                                      the next boot on (sudo, asks first)
+#   fabric-snapshot can-rollback       true when this system's layout allows it
 #
 # Only / is snapshotted: /home, logs and the package cache are separate
 # subvolumes and stay as they are. Snapper keeps the last 5 numbered
@@ -71,7 +72,19 @@ boot_files_from() {
   return $ok
 }
 
+# A rollback works only when / comes from btrfs's default subvolume: neither
+# the kernel command line nor fstab may name a subvolume for /. archinstall's
+# layout names one (rootflags=subvol=@), so there the menu offers no rollback.
+can_rollback() {
+  [[ -f /etc/snapper/configs/root ]] || return 1
+  [[ $(findmnt -no FSTYPE /) == btrfs ]] || return 1
+  grep -qE '(^| )rootflags=([^ ]*,)?subvol(id)?=' /proc/cmdline && return 1
+  grep -qE '(^|,)subvol(id)?=' <<<"$(findmnt -s -no OPTIONS / 2>/dev/null)" && return 1
+  return 0
+}
+
 rollback() {
+  can_rollback || { echo "fabric-snapshot: this system mounts / from a named subvolume (rootflags=subvol= or subvol= in fstab); a rollback would not take effect. Snapshots can still be created and read." >&2; exit 1; }
   local n=${1:-} line new id dev tmp
   [[ $n =~ ^[0-9]+$ ]] || { echo "usage: fabric-snapshot rollback <number>"; exit 2; }
   line=$(list | awk -F'\t' -v n="$n" '$3 == n')
@@ -105,5 +118,6 @@ case ${1:-} in
   create) create "${2:-}" ;;
   pre-update) pre_update ;;
   rollback) rollback "${2:-}" ;;
-  *) echo "usage: fabric-snapshot list | check|create <text> | pre-update | rollback <N>" >&2; exit 2 ;;
+  can-rollback) can_rollback ;;
+  *) echo "usage: fabric-snapshot list | check|create <text> | pre-update | rollback <N> | can-rollback" >&2; exit 2 ;;
 esac
