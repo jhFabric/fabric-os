@@ -27,6 +27,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - META+P chooses the display layout: extend, mirror, or only one of the
   connected screens; `fabric-display-mode` handles any number of screens
   (`only NAME`, `choices`), not only a laptop with one external screen.
+- Workspaces belong to the physical monitor (make, model, serial), not to
+  Hyprland's monitor id: a monitor keeps its block of ten across replugs
+  and reboots. Workspaces of an unplugged monitor show in the remaining
+  bar, in the accent colour, until their monitor returns.
 - Plugins bring launcher commands (`plugin.json` "commands") and menu rows
   (`plugin.json` "menu", merged by id like `~/.config/fabric/menu.json`);
   both follow the plugin list live. `fabric-plugin on ID` for conditions.

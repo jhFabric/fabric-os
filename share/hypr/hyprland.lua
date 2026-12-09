@@ -464,29 +464,97 @@ hl.bind(mainMod .. " + SHIFT + code:21", hl.dsp.window.resize({ x = 0, y = 100, 
 -- Groups (tabbed windows): META+G groups; the tabs are clicked.
 hl.bind(mainMod .. " + G", hl.dsp.group.toggle(), { description = "Group or ungroup" })
 
--- Workspaces per monitor: every monitor owns ten workspaces, monitor N
--- (Hyprland's id) the ids 10N+1 … 10N+10, and the bar shows them as 1-10
--- (shell/widgets/Workspaces.qml). Keys 1-0 by key code, so they are the same
--- keys on any layout.
+-- Workspaces per monitor: every physical monitor owns a block of ten
+-- workspaces, block B the ids 10B+1 … 10B+10, shown in its bar as 1-10
+-- (shell/widgets/Workspaces.qml). A monitor is known by make, model and
+-- serial, not by connector or Hyprland's id, so it keeps its block across
+-- replugs and reboots; the blocks are remembered in
+-- ~/.local/state/fabric/monitor-blocks. The connected outputs and their
+-- blocks go to $XDG_RUNTIME_DIR/fabric-workspace-blocks for the bar.
+-- Keys 1-0 by key code, so they are the same keys on any layout.
+local state_dir = (os.getenv("XDG_STATE_HOME") or (os.getenv("HOME") .. "/.local/state")) .. "/fabric"
+local blocks_file = state_dir .. "/monitor-blocks"
+local runtime_file = (os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/fabric-workspace-blocks"
+local blocks = {}   -- monitor key -> block
+local function load_blocks()
+  local f = io.open(blocks_file, "r")
+  if not f then return end
+  for line in f:lines() do
+    local b, key = line:match("^(%d+)\t(.+)$")
+    if b then blocks[key] = tonumber(b) end
+  end
+  f:close()
+end
+local function save_blocks()
+  os.execute("mkdir -p '" .. state_dir .. "'")
+  local f = io.open(blocks_file, "w")
+  if not f then return end
+  for key, b in pairs(blocks) do f:write(b, "\t", key, "\n") end
+  f:close()
+end
+local function monitor_key(m)
+  local key = (m.description ~= nil and m.description ~= "") and m.description or m.name
+  if m.serial and m.serial ~= "" and not key:find(m.serial, 1, true) then key = key .. " " .. m.serial end
+  return key
+end
+-- The block of a monitor; a monitor seen for the first time gets the lowest
+-- block no remembered monitor has. Past ten remembered monitors, the block of
+-- one that is not connected is reused.
+local function block_of(m)
+  if not m then return 0 end
+  local key = monitor_key(m)
+  if blocks[key] then return blocks[key] end
+  local taken, connected = {}, {}
+  for _, b in pairs(blocks) do taken[b] = true end
+  for _, c in ipairs(hl.get_monitors() or {}) do
+    local k = monitor_key(c)
+    if blocks[k] then connected[blocks[k]] = true end
+  end
+  local b = 0
+  while taken[b] and b < 10 do b = b + 1 end
+  if b >= 10 then
+    b = 0
+    while connected[b] do b = b + 1 end
+    for k, v in pairs(blocks) do if v == b then blocks[k] = nil end end
+  end
+  blocks[key] = b
+  save_blocks()
+  return b
+end
+local function publish_blocks()
+  local f = io.open(runtime_file, "w")
+  if not f then return end
+  for _, m in ipairs(hl.get_monitors() or {}) do f:write(m.name, "\t", block_of(m), "\n") end
+  f:close()
+end
+load_blocks()
 local function slot(n)
-  local m = hl.get_active_monitor()
-  return ((m and m.id) or 0) * 10 + n
+  return block_of(hl.get_active_monitor()) * 10 + n
 end
 -- Hyprland gives a monitor that turns up the next free workspace number;
 -- this puts it on the first of its own ten instead, then gives the focus
--- back. (Workspaces of an unplugged monitor stay where Hyprland moves them.)
+-- back. Workspaces of an unplugged monitor move to another monitor, whose
+-- bar lists them after its own, and come back when it returns.
 local function home(m)
-  if not m or not m.name or not m.id then return end
+  if not m or not m.name then return end
+  local base = block_of(m) * 10
   local ws = m.active_workspace
-  if ws and ws.id > m.id * 10 and ws.id <= m.id * 10 + 10 then return end
+  if ws and ws.id > base and ws.id <= base + 10 then return end
   local back = hl.get_active_monitor()
   hl.dispatch(hl.dsp.focus({ monitor = m.name }))
-  hl.dispatch(hl.dsp.focus({ workspace = tostring(m.id * 10 + 1) }))
+  hl.dispatch(hl.dsp.focus({ workspace = tostring(base + 1) }))
   if back and back.name ~= m.name then hl.dispatch(hl.dsp.focus({ monitor = back.name })) end
 end
 hl.on("monitor.added", function(m)
-  hl.timer(function() home(hl.get_monitor(m and m.name)) end, { timeout = 200, type = "oneshot" })
+  hl.timer(function()
+    publish_blocks()
+    home(hl.get_monitor(m and m.name))
+  end, { timeout = 200, type = "oneshot" })
 end)
+hl.on("monitor.removed", function()
+  hl.timer(publish_blocks, { timeout = 200, type = "oneshot" })
+end)
+publish_blocks()
 for _, m in ipairs(hl.get_monitors() or {}) do home(m) end
 for i = 1, 10 do
   local key = "code:" .. (i + 9)
@@ -500,8 +568,7 @@ end
 -- META+TAB opens a new, empty workspace on this monitor (the first empty one
 -- of its ten), META+SHIFT+TAB takes the window along.
 local function empty_slot()
-  local m = hl.get_active_monitor()
-  local base = ((m and m.id) or 0) * 10
+  local base = block_of(hl.get_active_monitor()) * 10
   local busy = {}
   for _, w in ipairs(hl.get_workspaces() or {}) do
     if w.id and w.windows > 0 then busy[w.id] = true end

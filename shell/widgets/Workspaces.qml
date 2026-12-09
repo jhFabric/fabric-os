@@ -1,15 +1,19 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs
 import qs.components
 
 // The workspaces of the monitor this bar sits on.
 //
-// Every monitor owns its own block of ten Hyprland workspaces (monitor 0:
-// 1-10, monitor 1: 11-20, …), shown here as 1-10. Workspaces 1-5 are always
-// listed; 6-10 only while they exist. The one the monitor shows is a filled
-// square, one with windows a digit, an empty one a dim digit.
+// Every physical monitor owns its own block of ten Hyprland workspaces
+// (block 0: 1-10, block 1: 11-20, …; hyprland.lua assigns them and writes
+// $XDG_RUNTIME_DIR/fabric-workspace-blocks), shown here as 1-10. Workspaces
+// 1-5 are always listed; 6-10 only while they exist. The one the monitor
+// shows is a filled square, one with windows a digit, an empty one a dim
+// digit. Workspaces of an unplugged monitor that moved here follow in the
+// accent colour, reachable by click and wheel until their monitor returns.
 //
 // Tiling only: a click only switches workspace, it
 // never changes a layout mode. The wheel steps through the list, stopping at
@@ -19,7 +23,23 @@ Row {
 
   required property var screen
   readonly property HyprlandMonitor monitor: Hyprland.monitorFor(screen)
-  readonly property int block: monitor ? monitor.id * 10 : 0
+  property var blocks: ({})   // output name -> block
+  readonly property int block: monitor ? (monitor.name in blocks ? blocks[monitor.name] : monitor.id) * 10 : 0
+
+  FileView {
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/fabric-workspace-blocks"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      const map = {}
+      for (const line of text().split("\n")) {
+        const f = line.split("\t")
+        if (f.length === 2 && f[1] !== "") map[f[0]] = parseInt(f[1])
+      }
+      root.blocks = map
+    }
+  }
   readonly property int shownId: monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
 
   function workspace(id) {
@@ -30,14 +50,20 @@ Row {
 
   readonly property var entries: {
     // Re-evaluate when workspaces come and go or the shown one changes.
-    Hyprland.workspaces.values.length; shownId
+    Hyprland.workspaces.values.length; Hyprland.monitors.values.length; shownId
     const out = []
     for (let n = 1; n <= 10; n++) {
       const id = block + n
       const ws = workspace(id)
-      if (n <= 5 || ws) out.push({ n: n, id: id, exists: ws !== null,
+      if (n <= 5 || ws) out.push({ n: n, id: id, exists: ws !== null, guest: false,
                                    windows: ws ? ws.toplevels.values.length : 0 })
     }
+    // Guests: this monitor's workspaces from another block (their monitor is gone).
+    const guests = Hyprland.workspaces.values
+      .filter(w => w.id > 0 && (w.id <= block || w.id > block + 10) && w.monitor === monitor)
+      .sort((a, b) => a.id - b.id)
+    for (const w of guests)
+      out.push({ n: (w.id - 1) % 10 + 1, id: w.id, exists: true, guest: true, windows: w.toplevels.values.length })
     return out
   }
 
@@ -59,8 +85,9 @@ Row {
 
       implicitWidth: Theme.barHeight - 4
       text: shown ? "" : String(modelData.n % 10)
-      textColor: modelData.windows > 0 ? Theme.foreground : Theme.muted
-      tooltip: "Workspace " + modelData.n
+      textColor: modelData.guest ? Theme.base0D : modelData.windows > 0 ? Theme.foreground : Theme.muted
+      tooltip: modelData.guest ? "Workspace " + modelData.n + " of a monitor that is not connected"
+                               : "Workspace " + modelData.n
       onClicked: root.go(modelData.id)
       onScrolled: (steps) => root.step(steps)
 
