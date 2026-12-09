@@ -380,7 +380,8 @@ hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { des
 -- The editors: the default one (Menu › Setup › Defaults) and KWrite.
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime query default text/plain)"]]), { description = "Editor" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("uwsm app -- kwrite"), { description = "Text editor (KWrite)" })
--- The calculator on META+R (Jonas, 2026-12-08); which app is still open.
+-- The calculator on META+R: Qalculate! (Jonas, 2026-12-09). Launcher math
+-- (typing "= 19% of 240") may follow in the launcher project.
 local calculator = "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt"
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
 hl.bind("XF86Calculator", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
