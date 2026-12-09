@@ -10,6 +10,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - The default colour theme `jhplateau` is now `plateau` (Atelier Plateau);
   a `theme.conf` that names `jhplateau` keeps working.
 
+### Fixed
+- `./install.sh` restarts the bar with SIGTERM instead of `qs kill`: an IPC
+  quit runs Quickshell's teardown, which can crash and show a crash dialog.
+
 ## 0.1.0 — 2026-12-09
 
 The architecture release: Fabric OS becomes a package for any Arch system.

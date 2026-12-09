@@ -102,7 +102,11 @@ fi
 
 # A shell already running in this session is restarted from the new files.
 if [[ -n ${WAYLAND_DISPLAY:-} ]] && pgrep -f 'qs -c fabric$' >/dev/null; then
-  qs kill -c fabric >/dev/null 2>&1 || true
+  # SIGTERM, not `qs kill`: an IPC quit tears the shell down object by object,
+  # and Quickshell 0.3 can crash in that teardown (a crash dialog for a shell
+  # that was about to exit anyway). Wait until it is gone before starting.
+  pkill -f '^(/usr/bin/)?qs -c fabric$' || true
+  for _ in {1..20}; do pgrep -f '^(/usr/bin/)?qs -c fabric$' >/dev/null || break; sleep 0.1; done
   setsid uwsm app -- qs -c fabric >/dev/null 2>&1 &
   hyprctl reload >/dev/null 2>&1 || true
   echo "  shell restarted, Hyprland reloaded"
