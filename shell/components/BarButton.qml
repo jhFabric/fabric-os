@@ -12,6 +12,7 @@ Item {
   property url icon: ""
   property bool recolor: true        // false keeps a multi-colour icon as is
   property real iconScale: 0.55      // icon size as a fraction of the bar
+  property int fontSize: Theme.fontSize  // glyph size of a text label
   property string text: ""
   property color textColor: Theme.foreground
   property string tooltip: ""
@@ -66,7 +67,7 @@ Item {
     text: root.text
     color: root.textColor
     font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontSize
+    font.pixelSize: root.fontSize
   }
 
   MouseArea {

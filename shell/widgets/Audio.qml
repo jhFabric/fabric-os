@@ -52,6 +52,8 @@ BarButton {
   text: muted ? Theme.glyph(0xF075F)
       : headphones ? kindGlyph(sink)
       : volume < 0.34 ? Theme.glyph(0xF057F) : volume < 0.67 ? Theme.glyph(0xF0580) : Theme.glyph(0xF057E)
+  // The speaker glyphs sit small in their em box; a size up matches the row.
+  fontSize: 14
   textColor: muted ? Theme.muted : Theme.foreground
   active: popup.opened
 

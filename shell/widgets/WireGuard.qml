@@ -21,6 +21,8 @@ BarButton {
 
   visible: tunnels.length > 0
   icon: Qt.resolvedUrl("../icons/wireguard.svg")
+  // A filled disc edge to edge: at the default scale it outweighs the glyphs.
+  iconScale: 0.46
   textColor: up ? Theme.base0B : Theme.muted
   active: popup.opened
   onClicked: (button) => {
