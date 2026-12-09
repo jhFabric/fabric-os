@@ -3,7 +3,8 @@ import qs
 import qs.widgets
 
 // One entry of bar.json: a built-in widget by id, a command button
-// ({"type": "button"}), or a plugin's widget ("<plugin>.<widget>"). The
+// ({"type": "button"}), or a plugin's widget ("<plugin>.<widget>", or just
+// "<plugin>" for the widget named like its plugin, e.g. "weather"). The
 // entry's other keys are set as the widget's properties (a leading ~/ is the
 // home folder); keys the widget does not have are ignored with a warning.
 //
@@ -25,9 +26,8 @@ Item {
   readonly property string kind: entry.type === "button" ? "button" : (entry.id || "")
 
   readonly property var builtin: ({
-    "menu": menuC, "workspaces": workspacesC, "obsidian": obsidianC, "clock": clockC,
-    "weather": weatherC, "tray": trayC, "keyboard": keyboardC, "media": mediaC,
-    "claude": claudeC, "wireguard": wireguardC, "bluetooth": bluetoothC,
+    "menu": menuC, "workspaces": workspacesC, "clock": clockC, "tray": trayC,
+    "keyboard": keyboardC, "media": mediaC, "bluetooth": bluetoothC,
     "displays": displaysC, "audio": audioC, "network": networkC, "power": powerC,
     "button": buttonC
   })
@@ -36,7 +36,10 @@ Item {
   // Warn once the plugin list is in and the id is still unknown.
   readonly property bool unknown: kind !== "" && !builtin[kind] && pluginUrl === ""
                                   && Object.keys(Plugins.registry).length > 0
-  onUnknownChanged: if (unknown) console.warn("bar.json: no widget", JSON.stringify(kind))
+  // Information, not a warning: the shipped layout names Fabric's plugins,
+  // which a system may leave out.
+  onUnknownChanged: if (unknown) console.log("bar.json: no widget", JSON.stringify(kind),
+                                             "(not built in; plugin not installed or off)")
 
   Loader {
     id: slot
@@ -65,14 +68,10 @@ Item {
 
   Component { id: menuC; MenuButton {} }
   Component { id: workspacesC; Workspaces { screen: cell.screen } }
-  Component { id: obsidianC; Obsidian {} }
   Component { id: clockC; Clock {} }
-  Component { id: weatherC; Weather {} }
   Component { id: trayC; Tray {} }
   Component { id: keyboardC; KeyboardLayout {} }
   Component { id: mediaC; Media {} }
-  Component { id: claudeC; Claude {} }
-  Component { id: wireguardC; WireGuard {} }
   Component { id: bluetoothC; Bluetooth {} }
   Component { id: displaysC; Displays {} }
   Component { id: audioC; Audio {} }

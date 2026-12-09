@@ -1,0 +1,10 @@
+{
+  "id": "wireguard",
+  "name": "WireGuard",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "WireGuard tunnels (NetworkManager profiles) in the bar, switched with a click.",
+  "widgets": {
+    "wireguard": "WireGuard.qml"
+  }
+}

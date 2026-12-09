@@ -4,3 +4,4 @@
 *.qcow2
 *.fd
 pkg/*/.SRCINFO
+__pycache__/

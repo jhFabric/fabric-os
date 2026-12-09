@@ -14,11 +14,14 @@ Singleton {
   property var registry: ({})
 
   // "<plugin>.<widget>" → file URL of the widget's QML, or "" when unknown.
+  // A bare "<plugin>" is the widget named like its plugin ("weather").
   function widget(ref) {
     const dot = ref.indexOf(".")
-    if (dot < 1) return ""
-    const p = registry[ref.slice(0, dot)]
-    const f = p && p.enabled !== false && p.widgets ? p.widgets[ref.slice(dot + 1)] : ""
+    if (dot === 0) return ""
+    const id = dot < 0 ? ref : ref.slice(0, dot)
+    const name = dot < 0 ? ref : ref.slice(dot + 1)
+    const p = registry[id]
+    const f = p && p.enabled !== false && p.widgets ? p.widgets[name] : ""
     return f ? "file://" + f : ""
   }
 

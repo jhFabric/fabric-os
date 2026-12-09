@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Fabric OS test VM :: build the fabric-os package from the working tree,
-# install it in the running VM, refresh the VM user and restart the shell.
+# Fabric OS test VM :: build fabric-os and its plugin packages from the
+# working tree, install them all in the running VM, refresh the VM user and
+# restart the shell.
 # Prints Hyprland's config errors and the shell's warnings.
 #
 #   vm/deploy.sh
 #
-# The VM gets exactly what ships: the package (pacman -U), then
+# The VM gets exactly what ships: the packages (pacman -U), then
 # fabric-user-init. Its dependencies must already be installed there
 # (./install.sh in the VM once). Needs `ssh fabric-vm` (see vm/run.sh for the
 # port and key). On a VM without passwordless sudo, FABRIC_VM_PASSWORD gives
@@ -15,14 +16,15 @@ cd "$(dirname "$0")/.."
 build=$(mktemp -d)
 trap 'rm -rf "$build"; git checkout -q -- pkg/fabric-os/PKGBUILD 2>/dev/null || true' EXIT
 (cd pkg/fabric-os && BUILDDIR=$build PKGDEST=$build SRCDEST=$build makepkg -d -f >/dev/null)
-pkg=$(ls "$build"/fabric-os-*.pkg.tar.zst)
-echo "built $(basename "$pkg")"
+pkgs=("$build"/fabric-*.pkg.tar.zst)
+for p in "${pkgs[@]}"; do echo "built $(basename "$p")"; done
 pw=$(printf %q "${FABRIC_VM_PASSWORD:-}")
-scp -q "$pkg" "${FABRIC_VM_USER:-$USER}@fabric-vm:/tmp/fabric-os.pkg.tar.zst"
+ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm 'rm -rf /tmp/fabric-pkgs && mkdir /tmp/fabric-pkgs'
+scp -q "${pkgs[@]}" "${FABRIC_VM_USER:-$USER}@fabric-vm:/tmp/fabric-pkgs/"
 ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm "PW=$pw"'
   set -e
-  if [ -n "$PW" ]; then printf "%s\n" "$PW" | sudo -S -p "" pacman -U --noconfirm /tmp/fabric-os.pkg.tar.zst >/dev/null
-  else sudo pacman -U --noconfirm /tmp/fabric-os.pkg.tar.zst >/dev/null; fi
+  if [ -n "$PW" ]; then printf "%s\n" "$PW" | sudo -S -p "" pacman -U --noconfirm /tmp/fabric-pkgs/*.pkg.tar.zst >/dev/null
+  else sudo pacman -U --noconfirm /tmp/fabric-pkgs/*.pkg.tar.zst >/dev/null; fi
   fabric-user-init
   export XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1
   export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr/" | head -1)

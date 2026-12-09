@@ -7,8 +7,21 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- Obsidian, Weather, Claude and WireGuard are plugins, each its own package
+  (`fabric-plugin-obsidian`, `-weather`, `-claude`, `-wireguard`) built from
+  `plugins/` with `fabric-os`. `bar.json` entries like `"weather"` keep
+  working; a plugin that is not installed is left out of the bar (ADR 0005).
+- `./install.sh` installs all plugins the first time, then keeps the ones
+  installed; `--plugins LIST|all|none` chooses.
+- `fabric-feature install` keeps app sources in
+  `~/.local/share/fabric/sources/` (an existing clone in `…/plugins/` is
+  still used).
 - The default colour theme `jhplateau` is now `plateau` (Atelier Plateau);
   a `theme.conf` that names `jhplateau` keeps working.
+
+### Added
+- Plugins bring launcher commands (`plugin.json` "commands");
+  `fabric-plugin on ID` for menu conditions.
 
 ### Fixed
 - `./install.sh` restarts the bar with SIGTERM instead of `qs kill`: an IPC

@@ -24,7 +24,7 @@ BarButton {
   property var vaults: []            // [{ name, path }], newest first
   property int sel: 0
 
-  icon: Qt.resolvedUrl("../icons/notebook.png")
+  icon: Qt.resolvedUrl("notebook.png")
   property string overlayName: "Notebook"  // what the overlay is called in the tooltip
   tooltip: overlay === "" ? "Obsidian vaults"
          : Features.obsidian === "overlay" ? overlayName + " — right click: vaults"

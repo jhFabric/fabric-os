@@ -11,26 +11,34 @@
 #   --autologin / --no-autologin   sign this user in after boot (default: only
 #                                  when the root file system is encrypted, so
 #                                  the disk password is the login)
+#   --plugins LIST                 Fabric's plugins to have: comma-separated ids,
+#                                  "all" or "none"; plugins left out are removed.
+#                                  Default: all on a first install, else the
+#                                  ones installed (a removed one stays removed)
 #   --yes                          no questions from pacman and yay
 #
 # Steps: the AUR helper yay (bootstrapped from the AUR when missing), the
-# fabric-os package (pkg/fabric-os, built from this checkout), then
-# `sudo fabric-setup` and `fabric-user-init`. Nothing here touches files a
-# user wrote; what a step replaces is kept as <file>.pre-fabric.
+# packages fabric-os and fabric-plugin-<id> (pkg/fabric-os, built from this
+# checkout), then `sudo fabric-setup` and `fabric-user-init`. Nothing here
+# touches files a user wrote; what a step replaces is kept as <file>.pre-fabric.
 set -euo pipefail
 
 die() { echo "install.sh: $*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 
 REPO=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
-update=0 yes=() autologin=auto
-for a in "$@"; do
+update=0 yes=() autologin=auto plugins=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  a=${args[i]}
   case $a in
+    --plugins) plugins=${args[i + 1]:-}; ((++i)); [[ -n $plugins ]] || die "--plugins needs a list" ;;
+    --plugins=*) plugins=${a#--plugins=} ;;
     --update) update=1 ;;
     --autologin) autologin=yes ;;
     --no-autologin) autologin=no ;;
     --yes) yes=(--noconfirm) ;;
-    -h|--help) sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option $a" ;;
   esac
 done
@@ -68,16 +76,67 @@ for f in "${legacy[@]}"; do
 done
 (( found )) || echo "  none"
 
-step "The fabric-os package"
-# makepkg's work folders and the built package go to a temporary folder, so
-# the checkout stays clean. The package holds the working tree as it is.
+step "Fabric OS packages"
+srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
+mapfile -t available < <(awk '/^pkgname = fabric-plugin-/ { print substr($3, 15) }' <<<"$srcinfo")
+
+# Which plugins: the --plugins list; all of them on a first install (or the
+# first update since Fabric's plugins became packages); otherwise the ones
+# installed, so a plugin its user removed stays removed.
+chosen_file=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/plugins-chosen
+installed_plugins() { pacman -Qq 2>/dev/null | sed -n 's/^fabric-plugin-//p'; }
+explicit=0
+case $plugins in
+  "") if pacman -Q fabric-os >/dev/null 2>&1 && [[ -f $chosen_file ]]; then
+        mapfile -t want < <(installed_plugins)
+      else want=("${available[@]}"); fi ;;
+  all) want=("${available[@]}"); explicit=1 ;;
+  none) want=(); explicit=1 ;;
+  *) IFS=',' read -ra want <<<"$plugins"; explicit=1 ;;
+esac
+for p in "${want[@]}"; do
+  [[ " ${available[*]} " == *" $p "* ]] || die "no plugin '$p' (there are: ${available[*]})"
+done
+echo "  plugins: ${want[*]:-none}"
+new=()
+for p in "${available[@]}"; do
+  [[ " ${want[*]} " == *" $p "* ]] || ! [[ -f $chosen_file ]] || (( explicit )) || new+=("$p")
+done
+((${#new[@]})) && echo "  not installed: ${new[*]} (add with --plugins)"
+
+# Dependencies of fabric-os and the chosen plugins, from the repositories and
+# the AUR; then makepkg builds without its own dependency check.
+deps() {   # the srcinfo's global depends plus those of the named packages
+  awk -v want=" fabric-os $(printf 'fabric-plugin-%s ' "${want[@]}")" '
+    /^pkgname = / { sec = $3; inpkg = 1; next }
+    /^\tdepends = / { if (!inpkg || index(want, " " sec " ")) print $3 }' <<<"$srcinfo" |
+    grep -v '^fabric-os\([<>=]\|$\)' | sort -u
+}
+# pacman -T names what is not satisfied yet, counting what other packages
+# provide (yay-bin provides yay) and version limits; yay fetches only those.
+mapfile -t all_deps < <(deps)
+mapfile -t need < <(pacman -T "${all_deps[@]}" | sed 's/[<>=].*//' || true)
+if ((${#need[@]})); then
+  yay -S --needed --asdeps "${yes[@]}" --answerdiff None --answerclean None "${need[@]}"
+fi
+
+# makepkg's work folders and the built packages go to a temporary folder, so
+# the checkout stays clean. The packages hold the working tree as it is.
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 (cd "$REPO/pkg/fabric-os" &&
-  BUILDDIR=$build PKGDEST=$build SRCDEST=$build \
-  yay -Bi "${yes[@]}" --answerdiff None --answerclean None --removemake .)
+  BUILDDIR=$build PKGDEST=$build SRCDEST=$build makepkg -f --nodeps >/dev/null)
 # makepkg writes the computed version back into the PKGBUILD: undo that.
 git -C "$REPO" checkout -q -- pkg/fabric-os/PKGBUILD 2>/dev/null || true
+files=("$build"/fabric-os-[0-9]*.pkg.tar.*)
+for p in "${want[@]}"; do files+=("$build"/fabric-plugin-"$p"-[0-9]*.pkg.tar.*); done
+sudo pacman -U "${yes[@]}" "${files[@]}"
+if (( explicit )); then
+  drop=()
+  for p in $(installed_plugins); do [[ " ${want[*]} " == *" $p "* ]] || drop+=("fabric-plugin-$p"); done
+  ((${#drop[@]})) && sudo pacman -R "${yes[@]}" "${drop[@]}"
+fi
+mkdir -p "${chosen_file%/*}" && printf '%s\n' "${want[@]}" >"$chosen_file"
 
 if (( ! update )); then
   if [[ $autologin == auto ]]; then

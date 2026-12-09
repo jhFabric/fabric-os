@@ -20,7 +20,7 @@ BarButton {
   readonly property var up: tunnels.find(t => t.active) || null
 
   visible: tunnels.length > 0
-  icon: Qt.resolvedUrl("../icons/wireguard.svg")
+  icon: Qt.resolvedUrl("wireguard.svg")
   textColor: up ? Theme.base0B : Theme.muted
   active: popup.opened
   onClicked: (button) => {

@@ -1,13 +1,17 @@
-# Fabric OS :: the system package, built from this checkout.
+# Fabric OS :: the system package and Fabric's plugins, built from this
+# checkout as one split package: fabric-os, and fabric-plugin-<id> for every
+# folder in plugins/ (ADR 0005).
 #
-# ./install.sh builds and installs it (yay -B, so the AUR dependencies are
-# resolved too). By hand: `cd pkg/fabric-os && makepkg -si` after installing
-# the AUR dependencies (yay, yaru-icon-theme).
+# ./install.sh installs the dependencies (repositories and AUR), builds, and
+# installs fabric-os with the plugins chosen. By hand: install the
+# dependencies, `cd pkg/fabric-os && makepkg -f`, then `sudo pacman -U` the
+# packages wanted.
 #
 # The version is VERSION plus the commit count, so every new commit is an
 # upgrade for pacman: 0.1.0.r142.g1a2b3c4.
 
-pkgname=fabric-os
+pkgbase=fabric-os
+pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude fabric-plugin-wireguard)
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
@@ -49,15 +53,48 @@ optdepends=(
   'wayland-pipewire-idle-inhibit: no lock screen while audio plays'
   'flatpak: Flatpak apps in Menu › Apps › Install'
 )
-backup=()
-install=fabric-os.install
 
 pkgver() {
   cd "$startdir/../.."
   printf '%s.r%s.g%s' "$(cat VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
-package() {
+# The depends and optdepends above are fabric-os's; each plugin names its own.
+package_fabric-os() {
+  install=fabric-os.install
   cd "$startdir/../.."
   make DESTDIR="$pkgdir" PREFIX=/usr install
+}
+
+_plugin() {
+  cd "$startdir/../.."
+  make DESTDIR="$pkgdir" PREFIX=/usr install-plugin P="$1"
+}
+
+package_fabric-plugin-obsidian() {
+  pkgdesc='Fabric OS plugin: Obsidian vault picker and notebook overlay in the bar'
+  depends=(fabric-os jq)
+  optdepends=('obsidian: the app whose vaults it lists')
+  _plugin obsidian
+}
+
+package_fabric-plugin-weather() {
+  pkgdesc='Fabric OS plugin: weather from Open-Meteo in the bar'
+  depends=(fabric-os curl jq python)
+  optdepends=()
+  _plugin weather
+}
+
+package_fabric-plugin-claude() {
+  pkgdesc='Fabric OS plugin: Claude Code usage in the bar and session windows'
+  depends=(fabric-os jq foot)
+  optdepends=('claude-code: Claude Code itself (AUR)')
+  _plugin claude
+}
+
+package_fabric-plugin-wireguard() {
+  pkgdesc='Fabric OS plugin: WireGuard tunnels of NetworkManager in the bar'
+  depends=(fabric-os networkmanager)
+  optdepends=('wireguard-tools: wg, for tunnels set up by hand')
+  _plugin wireguard
 }

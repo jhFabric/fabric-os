@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Fabric OS :: launcher commands (Menu › Setup › Launcher › Commands). A
 # command is a name the launcher shows, aliases that only find it, and a bash
-# command. Fabric's own ones ship with the shell (menu/commands.json); the
-# user's live in ~/.config/fabric/commands.json and win on the same id.
+# command. Fabric's own ones ship with the shell (menu/commands.json) and
+# with its plugins (plugin.json "commands"); the user's live in
+# ~/.config/fabric/commands.json and win on the same id.
 #
 #   fabric-command list            every command: name<TAB>aliases<TAB>id<TAB>line
 #   fabric-command run <id>        run one, detached (bash -lc)
@@ -29,7 +30,14 @@ base_file() {
 }
 BASE_FILE=${FABRIC_COMMANDS_BASE:-$(base_file)}
 
-base() { [[ -r $BASE_FILE ]] && jq -c '.commands // []' "$BASE_FILE" 2>/dev/null || echo '[]'; }
+# Shipped commands: the shell's, then those of the plugins that are on.
+shell_base() { [[ -r $BASE_FILE ]] && jq -c '.commands // []' "$BASE_FILE" 2>/dev/null || echo '[]'; }
+plugin_base() {
+  command -v fabric-plugin >/dev/null || { echo '[]'; return; }
+  fabric-plugin list --json 2>/dev/null |
+    jq -c '[.[] | select(.enabled) | (.commands // [])[]]' 2>/dev/null || echo '[]'
+}
+base() { jq -cn --argjson s "$(shell_base)" --argjson p "$(plugin_base)" '$s + $p'; }
 user() { [[ -r $USER_FILE ]] && jq -c '.commands // []' "$USER_FILE" 2>/dev/null || echo '[]'; }
 
 # Shipped and user commands merged by id, hidden ones dropped, by name.

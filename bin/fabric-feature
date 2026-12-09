@@ -11,16 +11,18 @@
 #   fabric-feature remove PLUGIN       run its uninstaller (downloaded data stays)
 #
 # Settings live in ~/.config/fabric/features.json, read live by the shell
-# (shell/Features.qml). Plugins are apps that also run without Fabric OS, each
-# in its own repository; their source is kept in
-# ~/.local/share/fabric/plugins/<name>. A plugin installs per user into
+# (shell/Features.qml). The apps installed here (the translator) also run
+# without Fabric OS, each from its own repository; their source is kept in
+# ~/.local/share/fabric/sources/<name> (before v0.2: …/fabric/plugins/<name>,
+# now the place of Fabric plugins, see fabric-plugin). An app installs per user into
 # ~/.local/share/fabric-<name>/ and keeps its install.sh there, so
 # "install.sh --uninstall" works without the source.
 
 set -euo pipefail
 
 FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fabric/features.json"
-SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins"
+SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/sources"
+OLD_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins"
 
 # Settings and their defaults; values outside the list are refused.
 declare -A DEFAULT=([obsidian]=picker)
@@ -64,6 +66,8 @@ case "$cmd" in
   install)
     [[ -n ${REPO[$name]+x} ]] || die "unknown plugin '$name'"
     dir="$SRC/$name"
+    # A clone from before v0.2 stays where it is and keeps being used.
+    [[ ! -d $dir && -d $OLD_SRC/$name/.git ]] && dir="$OLD_SRC/$name"
     if [[ -d $dir/.git ]]; then
       echo ":: Updating $name"
       git -C "$dir" pull --ff-only
@@ -79,6 +83,7 @@ case "$cmd" in
     # Every plugin keeps its installer next to its code (see the header).
     inst="${XDG_DATA_HOME:-$HOME/.local/share}/fabric-$name/install.sh"
     [[ -x $inst ]] || inst="$SRC/$name/install.sh"
+    [[ -x $inst ]] || inst="$OLD_SRC/$name/install.sh"
     [[ -x $inst ]] || die "no installer for $name"
     "$inst" --uninstall
     ;;

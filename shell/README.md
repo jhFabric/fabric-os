@@ -22,8 +22,8 @@ from the repo with `qs -p shell`.
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
 | `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; META+SHIFT+L locks, Menu › Toggles switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
 | `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
-| `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton`, `Obsidian` (vault picker: own icon, or right click on the notebook button, per Menu › Features; `bin/fabric-obsidian`) |
-| `icons/` | Jonas's own icons, from jh-desktop-kit |
+| `widgets/` | The built-in bar widgets: `MenuButton`, `Workspaces`, `Clock`, `Tray`, `KeyboardLayout`, `Media`, `Bluetooth`, `Displays`, `Audio`, `Network`, `Power`, `Indicators`, `ScriptButton` (command buttons). Obsidian, Weather, Claude and WireGuard are plugins (`plugins/` in the repository) |
+| `icons/` | The shell's icons; a command button's `"icon": "<name>"` is looked up here |
 
 ## Bar layout
 
@@ -141,13 +141,13 @@ pointer input at all.
 | Widget | Data | Clicks |
 |---|---|---|
 | Indicators | `gpu-screen-recorder`, `fabric-toggle status`, `jh-lid-awake` | click: switch off; hovering left of them shows the switched-off ones dimmed, a click switches on |
-| Clock | `jh-cal days` (khal); "+ New event" for the picked day via `jh-cal new` (title, hh:mm–hh:mm, calendar chip cycling khal's calendars with its default first, guests invited by the server) | left: calendar, right: long format |
-| Weather | Open-Meteo; places in `~/.config/fabric/weather.json` (default Aachen 52074), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
+| Clock | the calendar provider (`calendarCommand` in `bar.json`); "+ New event" for the picked day via the provider's `new` (title, hh:mm–hh:mm, calendar chip cycling the provider's calendars, default first); without a provider only the month | left: calendar, right: long format |
+| Weather (plugin) | Open-Meteo; places in `~/.config/fabric/weather.json` (none until one is added), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; TIDAL's hidden | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
-| Claude | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: slim panel — plan, prompts today, one line per limit (bar, time to reset), buttons for the usage page, Continue and New session (`fabric-claude`); right: refresh |
+| Claude (plugin) | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: slim panel — plan, prompts today, one line per limit (bar, time to reset), buttons for the usage page, Continue and New session (`fabric-claude`); right: refresh |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |
-| WireGuard | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
+| WireGuard (plugin) | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |
 | Audio | PipeWire | left: devices, wheel: volume, middle: mute |
 | Displays | `hyprctl`, `bin/fabric-brightness` (backlight or DDC/CI via `ddcutil`), `bin/fabric-scale`, `bin/fabric-display-mode` | left: displays, brightness of the picked one, scale (saved across reloads), laptop display modes with an external screen |

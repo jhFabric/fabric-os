@@ -1,0 +1,30 @@
+{
+  "id": "obsidian",
+  "name": "Obsidian",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Obsidian in the bar: a vault picker, optionally a notebook overlay on the other click.",
+  "widgets": {
+    "obsidian": "Obsidian.qml"
+  },
+  "commands": [
+    {
+      "id": "obsidian-picker",
+      "name": "Obsidian: Vault picker",
+      "aliases": [
+        "Obsidian Vault-Auswahl"
+      ],
+      "command": "fabric-feature set obsidian picker",
+      "icon": ""
+    },
+    {
+      "id": "obsidian-overlay",
+      "name": "Obsidian: Notebook overlay",
+      "aliases": [
+        "Obsidian Overlay"
+      ],
+      "command": "fabric-feature set obsidian overlay",
+      "icon": "󰠮"
+    }
+  ]
+}

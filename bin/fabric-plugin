@@ -7,12 +7,15 @@
 #   fabric-plugin enable ID         use it again
 #   fabric-plugin disable ID        keep it installed, but unused
 #   fabric-plugin path ID           its folder
+#   fabric-plugin on ID             true while it is installed and on (menu "when")
 #
 # A plugin is a folder with a plugin.json:
 #   {
 #     "id": "example", "name": "Example", "version": "1.0.0", "api": 1,
 #     "description": "One sentence.",
-#     "widgets": { "button": "Button.qml" }     bar widgets, as "example.button" in bar.json
+#     "widgets": { "button": "Button.qml" },    bar widgets, as "example.button" in bar.json
+#                                               (a widget named like the plugin: "example")
+#     "commands": [ {"id", "name", "aliases", "command", "icon"} ]   launcher commands
 #   }
 # Plugins come from /usr/share/fabric/plugins/<id> (packages, fabric-plugin-<id>)
 # and ~/.local/share/fabric/plugins/<id> (the user's own; same id wins).
@@ -69,7 +72,8 @@ case ${1:-} in
     fi ;;
   info) known "${2:-}"; registry | jq --arg id "$2" '.[$id]' ;;
   path) known "${2:-}"; registry | jq -r --arg id "$2" '.[$id].dir' ;;
+  on) registry | jq -e --arg id "${2:-}" '.[$id].enabled == true' >/dev/null ;;
   enable) known "${2:-}"; save_disabled "map(select(. != \"$2\"))"; echo "$2: on" ;;
   disable) known "${2:-}"; save_disabled "(. + [\"$2\"]) | unique"; echo "$2: off" ;;
-  *) sed -n '3,22p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '3,25p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

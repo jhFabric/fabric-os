@@ -1,7 +1,8 @@
 # ADR 0005 — Core and plugins
 
-Status: accepted (2026-12-09) — bar layout and plugin widgets in v0.1; menu
-rows, commands, key bindings and units from plugins follow
+Status: accepted (2026-12-09) — bar layout and plugin widgets in v0.1; the
+first plugin packages and plugin launcher commands in 0.2; key bindings and
+units from plugins follow
 
 ## Context
 
@@ -50,7 +51,26 @@ by id, so a user's bar is a file in the user's dotfiles.
 - `fabric-plugin list --json` is the registry the shell reads; plugins with
   another `api` than the running one are listed, not loaded. Switching a
   plugin off is `~/.config/fabric/plugins.json`, which the shell follows.
-- Not yet split out: the widgets named plugins above still ship in the core
-  package as built-ins; moving them into `fabric-plugin-<id>` packages is a
-  later release and changes no user's `bar.json`, only where a widget's
-  file lives.
+- Not yet split out in v0.1: the widgets named plugins above still shipped
+  in the core package as built-ins.
+
+## Plugin packages (0.2)
+
+- `plugins/<id>/` in this repository is one plugin; `pkg/fabric-os/PKGBUILD`
+  is a split package that builds `fabric-os` and `fabric-plugin-<id>` from
+  the same checkout and version. First out: `obsidian`, `weather`,
+  `claude`, `wireguard` — each a bar widget with its own commands and no
+  hold on the rest of the shell. Media, display modes and reminders stay in
+  the core while the OSD, key bindings and indicators depend on them.
+- A bar entry without a dot names the plugin widget called like its plugin
+  (`"weather"` = `"weather.weather"`), so a `bar.json` written for v0.1
+  stays valid. An entry whose plugin is missing is left out with a log line.
+- A plugin brings launcher commands in `plugin.json` (`commands`); the
+  shell's menu keeps a plugin's rows and shows them only while
+  `fabric-plugin on <id>` holds. Menu rows from plugin files may follow.
+- `./install.sh` installs every plugin the first time and afterwards only
+  the ones installed, so a plugin its user removed is not brought back by
+  an update (ADR 0003); `--plugins` chooses explicitly.
+- Apps that run without Fabric OS and are fetched per user (the translator)
+  keep their sources in `~/.local/share/fabric/sources/`; the `plugins/`
+  folder there is for Fabric plugins only.

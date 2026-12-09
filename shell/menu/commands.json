@@ -218,24 +218,6 @@
       "icon": "󰔎"
     },
     {
-      "id": "obsidian-picker",
-      "name": "Obsidian: Vault picker",
-      "aliases": [
-        "Obsidian Vault-Auswahl"
-      ],
-      "command": "fabric-feature set obsidian picker",
-      "icon": ""
-    },
-    {
-      "id": "obsidian-overlay",
-      "name": "Obsidian: Notebook overlay",
-      "aliases": [
-        "Obsidian Overlay"
-      ],
-      "command": "fabric-feature set obsidian overlay",
-      "icon": "󰠮"
-    },
-    {
       "id": "translator-install",
       "name": "Translator: install or update",
       "aliases": [

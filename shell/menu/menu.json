@@ -710,6 +710,7 @@
                 {
                   "id": "weather",
                   "label": "Weather places",
+                  "when": "fabric-plugin on weather",
                   "icon": "󰖐",
                   "action": "fabric-edit ~/.config/fabric/weather.json",
                   "description": "The weather panel's places"
@@ -844,6 +845,7 @@
               "label": "Obsidian",
               "icon": "",
               "description": "What a click on the Obsidian button does",
+              "when": "fabric-plugin on obsidian",
               "items": [
                 {
                   "id": "picker",
@@ -1096,6 +1098,7 @@
       "icon": "",
       "provider": "list",
       "list": "fabric-obsidian list",
+      "when": "fabric-plugin on obsidian",
       "action": "fabric-obsidian open",
       "itemIcon": "",
       "empty": "No vaults in Obsidian yet",

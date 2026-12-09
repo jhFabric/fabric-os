@@ -1,0 +1,10 @@
+{
+  "id": "weather",
+  "name": "Weather",
+  "version": "0.1.0",
+  "api": 1,
+  "description": "Weather from Open-Meteo in the bar, for places in ~/.config/fabric/weather.json.",
+  "widgets": {
+    "weather": "Weather.qml"
+  }
+}

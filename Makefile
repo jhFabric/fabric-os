@@ -1,6 +1,7 @@
 # Fabric OS :: install the system into DESTDIR (the PKGBUILD's package()).
 #
 #   make install DESTDIR=/tmp/root     everything under /tmp/root/usr and /etc
+#   make install-plugin P=weather DESTDIR=…   one plugin (package fabric-plugin-<id>)
 #   make check                         syntax checks; shellcheck when installed
 #
 # One folder of the repository per destination:
@@ -12,6 +13,8 @@
 #   skel/     -> /etc/skel              stubs a new user's home starts with
 #   system/   -> /usr/lib/systemd/..., /etc/sudoers.d
 #   docs/     -> /usr/share/doc/fabric-os
+#   plugins/<id>/ -> /usr/share/fabric/plugins/<id>; its bin/, applications/
+#                    and hicolor/ go where the core's do
 # contrib/, vm/ and pkg/ are not installed.
 
 PREFIX  ?= /usr
@@ -20,7 +23,7 @@ USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
 DATA     = hypr bash themes plymouth greetd mkinitcpio quickshell
 
-.PHONY: install check
+.PHONY: install install-plugin check
 
 install:
 	install -Dm755 -t $(USR)/bin bin/fabric-*
@@ -33,8 +36,8 @@ install:
 	chmod 755 $(SHARE)/plymouth/make-images.py
 	install -d $(DESTDIR)/etc/xdg/quickshell
 	ln -sfn $(PREFIX)/share/fabric/shell $(DESTDIR)/etc/xdg/quickshell/fabric
-	install -Dm644 -t $(USR)/share/applications share/applications/*.desktop
-	install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg
+	$(if $(wildcard share/applications/*.desktop),install -Dm644 -t $(USR)/share/applications share/applications/*.desktop)
+	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
 	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
 	install -dm750 $(DESTDIR)/etc/sudoers.d
 	install -m440 -t $(DESTDIR)/etc/sudoers.d system/sudoers.d/*
@@ -43,10 +46,23 @@ install:
 	install -Dm644 -t $(USR)/share/doc/fabric-os/adr docs/adr/*.md
 	install -Dm644 LICENSE $(USR)/share/licenses/fabric-os/LICENSE
 
+PLUGIN = plugins/$(P)
+install-plugin:
+	@test -n "$(P)" -a -f $(PLUGIN)/plugin.json || { echo "make install-plugin P=<id>: no plugins/$(P)/plugin.json"; exit 1; }
+	install -d $(SHARE)/plugins/$(P)
+	find $(PLUGIN) -maxdepth 1 -type f -exec install -m644 -t $(SHARE)/plugins/$(P) {} +
+	if [ -n "$$(ls -A $(PLUGIN)/bin 2>/dev/null)" ]; then install -Dm755 -t $(USR)/bin $(PLUGIN)/bin/*; fi
+	if [ -n "$$(ls -A $(PLUGIN)/applications 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/applications $(PLUGIN)/applications/*.desktop; fi
+	if [ -n "$$(ls -A $(PLUGIN)/hicolor 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps $(PLUGIN)/hicolor/*.svg; fi
+
 check:
-	@for f in bin/* libexec/* install.sh contrib/*/*; do \
+	@for f in plugins/*/plugin.json; do jq -e '.id and .api' $$f >/dev/null || { echo "$$f: id and api required"; exit 1; }; done
+	@for d in plugins/*/; do id=$$(basename $$d); \
+	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \
+	  grep -q "^package_fabric-plugin-$$id()" pkg/fabric-os/PKGBUILD && grep -qE "^pkgname=.* fabric-plugin-$$id[ )]" pkg/fabric-os/PKGBUILD || { echo "PKGBUILD: fabric-plugin-$$id missing in pkgname or package_()"; exit 1; }; done
+	@for f in bin/* libexec/* install.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
-	  shellcheck -S error $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh contrib/*/* vm/*.sh); \
+	  shellcheck -S error $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck not installed: skipped"; fi
 	@echo "check: ok"
