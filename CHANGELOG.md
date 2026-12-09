@@ -4,7 +4,7 @@ Fabric OS follows semantic versioning; before 1.0 the minor number carries
 what a major one would. What an update may and may not change is the update
 contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
-## 0.1.0 — unreleased
+## 0.1.0 — 2026-12-09
 
 The architecture release: Fabric OS becomes a package for any Arch system.
 
@@ -29,6 +29,13 @@ The architecture release: Fabric OS becomes a package for any Arch system.
   from an earlier install is moved to `~/.local/state/fabric/pre-v0.1/`.
 - logind drop-ins moved to `/usr/lib/systemd/logind.conf.d`; the boot
   splash helper to `/usr/lib/fabric/fabric-plymouth-theme`.
+- The bar is configuration: `/usr/share/fabric/shell/bar.json`, with
+  `~/.config/fabric/bar.json` replacing any of its keys, followed live.
+  The shell calls no personal script any more: the clock's calendar
+  provider (`calendarCommand`), the Obsidian overlay (`overlay`) and the
+  lid-awake indicator (`indicators.lidAwake`) are settings (ADR 0005).
+- Menu › System › Snapshots offers Roll back only where it takes effect:
+  not on systems that mount `/` with `subvol=` (archinstall's layout).
 
 ### Moved out of Fabric OS
 - The own base installer (`install-base.sh`) is optional:
@@ -40,3 +47,16 @@ The architecture release: Fabric OS becomes a package for any Arch system.
 
 ### Added
 - MIT license (ADR 0006); architecture decisions in `docs/adr/`.
+- Bar entries: built-in widgets with settings, command buttons
+  (`{"type": "button"}`) and plugin widgets (`"<plugin>.<widget>"`).
+- `fabric-plugin` (list, info, enable, disable, path): plugins from
+  `/usr/share/fabric/plugins` and `~/.local/share/fabric/plugins`
+  (`plugin.json`, plugin API 1).
+- `fabric-snapshot can-rollback`.
+- `vm/archinstall.sh`: an unattended archinstall into the test VM.
+
+### Fixed
+- `fabric-setup` adds `quiet splash` to boot entries written with tabs
+  (archinstall).
+- `./install.sh` rebuilds Quickshell when Arch's build lags a Qt update;
+  `fabric-quickshell-rebuild` restarts the bar from outside the session too.
