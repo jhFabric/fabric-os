@@ -34,7 +34,7 @@ while IFS=$'\t' read -r k d v; do DEFAULT[$k]=$d; VALUES[$k]=$v; done < <(
     | [.key, (.value.default // .value.values[0]), (.value.values | join(" "))] | @tsv' 2>/dev/null || true)
 
 # Plugins: repository, the command that shows it is installed.
-declare -A REPO=([translator]=git@github.com:jhFabric/fabric-translator.git)
+declare -A REPO=([translator]=https://github.com/jhFabric/fabric-translator.git)
 declare -A CMD=([translator]=fabric-translator)
 
 die() { printf 'fabric-feature: %s\n' "$1" >&2; exit 1; }

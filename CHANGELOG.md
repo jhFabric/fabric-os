@@ -32,6 +32,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - Plugins declare their settings (`plugin.json` "settings": default and
   values); `fabric-feature` takes them from there instead of a list in the
   core. The Obsidian click setting moves into its plugin.
+- The translator is fetched over https (its repository is public), so it
+  installs without a GitHub SSH key.
 
 ### Fixed
 - The menu's search finds the plugins' launcher commands again (Reminder,
