@@ -2,7 +2,7 @@
 #
 #   make install DESTDIR=/tmp/root     everything under /tmp/root/usr and /etc
 #   make install-plugin P=weather DESTDIR=…   one plugin (package fabric-plugin-<id>)
-#   make check                         syntax checks; shellcheck when installed
+#   make check                         syntax checks; shellcheck and qmllint when installed
 #
 # One folder of the repository per destination:
 #   bin/      -> /usr/bin               commands (fabric-*)
@@ -17,6 +17,7 @@
 #                    and hicolor/ go where the core's do
 # contrib/, vm/ and pkg/ are not installed.
 
+QMLLINT ?= /usr/lib/qt6/bin/qmllint
 PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
@@ -67,4 +68,8 @@ check:
 	@if command -v shellcheck >/dev/null; then \
 	  shellcheck -S warning $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck not installed: skipped"; fi
+	@if [ -x $(QMLLINT) ]; then \
+	  for f in $$(find shell plugins -name '*.qml'); do \
+	    $(QMLLINT) -I shell $$f >/dev/null 2>&1 || { $(QMLLINT) -I shell $$f 2>&1 | grep -E '^Error' ; echo "qmllint: $$f"; exit 1; }; done; \
+	  else echo "qmllint not installed: skipped"; fi
 	@echo "check: ok"
