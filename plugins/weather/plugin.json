@@ -7,5 +7,32 @@
   "description": "Weather from Open-Meteo in the bar, for places in ~/.config/fabric/weather.json.",
   "widgets": {
     "weather": "Weather.qml"
+  },
+  "menu": {
+    "items": [
+      {
+        "id": "setup",
+        "items": [
+          {
+            "id": "config",
+            "items": [
+              {
+                "id": "shell",
+                "items": [
+                  {
+                    "id": "weather",
+                    "after": "commands",
+                    "label": "Weather places",
+                    "icon": "󰖐",
+                    "action": "fabric-edit ~/.config/fabric/weather.json",
+                    "description": "The weather panel's places"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
   }
 }

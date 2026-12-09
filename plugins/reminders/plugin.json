@@ -18,5 +18,46 @@
       "argument": "15 Tea · 1h30 Call · 14:30 Meeting",
       "icon": "󰀠"
     }
-  ]
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "tools",
+        "items": [
+          {
+            "id": "reminder",
+            "label": "Reminder",
+            "icon": "󰀠",
+            "items": [
+              {
+                "id": "set",
+                "label": "Set one",
+                "icon": "󰀠",
+                "provider": "prompt",
+                "description": "15 Tea · 1h30 Call · 14:30 Meeting",
+                "placeholder": "When, then what: 15 Tea · 1h30 Call · 14:30 Meeting",
+                "hint": "15 · 45m · 2h · 1h30 · 14:30, then the message",
+                "preview": "fabric-reminder --preview",
+                "action": "fabric-reminder --set"
+              },
+              {
+                "id": "show",
+                "label": "Show all",
+                "icon": "󰀠",
+                "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
+                "action": "fabric-reminder notify"
+              },
+              {
+                "id": "clear",
+                "label": "Clear all",
+                "icon": "󰀠",
+                "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
+                "action": "fabric-reminder clear"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

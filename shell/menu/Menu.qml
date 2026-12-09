@@ -11,8 +11,10 @@ import qs.components
 // The Fabric OS menu: a keyboard-first card in the middle of the focused
 // monitor, in the look of the menu Jonas used on Omarchy (square card with a
 // green border, the row under the cursor filled and in the accent colour,
-// chevrons on submenus). Its rows come from menu.json beside this file, with
-// ~/.config/fabric/menu.json merged on top.
+// chevrons on submenus). Its rows come from menu.json beside this file, then
+// the "menu" of every plugin that is on (plugin.json), then
+// ~/.config/fabric/menu.json, each merged on top by id. A row a plugin or the
+// user adds can carry "after" or "before" (a sibling's id) for its place.
 //
 // Keys: type to search (from the top menu, everything including the apps),
 // Up/Down or Tab to move, Enter or Right to open, Left/Escape to go back,
@@ -51,7 +53,8 @@ Singleton {
     try { return JSON.parse(file.text()) } catch (e) { return null }
   }
 
-  // The user's items change the item with the same id, or are added.
+  // Items of `extra` change the item with the same id, or are added: after
+  // or before the sibling they name, else at the end.
   function merge(base, extra) {
     const out = Object.assign({}, base)
     for (const k in extra) if (k !== "items") out[k] = extra[k]
@@ -59,20 +62,36 @@ Singleton {
       const items = (base.items || []).slice()
       for (const e of extra.items) {
         const i = items.findIndex(x => x.id === e.id)
-        if (i >= 0) items[i] = merge(items[i], e)
-        else items.push(e)
+        if (i >= 0) { items[i] = merge(items[i], e); continue }
+        const at = e.after ? items.findIndex(x => x.id === e.after)
+                 : e.before ? items.findIndex(x => x.id === e.before) : -1
+        if (at < 0) items.push(e)
+        else items.splice(e.after ? at + 1 : at, 0, e)
       }
       out.items = items
     }
     return out
   }
 
+  // The menus of the plugins that are on, by plugin id.
+  function pluginParts(key) {
+    const reg = Plugins.registry
+    return Object.keys(reg).sort().filter(id => reg[id].enabled && reg[id][key]).map(id => reg[id][key])
+  }
+
   function rebuild() {
-    const base = parse(baseFile)
-    if (!base) return
+    let t = parse(baseFile)
+    if (!t) return
+    for (const m of pluginParts("menu")) t = merge(t, m)
     const user = userFile.loaded ? parse(userFile) : null
-    tree = user ? merge(base, user) : base
+    tree = user ? merge(t, user) : t
     stack = []
+  }
+
+  // A plugin installed, removed, switched on or off: its rows and commands follow.
+  Connections {
+    target: Plugins
+    function onRegistryChanged() { menu.rebuild(); menu.rebuildCommands() }
   }
 
   // `when` and `checked` conditions run in one bash call on every open; a row
@@ -132,8 +151,9 @@ Singleton {
   // ---------------------------------------------------------------- commands
 
   // Launcher commands: a shown name, aliases that only find it, a bash
-  // command. commands.json beside this file, ~/.config/fabric/commands.json
-  // merged on top by id ("hidden": true removes a shipped one). They are found
+  // command. commands.json beside this file and the plugins' commands
+  // (plugin.json), ~/.config/fabric/commands.json merged on top by id
+  // ("hidden": true removes a shipped one). They are found
   // by typing in the apps menu (tapping META) and in the top menu's search.
   readonly property string commandsBasePath: Qt.resolvedUrl("commands.json").toString().replace(/^file:\/\//, "")
   readonly property string commandsUserPath: Quickshell.env("HOME") + "/.config/fabric/commands.json"
@@ -149,6 +169,7 @@ Singleton {
     const base = parse(cmdBase)
     const user = cmdUser.loaded ? parse(cmdUser) : null
     const list = ((base && base.commands) || []).slice()
+    for (const cs of pluginParts("commands")) for (const c of cs) if (!list.some(x => x.id === c.id)) list.push(c)
     for (const u of (user && user.commands) || []) {
       const i = list.findIndex(c => c.id === u.id)
       if (i >= 0) list[i] = Object.assign({}, list[i], u)

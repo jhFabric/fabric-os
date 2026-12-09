@@ -4,5 +4,37 @@
   "version": "0.1.0",
   "api": 1,
   "fromCore": true,
-  "description": "Sites as apps of their own, run by Firefox through PWAsForFirefox; installed and removed from Menu › Apps."
+  "description": "Sites as apps of their own, run by Firefox through PWAsForFirefox; installed and removed from Menu › Apps.",
+  "menu": {
+    "items": [
+      {
+        "id": "apps",
+        "items": [
+          {
+            "id": "install",
+            "items": [
+              {
+                "id": "webapp",
+                "label": "Web App",
+                "icon": "",
+                "description": "A site in its own window",
+                "action": "fabric-dialog fabric-webapp-install"
+              }
+            ]
+          },
+          {
+            "id": "remove",
+            "items": [
+              {
+                "id": "webapp",
+                "label": "Web App",
+                "icon": "",
+                "action": "fabric-dialog fabric-webapp-remove"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
 }

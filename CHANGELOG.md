@@ -24,10 +24,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
-- Plugins bring launcher commands (`plugin.json` "commands");
-  `fabric-plugin on ID` for menu conditions.
+- Plugins bring launcher commands (`plugin.json` "commands") and menu rows
+  (`plugin.json` "menu", merged by id like `~/.config/fabric/menu.json`);
+  both follow the plugin list live. `fabric-plugin on ID` for conditions.
+- Menu rows added by a plugin or the user can say where they go: "after"
+  or "before" a sibling's id.
 
 ### Fixed
+- The menu's search finds the plugins' launcher commands again (Reminder,
+  Obsidian), and the reminder indicator opens Menu › Tools › Reminder.
 - The shell is restarted in one place, `fabric-shell-restart`: never while
   the screen is locked (the lock screen is part of the shell; the restart
   then happens at the unlock), with SIGTERM instead of `qs kill` (whose

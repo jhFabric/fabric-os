@@ -60,14 +60,6 @@
               "when": "command -v flatpak",
               "description": "Flathub",
               "action": "fabric-dialog fabric-pkg-install --flatpak"
-            },
-            {
-              "id": "webapp",
-              "label": "Web App",
-              "icon": "",
-              "description": "A site in its own window",
-              "when": "fabric-plugin on webapps",
-              "action": "fabric-dialog fabric-webapp-install"
             }
           ]
         },
@@ -89,13 +81,6 @@
               "icon": "",
               "when": "command -v flatpak",
               "action": "fabric-dialog fabric-pkg-remove --flatpak"
-            },
-            {
-              "id": "webapp",
-              "label": "Web App",
-              "icon": "",
-              "when": "fabric-plugin on webapps",
-              "action": "fabric-dialog fabric-webapp-remove"
             }
           ]
         },
@@ -710,14 +695,6 @@
                   "description": "Your launcher commands"
                 },
                 {
-                  "id": "weather",
-                  "label": "Weather places",
-                  "when": "fabric-plugin on weather",
-                  "icon": "󰖐",
-                  "action": "fabric-edit ~/.config/fabric/weather.json",
-                  "description": "The weather panel's places"
-                },
-                {
                   "id": "palette",
                   "label": "Palette",
                   "icon": "󰏘",
@@ -843,31 +820,6 @@
           "description": "Optional parts of the desktop",
           "items": [
             {
-              "id": "obsidian",
-              "label": "Obsidian",
-              "icon": "",
-              "description": "What a click on the Obsidian button does",
-              "when": "fabric-plugin on obsidian",
-              "items": [
-                {
-                  "id": "picker",
-                  "label": "Vault picker",
-                  "icon": "",
-                  "description": "Left click; right click the notebook overlay",
-                  "action": "fabric-feature set obsidian picker",
-                  "checked": "fabric-feature is obsidian picker"
-                },
-                {
-                  "id": "overlay",
-                  "label": "Notebook overlay",
-                  "icon": "󰠮",
-                  "description": "Left click; right click the vault picker",
-                  "action": "fabric-feature set obsidian overlay",
-                  "checked": "fabric-feature is obsidian overlay"
-                }
-              ]
-            },
-            {
               "id": "translator",
               "label": "Translator",
               "icon": "󰗊",
@@ -897,39 +849,6 @@
                   "when": "fabric-feature installed translator"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "id": "reminder",
-          "label": "Reminder",
-          "when": "fabric-plugin on reminders",
-          "icon": "󰀠",
-          "items": [
-            {
-              "id": "set",
-              "label": "Set one",
-              "icon": "󰀠",
-              "provider": "prompt",
-              "description": "15 Tea · 1h30 Call · 14:30 Meeting",
-              "placeholder": "When, then what: 15 Tea · 1h30 Call · 14:30 Meeting",
-              "hint": "15 · 45m · 2h · 1h30 · 14:30, then the message",
-              "preview": "fabric-reminder --preview",
-              "action": "fabric-reminder --set"
-            },
-            {
-              "id": "show",
-              "label": "Show all",
-              "icon": "󰀠",
-              "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
-              "action": "fabric-reminder notify"
-            },
-            {
-              "id": "clear",
-              "label": "Clear all",
-              "icon": "󰀠",
-              "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
-              "action": "fabric-reminder clear"
             }
           ]
         }
@@ -1094,18 +1013,6 @@
           "action": "systemctl poweroff"
         }
       ]
-    },
-    {
-      "id": "obsidian",
-      "label": "Obsidian",
-      "icon": "",
-      "provider": "list",
-      "list": "fabric-obsidian list",
-      "when": "fabric-plugin on obsidian",
-      "action": "fabric-obsidian open",
-      "itemIcon": "",
-      "empty": "No vaults in Obsidian yet",
-      "hidden": true
     },
     {
       "id": "clipboard",

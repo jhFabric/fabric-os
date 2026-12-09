@@ -168,16 +168,15 @@ A command can carry `when` (shown only while a shell condition holds) and
 `-wireguard`, `-reminders` and `-webapps`, built with `fabric-os` from this
 repository. A plugin is a
 folder with a `plugin.json` (id, version, plugin `api`, bar `widgets`,
-launcher `commands`) in `/usr/share/fabric/plugins/` or, for the user's own,
+launcher `commands`, `menu` rows) in `/usr/share/fabric/plugins/` or, for the user's own,
 `~/.local/share/fabric/plugins/`. `./install.sh` installs all of them the
 first time and afterwards keeps the ones installed; a plugin cut out of the
 core later (`"fromCore"`) is added once, since the system had it before.
 `--plugins weather,claude` (or `all`, `none`) sets the list, `--plugins
 +claude,-weather` changes it. `fabric-plugin list` shows them,
 `fabric-plugin disable <id>` switches one off without removing it. A plugin's
-bar widget is named in `bar.json` by its id (`"weather"`), its menu rows show
-only while it is on (`"when": "fabric-plugin on <id>"`). ADR 0005 has the
-reasons.
+bar widget is named in `bar.json` by its id (`"weather"`); its menu rows and
+commands are merged into the menu while it is on. ADR 0005 has the reasons.
 
 *Menu › Features* holds the optional parts of the desktop. Settings go to
 `~/.config/fabric/features.json` through `bin/fabric-feature`

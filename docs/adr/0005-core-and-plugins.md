@@ -73,14 +73,18 @@ by id, so a user's bar is a file in the user's dotfiles.
   it as part of `fabric-os` — otherwise splitting a feature out would take
   it away. A new plugin without the mark is only named.
 - A core part that a plugin owns asks for it: the reminder indicator is
-  offered while the `reminders` plugin is on, the menu's reminder and web
-  app rows carry `"when": "fabric-plugin on <id>"`.
+  offered while the `reminders` plugin is on.
+- A plugin's menu rows are its own: `plugin.json` "menu" is merged into the
+  menu by id between the shipped `menu.json` and the user's, the same way
+  the user's file is ("after"/"before" place a new row). Its launcher
+  commands reach the menu's search the same way. Both follow the plugin
+  list live, so a plugin switched off takes its rows and commands along.
 - A bar entry without a dot names the plugin widget called like its plugin
   (`"weather"` = `"weather.weather"`), so a `bar.json` written for v0.1
   stays valid. An entry whose plugin is missing is left out with a log line.
 - A plugin brings launcher commands in `plugin.json` (`commands`); the
-  shell's menu keeps a plugin's rows and shows them only while
-  `fabric-plugin on <id>` holds. Menu rows from plugin files may follow.
+  shell's menu kept a plugin's rows and showed them only while
+  `fabric-plugin on <id>` held (since then: rows from plugin.json, below).
 - `./install.sh` installs every plugin the first time and afterwards only
   the ones installed, so a plugin its user removed is not brought back by
   an update (ADR 0003); `--plugins` chooses explicitly.
