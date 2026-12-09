@@ -131,6 +131,14 @@ else
   echo "  yaru-icon-theme missing (stage 2's core packages): icon theme left as it is"
 fi
 
+step "No system sounds"
+# Jonas wants no system sounds (2026-12-09). Hyprland's bell is muted in
+# hyprland.lua (misc.bell_sound); this turns off GTK's event and input sounds.
+gsettings set org.gnome.desktop.sound event-sounds false
+gsettings set org.gnome.desktop.sound input-feedback-sounds false
+gsettings set org.gnome.desktop.wm.preferences audible-bell false
+echo "  event sounds, input feedback sounds, audible bell: off"
+
 step "Shell (bash)"
 # Fabric OS's own ~/.bashrc and ~/.bash_profile: starship, zoxide, eza, fzf
 # (Jonas, 2026-12-07). An imported Omarchy bashrc only loads Omarchy's files,

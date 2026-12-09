@@ -150,6 +150,9 @@ hl.config({
     focus_on_activate          = true,
     mouse_move_enables_dpms    = true,
     allow_session_lock_restore = true,
+    -- No system sounds (Jonas, 2026-12-09): the Wayland system bell, e.g.
+    -- cursor-left in an empty terminal prompt, stays silent.
+    bell_sound                 = "none",
   },
 })
 
