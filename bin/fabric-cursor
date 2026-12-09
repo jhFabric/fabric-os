@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Fabric OS :: mouse cursor themes (Menu › Setup › Cosmetics › Cursor).
+#
+#   fabric-cursor list           installed cursor themes as menu rows
+#   fabric-cursor current        the theme in use
+#   fabric-cursor is NAME        true while NAME is in use
+#   fabric-cursor set NAME       use NAME: Hyprland at once, GTK, Qt/KDE,
+#                                XWayland apps, and new sessions
+#   fabric-cursor catalog        installable themes (Arch and AUR) as rows
+#   fabric-cursor install PKG    install one (in a dialog: asks first)
+#
+# The default is Adwaita, GNOME's cursor.
+set -uo pipefail
+SIZE=24
+CONF=${XDG_CONFIG_HOME:-$HOME/.config}
+
+CATALOG="adwaita-icon-theme	Arch	Adwaita, the default
+breeze	Arch	KDE's Breeze and Breeze Light
+capitaine-cursors	Arch	macOS-like, dark
+xcursor-vanilla-dmz	Arch	the classic DMZ, white and black
+xcursor-themes	Arch	the X.Org originals (redglass, whiteglass, handhelds)
+bibata-cursor-theme-bin	AUR	Bibata: rounded, modern, several colours
+phinger-cursors	AUR	phinger: clean, light and dark
+volantes-cursors	AUR	Volantes: material-like
+nordzy-cursors	AUR	Nordzy: Nord colours
+catppuccin-cursors-mocha	AUR	Catppuccin Mocha colours"
+
+dirs() { echo "${XDG_DATA_HOME:-$HOME/.local/share}/icons" "$HOME/.icons" /usr/local/share/icons /usr/share/icons; }
+
+# "default" is a pointer (Inherits=) to the real theme, Adwaita on Arch.
+current() {
+  local n
+  n=$(gsettings get org.gnome.desktop.interface cursor-theme | tr -d "'")
+  if [[ $n == default ]]; then
+    n=$(sed -n 's/^Inherits=\([^,]*\).*/\1/p' "$HOME/.icons/default/index.theme" /usr/share/icons/default/index.theme 2>/dev/null | head -1)
+  fi
+  echo "${n:-Adwaita}"
+}
+
+exists() {
+  local r
+  for r in $(dirs); do [[ -d $r/$1/cursors ]] && return 0; done
+  return 1
+}
+
+list() {
+  local cur seen=" " r d n
+  cur=$(current)
+  for r in $(dirs); do
+    [[ -d $r ]] || continue
+    for d in "$r"/*/cursors; do
+      [[ -d $d ]] || continue
+      d=${d%/cursors}; n=${d##*/}
+      [[ $n == default || $seen == *" $n "* ]] && continue
+      seen+="$n "
+      local name
+      name=$(sed -n 's/^Name=//p' "$d/index.theme" 2>/dev/null | head -1)
+      printf '%s\t%s\t%s\n' "${name:-$n}" "$([[ $n == "$cur" ]] && echo "● in use" || echo "")" "$n"
+    done
+  done
+}
+
+set_cursor() {
+  local n=$1
+  exists "$n" || { echo "No cursor theme '$n'." >&2; return 1; }
+  gsettings set org.gnome.desktop.interface cursor-theme "$n"
+  gsettings set org.gnome.desktop.interface cursor-size "$SIZE"
+  # Hyprland: now, and for the next session (the menu's own file).
+  mkdir -p "$CONF/fabric/hypr"
+  cat >"$CONF/fabric/hypr/cursor.lua" <<EOF
+-- Fabric OS :: the cursor theme (fabric-cursor, Menu › Setup › Cosmetics › Cursor).
+hl.env("XCURSOR_THEME", "$n")
+hl.env("XCURSOR_SIZE", "$SIZE")
+EOF
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl setcursor "$n" "$SIZE" >/dev/null 2>&1
+  # XWayland and toolkits that only read the "default" theme.
+  mkdir -p "$HOME/.icons/default"
+  printf '[Icon Theme]\nName=Default\nInherits=%s\n' "$n" >"$HOME/.icons/default/index.theme"
+  command -v kwriteconfig6 >/dev/null && kwriteconfig6 --file kcminputrc --group Mouse --key cursorTheme "$n"
+  notify-send -a "Fabric OS" "Cursor: $n" "Some apps show it after a restart." 2>/dev/null || true
+}
+
+install_pkg() {
+  local pkg=$1 src
+  src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
+  [[ -n $src ]] || { echo "Not in the cursor catalogue: $pkg" >&2; return 2; }
+  if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else yay -S --needed "$pkg"; fi || return
+  echo; echo "Installed. Choose it in Menu › Setup › Cosmetics › Cursor."
+}
+
+case ${1:-} in
+  list) list ;;
+  current) current ;;
+  is) [[ $(current) == "${2:-}" ]] ;;
+  set) set_cursor "${2:?usage: fabric-cursor set NAME}" ;;
+  catalog)
+    while IFS=$'\t' read -r pkg src what; do
+      pacman -Qq "$pkg" >/dev/null 2>&1 && src="installed"
+      printf '%s\t%s\t%s\n' "$pkg — $what" "$src" "$pkg"
+    done <<<"$CATALOG" ;;
+  install) install_pkg "${2:?usage: fabric-cursor install PACKAGE}" ;;
+  *) sed -n '2,11p' "$0" >&2; exit 2 ;;
+esac

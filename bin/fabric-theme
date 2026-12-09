@@ -505,7 +505,7 @@ def add(arg, check=False):
         if key not in fams:
             hits = [k for k in fams if key in k]
             if check:
-                die("Not in the catalogue" + (": " + ", ".join(hits[:6]) if hits else ""))
+                die("Did you mean: " + ", ".join(hits[:6]) if hits else "Not in the catalogue")
             die(f"'{arg}' is not in the tinted-theming catalogue.")
         if check:
             both = "dark + light" if len(fams[key]) == 2 else "the other variant derived"

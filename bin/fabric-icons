@@ -1,0 +1,163 @@
+#!/usr/bin/env bash
+# Fabric OS :: icon themes (Menu › Setup › Cosmetics › Icons).
+#
+#   fabric-icons list            installed themes as menu rows: own ones
+#                                (~/.local/share/icons, ~/.icons) first, then
+#                                the system's; the one in use marked
+#   fabric-icons current         the theme in use
+#   fabric-icons is NAME         true while NAME is in use
+#   fabric-icons set NAME        use NAME in GTK, Qt (qt6ct/qt5ct) and KDE apps
+#   fabric-icons own NAME        a new own theme on top of the one in use:
+#                                ~/.local/share/icons/NAME, inheriting it;
+#                                icons put into it win over the inherited ones
+#   fabric-icons own-check NAME  menu preview for own
+#   fabric-icons catalog         installable themes (Arch and AUR) as rows
+#   fabric-icons install PKG     install one (in a dialog: asks first)
+#
+# Themes are never overwritten: a new theme is a new folder or package.
+set -uo pipefail
+
+# Installable icon themes: package<TAB>source<TAB>what it looks like.
+CATALOG="adwaita-icon-theme	Arch	GNOME's own, flat and calm
+papirus-icon-theme	Arch	Material-like, flat, very complete (folder colours: papirus-folders)
+breeze-icons	Arch	KDE's flat icons
+elementary-icon-theme	Arch	elementary OS, rounded
+deepin-icon-theme	Arch	deepin, soft gradients
+yaru-icon-theme	AUR	Ubuntu's, ten colour variants (Fabric OS's default: Prussian green)
+papirus-folders	AUR	recolours Papirus's folders (teal, orange, …)
+tela-icon-theme	AUR	Material-inspired, colourful, rounded
+tela-circle-icon-theme-git	AUR	Tela with round app icons
+colloid-icon-theme-git	AUR	Material-inspired, colour variants
+qogir-icon-theme	AUR	flat, light gradients
+kora-icon-theme	AUR	semi-flat with soft shadows
+fluent-icon-theme-git	AUR	Windows 11-like
+whitesur-icon-theme	AUR	macOS-like
+la-capitaine-icon-theme	AUR	macOS- and Material-inspired
+numix-circle-icon-theme-git	AUR	round app icons
+vimix-icon-theme	AUR	Material, colour variants
+zafiro-icon-theme	AUR	minimal flat, colour variants"
+
+own_dirs() { echo "${XDG_DATA_HOME:-$HOME/.local/share}/icons" "$HOME/.icons"; }
+sys_dirs() { echo /usr/local/share/icons /usr/share/icons; }
+
+# An icon theme (not a cursor-only theme, not the hicolor fallback).
+is_icons() {
+  local d=$1 n=${1##*/}
+  [[ -f $d/index.theme ]] || return 1
+  [[ $n == hicolor || $n == default || $n == locolor ]] && return 1
+  grep -q '^Directories=.' "$d/index.theme"
+}
+
+pretty() { sed -n 's/^Name=//p' "$1/index.theme" | head -1; }
+
+current() { gsettings get org.gnome.desktop.interface icon-theme | tr -d "'"; }
+
+list() {
+  local cur seen=" " d n kind
+  cur=$(current)
+  for kind in own system; do
+    for root in $([[ $kind == own ]] && own_dirs || sys_dirs); do
+      [[ -d $root ]] || continue
+      for d in "$root"/*/; do
+        d=${d%/}; n=${d##*/}
+        [[ $seen == *" $n "* ]] && continue
+        is_icons "$d" || continue
+        seen+="$n "
+        local detail=$kind
+        [[ $n == "$cur" ]] && detail="● in use"
+        [[ $kind == own && $n != "$cur" ]] && detail="own"
+        printf '%s\t%s\t%s\n' "$(pretty "$d" || echo "$n")" "$detail" "$n"
+      done
+    done
+  done
+}
+
+exists() {
+  local root
+  for root in $(own_dirs) $(sys_dirs); do is_icons "$root/$1" && return 0; done
+  return 1
+}
+
+ini_set() {    # file group key value (keeps the rest of the file)
+  local f=$1 g=$2 k=$3 v=$4
+  mkdir -p "$(dirname "$f")"; [[ -f $f ]] || : >"$f"
+  if ! grep -q "^\[$g\]" "$f"; then printf '\n[%s]\n%s=%s\n' "$g" "$k" "$v" >>"$f"; return; fi
+  if awk -v g="[$g]" -v k="$k" '$0==g{s=1;next} /^\[/{s=0} s && index($0,k"=")==1{f=1} END{exit !f}' "$f"; then
+    awk -v g="[$g]" -v k="$k" -v v="$v" '$0==g{s=1;print;next} /^\[/{s=0} s && index($0,k"=")==1{print k"="v;next} {print}' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+  else
+    awk -v g="[$g]" -v k="$k" -v v="$v" '{print} $0==g{print k"="v}' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+  fi
+}
+
+set_theme() {
+  local n=$1 conf=${XDG_CONFIG_HOME:-$HOME/.config}
+  exists "$n" || { echo "No icon theme '$n'." >&2; return 1; }
+  gsettings set org.gnome.desktop.interface icon-theme "$n"
+  ini_set "$conf/qt6ct/qt6ct.conf" Appearance icon_theme "$n"
+  ini_set "$conf/qt5ct/qt5ct.conf" Appearance icon_theme "$n"
+  command -v kwriteconfig6 >/dev/null && kwriteconfig6 --file kdeglobals --group Icons --key Theme "$n"
+  notify-send -a "Fabric OS" "Icons: $n" "Apps started from now on show it; open apps after a restart." 2>/dev/null || true
+}
+
+own_check() {
+  local name=${1:-}
+  [[ -n $name ]] || { echo "A name for the new theme" >&2; return 1; }
+  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9\ _.-]*$ ]] || { echo "Letters, digits, space, - _ . only" >&2; return 1; }
+  exists "$name" && { echo "'$name' exists already" >&2; return 1; }
+  echo "New own theme '$name' on top of $(current)"
+}
+
+own() {
+  own_check "$1" >/dev/null || { own_check "$1"; return 1; }
+  local name=$1 base dir
+  base=$(current)
+  dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons/$name"
+  mkdir -p "$dir/scalable/apps" "$dir/scalable/places"
+  cat >"$dir/index.theme" <<EOF
+[Icon Theme]
+Name=$name
+Comment=Own icons on top of $base (Fabric OS)
+Inherits=$base,hicolor
+Directories=scalable/apps,scalable/places
+
+[scalable/apps]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Applications
+
+[scalable/places]
+Size=48
+MinSize=8
+MaxSize=512
+Type=Scalable
+Context=Places
+EOF
+  set_theme "$name"
+  echo "$dir"
+}
+
+install_pkg() {
+  local pkg=$1 src
+  src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
+  [[ -n $src ]] || { echo "Not in the icon catalogue: $pkg" >&2; return 2; }
+  if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else yay -S --needed "$pkg"; fi || return
+  echo; echo "Installed. Choose it in Menu › Setup › Cosmetics › Icons."
+}
+
+case ${1:-} in
+  list) list ;;
+  current) current ;;
+  is) [[ $(current) == "${2:-}" ]] ;;
+  set) set_theme "${2:?usage: fabric-icons set NAME}" ;;
+  own) own "${2:-}" ;;
+  own-check) own_check "${2:-}" ;;
+  catalog)
+    while IFS=$'\t' read -r pkg src what; do
+      if pacman -Qq "$pkg" >/dev/null 2>&1; then src="installed"; fi
+      printf '%s\t%s\t%s\n' "$pkg — $what" "$src" "$pkg"
+    done <<<"$CATALOG" ;;
+  install) install_pkg "${2:?usage: fabric-icons install PACKAGE}" ;;
+  *) sed -n '2,17p' "$0" >&2; exit 2 ;;
+esac
