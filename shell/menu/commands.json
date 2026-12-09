@@ -168,6 +168,103 @@
       "argument": "user@host, or a host from ~/.ssh/config",
       "suggest": "fabric-ssh --hosts",
       "icon": "󰣀"
+    },
+    {
+      "id": "nightlight",
+      "name": "Night Light",
+      "aliases": [
+        "Nachtlicht",
+        "Nachtmodus",
+        "Blaulichtfilter"
+      ],
+      "command": "fabric-toggle nightlight",
+      "icon": "󰖔"
+    },
+    {
+      "id": "stay-awake",
+      "name": "Stay Awake",
+      "aliases": [
+        "Wach bleiben",
+        "Koffein",
+        "caffeine",
+        "Nicht schlafen"
+      ],
+      "command": "fabric-toggle stay-awake",
+      "icon": "󰅶"
+    },
+    {
+      "id": "dnd",
+      "name": "Do Not Disturb",
+      "aliases": [
+        "Nicht stören",
+        "DND",
+        "Benachrichtigungen aus"
+      ],
+      "command": "qs -c fabric ipc call notifications toggleDnd",
+      "icon": "󰂛"
+    },
+    {
+      "id": "light-dark",
+      "name": "Light / Dark",
+      "aliases": [
+        "Dark mode",
+        "Light mode",
+        "Dunkelmodus",
+        "Hellmodus",
+        "Hell",
+        "Dunkel"
+      ],
+      "command": "fabric-theme mode toggle",
+      "icon": "󰔎"
+    },
+    {
+      "id": "obsidian-picker",
+      "name": "Obsidian: Vault picker",
+      "aliases": [
+        "Obsidian Vault-Auswahl"
+      ],
+      "command": "fabric-feature set obsidian picker",
+      "icon": ""
+    },
+    {
+      "id": "obsidian-overlay",
+      "name": "Obsidian: Notebook overlay",
+      "aliases": [
+        "Obsidian Overlay"
+      ],
+      "command": "fabric-feature set obsidian overlay",
+      "icon": "󰠮"
+    },
+    {
+      "id": "translator-install",
+      "name": "Translator: install or update",
+      "aliases": [
+        "Übersetzer installieren"
+      ],
+      "command": "fabric-dialog fabric-feature install translator",
+      "icon": "󰗊"
+    },
+    {
+      "id": "wallpaper",
+      "name": "Wallpaper",
+      "aliases": [
+        "Hintergrundbild",
+        "Hintergrund"
+      ],
+      "command": "qs -c fabric ipc call wallpaper pick",
+      "icon": "󰸉"
+    },
+    {
+      "id": "reminder",
+      "name": "Reminder",
+      "aliases": [
+        "Erinnerung",
+        "Wecker",
+        "Timer"
+      ],
+      "command": "f() { fabric-reminder --set \"$*\"; }; f",
+      "argument": "15 Tea · 1h30 Call · 14:30 Meeting",
+      "icon": "󰀠"
     }
   ]
 }

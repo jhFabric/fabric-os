@@ -19,7 +19,8 @@ import qs.components
 // Escape on the top menu closes. A click outside the card closes it.
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
-//   qs -c fabric ipc call menu toggle root|apps|install|remove|update|system
+//   qs -c fabric ipc call menu toggle root|apps.launcher|apps.install|update|system.control|…
+//   (a dotted path of ids; `apps` alone is the launcher, as before)
 //
 // Besides apps and rows the search finds launcher commands (commands.json)
 // by name or alias, and "= <math>" shows a result in place.
@@ -487,8 +488,10 @@ Singleton {
       all = listRows(current)
       if (f === "" || all[0].kind === "info") return all
     }
-    // Commands are found by typing; the bare apps list shows apps only.
-    else if (current.provider === "apps") all = (f !== "" ? liveCommands().map(commandRow) : []).concat(apps.map(appRow))
+    // The launcher and the top menu search the same: every menu row, the
+    // commands and the apps (the whole tree, which holds the apps). The bare
+    // apps list shows apps only.
+    else if (current.provider === "apps") all = f !== "" ? flatten(tree, "", []) : apps.map(appRow)
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
@@ -516,9 +519,14 @@ Singleton {
 
   // ---------------------------------------------------------------- actions
 
+  // Paths from before the menu was regrouped (2026-12-09), still used by
+  // key bindings: `apps` (tapping META) is the launcher.
+  readonly property var aliases: ({ "apps": "apps.launcher" })
+
   function find(path) {
     let node = tree, trail = []
     if (!path || path === "root") return trail
+    if (aliases[path]) path = aliases[path]
     for (const id of path.split(".")) {
       node = (node.items || []).find(c => c.id === id)
       if (!node) return null

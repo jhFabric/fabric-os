@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Fabric OS :: the default app per file type (Menu › Setup › Defaults ›
+# Filetypes).
+#
+#   fabric-mime list              common file endings as menu rows:
+#                                 ".pdf<TAB>its app<TAB>application/pdf"
+#   fabric-mime pick MIME         choose the app for MIME in a terminal (fzf):
+#                                 apps that say they open it first, then all
+#   fabric-mime set MIME APP.desktop
+#
+# Written to ~/.config/mimeapps.list through xdg-mime. Endings that share a
+# type (.jpg/.jpeg) share the choice.
+set -uo pipefail
+
+# ending<TAB>MIME type (the common ones; others: xdg-mime by hand)
+TYPES=".pdf	application/pdf
+.png	image/png
+.jpg .jpeg	image/jpeg
+.webp	image/webp
+.gif	image/gif
+.svg	image/svg+xml
+.heic	image/heif
+.mp4	video/mp4
+.mkv	video/x-matroska
+.webm	video/webm
+.mp3	audio/mpeg
+.flac	audio/flac
+.ogg	audio/ogg
+.wav	audio/x-wav
+.txt	text/plain
+.md	text/markdown
+.json	application/json
+.csv	text/csv
+.html	text/html
+.odt	application/vnd.oasis.opendocument.text
+.ods	application/vnd.oasis.opendocument.spreadsheet
+.docx	application/vnd.openxmlformats-officedocument.wordprocessingml.document
+.xlsx	application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+.pptx	application/vnd.openxmlformats-officedocument.presentationml.presentation
+.zip	application/zip
+.tar.gz	application/x-compressed-tar
+.7z	application/x-7z-compressed
+.iso	application/x-cd-image
+.stl	model/stl
+.3mf	model/3mf
+.FCStd	application/x-extension-fcstd
+folders	inode/directory"
+
+app_dirs() { echo "${XDG_DATA_HOME:-$HOME/.local/share}/applications" /usr/local/share/applications /usr/share/applications; }
+
+app_name() {
+  local d f
+  for d in $(app_dirs); do
+    f=$d/$1
+    [[ -f $f ]] && { sed -n 's/^Name=//p' "$f" | head -1; return; }
+  done
+  echo "${1%.desktop}"
+}
+
+list() {
+  local ends mime id
+  while IFS=$'\t' read -r ends mime; do
+    id=$(xdg-mime query default "$mime" 2>/dev/null)
+    printf '%s\t%s\t%s\n' "$ends" "${id:+$(app_name "$id")}" "$mime"
+  done <<<"$TYPES"
+}
+
+# Every visible app: "id<TAB>name<TAB>1 when it lists MIME".
+apps_for() {
+  local mime=$1 d f seen=" "
+  for d in $(app_dirs); do
+    for f in "$d"/*.desktop; do
+      [[ -f $f ]] || continue
+      local id=${f##*/}
+      [[ $seen == *" $id "* ]] && continue
+      seen+="$id "
+      grep -qE '^(NoDisplay|Hidden)=true' "$f" && continue
+      grep -q '^Exec=' "$f" || continue
+      local name fits=0
+      name=$(sed -n 's/^Name=//p' "$f" | head -1)
+      grep -E '^MimeType=' "$f" | tr ';=' '\n\n' | grep -qxF "$mime" && fits=1
+      printf '%s\t%s\t%s\n' "$id" "${name:-$id}" "$fits"
+    done
+  done | sort -t$'\t' -k3,3r -k2,2f
+}
+
+pick() {
+  local mime=${1:?usage: fabric-mime pick MIME} cur choice
+  cur=$(xdg-mime query default "$mime" 2>/dev/null)
+  choice=$(apps_for "$mime" |
+    awk -F'\t' -v cur="$cur" '{ printf "%s\t%s%s\t%s\n", $1, $2, ($1 == cur ? "  (now)" : ""), ($3 == 1 ? "opens it" : "") }' |
+    fzf --delimiter='\t' --with-nth=2,3 --prompt="Open $mime with › " \
+        --header="Apps that say they open it come first; Enter sets, Esc cancels") || exit 130
+  set_default "$mime" "${choice%%$'\t'*}"
+}
+
+set_default() {
+  local mime=$1 id=$2
+  [[ $id == *.desktop ]] || { echo "Not a desktop entry: $id" >&2; return 2; }
+  xdg-mime default "$id" "$mime" || return
+  echo "$mime opens with $(app_name "$id") now."
+}
+
+case ${1:-} in
+  list) list ;;
+  pick) pick "${2:-}" ;;
+  set) set_default "${2:?MIME}" "${3:?APP.desktop}" ;;
+  *) sed -n '2,13p' "$0" >&2; exit 2 ;;
+esac

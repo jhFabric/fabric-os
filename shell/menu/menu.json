@@ -33,7 +33,78 @@
       "id": "apps",
       "label": "Apps",
       "icon": "",
-      "provider": "apps"
+      "items": [
+        {
+          "id": "install",
+          "label": "Install",
+          "icon": "",
+          "items": [
+            {
+              "id": "package",
+              "label": "Package",
+              "icon": "",
+              "description": "Arch repositories",
+              "action": "fabric-dialog fabric-pkg-install"
+            },
+            {
+              "id": "aur",
+              "label": "AUR",
+              "icon": "",
+              "description": "Arch User Repository",
+              "action": "fabric-dialog fabric-pkg-install --aur"
+            },
+            {
+              "id": "flatpak",
+              "label": "Flatpak",
+              "icon": "",
+              "when": "command -v flatpak",
+              "description": "Flathub",
+              "action": "fabric-dialog fabric-pkg-install --flatpak"
+            },
+            {
+              "id": "webapp",
+              "label": "Web App",
+              "icon": "",
+              "description": "A site in its own window",
+              "action": "fabric-dialog fabric-webapp-install"
+            }
+          ]
+        },
+        {
+          "id": "remove",
+          "label": "Remove",
+          "icon": "",
+          "items": [
+            {
+              "id": "package",
+              "label": "Package",
+              "icon": "",
+              "description": "Repositories and AUR",
+              "action": "fabric-dialog fabric-pkg-remove"
+            },
+            {
+              "id": "flatpak",
+              "label": "Flatpak",
+              "icon": "",
+              "when": "command -v flatpak",
+              "action": "fabric-dialog fabric-pkg-remove --flatpak"
+            },
+            {
+              "id": "webapp",
+              "label": "Web App",
+              "icon": "",
+              "action": "fabric-dialog fabric-webapp-remove"
+            }
+          ]
+        },
+        {
+          "id": "launcher",
+          "label": "Launcher",
+          "icon": "󰀻",
+          "provider": "apps",
+          "description": "Every app, as tapping META shows them"
+        }
+      ]
     },
     {
       "id": "setup",
@@ -41,66 +112,386 @@
       "icon": "",
       "items": [
         {
-          "id": "audio",
-          "label": "Audio",
-          "icon": "󰕾",
-          "action": "qs -c fabric ipc call bar toggle audio",
-          "description": "Outputs, inputs and volumes"
-        },
-        {
-          "id": "wifi",
-          "label": "Wi-Fi",
-          "icon": "󰖩",
-          "action": "qs -c fabric ipc call bar toggle network",
-          "description": "Networks and connections",
-          "when": "nmcli -t -f TYPE device | grep -qx wifi"
-        },
-        {
-          "id": "bluetooth",
-          "label": "Bluetooth",
-          "icon": "󰂯",
-          "action": "qs -c fabric ipc call bar toggle bluetooth",
-          "description": "Pair and connect devices",
-          "when": "compgen -G '/sys/class/bluetooth/*' >/dev/null"
-        },
-        {
-          "id": "power-profile",
-          "label": "Power Profile",
-          "icon": "󰉁",
-          "when": "command -v powerprofilesctl",
+          "id": "control",
+          "label": "Control Center",
+          "icon": "󰒓",
           "items": [
             {
-              "id": "power-saver",
-              "label": "Power saver",
-              "icon": "󰹡",
-              "action": "powerprofilesctl set power-saver",
-              "checked": "[[ $(powerprofilesctl get) == power-saver ]]",
-              "when": "powerprofilesctl list | grep -q \"power-saver:\""
+              "id": "audio",
+              "label": "Audio",
+              "icon": "󰕾",
+              "action": "qs -c fabric ipc call bar toggle audio",
+              "description": "Outputs, inputs and volumes"
             },
             {
-              "id": "balanced",
-              "label": "Balanced",
-              "icon": "󰗑",
-              "action": "powerprofilesctl set balanced",
-              "checked": "[[ $(powerprofilesctl get) == balanced ]]",
-              "when": "powerprofilesctl list | grep -q \"balanced:\""
+              "id": "bluetooth",
+              "label": "Bluetooth",
+              "icon": "󰂯",
+              "action": "qs -c fabric ipc call bar toggle bluetooth",
+              "description": "Pair and connect devices",
+              "when": "compgen -G '/sys/class/bluetooth/*' >/dev/null"
             },
             {
-              "id": "performance",
-              "label": "Performance",
-              "icon": "󰓅",
-              "action": "powerprofilesctl set performance",
-              "checked": "[[ $(powerprofilesctl get) == performance ]]",
-              "when": "powerprofilesctl list | grep -q \"performance:\""
+              "id": "power-profile",
+              "label": "Power Profile",
+              "icon": "󰉁",
+              "when": "command -v powerprofilesctl",
+              "items": [
+                {
+                  "id": "power-saver",
+                  "label": "Power saver",
+                  "icon": "󰹡",
+                  "action": "powerprofilesctl set power-saver",
+                  "checked": "[[ $(powerprofilesctl get) == power-saver ]]",
+                  "when": "powerprofilesctl list | grep -q \"power-saver:\""
+                },
+                {
+                  "id": "balanced",
+                  "label": "Balanced",
+                  "icon": "󰗑",
+                  "action": "powerprofilesctl set balanced",
+                  "checked": "[[ $(powerprofilesctl get) == balanced ]]",
+                  "when": "powerprofilesctl list | grep -q \"balanced:\""
+                },
+                {
+                  "id": "performance",
+                  "label": "Performance",
+                  "icon": "󰓅",
+                  "action": "powerprofilesctl set performance",
+                  "checked": "[[ $(powerprofilesctl get) == performance ]]",
+                  "when": "powerprofilesctl list | grep -q \"performance:\""
+                }
+              ]
+            },
+            {
+              "id": "network",
+              "label": "Network",
+              "icon": "󰌗",
+              "items": [
+                {
+                  "id": "wifi",
+                  "label": "Wi-Fi",
+                  "icon": "󰖩",
+                  "action": "qs -c fabric ipc call bar toggle network",
+                  "description": "Networks and connections",
+                  "when": "nmcli -t -f TYPE device | grep -qx wifi"
+                },
+                {
+                  "id": "dns",
+                  "label": "DNS",
+                  "icon": "󰞰",
+                  "items": [
+                    {
+                      "id": "dhcp",
+                      "label": "DHCP",
+                      "icon": "󰑓",
+                      "action": "fabric-dialog fabric-network dns dhcp",
+                      "description": "The servers the network hands out",
+                      "checked": "fabric-network dns is-dhcp"
+                    },
+                    {
+                      "id": "custom",
+                      "label": "Custom",
+                      "icon": "󰏫",
+                      "provider": "prompt",
+                      "preview": "fabric-network dns check",
+                      "action": "fabric-dialog fabric-network dns custom",
+                      "hint": "Server addresses, e.g. 1.1.1.1 9.9.9.9",
+                      "placeholder": "DNS servers…",
+                      "checked": "fabric-network dns is-custom"
+                    }
+                  ]
+                },
+                {
+                  "id": "hostname",
+                  "label": "Hostname",
+                  "icon": "󰓹",
+                  "provider": "prompt",
+                  "preview": "fabric-network hostname check",
+                  "action": "fabric-dialog fabric-network hostname set",
+                  "hint": "The machine's new name",
+                  "placeholder": "Host name…"
+                },
+                {
+                  "id": "wifi-qr",
+                  "label": "Wi-Fi QR",
+                  "icon": "󰐲",
+                  "action": "fabric-dialog fabric-network wifi-qr",
+                  "description": "Share the Wi-Fi with a phone",
+                  "when": "fabric-network wifi-connected"
+                }
+              ]
+            },
+            {
+              "id": "displays",
+              "label": "Displays",
+              "icon": "󰍹",
+              "action": "qs -c fabric ipc call bar toggle displays",
+              "description": "Scale, brightness and arrangement"
+            },
+            {
+              "id": "keyboard",
+              "label": "Keyboard",
+              "icon": "󰌌",
+              "items": [
+                {
+                  "id": "layout",
+                  "label": "Layout",
+                  "icon": "󰗊",
+                  "provider": "prompt",
+                  "preview": "fabric-keyboard check",
+                  "action": "fabric-keyboard set",
+                  "hint": "Layout and variant, e.g. de deadacute or de,us",
+                  "placeholder": "Keyboard layout…"
+                },
+                {
+                  "id": "keybindings",
+                  "label": "Keybindings",
+                  "icon": "󰧹",
+                  "action": "fabric-edit ~/.config/hypr/user.lua",
+                  "description": "Your own bindings (user.lua)"
+                }
+              ]
+            },
+            {
+              "id": "region",
+              "label": "Region",
+              "icon": "󰇧",
+              "items": [
+                {
+                  "id": "timezone",
+                  "label": "Timezone",
+                  "icon": "󰅐",
+                  "provider": "prompt",
+                  "preview": "fabric-region timezone check",
+                  "action": "fabric-dialog fabric-region timezone set",
+                  "hint": "A city or zone, e.g. Berlin",
+                  "placeholder": "Time zone…"
+                },
+                {
+                  "id": "formats",
+                  "label": "Formats",
+                  "icon": "󰃰",
+                  "provider": "prompt",
+                  "preview": "fabric-region formats check",
+                  "action": "fabric-dialog fabric-region formats set",
+                  "hint": "Dates, numbers, money and units, e.g. de_DE or en_GB",
+                  "placeholder": "Formats…"
+                }
+              ]
             }
           ]
         },
         {
-          "id": "displays",
-          "label": "Displays",
-          "icon": "󰍹",
-          "action": "qs -c fabric ipc call bar toggle displays",
-          "description": "Scale, brightness and arrangement"
+          "id": "cosmetics",
+          "label": "Cosmetics",
+          "icon": "󰏘",
+          "items": [
+            {
+              "id": "mode",
+              "label": "Light / Dark",
+              "icon": "󰔎",
+              "description": "The colour theme's two variants",
+              "items": [
+                {
+                  "id": "dark",
+                  "label": "Dark",
+                  "icon": "󰖔",
+                  "action": "fabric-theme mode dark",
+                  "checked": "fabric-theme is-mode dark"
+                },
+                {
+                  "id": "light",
+                  "label": "Light",
+                  "icon": "󰖨",
+                  "action": "fabric-theme mode light",
+                  "checked": "fabric-theme is-mode light"
+                }
+              ]
+            },
+            {
+              "id": "theme",
+              "label": "Color Theme",
+              "icon": "󰏘",
+              "description": "Base16 themes for the whole desktop",
+              "items": [
+                {
+                  "id": "choose",
+                  "label": "Choose",
+                  "icon": "󰏘",
+                  "provider": "list",
+                  "list": "fabric-theme list",
+                  "action": "fabric-theme set",
+                  "stay": true,
+                  "itemIcon": "󰏘",
+                  "empty": "No themes",
+                  "description": "Shell, windows, terminals, apps and boot splash"
+                },
+                {
+                  "id": "catalog",
+                  "label": "Add from tinted-theming",
+                  "icon": "󰇚",
+                  "provider": "list",
+                  "list": "fabric-theme catalog",
+                  "action": "out=$(fabric-theme add \"$1\" 2>&1); notify-send -a \"Fabric OS\" \"Colour theme\" \"$out\"",
+                  "itemIcon": "󰏘",
+                  "empty": "Catalogue not reachable",
+                  "description": "About 300 Base16 schemes, both variants"
+                },
+                {
+                  "id": "add",
+                  "label": "Add from file or URL",
+                  "icon": "󰈔",
+                  "provider": "prompt",
+                  "preview": "fabric-theme add-check",
+                  "action": "out=$(fabric-theme add \"$1\" 2>&1); notify-send -a \"Fabric OS\" \"Colour theme\" \"$out\"",
+                  "hint": "A Base16 .yaml file or its URL; a missing light or dark variant is derived",
+                  "placeholder": "File or URL…"
+                },
+                {
+                  "id": "new",
+                  "label": "New",
+                  "icon": "󰐕",
+                  "provider": "prompt",
+                  "preview": "printf \"New theme \\\"%s\\\" from the current one, opened in the editor\\n\" \"$1\"",
+                  "action": "f=$(fabric-theme new \"$1\") && fabric-edit \"$f\"",
+                  "hint": "A name; it starts as a copy of the current theme",
+                  "placeholder": "Theme name…"
+                },
+                {
+                  "id": "folder",
+                  "label": "Own themes",
+                  "icon": "󰉋",
+                  "action": "mkdir -p ~/.config/fabric/themes && xdg-open ~/.config/fabric/themes",
+                  "description": "~/.config/fabric/themes: dark.yaml and light.yaml per theme"
+                },
+                {
+                  "id": "remove",
+                  "label": "Remove own",
+                  "icon": "󰆴",
+                  "provider": "list",
+                  "list": "fabric-theme list | grep -P '\\town\\t'",
+                  "action": "out=$(fabric-theme remove \"$1\" 2>&1); notify-send -a \"Fabric OS\" \"Colour theme\" \"$out\"",
+                  "stay": true,
+                  "itemIcon": "󰆴",
+                  "empty": "No own themes"
+                }
+              ]
+            },
+            {
+              "id": "icons",
+              "label": "Icons",
+              "icon": "󰀻",
+              "items": [
+                {
+                  "id": "choose",
+                  "label": "Choose",
+                  "icon": "󰀻",
+                  "provider": "list",
+                  "list": "fabric-icons list",
+                  "action": "fabric-icons set",
+                  "stay": true,
+                  "itemIcon": "󰀻",
+                  "empty": "No icon themes",
+                  "description": "Own themes first"
+                },
+                {
+                  "id": "own",
+                  "label": "New own theme",
+                  "icon": "󰐕",
+                  "provider": "prompt",
+                  "preview": "fabric-icons own-check",
+                  "action": "fabric-icons own",
+                  "hint": "A name: a theme of your own on top of the one in use (your icons go into it)",
+                  "placeholder": "Theme name…"
+                },
+                {
+                  "id": "install",
+                  "label": "Install",
+                  "icon": "󰇚",
+                  "provider": "list",
+                  "list": "fabric-icons catalog",
+                  "action": "fabric-dialog fabric-icons install",
+                  "itemIcon": "󰇚",
+                  "description": "Arch and AUR"
+                }
+              ]
+            },
+            {
+              "id": "wallpaper",
+              "label": "Wallpaper",
+              "icon": "󰸉",
+              "description": "Pictures in ~/Pictures/Wallpaper",
+              "action": "qs -c fabric ipc call wallpaper pick"
+            },
+            {
+              "id": "fonts",
+              "label": "Fonts",
+              "icon": "󰛖",
+              "description": "Open-source fonts only",
+              "items": [
+                {
+                  "id": "google",
+                  "label": "Google Fonts",
+                  "icon": "󰊭",
+                  "provider": "list",
+                  "list": "fabric-font google",
+                  "action": "fabric-font google-install",
+                  "stay": true,
+                  "itemIcon": "󰛖",
+                  "empty": "Google Fonts not reachable",
+                  "description": "About 2000 families (OFL, Apache)"
+                },
+                {
+                  "id": "arch",
+                  "label": "Arch and AUR",
+                  "icon": "󰣇",
+                  "action": "fabric-dialog fabric-font arch",
+                  "description": "Font packages, Nerd Fonts, Material Symbols"
+                },
+                {
+                  "id": "installed",
+                  "label": "Installed",
+                  "icon": "󰆴",
+                  "provider": "list",
+                  "list": "fabric-font installed",
+                  "action": "fabric-font remove",
+                  "stay": true,
+                  "itemIcon": "󰛖",
+                  "empty": "No fonts installed here",
+                  "description": "Enter removes"
+                }
+              ]
+            },
+            {
+              "id": "cursor",
+              "label": "Cursor",
+              "icon": "󰇀",
+              "items": [
+                {
+                  "id": "choose",
+                  "label": "Choose",
+                  "icon": "󰇀",
+                  "provider": "list",
+                  "list": "fabric-cursor list",
+                  "action": "fabric-cursor set",
+                  "stay": true,
+                  "itemIcon": "󰇀",
+                  "empty": "No cursor themes"
+                },
+                {
+                  "id": "install",
+                  "label": "Install",
+                  "icon": "󰇚",
+                  "provider": "list",
+                  "list": "fabric-cursor catalog",
+                  "action": "fabric-dialog fabric-cursor install",
+                  "itemIcon": "󰇚",
+                  "description": "Arch and AUR"
+                }
+              ]
+            }
+          ]
         },
         {
           "id": "defaults",
@@ -160,124 +551,16 @@
                   "when": "[[ -f /usr/share/applications/nvim.desktop || -f /usr/local/share/applications/nvim.desktop ]]"
                 }
               ]
-            }
-          ]
-        },
-        {
-          "id": "security",
-          "label": "Security",
-          "icon": "󰦝",
-          "items": [
-            {
-              "id": "fingerprint",
-              "label": "Fingerprint",
-              "icon": "󰈷",
-              "action": "fabric-dialog fabric-security fingerprint",
-              "description": "Unlock sudo, polkit and the lock screen with a finger",
-              "checked": "fabric-security is fingerprint",
-              "when": "fabric-security has-fingerprint"
             },
             {
-              "id": "fido2",
-              "label": "FIDO2",
-              "icon": "󰌆",
-              "action": "fabric-dialog fabric-security fido2",
-              "description": "Unlock sudo and polkit with a security key",
-              "checked": "fabric-security is fido2"
-            },
-            {
-              "id": "ssh-agent",
-              "label": "SSH Agent",
-              "icon": "󰣀",
-              "action": "fabric-dialog fabric-security ssh-agent",
-              "description": "Keep SSH key passphrases in the keyring",
-              "checked": "fabric-security is ssh-agent"
-            },
-            {
-              "id": "sshd",
-              "label": "SSHD",
-              "icon": "󰒍",
-              "action": "fabric-dialog fabric-security sshd",
-              "description": "Let others log in over SSH",
-              "checked": "fabric-security is sshd"
-            },
-            {
-              "id": "docker",
-              "label": "Sudoless Docker",
-              "icon": "󰡨",
-              "action": "fabric-dialog fabric-security docker",
-              "description": "Docker without sudo (as good as root)",
-              "checked": "fabric-security is docker",
-              "when": "getent group docker"
-            }
-          ]
-        },
-        {
-          "id": "git",
-          "label": "Git",
-          "icon": "󰊢",
-          "action": "fabric-dialog fabric-git",
-          "description": "Name and e-mail for commits"
-        },
-        {
-          "id": "config",
-          "label": "Config",
-          "icon": "󱁻",
-          "items": [
-            {
-              "id": "hyprland",
-              "label": "Hyprland",
-              "icon": "",
-              "action": "fabric-edit ~/.config/hypr/user.lua",
-              "description": "Your own settings (user.lua)"
-            },
-            {
-              "id": "nightlight",
-              "label": "Night Light",
-              "icon": "󰖔",
-              "provider": "prompt",
-              "preview": "fabric-toggle nightlight-temp check",
-              "action": "fabric-toggle nightlight-temp set",
-              "hint": "Warmth in kelvin: 1000 very warm … 6500 neutral",
-              "placeholder": "Night light warmth in kelvin…"
-            },
-            {
-              "id": "xcompose",
-              "label": "XCompose",
-              "icon": "󰌌",
-              "action": "fabric-edit ~/.XCompose",
-              "description": "Compose-key sequences, for apps started after saving"
-            },
-            {
-              "id": "menu",
-              "label": "Menu",
-              "icon": "󰍜",
-              "action": "fabric-edit ~/.config/fabric/menu.json",
-              "description": "Your rows on top of this menu"
-            }
-          ]
-        },
-        {
-          "id": "keyboard",
-          "label": "Keyboard",
-          "icon": "󰌌",
-          "items": [
-            {
-              "id": "layout",
-              "label": "Layout",
-              "icon": "󰗊",
-              "provider": "prompt",
-              "preview": "fabric-keyboard check",
-              "action": "fabric-keyboard set",
-              "hint": "Layout and variant, e.g. de deadacute or de,us",
-              "placeholder": "Keyboard layout…"
-            },
-            {
-              "id": "keybindings",
-              "label": "Keybindings",
-              "icon": "󰧹",
-              "action": "fabric-edit ~/.config/hypr/user.lua",
-              "description": "Your own bindings (user.lua)"
+              "id": "filetypes",
+              "label": "Filetypes",
+              "icon": "󰈙",
+              "provider": "list",
+              "list": "fabric-mime list",
+              "action": "fabric-dialog fabric-mime pick",
+              "itemIcon": "󰈙",
+              "description": "Which app opens which file ending"
             }
           ]
         },
@@ -345,289 +628,369 @@
           ]
         },
         {
-          "id": "region",
-          "label": "Region",
-          "icon": "󰇧",
+          "id": "security",
+          "label": "Security",
+          "icon": "󰦝",
           "items": [
             {
-              "id": "timezone",
-              "label": "Timezone",
-              "icon": "󰅐",
-              "provider": "prompt",
-              "preview": "fabric-region timezone check",
-              "action": "fabric-dialog fabric-region timezone set",
-              "hint": "A city or zone, e.g. Berlin",
-              "placeholder": "Time zone…"
+              "id": "fingerprint",
+              "label": "Fingerprint",
+              "icon": "󰈷",
+              "action": "fabric-dialog fabric-security fingerprint",
+              "description": "Unlock sudo, polkit and the lock screen with a finger",
+              "checked": "fabric-security is fingerprint",
+              "when": "fabric-security has-fingerprint"
             },
             {
-              "id": "formats",
-              "label": "Formats",
-              "icon": "󰃰",
-              "provider": "prompt",
-              "preview": "fabric-region formats check",
-              "action": "fabric-dialog fabric-region formats set",
-              "hint": "Dates, numbers, money and units, e.g. de_DE or en_GB",
-              "placeholder": "Formats…"
+              "id": "fido2",
+              "label": "FIDO2",
+              "icon": "󰌆",
+              "action": "fabric-dialog fabric-security fido2",
+              "description": "Unlock sudo and polkit with a security key",
+              "checked": "fabric-security is fido2"
+            },
+            {
+              "id": "ssh-agent",
+              "label": "SSH Agent",
+              "icon": "󰣀",
+              "action": "fabric-dialog fabric-security ssh-agent",
+              "description": "Keep SSH key passphrases in the keyring",
+              "checked": "fabric-security is ssh-agent"
+            },
+            {
+              "id": "sshd",
+              "label": "SSHD",
+              "icon": "󰒍",
+              "action": "fabric-dialog fabric-security sshd",
+              "description": "Let others log in over SSH",
+              "checked": "fabric-security is sshd"
+            },
+            {
+              "id": "docker",
+              "label": "Sudoless Docker",
+              "icon": "󰡨",
+              "action": "fabric-dialog fabric-security docker",
+              "description": "Docker without sudo (as good as root)",
+              "checked": "fabric-security is docker",
+              "when": "getent group docker"
             }
           ]
         },
         {
-          "id": "network",
-          "label": "Network",
-          "icon": "󰌗",
+          "id": "config",
+          "label": "Config",
+          "icon": "󱁻",
           "items": [
             {
-              "id": "dns",
-              "label": "DNS",
-              "icon": "󰞰",
+              "id": "hyprland-group",
+              "label": "Hyprland",
+              "icon": "",
               "items": [
                 {
-                  "id": "dhcp",
-                  "label": "DHCP",
-                  "icon": "󰑓",
-                  "action": "fabric-dialog fabric-network dns dhcp",
-                  "description": "The servers the network hands out",
-                  "checked": "fabric-network dns is-dhcp"
+                  "id": "hyprland",
+                  "label": "hyprland.lua",
+                  "icon": "",
+                  "action": "fabric-edit ~/.config/hypr/hyprland.lua",
+                  "description": "Fabric OS's Hyprland config (replaced on reinstall)"
                 },
                 {
-                  "id": "custom",
-                  "label": "Custom",
+                  "id": "user",
+                  "label": "user.lua",
                   "icon": "󰏫",
-                  "provider": "prompt",
-                  "preview": "fabric-network dns check",
-                  "action": "fabric-dialog fabric-network dns custom",
-                  "hint": "Server addresses, e.g. 1.1.1.1 9.9.9.9",
-                  "placeholder": "DNS servers…",
-                  "checked": "fabric-network dns is-custom"
+                  "action": "fabric-edit ~/.config/hypr/user.lua",
+                  "description": "Your own settings, loaded last"
+                },
+                {
+                  "id": "menu-written",
+                  "label": "Set from the menu",
+                  "icon": "󰒓",
+                  "action": "mkdir -p ~/.config/fabric/hypr && xdg-open ~/.config/fabric/hypr",
+                  "description": "Keyboard, theme, cursor, scales (written by the menu)"
                 }
               ]
             },
             {
-              "id": "hostname",
-              "label": "Hostname",
-              "icon": "󰓹",
-              "provider": "prompt",
-              "preview": "fabric-network hostname check",
-              "action": "fabric-dialog fabric-network hostname set",
-              "hint": "The machine's new name",
-              "placeholder": "Host name…"
+              "id": "shell",
+              "label": "Shell (bar and menu)",
+              "icon": "󰍜",
+              "items": [
+                {
+                  "id": "menu",
+                  "label": "Menu",
+                  "icon": "󰍜",
+                  "action": "fabric-edit ~/.config/fabric/menu.json",
+                  "description": "Your rows on top of this menu"
+                },
+                {
+                  "id": "commands",
+                  "label": "Commands",
+                  "icon": "󰆍",
+                  "action": "fabric-edit ~/.config/fabric/commands.json",
+                  "description": "Your launcher commands"
+                },
+                {
+                  "id": "weather",
+                  "label": "Weather places",
+                  "icon": "󰖐",
+                  "action": "fabric-edit ~/.config/fabric/weather.json",
+                  "description": "The weather panel's places"
+                },
+                {
+                  "id": "palette",
+                  "label": "Palette",
+                  "icon": "󰏘",
+                  "action": "fabric-edit ~/.config/fabric/palette.yaml",
+                  "description": "The current colours (written by the colour theme)"
+                }
+              ]
             },
             {
-              "id": "wifi-qr",
-              "label": "Wi-Fi QR",
-              "icon": "󰐲",
-              "action": "fabric-dialog fabric-network wifi-qr",
-              "description": "Share the Wi-Fi with a phone",
-              "when": "fabric-network wifi-connected"
+              "id": "terminal",
+              "label": "Terminal",
+              "icon": "",
+              "items": [
+                {
+                  "id": "foot",
+                  "label": "foot.ini",
+                  "icon": "",
+                  "action": "fabric-edit ~/.config/foot/foot.ini",
+                  "description": "foot, the terminal"
+                },
+                {
+                  "id": "bashrc",
+                  "label": ".bashrc",
+                  "icon": "",
+                  "action": "fabric-edit ~/.bashrc",
+                  "description": "Fabric OS's bash setup (replaced on reinstall)"
+                },
+                {
+                  "id": "userbash",
+                  "label": "user.bash",
+                  "icon": "󰏫",
+                  "action": "fabric-edit ~/.config/bash/user.bash",
+                  "description": "Your own bash additions"
+                },
+                {
+                  "id": "starship",
+                  "label": "starship.toml",
+                  "icon": "󱞩",
+                  "action": "fabric-edit ~/.config/starship.toml",
+                  "description": "The prompt"
+                }
+              ]
+            },
+            {
+              "id": "nightlight",
+              "label": "Night Light",
+              "icon": "󰖔",
+              "provider": "prompt",
+              "preview": "fabric-toggle nightlight-temp check",
+              "action": "fabric-toggle nightlight-temp set",
+              "hint": "Warmth in kelvin: 1000 very warm … 6500 neutral",
+              "placeholder": "Night light warmth in kelvin…"
+            },
+            {
+              "id": "xcompose",
+              "label": "XCompose",
+              "icon": "󰌌",
+              "action": "fabric-edit ~/.XCompose",
+              "description": "Compose-key sequences, for apps started after saving"
+            }
+          ]
+        },
+        {
+          "id": "user",
+          "label": "User",
+          "icon": "󰀄",
+          "items": [
+            {
+              "id": "readme",
+              "label": "README",
+              "icon": "󰈙",
+              "action": "fabric-edit /usr/local/share/doc/fabric-os/users.md",
+              "description": "User management: planned; how to add users until then"
+            },
+            {
+              "id": "git",
+              "label": "Git",
+              "icon": "󰊢",
+              "action": "fabric-dialog fabric-git",
+              "description": "Name and e-mail for commits"
             }
           ]
         }
       ]
     },
     {
-      "id": "install",
-      "label": "Install",
-      "icon": "",
+      "id": "tools",
+      "label": "Tools",
+      "icon": "󱁤",
       "items": [
         {
-          "id": "package",
-          "label": "Package",
-          "icon": "",
-          "description": "Arch repositories",
-          "action": "fabric-dialog fabric-pkg-install"
+          "id": "toggle",
+          "label": "Toggle",
+          "icon": "",
+          "items": [
+            {
+              "id": "nightlight",
+              "label": "Night Light",
+              "icon": "",
+              "description": "Warm screen colours",
+              "action": "fabric-toggle nightlight"
+            },
+            {
+              "id": "stay-awake",
+              "label": "Stay Awake",
+              "icon": "",
+              "description": "No idle lock, no sleep",
+              "action": "fabric-toggle stay-awake"
+            },
+            {
+              "id": "dnd",
+              "label": "Do Not Disturb",
+              "icon": "",
+              "description": "Notifications only to the history",
+              "action": "qs -c fabric ipc call notifications toggleDnd"
+            }
+          ]
+        },
+        {
+          "id": "features",
+          "label": "Features",
+          "icon": "󰐱",
+          "description": "Optional parts of the desktop",
+          "items": [
+            {
+              "id": "obsidian",
+              "label": "Obsidian",
+              "icon": "",
+              "description": "What a click on the Obsidian button does",
+              "items": [
+                {
+                  "id": "picker",
+                  "label": "Vault picker",
+                  "icon": "",
+                  "description": "Left click; right click the notebook overlay",
+                  "action": "fabric-feature set obsidian picker",
+                  "checked": "fabric-feature is obsidian picker"
+                },
+                {
+                  "id": "overlay",
+                  "label": "Notebook overlay",
+                  "icon": "󰠮",
+                  "description": "Left click; right click the vault picker",
+                  "action": "fabric-feature set obsidian overlay",
+                  "checked": "fabric-feature is obsidian overlay"
+                }
+              ]
+            },
+            {
+              "id": "translator",
+              "label": "Translator",
+              "icon": "󰗊",
+              "description": "Offline, words to sentences (META+SHIFT+T)",
+              "items": [
+                {
+                  "id": "open",
+                  "label": "Open",
+                  "icon": "󰗊",
+                  "action": "fabric-translator",
+                  "when": "fabric-feature installed translator"
+                },
+                {
+                  "id": "install",
+                  "label": "Install or update",
+                  "icon": "󰇚",
+                  "description": "German ⇄ English; more pairs in its From/To tabs",
+                  "action": "fabric-dialog fabric-feature install translator",
+                  "checked": "fabric-feature installed translator"
+                },
+                {
+                  "id": "remove",
+                  "label": "Remove",
+                  "icon": "󰆴",
+                  "description": "Downloaded languages stay",
+                  "action": "fabric-dialog fabric-feature remove translator",
+                  "when": "fabric-feature installed translator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "reminder",
+          "label": "Reminder",
+          "icon": "󰀠",
+          "items": [
+            {
+              "id": "set",
+              "label": "Set one",
+              "icon": "󰀠",
+              "provider": "prompt",
+              "description": "15 Tea · 1h30 Call · 14:30 Meeting",
+              "placeholder": "When, then what: 15 Tea · 1h30 Call · 14:30 Meeting",
+              "hint": "15 · 45m · 2h · 1h30 · 14:30, then the message",
+              "preview": "fabric-reminder --preview",
+              "action": "fabric-reminder --set"
+            },
+            {
+              "id": "show",
+              "label": "Show all",
+              "icon": "󰀠",
+              "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
+              "action": "fabric-reminder notify"
+            },
+            {
+              "id": "clear",
+              "label": "Clear all",
+              "icon": "󰀠",
+              "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
+              "action": "fabric-reminder clear"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "label": "Updates",
+      "icon": "",
+      "items": [
+        {
+          "id": "all",
+          "label": "All",
+          "icon": "",
+          "action": "fabric-dialog fabric-update",
+          "description": "Snapshot, then Arch, AUR and Flatpak"
+        },
+        {
+          "id": "fabric",
+          "label": "Fabric OS",
+          "icon": "󰣇",
+          "action": "notify-send -a \"Fabric OS\" \"Fabric OS updates\" \"Not yet: how Fabric OS itself is updated is still to be designed.\"",
+          "description": "The system's own configuration (planned)"
+        },
+        {
+          "id": "pacman",
+          "label": "Arch (pacman)",
+          "icon": "󰣇",
+          "action": "fabric-dialog fabric-update pacman",
+          "description": "pacman -Syu, snapshot first"
         },
         {
           "id": "aur",
           "label": "AUR",
           "icon": "",
-          "description": "Arch User Repository",
-          "action": "fabric-dialog fabric-pkg-install --aur"
+          "action": "fabric-dialog fabric-update aur",
+          "description": "yay -Sua"
         },
         {
           "id": "flatpak",
           "label": "Flatpak",
           "icon": "",
           "when": "command -v flatpak",
-          "description": "Flathub",
-          "action": "fabric-dialog fabric-pkg-install --flatpak"
-        },
-        {
-          "id": "webapp",
-          "label": "Web App",
-          "icon": "",
-          "description": "A site in its own window",
-          "action": "fabric-dialog fabric-webapp-install"
-        }
-      ]
-    },
-    {
-      "id": "remove",
-      "label": "Remove",
-      "icon": "",
-      "items": [
-        {
-          "id": "package",
-          "label": "Package",
-          "icon": "",
-          "description": "Repositories and AUR",
-          "action": "fabric-dialog fabric-pkg-remove"
-        },
-        {
-          "id": "flatpak",
-          "label": "Flatpak",
-          "icon": "",
-          "when": "command -v flatpak",
-          "action": "fabric-dialog fabric-pkg-remove --flatpak"
-        },
-        {
-          "id": "webapp",
-          "label": "Web App",
-          "icon": "",
-          "action": "fabric-dialog fabric-webapp-remove"
-        }
-      ]
-    },
-    {
-      "id": "toggle",
-      "label": "Toggle",
-      "icon": "",
-      "items": [
-        {
-          "id": "nightlight",
-          "label": "Night Light",
-          "icon": "",
-          "description": "Warm screen colours",
-          "action": "fabric-toggle nightlight"
-        },
-        {
-          "id": "stay-awake",
-          "label": "Stay Awake",
-          "icon": "",
-          "description": "No idle lock, no sleep",
-          "action": "fabric-toggle stay-awake"
-        },
-        {
-          "id": "dnd",
-          "label": "Do Not Disturb",
-          "icon": "",
-          "description": "Notifications only to the history",
-          "action": "qs -c fabric ipc call notifications toggleDnd"
-        }
-      ]
-    },
-    {
-      "id": "features",
-      "label": "Features",
-      "icon": "󰐱",
-      "description": "Optional parts of the desktop",
-      "items": [
-        {
-          "id": "obsidian",
-          "label": "Obsidian",
-          "icon": "",
-          "description": "What a click on the Obsidian button does",
-          "items": [
-            {
-              "id": "picker",
-              "label": "Vault picker",
-              "icon": "",
-              "description": "Left click; right click the notebook overlay",
-              "action": "fabric-feature set obsidian picker",
-              "checked": "fabric-feature is obsidian picker"
-            },
-            {
-              "id": "overlay",
-              "label": "Notebook overlay",
-              "icon": "󰠮",
-              "description": "Left click; right click the vault picker",
-              "action": "fabric-feature set obsidian overlay",
-              "checked": "fabric-feature is obsidian overlay"
-            }
-          ]
-        },
-        {
-          "id": "translator",
-          "label": "Translator",
-          "icon": "󰗊",
-          "description": "Offline, words to sentences (META+SHIFT+T)",
-          "items": [
-            {
-              "id": "open",
-              "label": "Open",
-              "icon": "󰗊",
-              "action": "fabric-translator",
-              "when": "fabric-feature installed translator"
-            },
-            {
-              "id": "install",
-              "label": "Install or update",
-              "icon": "󰇚",
-              "description": "German ⇄ English; more pairs in its From/To tabs",
-              "action": "fabric-dialog fabric-feature install translator",
-              "checked": "fabric-feature installed translator"
-            },
-            {
-              "id": "remove",
-              "label": "Remove",
-              "icon": "󰆴",
-              "description": "Downloaded languages stay",
-              "action": "fabric-dialog fabric-feature remove translator",
-              "when": "fabric-feature installed translator"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "reminder",
-      "label": "Reminder",
-      "icon": "󰀠",
-      "items": [
-        {
-          "id": "set",
-          "label": "Set one",
-          "icon": "󰀠",
-          "provider": "prompt",
-          "description": "15 Tea · 1h30 Call · 14:30 Meeting",
-          "placeholder": "When, then what: 15 Tea · 1h30 Call · 14:30 Meeting",
-          "hint": "15 · 45m · 2h · 1h30 · 14:30, then the message",
-          "preview": "fabric-reminder --preview",
-          "action": "fabric-reminder --set"
-        },
-        {
-          "id": "show",
-          "label": "Show all",
-          "icon": "󰀠",
-          "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
-          "action": "fabric-reminder notify"
-        },
-        {
-          "id": "clear",
-          "label": "Clear all",
-          "icon": "󰀠",
-          "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
-          "action": "fabric-reminder clear"
-        }
-      ]
-    },
-    {
-      "id": "wallpaper",
-      "label": "Wallpaper",
-      "icon": "󰸉",
-      "description": "Pictures in ~/Pictures/Wallpaper",
-      "action": "qs -c fabric ipc call wallpaper pick"
-    },
-    {
-      "id": "update",
-      "label": "Update",
-      "icon": "",
-      "items": [
-        {
-          "id": "system",
-          "label": "System",
-          "icon": "",
-          "description": "Repositories, AUR and Flatpak",
-          "action": "fabric-dialog fabric-update"
+          "action": "fabric-dialog fabric-update flatpak",
+          "description": "Flathub apps"
         },
         {
           "id": "firmware",
@@ -636,6 +999,20 @@
           "when": "command -v fwupdmgr",
           "description": "fwupd",
           "action": "fabric-dialog fabric-firmware"
+        }
+      ]
+    },
+    {
+      "id": "wiki",
+      "label": "Wiki",
+      "icon": "󰂺",
+      "items": [
+        {
+          "id": "readme",
+          "label": "README",
+          "icon": "󰈙",
+          "action": "fabric-edit /usr/local/share/doc/fabric-os/README.md",
+          "description": "What Fabric OS is and how it is built"
         }
       ]
     },
@@ -681,55 +1058,62 @@
           ]
         },
         {
-          "id": "lock",
-          "label": "Lock",
-          "icon": "",
-          "action": "qs -c fabric ipc call lock lock"
-        },
-        {
-          "id": "suspend",
-          "label": "Suspend",
-          "icon": "",
-          "action": "systemctl suspend"
-        },
-        {
-          "id": "hibernate",
-          "label": "Hibernate",
-          "icon": "󰒲",
-          "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
-          "action": "systemctl hibernate"
-        },
-        {
-          "id": "logout",
-          "label": "Logout",
-          "icon": "",
-          "action": "uwsm stop"
-        },
-        {
-          "id": "reboot",
-          "label": "Reboot",
-          "icon": "",
-          "action": "systemctl reboot"
-        },
-        {
-          "id": "firmware-setup",
-          "label": "Reboot to BIOS",
-          "icon": "",
-          "action": "systemctl reboot --firmware-setup"
-        },
-        {
-          "id": "windows",
-          "label": "Reboot to Windows",
-          "icon": "󰖳",
-          "description": "Once; the next boot is Fabric OS again",
-          "when": "fabric-windows entry",
-          "action": "fabric-dialog fabric-windows reboot"
-        },
-        {
-          "id": "shutdown",
-          "label": "Shutdown",
+          "id": "control",
+          "label": "Control",
           "icon": "",
-          "action": "systemctl poweroff"
+          "items": [
+            {
+              "id": "lock",
+              "label": "Lock",
+              "icon": "",
+              "action": "qs -c fabric ipc call lock lock"
+            },
+            {
+              "id": "suspend",
+              "label": "Suspend",
+              "icon": "",
+              "action": "systemctl suspend"
+            },
+            {
+              "id": "hibernate",
+              "label": "Hibernate",
+              "icon": "󰒲",
+              "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
+              "action": "systemctl hibernate"
+            },
+            {
+              "id": "logout",
+              "label": "Logout",
+              "icon": "",
+              "action": "uwsm stop"
+            },
+            {
+              "id": "reboot",
+              "label": "Reboot",
+              "icon": "",
+              "action": "systemctl reboot"
+            },
+            {
+              "id": "firmware-setup",
+              "label": "Reboot to BIOS",
+              "icon": "",
+              "action": "systemctl reboot --firmware-setup"
+            },
+            {
+              "id": "windows",
+              "label": "Reboot to Windows",
+              "icon": "󰖳",
+              "description": "Once; the next boot is Fabric OS again",
+              "when": "fabric-windows entry",
+              "action": "fabric-dialog fabric-windows reboot"
+            },
+            {
+              "id": "shutdown",
+              "label": "Shutdown",
+              "icon": "",
+              "action": "systemctl poweroff"
+            }
+          ]
         }
       ]
     },
