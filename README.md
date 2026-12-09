@@ -168,7 +168,7 @@ A command can carry `when` (shown only while a shell condition holds) and
 `-wireguard`, `-reminders` and `-webapps`, built with `fabric-os` from this
 repository. A plugin is a
 folder with a `plugin.json` (id, version, plugin `api`, bar `widgets`,
-launcher `commands`, `menu` rows) in `/usr/share/fabric/plugins/` or, for the user's own,
+launcher `commands`, `menu` rows, `settings`) in `/usr/share/fabric/plugins/` or, for the user's own,
 `~/.local/share/fabric/plugins/`. `./install.sh` installs all of them the
 first time and afterwards keeps the ones installed; a plugin cut out of the
 core later (`"fromCore"`) is added once, since the system had it before.

@@ -79,6 +79,10 @@ by id, so a user's bar is a file in the user's dotfiles.
   the user's file is ("after"/"before" place a new row). Its launcher
   commands reach the menu's search the same way. Both follow the plugin
   list live, so a plugin switched off takes its rows and commands along.
+- A plugin's settings are its own too: `plugin.json` "settings" names the
+  values and the default, `fabric-feature` checks against them, and the
+  shell's `Features.values` hands the plugin the raw file. The core knows
+  no plugin by name.
 - A bar entry without a dot names the plugin widget called like its plugin
   (`"weather"` = `"weather.weather"`), so a `bar.json` written for v0.1
   stays valid. An entry whose plugin is missing is left out with a log line.

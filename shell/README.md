@@ -14,7 +14,7 @@ from the repo with `qs -p shell`.
 | `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
 | `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
-| `Features.qml` | The optional parts chosen in Menu › Features, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`) |
+| `Features.qml` | The settings chosen in Menu › Features, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |

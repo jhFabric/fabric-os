@@ -26,12 +26,14 @@ BarButton {
 
   icon: Qt.resolvedUrl("notebook.png")
   property string overlayName: "Notebook"  // what the overlay is called in the tooltip
+  // Menu › Tools › Features › Obsidian (setting "obsidian" in plugin.json)
+  readonly property string mode: Features.values.obsidian === "overlay" ? "overlay" : "picker"
   tooltip: overlay === "" ? "Obsidian vaults"
-         : Features.obsidian === "overlay" ? overlayName + " — right click: vaults"
+         : mode === "overlay" ? overlayName + " — right click: vaults"
          : "Obsidian vaults — right click: " + overlayName
   active: popup.opened
   onClicked: (button) => {
-    const picker = overlay === "" || (Features.obsidian === "overlay") === (button === Qt.RightButton)
+    const picker = overlay === "" || (mode === "overlay") === (button === Qt.RightButton)
     if (button !== Qt.LeftButton && button !== Qt.RightButton) return
     if (picker) popup.toggle()
     else Run.cmd(overlay)

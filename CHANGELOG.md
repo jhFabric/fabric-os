@@ -29,6 +29,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   both follow the plugin list live. `fabric-plugin on ID` for conditions.
 - Menu rows added by a plugin or the user can say where they go: "after"
   or "before" a sibling's id.
+- Plugins declare their settings (`plugin.json` "settings": default and
+  values); `fabric-feature` takes them from there instead of a list in the
+  core. The Obsidian click setting moves into its plugin.
 
 ### Fixed
 - The menu's search finds the plugins' launcher commands again (Reminder,

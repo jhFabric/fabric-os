@@ -11,7 +11,9 @@
 #   fabric-feature remove PLUGIN       run its uninstaller (downloaded data stays)
 #
 # Settings live in ~/.config/fabric/features.json, read live by the shell
-# (shell/Features.qml). The apps installed here (the translator) also run
+# (shell/Features.qml). Which settings exist, their values and defaults come
+# from the plugins: "settings" in plugin.json, e.g.
+#   "settings": { "obsidian": { "default": "picker", "values": ["picker", "overlay"] } } The apps installed here (the translator) also run
 # without Fabric OS, each from its own repository; their source is kept in
 # ~/.local/share/fabric/sources/<name> (before v0.2: …/fabric/plugins/<name>,
 # now the place of Fabric plugins, see fabric-plugin). An app installs per user into
@@ -24,9 +26,12 @@ FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fabric/features.json"
 SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/sources"
 OLD_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins"
 
-# Settings and their defaults; values outside the list are refused.
-declare -A DEFAULT=([obsidian]=picker)
-declare -A VALUES=([obsidian]="picker overlay")
+# Settings and their defaults, from the installed plugins; values outside
+# the list are refused.
+declare -A DEFAULT=() VALUES=()
+while IFS=$'\t' read -r k d v; do DEFAULT[$k]=$d; VALUES[$k]=$v; done < <(
+  fabric-plugin list --json 2>/dev/null | jq -r '[.[] | .settings // {} | to_entries[]] | .[]
+    | [.key, (.value.default // .value.values[0]), (.value.values | join(" "))] | @tsv' 2>/dev/null || true)
 
 # Plugins: repository, the command that shows it is installed.
 declare -A REPO=([translator]=git@github.com:jhFabric/fabric-translator.git)

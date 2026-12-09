@@ -19,6 +19,9 @@
 #     "menu": { "items": [ … ] }   menu rows, merged into the menu by id like
 #                                  ~/.config/fabric/menu.json ("after"/"before"
 #                                  place a new row next to a sibling)
+#     "settings": { "key": {"default", "values": [ … ]} }   choices for
+#                                  fabric-feature (features.json), read live
+#                                  by the plugin through Features.values
 #   }
 # Plugins come from /usr/share/fabric/plugins/<id> (packages, fabric-plugin-<id>)
 # and ~/.local/share/fabric/plugins/<id> (the user's own; same id wins).
@@ -78,5 +81,5 @@ case ${1:-} in
   on) registry | jq -e --arg id "${2:-}" '.[$id].enabled == true' >/dev/null ;;
   enable) known "${2:-}"; save_disabled "map(select(. != \"$2\"))"; echo "$2: on" ;;
   disable) known "${2:-}"; save_disabled "(. + [\"$2\"]) | unique"; echo "$2: off" ;;
-  *) sed -n '3,28p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) sed -n '3,31p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
 esac

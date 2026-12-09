@@ -6,14 +6,13 @@ import Quickshell.Io
 
 // The optional parts of the desktop, as chosen in Menu › Features
 // (bin/fabric-feature writes ~/.config/fabric/features.json; the shell
-// follows the file live). A feature missing from the file has the default
-// below, so a fresh install and an old file both work.
+// follows the file live). Which settings exist and their defaults are the
+// plugins' business ("settings" in plugin.json): `values` holds the file as
+// it is, and a plugin reads its own key with its own default.
 Singleton {
   id: features
 
-  // obsidian: what a left click on the Obsidian (notebook) button does:
-  // "picker" the vault picker, "overlay" the notebook overlay.
-  property string obsidian: "picker"
+  property var values: ({})
 
   FileView {
     path: Quickshell.env("HOME") + "/.config/fabric/features.json"
@@ -27,6 +26,6 @@ Singleton {
   function apply(json) {
     let f = {}
     try { f = JSON.parse(json) || {} } catch (e) {}
-    obsidian = f.obsidian === "overlay" ? "overlay" : "picker"
+    values = (f && typeof f === "object") ? f : {}
   }
 }
