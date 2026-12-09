@@ -20,7 +20,7 @@ BarButton {
   id: root
 
   property string overlay: ""        // command that shows the overlay vault
-  property var vaults: []            // [{ name, path, state }]
+  property var vaults: []            // [{ name, path }], newest first
   property int sel: 0
 
   icon: Qt.resolvedUrl("../icons/notebook.png")
@@ -51,7 +51,7 @@ BarButton {
       onStreamFinished: {
         root.vaults = text.split("\n").filter(l => l !== "").map(l => {
           const f = l.split("\t")
-          return { name: f[0], path: f[1] || "", state: f[2] || "closed" }
+          return { name: f[0], path: f[1] || "" }
         })
         root.sel = Math.min(root.sel, Math.max(0, root.vaults.length - 1))
       }
@@ -105,9 +105,6 @@ BarButton {
             icon: ""
             text: modelData.name
             detail: modelData.path.replace(Quickshell.env("HOME"), "~")
-            value: modelData.state === "open" ? "open"
-                 : modelData.state.startsWith("special:") ? "overlay" : ""
-            active: modelData.state !== "closed"
             onClicked: root.open(modelData)
           }
         }
