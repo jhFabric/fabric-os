@@ -23,7 +23,8 @@ USER_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/commands.json
 # ~/.config/quickshell/fabric when there is one, else the packaged shell.
 base_file() {
   local d
-  for d in "${XDG_CONFIG_HOME:-$HOME/.config}" ${XDG_CONFIG_DIRS//:/ } /etc/xdg; do
+  local dirs=${XDG_CONFIG_DIRS:-}
+  for d in "${XDG_CONFIG_HOME:-$HOME/.config}" ${dirs//:/ } /etc/xdg; do
     [[ -f $d/quickshell/fabric/menu/commands.json ]] && { echo "$d/quickshell/fabric/menu/commands.json"; return; }
   done
   echo /usr/share/fabric/shell/menu/commands.json

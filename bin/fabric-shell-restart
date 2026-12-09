@@ -45,7 +45,11 @@ case $mode in
   if-running) running || exit 0 ;;
 esac
 
-if running && [[ $(qs -c fabric ipc call lock isLocked 2>/dev/null) == true ]]; then
+# The answer is the last line: under a non-UTF-8 locale (SSH, timers) qs
+# prints a locale warning on stdout first.
+locked() { [[ $(LANG=C.UTF-8 qs -c fabric ipc call lock isLocked 2>/dev/null | tail -1) == true ]]; }
+
+if running && locked; then
   mkdir -p "${PENDING%/*}" && touch "$PENDING"
   echo "fabric-shell-restart: the screen is locked; the shell restarts at the next unlock"
   exit 0
