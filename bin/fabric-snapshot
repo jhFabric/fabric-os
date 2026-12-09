@@ -21,7 +21,7 @@
 # rebuilds their initramfs, inside the snapshot (arch-chroot).
 set -uo pipefail
 
-LIST=(/usr/bin/snapper --csvout --separator ';' --no-headers -c root list --columns number,date,description)
+LIST=(/usr/bin/snapper --csvout --separator ';' --no-headers -c root list --columns 'number,date,description')
 
 ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
 
@@ -37,7 +37,7 @@ list() {
 
 check() {
   [[ -n ${1// /} ]] || { echo "Type what the snapshot is for, e.g. before trying X" >&2; return 1; }
-  echo "Snapshot of / now: “$1”"
+  echo "Snapshot of / now: \"$1\""
 }
 
 create() {
@@ -85,7 +85,7 @@ can_rollback() {
 
 rollback() {
   can_rollback || { echo "fabric-snapshot: this system mounts / from a named subvolume (rootflags=subvol= or subvol= in fstab); a rollback would not take effect. Snapshots can still be created and read." >&2; exit 1; }
-  local n=${1:-} line new id dev tmp
+  local n=${1:-} line id dev tmp
   [[ $n =~ ^[0-9]+$ ]] || { echo "usage: fabric-snapshot rollback <number>"; exit 2; }
   line=$(list | awk -F'\t' -v n="$n" '$3 == n')
   [[ -n $line ]] || { echo "There is no snapshot #$n."; exit 1; }

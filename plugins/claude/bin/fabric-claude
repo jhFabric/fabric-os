@@ -37,7 +37,7 @@ done
 [[ -n ${prompt:-} ]] && args+=(-- "$prompt")
 
 if [[ $PWD == "$HOME" ]]; then
-  mkdir -p "$HOME/Claude" && cd "$HOME/Claude"
+  mkdir -p "$HOME/Claude" && cd "$HOME/Claude" || exit
 fi
 
 if ! command -v claude >/dev/null; then

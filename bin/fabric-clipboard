@@ -38,7 +38,7 @@ find_ssh() {  # <pid> [depth]
 }
 
 ssh_paste() {  # <ssh-pid> <window-pid>
-  local sshpid=$1 winpid=$2 argv=() opts=() dest= i=1 a type ext remote saved
+  local sshpid=$1 winpid=$2 argv=() opts=() dest='' i=1 a type ext remote saved
   mapfile -d '' -t argv < "/proc/$sshpid/cmdline" || { notify "Image paste" "The ssh session is gone."; return 1; }
   # Keep what reaches the same host as the same user (port, user, key, jump
   # host, config, -o); drop forwards, which would collide with the open session.

@@ -57,7 +57,7 @@ locale_match() {
   echo "$hits"
 }
 
-generated() { locale -a 2>/dev/null | grep -qix -- "${1/UTF-8/utf8}"; }
+generated() { grep -qix -- "${1/UTF-8/utf8}" < <(locale -a 2>/dev/null); }
 
 formats_check() {
   local l; l=$(locale_match "$1") || return 1

@@ -251,7 +251,7 @@ import_() {
   local host=${1:-$HOST} src rel s restored=()
   open_stick; trap close_stick EXIT
   src=$mnt/$host
-  [[ -d $src/home ]] || die "No export of $host on the stick (there: $(ls "$mnt" | grep -vx lost+found | tr '\n' ' '))."
+  [[ -d $src/home ]] || die "No export of $host on the stick (there: $(find "$mnt" -mindepth 1 -maxdepth 1 ! -name lost+found -printf '%f ' 2>/dev/null))."
   echo "Import $host's export from $(sed -n 's/^date=//p' "$src/exported" 2>/dev/null) into this system ($HOST):"
   echo "  the home folder is copied over $HOME (nothing is deleted),"
   echo "  host keys, network connections, WireGuard, printers, Samba credentials, eduroam certificates, logiops and Bluetooth pairings replace this system's,"

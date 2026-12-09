@@ -63,7 +63,7 @@ parse() {
 set_one() {
   systemd-run --user --quiet --collect --unit="fabric-reminder-$(date +%s%N)" \
     --on-active="${secs}s" --description="$msg" \
-    notify-send -u critical -a Reminder -i alarm "Reminder" "$msg" || return 1
+    notify-send -u critical -a Reminder -i alarm -- "Reminder" "$msg" || return 1
   echo "Reminder at $(date -d "+$secs sec" +%H:%M) ($(span "$secs")): $msg"
 }
 

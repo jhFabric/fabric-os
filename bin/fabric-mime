@@ -78,7 +78,7 @@ apps_for() {
       grep -q '^Exec=' "$f" || continue
       local name fits=0
       name=$(sed -n 's/^Name=//p' "$f" | head -1)
-      grep -E '^MimeType=' "$f" | tr ';=' '\n\n' | grep -qxF "$mime" && fits=1
+      grep -qxF "$mime" < <(grep -E '^MimeType=' "$f" | tr ';=' '\n\n') && fits=1
       printf '%s\t%s\t%s\n' "$id" "${name:-$id}" "$fits"
     done
   done | sort -t$'\t' -k3,3r -k2,2f

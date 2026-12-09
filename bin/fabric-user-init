@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2088  # "~/…" in messages is text, not a path
 #
 # fabric-user-init — give the current user Fabric OS's per-user defaults.
 #
@@ -41,7 +42,8 @@ done_before() { (( ! force )) && grep -qx "$1" "$DONE"; }
 mark() { grep -qx "$1" "$DONE" || echo "$1" >>"$DONE"; }
 # Move a file or folder aside, never delete it.
 aside() {
-  local dest="$STATE/pre-v0.1/$(date +%Y%m%d-%H%M%S)/${1#"$HOME"/}"
+  local dest
+  dest="$STATE/pre-v0.1/$(date +%Y%m%d-%H%M%S)/${1#"$HOME"/}"
   mkdir -p "$(dirname "$dest")"
   mv "$1" "$dest"
   say "moved aside: ${1/#$HOME/\~} → ${dest/#$HOME/\~}"

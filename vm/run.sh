@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2054  # qemu options are comma lists
 # Fabric OS test VM :: boot it under KVM with UEFI, like a real machine.
 #
 #   vm/run.sh            boot from the VM disk

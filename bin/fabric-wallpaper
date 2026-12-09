@@ -36,7 +36,7 @@ use() {
       END { if (hit) print hit }' | head -n1)
     [[ -n $img ]] || { echo "no such picture: $1 (looked in $dir)" >&2; return 1; }
   }
-  file -b --mime-type -- "$img" | grep -q '^image/' || { echo "not an image: $img" >&2; return 1; }
+  [[ $(file -b --mime-type -- "$img") == image/* ]] || { echo "not an image: $img" >&2; return 1; }
   mkdir -p "${conf%/*}" && printf '%s\n' "$img" > "$conf" && echo "wallpaper: $img"
 }
 

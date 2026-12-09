@@ -138,7 +138,7 @@ is_on() {
   case $1 in
     ssh-agent) systemctl --user -q is-enabled gcr-ssh-agent.socket 2>/dev/null && [[ -f $SSH_AGENT_ENV ]] ;;
     sshd) systemctl -q is-enabled sshd.service 2>/dev/null ;;
-    docker) id -nG "$USER" | tr ' ' '\n' | grep -qx docker ;;
+    docker) [[ " $(id -nG "$USER") " == *" docker "* ]] ;;
     fingerprint) pam_has pam_fprintd.so ;;
     fido2) pam_has pam_u2f.so ;;
     *) return 2 ;;
@@ -159,7 +159,7 @@ ssh_agent() {
   fi
 }
 
-ufw_active() { sudo ufw status 2>/dev/null | grep -q '^Status: active'; }
+ufw_active() { grep -q '^Status: active' < <(sudo ufw status 2>/dev/null); }
 
 sshd() {
   if [[ $1 == on ]]; then

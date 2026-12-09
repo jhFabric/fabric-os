@@ -60,7 +60,8 @@ BarButton {
     stdout: SplitParser { onRead: debounce.restart() }
   }
   Timer { id: debounce; interval: 400; onTriggered: root.refresh() }
-  Timer { interval: 10000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
+  // nmcli monitor reports changes; the timer is only a fallback.
+  Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
 
   Popup {
     id: popup

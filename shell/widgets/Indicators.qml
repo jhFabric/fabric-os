@@ -184,13 +184,14 @@ Item {
 
   Process {
     id: probe
-    command: ["bash", "-c", "pgrep -x gpu-screen-recorder >/dev/null && echo recording on; "
-      + "pgrep -f '^rustdesk --cm' >/dev/null && echo remote on; "
+    // One pass over the process list (each pgrep is a pass of its own).
+    command: ["bash", "-c", "ps -eo comm=,args= | awk '$1 == \"gpu-screen-recorder\" { print \"recording on\" } "
+      + "$1 == \"hyprsunset\" { print \"nightlight on\" } $2 == \"rustdesk\" && $3 == \"--cm\" { print \"remote on\" }'; "
       + "command -v fabric-reminder >/dev/null && echo reminders $(fabric-reminder count); "
       + (root.lidAwakeCmd === "" ? "" :
          "c=" + JSON.stringify(root.lidAwakeCmd) + "; [ -x \"$c\" ] && echo lid-awake available"
          + " && \"$c\" status 2>/dev/null | grep -qiw on && echo lid-awake on; ")
-      + "fabric-toggle status"]
+      + "fabric-toggle status stay-awake"]
     stdout: StdioCollector {
       onStreamFinished: {
         root.recording = /recording on/.test(text)
@@ -204,7 +205,9 @@ Item {
       }
     }
   }
-  Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: probe.running = true }
+  // States changed from here are probed at once (after()); the timer catches
+  // the rest (a recording or remote session started elsewhere, a reminder due).
+  Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: probe.running = true }
 
   function after(cmd) { Run.cmd(cmd); Qt.callLater(() => probe.running = true) }
 }

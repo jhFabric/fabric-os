@@ -63,7 +63,7 @@ case $(grep -m1 vendor_id /proc/cpuinfo | awk '{print $3}') in
   *) UCODE="" ;;
 esac
 
-PACKAGES=(base linux linux-lts linux-firmware $UCODE btrfs-progs cryptsetup efibootmgr
+PACKAGES=(base linux linux-lts linux-firmware ${UCODE:+"$UCODE"} btrfs-progs cryptsetup efibootmgr
   snapper networkmanager sudo neovim git zram-generator man-db bash-completion)
 [[ -n $AUTHORIZED_KEY ]] && PACKAGES+=(openssh)
 # shellcheck disable=SC2206

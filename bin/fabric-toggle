@@ -4,7 +4,7 @@
 #
 #   fabric-toggle nightlight [on|off]    warm screen (hyprsunset)
 #   fabric-toggle stay-awake [on|off]    no idle lock, no sleep
-#   fabric-toggle status                 one line per state: name on|off
+#   fabric-toggle status [NAME…]         one line per state: name on|off
 #   fabric-toggle nightlight-temp [check|set <kelvin>]
 #                                        night light warmth: print, check (a
 #                                        menu preview) or set; default 4000 K,
@@ -54,7 +54,8 @@ set_state() {
 
 case ${1:-} in
   status)
-    for n in nightlight stay-awake; do is_on $n && echo "$n on" || echo "$n off"; done ;;
+    shift; (($#)) || set -- nightlight stay-awake
+    for n in "$@"; do is_on "$n" && echo "$n on" || echo "$n off"; done ;;
   nightlight-temp)
     case ${2:-} in
       "") temp ;;

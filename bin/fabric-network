@@ -66,12 +66,12 @@ host_set() {
   sudo hostnamectl hostname "$new" || exit 1
   # /etc/hosts may name the machine (127.0.1.1 old): follow the rename.
   if [[ -n $old ]] && grep -qw -- "$old" /etc/hosts; then
-    sudo sed -i -E "s/(\s)$old(\s|\$)/\1$new\2/g" /etc/hosts
+    sudo sed -i -E "s/(\s)${old//./\\.}(\s|\$)/\1$new\2/g" /etc/hosts
   fi
   echo "Host name: $new. Programs started from now on see it; some only after a reboot."
 }
 
-wifi_connected() { nmcli -t -f TYPE,STATE device 2>/dev/null | grep -q '^wifi:connected$'; }
+wifi_connected() { grep -q '^wifi:connected$' < <(nmcli -t -f TYPE,STATE device 2>/dev/null); }
 
 wifi_qr() {
   wifi_connected || { echo "Not on Wi-Fi."; exit 1; }

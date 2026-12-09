@@ -84,7 +84,7 @@ case "$cmd" in
     name="${2:-}"
     [[ -n $name ]] || fail "open: which vault?"
     name="${name##*/}"
-    registry | cut -f1 | grep -qxF -- "$name" || fail "No vault named \"$name\" in Obsidian."
+    grep -qxF -- "$name" < <(registry | cut -f1) || fail "No vault named \"$name\" in Obsidian."
 
     if win="$(window_of "$name")" && [[ -n $win ]]; then
       bring "${win%%$'\t'*}" "${win#*$'\t'}"

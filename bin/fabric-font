@@ -53,6 +53,7 @@ google_install() {
   [[ -n $meta ]] || die "$fam: not found in google/fonts"
   files=$(sed -n 's/^ *filename: *"\(.*\)"/\1/p' <<<"$meta")
   [[ -n $files ]] || die "$fam: no font files listed"
+  grep -qvE '^[A-Za-z0-9][]A-Za-z0-9._,[-]*$' <<<"$files" && die "$fam: unexpected file name in its metadata"
   mkdir -p "$FONTS/$d.part"
   while IFS= read -r f; do
     curl -fsS --max-time 60 -o "$FONTS/$d.part/$f" "$RAW/$lic/$d/$(sed 's/\[/%5B/g; s/\]/%5D/g' <<<"$f")" ||
