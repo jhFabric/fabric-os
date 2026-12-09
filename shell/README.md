@@ -28,11 +28,20 @@ key binding can never drift apart.
 
 ## Menu
 
-`qs -c fabric ipc call menu toggle <path>` opens it (`root`, `apps`,
-`install`, `system`, or a dotted path such as `install.webapp`); Hyprland binds
-META+SPACE, META+ESCAPE and the power key (system menu;
-logind ignores the key, `defaults/logind/`) to it. Type to search: from the
-top menu the search covers every row and every app. Interactive actions run
+Sections (2026-12-09, Jonas's layout): **Apps** (Install, Remove, Launcher),
+**Setup** (Control Center, Cosmetics, Defaults, Launcher, Security, Config,
+User), **Tools** (Toggle, Features, Reminder), **Updates** (All, Fabric OS —
+planned, Arch, AUR, Flatpak, Firmware), **Wiki** (the system's docs,
+`docs/`, installed to `/usr/local/share/doc/fabric-os`), **System** (About,
+Snapshots, Control: lock … shutdown).
+
+`qs -c fabric ipc call menu toggle <path>` opens it (`root`, a dotted path such
+as `apps.install.webapp` or `system.control`; `apps` alone is the launcher, as
+before the regrouping); Hyprland binds META+SPACE to the top menu, META+ESCAPE
+and the power key to System › Control (logind ignores the key,
+`defaults/logind/`). Type to search: the top menu and the launcher (tapping
+META) search the same — every row, every launcher command and every app.
+Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
 
@@ -67,7 +76,7 @@ fourth field); *Setup › Launcher › Commands* is built from both.
 
 ## Setup
 
-*Menu › Setup* follows Omarchy's Setup section without Plugins, the terminal
+*Menu › Setup* (Control Center and the rest) follows Omarchy's Setup section without Plugins, the terminal
 and dictation defaults, passwordless sudo and login, Secure Boot, language and
 edition; input methods (fcitx5) are not part of Fabric OS. Rows:
 
@@ -81,7 +90,10 @@ edition; input methods (fcitx5) are not part of Fabric OS. Rows:
 | Config | open in the default editor: `~/.config/hypr/user.lua`, `~/.XCompose`, `~/.config/fabric/menu.json` (created with a starting text); Night Light is a prompt for its warmth in kelvin | `fabric-edit`, `fabric-toggle nightlight-temp` |
 | Keyboard | Layout: a prompt (`de deadacute`, `de,us`) checked against xkb's list, written to `~/.config/fabric/hypr/keyboard.lua`; Keybindings opens `user.lua` | `fabric-keyboard` |
 | Region | Timezone and Formats: prompts that match a part of the name (`berlin`, `de_DE`); Formats sets the five format variables and keeps `LANG`, and generates a missing locale | `fabric-region` |
-| Network | DNS: DHCP or Custom servers (NetworkManager's global DNS, `/etc/NetworkManager/conf.d/20-fabric-dns.conf`); Hostname (also follows in `/etc/hosts`); Wi-Fi QR while on Wi-Fi | `fabric-network` |
+| Cosmetics | Light / Dark; Color Theme (choose, add from tinted-theming or a file/URL, new, remove own); Icons (own themes first, new own theme, install from Arch/AUR); Wallpaper; Fonts (Google Fonts, Arch and AUR, installed — Enter removes); Cursor | `fabric-theme`, `fabric-icons`, `fabric-font`, `fabric-cursor` |
+| Defaults › Filetypes | the app per file ending, chosen in a terminal (apps that open the type first) | `fabric-mime` |
+| User | README (user management is planned) and Git | `fabric-edit`, `fabric-git` |
+| Network | Wi-Fi panel; DNS: DHCP or Custom servers (NetworkManager's global DNS, `/etc/NetworkManager/conf.d/20-fabric-dns.conf`); Hostname (also follows in `/etc/hosts`); Wi-Fi QR while on Wi-Fi | `fabric-network` |
 
 Anything that needs root runs in `fabric-dialog` and asks for sudo there. The
 menu's `checked` field (a shell condition, run on every open like `when`) puts
@@ -192,3 +204,23 @@ tabs (swap, refresh …) sit in the same row but fire only on a click or their
 own shortcut, so cycling never triggers one. `components/FunctionBar.qml` is
 the canonical copy, with the usage in its header; an app that also runs
 without Fabric OS (fabric-translator) ships an identical copy.
+
+## Colour themes
+
+`bin/fabric-theme`: a theme is `dark.yaml` + `light.yaml` (Base16) in
+`/usr/local/share/fabric/themes/<name>/` (shipped, from
+`defaults/theme/themes/`) or `~/.config/fabric/themes/<name>/` (own). The
+choice is `~/.config/fabric/theme.conf`. Applying writes the variant to
+`palette.yaml` (this shell reads it live) and generates into
+`~/.local/state/fabric/theme/` and the apps' own files: Hyprland borders
+(`~/.config/fabric/hypr/theme.lua`), foot (`[colors-dark]` and
+`[colors-light]`, so foot follows the light/dark preference live), btop,
+Neovim (base16-nvim through LazyVim), GTK 3/4 (`gtk.css` imports), qt6ct and
+qt5ct (Fusion with the palette; `QT_QPA_PLATFORMTHEME=qt6ct` in
+`hyprland.lua`), KDE's `kdeglobals`. Then `~/.config/fabric/hooks/theme.d/*`
+run with `FABRIC_THEME`, `FABRIC_THEME_MODE` and `FABRIC_PALETTE` set
+(jh-desktop-kit themes Firefox, Thunderbird, VS Code, Claude Code and an
+Obsidian snippet there). Last, the boot splash: always the dark variant,
+through `bin/fabric-plymouth-theme`, the one root helper
+`defaults/sudoers/21-fabric-plymouth-theme` allows without a password; it
+takes five checked colours and rebuilds the boot images in the background.
