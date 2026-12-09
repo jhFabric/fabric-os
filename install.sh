@@ -99,6 +99,9 @@ if ! pacman -Q fabric-os >/dev/null 2>&1 || [[ ! -f $known_file ]]; then
   want=("${available[@]}")
 else
   mapfile -t known <"$known_file"
+  # plugins-chosen (before 0.2) lists the plugins chosen, not those seen: a
+  # system that has it saw the first four, including any its user removed.
+  [[ $known_file != */plugins-chosen ]] || known+=(obsidian weather claude wireguard)
   mapfile -t want < <(installed_plugins)
   for p in "${available[@]}"; do
     has "$p" "${known[@]}" && continue
