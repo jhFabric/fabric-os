@@ -380,8 +380,9 @@ hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { des
 -- The editors: the default one (Menu › Setup › Defaults) and KWrite.
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime query default text/plain)"]]), { description = "Editor" })
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("uwsm app -- kwrite"), { description = "Text editor (KWrite)" })
+-- The calculator on META+R (Jonas, 2026-12-08); which app is still open.
 local calculator = "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt"
-hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
+hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
 hl.bind("XF86Calculator", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "File manager" })
 
@@ -497,13 +498,40 @@ for i = 1, 10 do
     hl.dispatch(hl.dsp.window.move({ workspace = tostring(slot(i)) }))
   end, { description = "Move window to workspace " .. i })
 end
-hl.bind(mainMod .. " + TAB", hl.dsp.focus({ workspace = "m+1" }), { description = "Next workspace" })
-hl.bind(mainMod .. " + SHIFT + TAB", hl.dsp.focus({ workspace = "m-1" }), { description = "Previous workspace" })
+-- META+TAB opens a new, empty workspace on this monitor (the first empty one
+-- of its ten), META+SHIFT+TAB takes the window along (Jonas, 2026-12-08).
+local function empty_slot()
+  local m = hl.get_active_monitor()
+  local base = ((m and m.id) or 0) * 10
+  local busy = {}
+  for _, w in ipairs(hl.get_workspaces() or {}) do
+    if w.id and w.windows > 0 then busy[w.id] = true end
+  end
+  for n = 1, 10 do
+    if not busy[base + n] then return base + n end
+  end
+end
+hl.bind(mainMod .. " + TAB", function()
+  local id = empty_slot()
+  if id then hl.dispatch(hl.dsp.focus({ workspace = tostring(id) })) end
+end, { description = "New empty workspace" })
+hl.bind(mainMod .. " + SHIFT + TAB", function()
+  local id = empty_slot()
+  if id then hl.dispatch(hl.dsp.window.move({ workspace = tostring(id) })) end
+end, { description = "Window to a new empty workspace" })
 -- The one exception to the META rule: ALT+TAB goes back and forth between
 -- the last two workspaces of the monitor.
 hl.bind("ALT + TAB", hl.dsp.focus({ workspace = "previous_per_monitor" }), { description = "Last workspace (back and forth)" })
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "m+1" }), { description = "Next workspace" })
 hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "m-1" }), { description = "Previous workspace" })
+
+-- Close every window and go to workspace 1 of this monitor.
+hl.bind(mainMod .. " + SHIFT + DELETE", function()
+  for _, w in ipairs(hl.get_windows() or {}) do
+    hl.dispatch(hl.dsp.window.close({ window = "address:" .. w.address }))
+  end
+  hl.dispatch(hl.dsp.focus({ workspace = tostring(slot(1)) }))
+end, { description = "Close all windows" })
 
 -- Scratchpad and Quake console (special workspaces); the console's key is
 -- the one left of 1 (^ on a German layout).

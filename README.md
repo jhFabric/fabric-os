@@ -61,8 +61,11 @@ screenshot). Everything else is meant for launcher commands, not keys.
 
 - Workspaces are per monitor: META+1…0 go to this monitor's ten (Hyprland's
   monitor N owns the ids 10N+1…10N+10, the bar shows them as 1-10);
-  META+SHIFT moves the window there. META+SHIFT+arrows moves a window, past a
-  monitor's edge onto the next monitor.
+  META+SHIFT moves the window there. META+TAB opens a new, empty workspace
+  (META+SHIFT+TAB takes the window along), ALT+TAB returns to the last one.
+  META+SHIFT+arrows moves a window, past a monitor's edge onto the next
+  monitor. META+SHIFT+DELETE closes every window.
+- META+R opens the calculator.
 - Number, resize (the two keys left of BACKSPACE), Quake console (the key left
   of 1) and scale keys (META+code 61, `-` on a German layout) go by key code,
   so they sit on the same keys on any layout.
