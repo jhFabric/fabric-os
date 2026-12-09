@@ -421,6 +421,7 @@ hl.bind(mainMod .. " + V", shortcut("CTRL", "V", "CTRL SHIFT"), { description = 
 hl.bind(mainMod .. " + X", shortcut("CTRL", "X"), { description = "Cut" })
 hl.bind(mainMod .. " + A", shortcut("CTRL", "A"), { description = "Select all" })
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
+hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(menu .. " displays"), { description = "Display layout: extend, mirror, one screen" })
 
 -- Windows. Tiling only: META+T still floats one
 -- window, but no key changes a workspace's layout.

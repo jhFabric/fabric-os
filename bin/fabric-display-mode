@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
-# Fabric OS :: display modes for a laptop with one external monitor (the bar's
-# Displays panel shows them when both are connected).
+# Fabric OS :: display modes: all screens side by side, mirrored, or only one
+# of them. META+P opens the choice (a menu of its own); the bar's
+# Displays panel offers the laptop modes.
 #
-#   fabric-display-mode extend     both, the external to the right of the laptop
-#   fabric-display-mode mirror     the external shows the laptop screen
-#   fabric-display-mode laptop     laptop screen only
-#   fabric-display-mode external   external screen only
-#   fabric-display-mode status     the current mode; "single" without a pair
+#   fabric-display-mode extend     every screen on; a laptop's external screen
+#                                  is placed right of the laptop screen
+#   fabric-display-mode mirror     every screen shows the main one (the laptop
+#                                  screen, else the first)
+#   fabric-display-mode only NAME  only that output (connector name, e.g. DP-1)
+#   fabric-display-mode laptop     only the laptop screen
+#   fabric-display-mode external   only the laptop's external screen
+#   fabric-display-mode status     extend|mirror|laptop|external|only NAME;
+#                                  "single" with one screen
 #   fabric-display-mode toggle external|mirror
 #                                  that mode, or back to extend when it is on
-#                                  (the Displays panel)
+#   fabric-display-mode choices    the choices as menu rows (label, state, value)
 #
-# Mirror and external-only are saved in ~/.config/fabric/hypr/display-mode.lua,
-# which hyprland.lua applies after user.lua. External-only also hooks the
-# external's removal: unplugging it runs `fabric-display-mode recover`, which
-# drops the mode and lights the laptop panel again. Laptop-only is not saved:
+# Mirror and only-one are saved in ~/.config/fabric/hypr/display-mode.lua,
+# which hyprland.lua applies after user.lua; only-one also hooks the removal
+# of its screen, which then drops the mode (fabric-display-mode recover NAME),
+# so the other screens light up again. Only-the-laptop-screen is not saved:
 # a reload or the next plug lights the external again, so a projector always
-# shows up. The built-in panel is eDP, LVDS or DSI;
-# FABRIC_DISPLAY_INTERNAL names another output (for the test VM).
+# shows up. The built-in panel is eDP, LVDS or DSI; FABRIC_DISPLAY_INTERNAL
+# names another output (for the test VM).
 set -euo pipefail
 
 FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/display-mode.lua
@@ -28,78 +33,128 @@ notify() { notify-send -a "Displays" "$1" >/dev/null 2>&1 || true; }
 fail() { notify "$1"; echo "fabric-display-mode: $1" >&2; exit 1; }
 
 all=$(hyprctl monitors all -j)
+mapfile -t OUTPUTS < <(jq -r '.[] | select(.name != "FALLBACK") | .name' <<<"$all")
+mapfile -t ENABLED < <(jq -r '.[] | select(.name != "FALLBACK" and (.disabled | not)) | .name' <<<"$all")
 INTERNAL=$(jq -r --arg re "$RE" '[.[] | select(.name | test($re))][0].name // ""' <<<"$all")
 EXTERNAL=$(jq -r --arg re "$RE" '[.[] | select((.name | test($re) | not) and .name != "FALLBACK")][0].name // ""' <<<"$all")
+# A laptop with exactly one external screen: the pair the panel's modes are for.
+PAIR=0; [[ -n $INTERNAL && -n $EXTERNAL && ${#OUTPUTS[@]} -eq 2 ]] && PAIR=1
 
 # The names go into Lua, so only plain connector names pass.
-for o in "$INTERNAL" "$EXTERNAL"; do
-  [[ -z $o || $o =~ ^[A-Za-z0-9._-]+$ ]] || fail "Refusing the output name $o"
+for o in "${OUTPUTS[@]}"; do
+  [[ $o =~ ^[A-Za-z0-9._-]+$ ]] || fail "Refusing the output name $o"
 done
 
-pair() {
-  [[ -n $INTERNAL ]] || fail "No laptop screen found"
-  [[ -n $EXTERNAL ]] || fail "No external screen connected"
-}
+has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
+several() { ((${#OUTPUTS[@]} > 1)) || fail "Only one screen connected"; }
+main_output() { if [[ -n $INTERNAL ]]; then echo "$INTERNAL"; else echo "${OUTPUTS[0]}"; fi; }
 
-save() {   # $1 = Lua line, or empty to drop the file
+save() {   # $1 = Lua lines, or empty to drop the file
   if [[ -z $1 ]]; then
     rm -f "$FILE"
   else
     mkdir -p "${FILE%/*}"
-    printf -- '-- Written by fabric-display-mode (the bar'"'"'s Displays panel).\n%s\n' "$1" > "$FILE"
+    printf -- '-- Written by fabric-display-mode (META+P, the Displays panel).\n%s\n' "$1" > "$FILE"
   fi
   hyprctl reload >/dev/null
   sleep 0.3
 }
 
-disabled() { jq -e --arg n "$1" '.[] | select(.name == $n) | .disabled' <<<"$all" >/dev/null; }
+status() {
+  if ((${#OUTPUTS[@]} < 2)); then echo single
+  elif grep -q 'mirror' "$FILE" 2>/dev/null; then echo mirror
+  elif ((${#ENABLED[@]} == 1)); then
+    if ((PAIR)) && [[ ${ENABLED[0]} == "$INTERNAL" ]]; then echo laptop
+    elif ((PAIR)); then echo external
+    else echo "only ${ENABLED[0]}"
+    fi
+  else echo extend
+  fi
+}
+
+only() {
+  local keep=$1 lines="" o
+  several
+  has "$keep" "${OUTPUTS[@]}" || fail "No screen named $keep"
+  if [[ $keep == "$INTERNAL" ]]; then
+    # Not saved: a reload or a new plug lights the others again.
+    save ""
+    for o in "${OUTPUTS[@]}"; do
+      [[ $o == "$keep" ]] || hyprctl eval "hl.monitor({ output = \"$o\", disabled = true })" >/dev/null
+    done
+    notify "Laptop screen only"
+    return
+  fi
+  for o in "${OUTPUTS[@]}"; do
+    [[ $o == "$keep" ]] || lines+="hl.monitor({ output = \"$o\", disabled = true })"$'\n'
+  done
+  lines+="hl.on(\"monitor.removed\", function(m)
+  if m and m.name == \"$keep\" then os.execute(\"fabric-display-mode recover $keep >/dev/null 2>&1 &\") end
+end)"
+  save "$lines"
+  notify "Only $keep"
+}
+
+[[ ${1:-} == "only "* ]] && set -- only "${1#only }"   # one argument from the menu
 
 case ${1:-} in
-  status)
-    if [[ -z $INTERNAL || -z $EXTERNAL ]]; then echo single
-    elif grep -q 'mirror' "$FILE" 2>/dev/null; then echo mirror
-    elif grep -q 'disabled' "$FILE" 2>/dev/null; then echo external
-    elif disabled "$EXTERNAL"; then echo laptop
-    else echo extend
-    fi ;;
+  status) status ;;
   extend)
-    pair
+    several
     save ""
-    # Pin the layout: laptop at 0x0, the external flush right of it (logical
-    # width = pixels / scale). Partial rules keep mode and scale.
-    read -r w s < <(hyprctl monitors -j | jq -r --arg n "$INTERNAL" '.[] | select(.name == $n) | "\(.width) \(.scale)"')
-    if [[ -n ${w:-} ]]; then
-      x=$(awk -v w="$w" -v s="$s" 'BEGIN { printf "%d", w / s + 0.5 }')
-      hyprctl eval "hl.monitor({ output = \"$INTERNAL\", position = \"0x0\" })" >/dev/null
-      hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", position = \"${x}x0\" })" >/dev/null
+    if ((PAIR)); then
+      # Pin the layout: laptop at 0x0, the external flush right of it
+      # (logical width = pixels / scale). Partial rules keep mode and scale.
+      read -r w s < <(hyprctl monitors -j | jq -r --arg n "$INTERNAL" '.[] | select(.name == $n) | "\(.width) \(.scale)"')
+      if [[ -n ${w:-} ]]; then
+        x=$(awk -v w="$w" -v s="$s" 'BEGIN { printf "%d", w / s + 0.5 }')
+        hyprctl eval "hl.monitor({ output = \"$INTERNAL\", position = \"0x0\" })" >/dev/null
+        hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", position = \"${x}x0\" })" >/dev/null
+      fi
     fi
-    notify "Extended: $EXTERNAL right of $INTERNAL" ;;
+    notify "Extended: every screen on" ;;
   mirror)
-    pair
-    save "hl.monitor({ output = \"$EXTERNAL\", mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$INTERNAL\" })"
-    notify "Mirroring $INTERNAL on $EXTERNAL" ;;
-  laptop)
-    pair
-    save ""
-    hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", disabled = true })" >/dev/null
-    notify "Laptop screen only" ;;
-  external)
-    pair
-    save "hl.monitor({ output = \"$INTERNAL\", disabled = true })
-hl.on(\"monitor.removed\", function(m)
-  if m and m.name == \"$EXTERNAL\" then os.execute(\"fabric-display-mode recover >/dev/null 2>&1 &\") end
-end)"
-    notify "External screen only: $EXTERNAL" ;;
+    several
+    main=$(main_output) lines=""
+    for o in "${OUTPUTS[@]}"; do
+      [[ $o == "$main" ]] || lines+="hl.monitor({ output = \"$o\", mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$main\" })"$'\n'
+    done
+    save "${lines%$'\n'}"
+    notify "Mirroring $main" ;;
+  only) only "${2:-}" ;;
+  laptop) [[ -n $INTERNAL ]] || fail "No laptop screen found"; only "$INTERNAL" ;;
+  external) [[ -n $EXTERNAL ]] || fail "No external screen connected"; only "$EXTERNAL" ;;
   toggle)
     want=${2:-}
     [[ $want == external || $want == mirror ]] || { echo "fabric-display-mode: toggle external|mirror" >&2; exit 2; }
-    pair
-    if [[ $("$0" status) == "$want" ]]; then exec "$0" extend; else exec "$0" "$want"; fi ;;
+    if [[ $(status) == "$want" ]]; then exec "$0" extend; else exec "$0" "$want"; fi ;;
   recover)
-    # The external of external-only mode is gone: back to the laptop panel.
-    if [[ -z $EXTERNAL ]] && grep -q 'disabled' "$FILE" 2>/dev/null; then
+    # The one screen of only-one mode is gone: the others light up again.
+    if [[ -n ${2:-} ]] && ! has "$2" "${OUTPUTS[@]}" && grep -q 'disabled' "$FILE" 2>/dev/null; then
       save ""
+      notify "$2 gone: every screen on"
+    elif [[ -z ${2:-} && -z $EXTERNAL ]] && grep -q 'disabled' "$FILE" 2>/dev/null; then
+      save ""      # hook written by an older version
       notify "External screen gone: laptop screen on"
     fi ;;
-  *) sed -n '5,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  choices)
+    ((${#OUTPUTS[@]} > 1)) || exit 0
+    now=$(status)
+    # The current choice in the laptop pair's own words, for the marks below.
+    if ((PAIR)); then
+      case $now in laptop) now="only $INTERNAL" ;; external) now="only $EXTERNAL" ;; esac
+    fi
+    mark() { if [[ $now == "$1" ]]; then echo current; fi; }
+    printf 'Extend\t%s\textend\n' "$(mark extend)"
+    printf 'Mirror %s\t%s\tmirror\n' "$(main_output)" "$(mark mirror)"
+    for o in "${OUTPUTS[@]}"; do
+      if [[ $o == "$INTERNAL" ]]; then
+        label="Only the laptop screen"
+      else
+        desc=$(jq -r --arg n "$o" '.[] | select(.name == $n) | [.make, .model] | map(select(. != null and . != "")) | join(" ")' <<<"$all")
+        label="Only $o${desc:+ · $desc}"
+      fi
+      printf '%s\t%s\tonly %s\n' "$label" "$(mark "only $o")" "$o"
+    done ;;
+  *) sed -n '5,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

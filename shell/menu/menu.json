@@ -1015,6 +1015,18 @@
       ]
     },
     {
+      "id": "displays",
+      "label": "Display layout",
+      "icon": "󰍹",
+      "provider": "list",
+      "list": "fabric-display-mode choices",
+      "action": "fabric-display-mode",
+      "itemIcon": "󰍹",
+      "empty": "Only one screen connected",
+      "hidden": true,
+      "description": "Extend, mirror, or only one screen (META+P)"
+    },
+    {
       "id": "clipboard",
       "label": "Clipboard",
       "icon": "",

@@ -24,6 +24,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- META+P chooses the display layout: extend, mirror, or only one of the
+  connected screens; `fabric-display-mode` handles any number of screens
+  (`only NAME`, `choices`), not only a laptop with one external screen.
 - Plugins bring launcher commands (`plugin.json` "commands") and menu rows
   (`plugin.json` "menu", merged by id like `~/.config/fabric/menu.json`);
   both follow the plugin list live. `fabric-plugin on ID` for conditions.
