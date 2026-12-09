@@ -11,7 +11,7 @@ import qs.components
 //   left    menu icon, workspaces
 //   center  indicators, notebook, todo, clock, weather
 //   right   tray, keyboard layout, media, TIDAL, Claude, WireGuard,
-//           Bluetooth, network, audio, displays, power
+//           Bluetooth, displays, audio, network, power
 // Widgets still to come are listed in shell/README.md.
 PanelWindow {
   id: bar
@@ -104,9 +104,9 @@ PanelWindow {
     Claude {}
     WireGuard {}
     Bluetooth {}
-    Network {}
-    Audio {}
     Displays {}
+    Audio {}
+    Network {}
     Power {}
   }
 }
