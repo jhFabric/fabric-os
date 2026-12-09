@@ -57,9 +57,11 @@ install-plugin:
 
 check:
 	@for f in plugins/*/plugin.json; do jq -e '.id and .api' $$f >/dev/null || { echo "$$f: id and api required"; exit 1; }; done
-	@for d in plugins/*/; do id=$$(basename $$d); \
+	@names=" $$(bash -c 'source pkg/fabric-os/PKGBUILD && echo "$${pkgname[@]}"') "; \
+	for d in plugins/*/; do id=$$(basename $$d); \
 	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \
-	  grep -q "^package_fabric-plugin-$$id()" pkg/fabric-os/PKGBUILD && grep -qE "^pkgname=.* fabric-plugin-$$id[ )]" pkg/fabric-os/PKGBUILD || { echo "PKGBUILD: fabric-plugin-$$id missing in pkgname or package_()"; exit 1; }; done
+	  case "$$names" in *" fabric-plugin-$$id "*) ;; *) echo "PKGBUILD: fabric-plugin-$$id missing in pkgname"; exit 1;; esac; \
+	  grep -q "^package_fabric-plugin-$$id()" pkg/fabric-os/PKGBUILD || { echo "PKGBUILD: no package_fabric-plugin-$$id()"; exit 1; }; done
 	@for f in bin/* libexec/* install.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \

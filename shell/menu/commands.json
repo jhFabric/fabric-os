@@ -235,18 +235,6 @@
       ],
       "command": "qs -c fabric ipc call wallpaper pick",
       "icon": "󰸉"
-    },
-    {
-      "id": "reminder",
-      "name": "Reminder",
-      "aliases": [
-        "Erinnerung",
-        "Wecker",
-        "Timer"
-      ],
-      "command": "f() { fabric-reminder --set \"$*\"; }; f",
-      "argument": "15 Tea · 1h30 Call · 14:30 Meeting",
-      "icon": "󰀠"
     }
   ]
 }

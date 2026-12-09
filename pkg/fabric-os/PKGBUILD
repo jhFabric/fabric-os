@@ -11,7 +11,8 @@
 # upgrade for pacman: 0.1.0.r142.g1a2b3c4.
 
 pkgbase=fabric-os
-pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude fabric-plugin-wireguard)
+pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude
+         fabric-plugin-wireguard fabric-plugin-reminders fabric-plugin-webapps)
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
@@ -37,8 +38,8 @@ depends=(
   cups cups-filters cups-pk-helper ufw wireless-regdb power-profiles-daemon fwupd
   # Files and devices
   dosfstools exfatprogs gvfs-mtp gvfs-smb ffmpegthumbnailer kernel-modules-hook
-  # Packages, web apps, updates
-  yay git pacman-contrib expac firefox firefoxpwa
+  # Packages, updates, the default browser
+  yay git pacman-contrib expac firefox
   # Command line the scripts and the bash defaults use
   bash bash-completion python python-gobject jq fzf ripgrep fd bat less man-db
   inotify-tools socat inetutils starship zoxide eza
@@ -97,4 +98,18 @@ package_fabric-plugin-wireguard() {
   depends=(fabric-os networkmanager)
   optdepends=('wireguard-tools: wg, for tunnels set up by hand')
   _plugin wireguard
+}
+
+package_fabric-plugin-reminders() {
+  pkgdesc='Fabric OS plugin: reminders at a set time (systemd user timers)'
+  depends=(fabric-os libnotify systemd)
+  optdepends=()
+  _plugin reminders
+}
+
+package_fabric-plugin-webapps() {
+  pkgdesc='Fabric OS plugin: sites as apps of their own (Firefox, PWAsForFirefox)'
+  depends=(fabric-os firefox firefoxpwa curl python fzf)
+  optdepends=()
+  _plugin webapps
 }

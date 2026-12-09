@@ -1,0 +1,22 @@
+{
+  "id": "reminders",
+  "name": "Reminders",
+  "version": "0.1.0",
+  "api": 1,
+  "fromCore": true,
+  "description": "Reminders at a set time as urgent notifications (systemd user timers), set from the menu, the launcher or the bar's indicator.",
+  "commands": [
+    {
+      "id": "reminder",
+      "name": "Reminder",
+      "aliases": [
+        "Erinnerung",
+        "Wecker",
+        "Timer"
+      ],
+      "command": "f() { fabric-reminder --set \"$*\"; }; f",
+      "argument": "15 Tea · 1h30 Call · 14:30 Meeting",
+      "icon": "󰀠"
+    }
+  ]
+}

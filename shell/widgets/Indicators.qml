@@ -49,7 +49,7 @@ Item {
       onTip: "Screen recording — click stops and saves it" },
     { id: "remote", glyph: 0xF08B9, alert: true, offerable: false,
       onTip: "Remote session: someone is connected through RustDesk" },
-    { id: "reminder", glyph: 0xF0020, offerable: true,
+    { id: "reminder", glyph: 0xF0020, offerable: "reminders",
       offTip: "Set a reminder" },
     { id: "dnd", glyph: 0xF009B, offerable: true,
       onTip: "Do not disturb — click allows notifications", offTip: "Silence notifications" },
@@ -74,7 +74,13 @@ Item {
     }
     return false
   }
-  function offerable(e) { return e.offerable === "lid" ? lidAwakeAvailable : e.offerable === true }
+  // The reminder indicator belongs to the reminders plugin: offered while it is on.
+  readonly property bool remindersOn: !!Plugins.registry.reminders && Plugins.registry.reminders.enabled === true
+  function offerable(e) {
+    if (e.offerable === "lid") return lidAwakeAvailable
+    if (e.offerable === "reminders") return remindersOn
+    return e.offerable === true
+  }
   function onTip(e) {
     if (e.id === "reminder")
       return reminders === 1 ? "1 reminder pending — click to list" : reminders + " reminders pending — click to list"
@@ -180,7 +186,7 @@ Item {
     id: probe
     command: ["bash", "-c", "pgrep -x gpu-screen-recorder >/dev/null && echo recording on; "
       + "pgrep -f '^rustdesk --cm' >/dev/null && echo remote on; "
-      + "echo reminders $(fabric-reminder count); "
+      + "command -v fabric-reminder >/dev/null && echo reminders $(fabric-reminder count); "
       + (root.lidAwakeCmd === "" ? "" :
          "c=" + JSON.stringify(root.lidAwakeCmd) + "; [ -x \"$c\" ] && echo lid-awake available"
          + " && \"$c\" status 2>/dev/null | grep -qiw on && echo lid-awake on; ")

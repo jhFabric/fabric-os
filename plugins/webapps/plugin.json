@@ -1,0 +1,8 @@
+{
+  "id": "webapps",
+  "name": "Web apps",
+  "version": "0.1.0",
+  "api": 1,
+  "fromCore": true,
+  "description": "Sites as apps of their own, run by Firefox through PWAsForFirefox; installed and removed from Menu › Apps."
+}

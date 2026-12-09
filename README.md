@@ -51,7 +51,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
 | `system/` | `/usr/lib/systemd/logind.conf.d`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation (Menu › Wiki) and the architecture decisions (`docs/adr/`) |
-| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard` |
+| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps` |
 | `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout: `fabric-os` and the `fabric-plugin-*` packages |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, the Omarchy migration, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
@@ -164,13 +164,16 @@ A command can carry `when` (shown only while a shell condition holds) and
 
 ## Features and plugins
 
-**Plugins** are packages: `fabric-plugin-obsidian`, `-weather`, `-claude`
-and `-wireguard`, built with `fabric-os` from this repository. A plugin is a
+**Plugins** are packages: `fabric-plugin-obsidian`, `-weather`, `-claude`,
+`-wireguard`, `-reminders` and `-webapps`, built with `fabric-os` from this
+repository. A plugin is a
 folder with a `plugin.json` (id, version, plugin `api`, bar `widgets`,
 launcher `commands`) in `/usr/share/fabric/plugins/` or, for the user's own,
 `~/.local/share/fabric/plugins/`. `./install.sh` installs all of them the
-first time and afterwards keeps the ones installed; `--plugins
-weather,claude` (or `all`, `none`) chooses. `fabric-plugin list` shows them,
+first time and afterwards keeps the ones installed; a plugin cut out of the
+core later (`"fromCore"`) is added once, since the system had it before.
+`--plugins weather,claude` (or `all`, `none`) sets the list, `--plugins
++claude,-weather` changes it. `fabric-plugin list` shows them,
 `fabric-plugin disable <id>` switches one off without removing it. A plugin's
 bar widget is named in `bar.json` by its id (`"weather"`), its menu rows show
 only while it is on (`"when": "fabric-plugin on <id>"`). ADR 0005 has the

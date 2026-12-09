@@ -11,10 +11,11 @@
 #   --autologin / --no-autologin   sign this user in after boot (default: only
 #                                  when the root file system is encrypted, so
 #                                  the disk password is the login)
-#   --plugins LIST                 Fabric's plugins to have: comma-separated ids,
-#                                  "all" or "none"; plugins left out are removed.
-#                                  Default: all on a first install, else the
-#                                  ones installed (a removed one stays removed)
+#   --plugins LIST                 Fabric's plugins: ids ("weather,claude"), "all"
+#                                  or "none" set the list, plugins left out are
+#                                  removed; "+id" adds, "-id" removes. Default:
+#                                  all on a first install, else the ones
+#                                  installed (a removed one stays removed)
 #   --yes                          no questions from pacman and yay
 #
 # Steps: the AUR helper yay (bootstrapped from the AUR when missing), the
@@ -38,7 +39,7 @@ for ((i = 0; i < ${#args[@]}; i++)); do
     --autologin) autologin=yes ;;
     --no-autologin) autologin=no ;;
     --yes) yes=(--noconfirm) ;;
-    -h|--help) sed -n '3,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option $a" ;;
   esac
 done
@@ -80,29 +81,50 @@ step "Fabric OS packages"
 srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
 mapfile -t available < <(awk '/^pkgname = fabric-plugin-/ { print substr($3, 15) }' <<<"$srcinfo")
 
-# Which plugins: the --plugins list; all of them on a first install (or the
-# first update since Fabric's plugins became packages); otherwise the ones
-# installed, so a plugin its user removed stays removed.
-chosen_file=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/plugins-chosen
+# Which plugins. A first install gets all of them. An update keeps the ones
+# installed, so a plugin its user removed stays removed; a plugin this
+# system has not seen before is added only when it was cut out of the core
+# ("fromCore" in its plugin.json: the system had it as part of fabric-os),
+# other new ones are only named. --plugins sets the list (ids, "all",
+# "none") or changes it (+id adds, -id removes).
+state=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
+known_file=$state/plugins-known
+[[ -f $known_file || ! -f $state/plugins-chosen ]] || known_file=$state/plugins-chosen   # before 0.2
 installed_plugins() { pacman -Qq 2>/dev/null | sed -n 's/^fabric-plugin-//p'; }
+has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
+from_core() { [[ $(jq -r '.fromCore // false' "$REPO/plugins/$1/plugin.json" 2>/dev/null) == true ]]; }
+
+want=() new=()
+if ! pacman -Q fabric-os >/dev/null 2>&1 || [[ ! -f $known_file ]]; then
+  want=("${available[@]}")
+else
+  mapfile -t known <"$known_file"
+  mapfile -t want < <(installed_plugins)
+  for p in "${available[@]}"; do
+    has "$p" "${known[@]}" && continue
+    if from_core "$p"; then has "$p" "${want[@]}" || want+=("$p"); else new+=("$p"); fi
+  done
+fi
 explicit=0
 case $plugins in
-  "") if pacman -Q fabric-os >/dev/null 2>&1 && [[ -f $chosen_file ]]; then
-        mapfile -t want < <(installed_plugins)
-      else want=("${available[@]}"); fi ;;
+  "") ;;
   all) want=("${available[@]}"); explicit=1 ;;
   none) want=(); explicit=1 ;;
-  *) IFS=',' read -ra want <<<"$plugins"; explicit=1 ;;
+  *) explicit=1
+     IFS=',' read -ra items <<<"$plugins"
+     [[ ${items[0]} == [+-]* ]] || want=()
+     for it in "${items[@]}"; do
+       case $it in
+         -*) keep=(); for p in "${want[@]}"; do [[ $p == "${it#-}" ]] || keep+=("$p"); done; want=("${keep[@]}") ;;
+         *) has "${it#+}" "${want[@]}" || want+=("${it#+}") ;;
+       esac
+     done ;;
 esac
 for p in "${want[@]}"; do
-  [[ " ${available[*]} " == *" $p "* ]] || die "no plugin '$p' (there are: ${available[*]})"
+  has "$p" "${available[@]}" || die "no plugin '$p' (there are: ${available[*]})"
 done
 echo "  plugins: ${want[*]:-none}"
-new=()
-for p in "${available[@]}"; do
-  [[ " ${want[*]} " == *" $p "* ]] || ! [[ -f $chosen_file ]] || (( explicit )) || new+=("$p")
-done
-((${#new[@]})) && echo "  not installed: ${new[*]} (add with --plugins)"
+if ((${#new[@]})); then echo "  new, not installed: ${new[*]} (add with --plugins +<id>)"; fi
 
 # Dependencies of fabric-os and the chosen plugins, from the repositories and
 # the AUR; then makepkg builds without its own dependency check.
@@ -136,7 +158,8 @@ if (( explicit )); then
   for p in $(installed_plugins); do [[ " ${want[*]} " == *" $p "* ]] || drop+=("fabric-plugin-$p"); done
   ((${#drop[@]})) && sudo pacman -R "${yes[@]}" "${drop[@]}"
 fi
-mkdir -p "${chosen_file%/*}" && printf '%s\n' "${want[@]}" >"$chosen_file"
+# Every plugin this system has now seen, chosen or not.
+mkdir -p "$state" && printf '%s\n' "${available[@]}" >"$state/plugins-known" && rm -f "$state/plugins-chosen"
 
 if (( ! update )); then
   if [[ $autologin == auto ]]; then

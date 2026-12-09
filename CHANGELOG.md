@@ -11,8 +11,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   (`fabric-plugin-obsidian`, `-weather`, `-claude`, `-wireguard`) built from
   `plugins/` with `fabric-os`. `bar.json` entries like `"weather"` keep
   working; a plugin that is not installed is left out of the bar (ADR 0005).
+- Reminders and web apps are plugins too (`fabric-plugin-reminders`,
+  `-webapps`); `firefoxpwa` is a dependency of the web apps plugin only.
+  Media and display modes stay in the core.
 - `./install.sh` installs all plugins the first time, then keeps the ones
-  installed; `--plugins LIST|all|none` chooses.
+  installed; a plugin cut out of the core is added to an existing system
+  once. `--plugins LIST|all|none` sets the list, `+id`/`-id` change it.
 - `fabric-feature install` keeps app sources in
   `~/.local/share/fabric/sources/` (an existing clone in `…/plugins/` is
   still used).

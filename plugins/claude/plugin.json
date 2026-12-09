@@ -3,6 +3,7 @@
   "name": "Claude Code",
   "version": "0.1.0",
   "api": 1,
+  "fromCore": true,
   "description": "Claude Code's usage in the bar and fabric-claude, a terminal window for Claude Code sessions.",
   "widgets": {
     "claude": "Claude.qml"

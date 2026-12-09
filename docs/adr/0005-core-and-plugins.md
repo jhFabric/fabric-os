@@ -62,6 +62,19 @@ by id, so a user's bar is a file in the user's dotfiles.
   `claude`, `wireguard` — each a bar widget with its own commands and no
   hold on the rest of the shell. Media, display modes and reminders stay in
   the core while the OSD, key bindings and indicators depend on them.
+- Then `reminders` and `webapps`. Media and display modes stay in the core
+  for good: the media keys (OSD, `Players.qml`) and the monitor layout
+  (`display-mode.lua`, read by Hyprland at start) are the desktop managing
+  itself, not an integration; the TIDAL button is the user's own (bar.json).
+- A plugin cut out of the core carries `"fromCore": true`. `./install.sh`
+  remembers which plugins a system has seen
+  (`~/.local/state/fabric/plugins-known`); one it has not seen and that
+  comes from the core is installed with the update, because the system had
+  it as part of `fabric-os` — otherwise splitting a feature out would take
+  it away. A new plugin without the mark is only named.
+- A core part that a plugin owns asks for it: the reminder indicator is
+  offered while the `reminders` plugin is on, the menu's reminder and web
+  app rows carry `"when": "fabric-plugin on <id>"`.
 - A bar entry without a dot names the plugin widget called like its plugin
   (`"weather"` = `"weather.weather"`), so a `bar.json` written for v0.1
   stays valid. An entry whose plugin is missing is left out with a log line.

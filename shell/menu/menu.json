@@ -66,6 +66,7 @@
               "label": "Web App",
               "icon": "",
               "description": "A site in its own window",
+              "when": "fabric-plugin on webapps",
               "action": "fabric-dialog fabric-webapp-install"
             }
           ]
@@ -93,6 +94,7 @@
               "id": "webapp",
               "label": "Web App",
               "icon": "",
+              "when": "fabric-plugin on webapps",
               "action": "fabric-dialog fabric-webapp-remove"
             }
           ]
@@ -901,6 +903,7 @@
         {
           "id": "reminder",
           "label": "Reminder",
+          "when": "fabric-plugin on reminders",
           "icon": "󰀠",
           "items": [
             {
