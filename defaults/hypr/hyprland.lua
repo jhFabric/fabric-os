@@ -295,7 +295,12 @@ hl.config({
 hl.config({
     misc = {
         force_default_wallpaper = 0,     -- the Fabric OS shell draws the wallpaper (fabric-wallpaper)
-        disable_hyprland_logo   = true,  -- no Hyprland logo or splash text behind the wallpaper
+        disable_hyprland_logo   = true,  -- no Hyprland logo behind the wallpaper
+        -- Boot shows only Lenovo, Plymouth, the disk password and the desktop
+        -- (Jonas, 2026-12-09): no splash text at the bottom before the shell
+        -- draws the wallpaper, and the empty background in Plymouth's colour.
+        disable_splash_rendering = true,
+        background_color        = 0xff0f0d0d,  -- Plymouth's background (fabric.script)
     },
 })
 
