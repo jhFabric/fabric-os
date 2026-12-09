@@ -11,9 +11,9 @@ import Quickshell.Io
 Singleton {
   id: features
 
-  // obsidian: the vault picker. "standalone" = its own bar icon,
-  // "notebook" = right click on the notebook button, "off".
-  property string obsidian: "standalone"
+  // obsidian: what a left click on the Obsidian (notebook) button does:
+  // "picker" the vault picker, "overlay" the notebook overlay.
+  property string obsidian: "picker"
 
   FileView {
     path: Quickshell.env("HOME") + "/.config/fabric/features.json"
@@ -27,6 +27,6 @@ Singleton {
   function apply(json) {
     let f = {}
     try { f = JSON.parse(json) || {} } catch (e) {}
-    obsidian = ["standalone", "notebook", "off"].indexOf(f.obsidian) >= 0 ? f.obsidian : "standalone"
+    obsidian = f.obsidian === "overlay" ? "overlay" : "picker"
   }
 }

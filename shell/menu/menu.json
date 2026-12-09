@@ -525,32 +525,23 @@
           "id": "obsidian",
           "label": "Obsidian",
           "icon": "",
-          "description": "Where the vault picker sits (META+SHIFT+O)",
+          "description": "What a click on the Obsidian button does",
           "items": [
             {
-              "id": "standalone",
-              "label": "Own bar icon",
+              "id": "picker",
+              "label": "Vault picker",
               "icon": "",
-              "description": "Next to the notebook",
-              "action": "fabric-feature set obsidian standalone",
-              "checked": "fabric-feature is obsidian standalone"
+              "description": "Left click; right click the notebook overlay",
+              "action": "fabric-feature set obsidian picker",
+              "checked": "fabric-feature is obsidian picker"
             },
             {
-              "id": "notebook",
-              "label": "On the notebook button",
+              "id": "overlay",
+              "label": "Notebook overlay",
               "icon": "󰠮",
-              "description": "Right click on the notebook",
-              "action": "fabric-feature set obsidian notebook",
-              "checked": "fabric-feature is obsidian notebook",
-              "when": "[[ -x ~/.local/bin/jh-notebook ]]"
-            },
-            {
-              "id": "off",
-              "label": "Off",
-              "icon": "󰅖",
-              "description": "META+SHIFT+O lists the vaults in the menu",
-              "action": "fabric-feature set obsidian off",
-              "checked": "fabric-feature is obsidian off"
+              "description": "Left click; right click the vault picker",
+              "action": "fabric-feature set obsidian overlay",
+              "checked": "fabric-feature is obsidian overlay"
             }
           ]
         },

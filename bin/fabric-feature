@@ -23,8 +23,8 @@ FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fabric/features.json"
 SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins"
 
 # Settings and their defaults; values outside the list are refused.
-declare -A DEFAULT=([obsidian]=standalone)
-declare -A VALUES=([obsidian]="standalone notebook off")
+declare -A DEFAULT=([obsidian]=picker)
+declare -A VALUES=([obsidian]="picker overlay")
 
 # Plugins: repository, the command that shows it is installed.
 declare -A REPO=([translator]=git@github.com:jhFabric/fabric-translator.git)

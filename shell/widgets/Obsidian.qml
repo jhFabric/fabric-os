@@ -4,29 +4,36 @@ import Quickshell.Io
 import qs
 import qs.components
 
-// Obsidian's vaults: a click lists every vault Obsidian knows (newest first),
-// choosing one opens it as a normal window or goes to it when it is open
-// (bin/fabric-obsidian). A vault that lives in a special workspace — the JH
-// Notebook overlay — is shown there, since Obsidian keeps one window per vault.
+// The Obsidian button (the notebook icon, the only Obsidian widget in the
+// bar). Its vault picker lists every vault Obsidian knows, newest first;
+// choosing one opens it as a normal window (bin/fabric-obsidian) — a vault
+// held in an overlay, the JH Notebook on SUPER+N, is moved out onto the
+// current workspace for that, since Obsidian keeps one window per vault.
 //
-// Menu › Features › Obsidian picks where the picker sits:
-//   standalone  its own icon next to the notebook (this button)
-//   notebook    right click on the notebook button (`host`); no own icon
-//   off         neither; META+SHIFT+O then lists the vaults in the menu
-// META+SHIFT+O runs `fabric-obsidian pick`, which opens this panel by name.
+// Menu › Features › Obsidian sets what the clicks do:
+//   picker   left click the vault picker, right click the overlay (default)
+//   overlay  left click the overlay, right click the vault picker
+// The overlay is `overlay`, a command (jh-desktop-kit's jh-notebook); without
+// one both clicks open the picker. META+SHIFT+O runs `fabric-obsidian pick`,
+// which opens this panel by name.
 BarButton {
   id: root
 
-  property Item host: null           // the notebook button, in "notebook" mode
+  property string overlay: ""        // command that shows the overlay vault
   property var vaults: []            // [{ name, path, state }]
   property int sel: 0
 
-  visible: Features.obsidian === "standalone"
-  text: Theme.glyph(0xF125F)        // bookshelf: the vaults (rows use the Obsidian glyph)
-  fontSize: Theme.fontSize + 2
-  tooltip: "Obsidian vaults"
-  active: popup.opened && popup.owner === root
-  onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle() }
+  icon: Qt.resolvedUrl("../icons/notebook.png")
+  tooltip: overlay === "" ? "Obsidian vaults"
+         : Features.obsidian === "overlay" ? "JH-Notebook — right click: vaults"
+         : "Obsidian vaults — right click: JH-Notebook"
+  active: popup.opened
+  onClicked: (button) => {
+    const picker = overlay === "" || (Features.obsidian === "overlay") === (button === Qt.RightButton)
+    if (button !== Qt.LeftButton && button !== Qt.RightButton) return
+    if (picker) popup.toggle()
+    else Run.cmd(overlay)
+  }
 
   function refresh() { if (!read.running) read.running = true }
   function toggle() { popup.toggle() }
@@ -53,8 +60,8 @@ BarButton {
 
   Popup {
     id: popup
-    owner: Features.obsidian === "notebook" && root.host ? root.host : root
-    name: "obsidian"                 // fabric-obsidian pick; not used while off
+    owner: root
+    name: "obsidian"                 // fabric-obsidian pick
     contentWidth: 300
     onAboutToOpen: { root.sel = 0; root.refresh(); keyTimer.restart() }
 

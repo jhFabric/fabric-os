@@ -10,10 +10,9 @@
 #
 # Obsidian serves every vault from one process and keeps one window per vault,
 # so "open" first looks for that window. A vault whose window lives in a
-# special workspace — the JH Notebook overlay of jh-desktop-kit — is shown
-# there: Obsidian cannot give the same vault a second, normal window, and
-# clicking it in Obsidian's own vault switcher only asks the hidden window to
-# come forward.
+# special workspace — the JH Notebook overlay of jh-desktop-kit (SUPER+N) — is
+# moved out onto the current workspace as a normal window: Obsidian cannot give
+# the same vault a second window. The overlay's own key takes it back.
 #
 # Vault windows are recognised by title: Obsidian names them
 # "<note> - <vault> - Obsidian <version>" (or "<vault> - Obsidian <version>").
@@ -48,11 +47,14 @@ special_visible() {
   hyprctl monitors -j | jq -e --arg w "$1" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
 }
 
-# Bring the window forward wherever it lives.
-reveal() {
-  local addr=$1 ws=$2
+# Bring the window here as a normal window: out of an overlay (special
+# workspace) onto the current workspace, then focus it.
+bring() {
+  local addr=$1 ws=$2 here
   if [[ $ws == special:* ]]; then
-    special_visible "$ws" || hyprctl dispatch "hl.dsp.workspace.toggle_special(\"${ws#special:}\")" >/dev/null
+    special_visible "$ws" && hyprctl dispatch "hl.dsp.workspace.toggle_special(\"${ws#special:}\")" >/dev/null
+    here="$(hyprctl activeworkspace -j | jq -r .id)"
+    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$here\", window = \"address:$addr\", follow = false })" >/dev/null
   fi
   hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
 }
@@ -85,7 +87,7 @@ case "$cmd" in
     registry | cut -f1 | grep -qxF -- "$name" || fail "No vault named \"$name\" in Obsidian."
 
     if win="$(window_of "$name")" && [[ -n $win ]]; then
-      reveal "${win%%$'\t'*}" "${win#*$'\t'}"
+      bring "${win%%$'\t'*}" "${win#*$'\t'}"
       exit 0
     fi
 
@@ -94,7 +96,7 @@ case "$cmd" in
     trap 'rm -f "$out"' EXIT
     setsid uwsm app -- obsidian "$uri" >"$out" 2>&1 </dev/null &
     # Wait for the window; a vault the window rules put into a special
-    # workspace (silently) still has to be shown.
+    # workspace (silently) is brought out of it.
     for _ in $(seq 1 150); do
       sleep 0.1
       if grep -qi "command line interface is not enabled" "$out" 2>/dev/null; then
@@ -106,17 +108,13 @@ case "$cmd" in
     [[ -n $win ]] || exit 0          # still loading: Obsidian will show it itself
     sleep 0.4                         # let a window rule or claim move it first
     win="$(window_of "$name")"
-    [[ -n $win ]] && reveal "${win%%$'\t'*}" "${win#*$'\t'}"
+    [[ -n $win ]] && bring "${win%%$'\t'*}" "${win#*$'\t'}"
     ;;
 
   pick)
-    # The bar's picker when the Obsidian widget is on the bar (own icon, or on
-    # the notebook button); else the same list in the menu.
-    mode="$(fabric-feature get obsidian 2>/dev/null || echo standalone)"
-    if [[ $mode != off ]] && qs -c fabric ipc call bar toggle obsidian >/dev/null 2>&1; then
-      exit 0
-    fi
-    qs -c fabric ipc call menu toggle obsidian >/dev/null
+    # The bar's picker; the same list in the menu when the bar has none.
+    qs -c fabric ipc call bar toggle obsidian >/dev/null 2>&1 ||
+      qs -c fabric ipc call menu toggle obsidian >/dev/null
     ;;
 
   *)
