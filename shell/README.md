@@ -11,14 +11,15 @@ from the repo with `qs -p shell`.
 | `shell.qml` | Entry: one `Bar` per screen, loads the menu |
 | `Bar.qml` | Bar layout: left menu + workspaces, center notebook + todo + clock, right media + TIDAL |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
-| `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch) |
+| `Features.qml` | The optional parts chosen in Menu › Features, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`) |
+| `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
 | `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; META+SHIFT+L locks, Menu › Toggles switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
 | `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
-| `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton` |
+| `widgets/` | `Workspaces`, `Clock`, `Media`, `ScriptButton`, `Obsidian` (vault picker: own icon, or right click on the notebook button, per Menu › Features; `bin/fabric-obsidian`) |
 | `icons/` | Jonas's own icons, from jh-desktop-kit |
 
 The bar's behaviour stays in the jh-desktop-kit scripts (`jh-notebook`,
@@ -181,3 +182,13 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 - Launcher commands (keywords for any command, Menu › Setup › Launcher ›
   Commands): the place for everything without a key under the META rule
+
+## Function bar
+
+Fabric's own overlay apps (the translator first) switch between their modes
+with a function bar: tabs glued to the top edge of the app's card, the active
+tab open into the card. Tab and Shift+Tab move between the view tabs; action
+tabs (swap, refresh …) sit in the same row but fire only on a click or their
+own shortcut, so cycling never triggers one. `components/FunctionBar.qml` is
+the canonical copy, with the usage in its header; an app that also runs
+without Fabric OS (fabric-translator) ships an identical copy.
