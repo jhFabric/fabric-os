@@ -1083,12 +1083,6 @@
           "action": "uwsm stop"
         },
         {
-          "id": "reboot",
-          "label": "Reboot",
-          "icon": "",
-          "action": "systemctl reboot"
-        },
-        {
           "id": "firmware-setup",
           "label": "Reboot to BIOS",
           "icon": "",
@@ -1101,6 +1095,12 @@
           "description": "Once; the next boot is Fabric OS again",
           "when": "fabric-windows entry",
           "action": "fabric-dialog fabric-windows reboot"
+        },
+        {
+          "id": "reboot",
+          "label": "Reboot",
+          "icon": "",
+          "action": "systemctl reboot"
         },
         {
           "id": "shutdown",
