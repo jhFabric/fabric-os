@@ -94,6 +94,23 @@ step "Snapshots: the menu lists them without a password"
 sudo visudo -cqf "$D/sudoers/20-fabric-snapshots" &&
   sudo install -m440 "$D/sudoers/20-fabric-snapshots" /etc/sudoers.d/20-fabric-snapshots
 
+step "Colour themes: the boot splash follows without a password"
+# fabric-theme recolours Plymouth through exactly one root-owned helper
+# (bin/fabric-plymouth-theme), allowed by this rule; it reads its sources
+# from /usr/local/share/fabric/plymouth, root-owned too.
+sudo visudo -cqf "$D/sudoers/21-fabric-plymouth-theme" &&
+  sudo install -m440 "$D/sudoers/21-fabric-plymouth-theme" /etc/sudoers.d/21-fabric-plymouth-theme
+for f in make-images.py fabric.script logo.png; do
+  sudo install -Dm644 "$D/plymouth/$f" "/usr/local/share/fabric/plymouth/$f"
+done
+# The shipped themes (each a dark.yaml and a light.yaml), replaced as a
+# whole; the user's own live in ~/.config/fabric/themes.
+sudo rm -rf /usr/local/share/fabric/themes
+sudo mkdir -p /usr/local/share/fabric/themes
+sudo cp -r "$D"/theme/themes/. /usr/local/share/fabric/themes/
+sudo chmod -R u=rwX,go=rX /usr/local/share/fabric/themes
+ls "$D"/theme/themes | sed 's|^|  /usr/local/share/fabric/themes/|'
+
 step "Fabric OS commands (/usr/local/bin)"
 sudo install -Dm755 -t /usr/local/bin "$REPO"/bin/fabric-*
 ls "$REPO"/bin | sed 's|^|  /usr/local/bin/|'
@@ -112,7 +129,10 @@ sudo gtk-update-icon-cache -q -t /usr/local/share/icons/hicolor 2>/dev/null || t
 ls "$D"/applications | sed 's|^|  /usr/local/share/applications/|'
 
 step "Palette and shell"
-place "$D/theme/jhplateau.yaml" "$HOME/.config/fabric/palette.yaml"
+# The colour theme (Menu › Setup › Cosmetics): fabric-theme writes the
+# palette the shell reads and every app's colours from the chosen theme,
+# JHPlateau dark until one is chosen. Hooks (jh-desktop-kit) run too.
+fabric-theme apply --no-reload && echo "  colour theme: $(fabric-theme current)"
 # Weather places: only the first time, the list is the user's from then on.
 [[ -e $HOME/.config/fabric/weather.json ]] || place "$D/fabric/weather.json" "$HOME/.config/fabric/weather.json"
 # The shell is replaced as a whole: it is code, not user configuration.

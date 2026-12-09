@@ -114,6 +114,9 @@ end)
 
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
+-- Qt apps take their colours and icons from qt6ct, which fabric-theme and
+-- Menu › Setup › Cosmetics › Icons write.
+hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
 
 -----------------------
@@ -784,12 +787,12 @@ hl.window_rule({
 ---- SET FROM THE MENU ----
 ---------------------------
 
--- Menu › Setup writes its choices (keyboard layout) to
+-- Menu › Setup writes its choices (keyboard layout, colour theme, cursor) to
 -- ~/.config/fabric/hypr/<name>.lua; they come after the defaults above and
 -- before user.lua, so the user's own file still has the last word.
 do
   local dir = os.getenv("HOME") .. "/.config/fabric/hypr/"
-  for _, name in ipairs({ "keyboard" }) do
+  for _, name in ipairs({ "keyboard", "theme", "cursor" }) do
     local f = io.open(dir .. name .. ".lua")
     if f then
       f:close()

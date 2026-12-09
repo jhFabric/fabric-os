@@ -1,0 +1,609 @@
+#!/usr/bin/env -S python3 -I
+"""Fabric OS :: colour themes (Menu › Setup › Cosmetics).
+
+A theme is a folder with two Base16 schemes, dark.yaml and light.yaml, in the
+standard Base16 format (baseXX: "rrggbb" lines; the tinted-theming `palette:`
+form is read too). Shipped themes live in /usr/local/share/fabric/themes,
+the user's own in ~/.config/fabric/themes; a user theme with the same name
+wins. The choice is ~/.config/fabric/theme.conf (theme=… and mode=…).
+
+Applying a theme writes the chosen variant to ~/.config/fabric/palette.yaml
+(the shell reads it live) and generates every app's colours from it into
+~/.local/state/fabric/theme/: Hyprland borders, foot (both variants, so foot
+follows the light/dark switch live), btop, Neovim, GTK 3/4, Qt (qt6ct and
+KDE's kdeglobals). Then it runs ~/.config/fabric/hooks/theme.d/* (other
+repositories theme their apps there: Firefox, VS Code, …) and recolours the
+boot splash through the one sudo rule for fabric-plymouth-theme.
+
+  fabric-theme list                 themes as menu rows (name, detail, slug)
+  fabric-theme current              "slug mode"
+  fabric-theme is SLUG              true while SLUG is the theme
+  fabric-theme is-mode dark|light   true while that mode is on
+  fabric-theme set SLUG             switch theme (keeps the mode)
+  fabric-theme mode dark|light|toggle
+  fabric-theme apply                regenerate everything from the choice
+  fabric-theme new NAME             a new theme from the current one, opened
+                                    in the editor (the dark variant first)
+  fabric-theme catalog              the tinted-theming Base16 collection, as rows
+  fabric-theme add NAME|FILE|URL    add a theme from the catalogue, a file or URL;
+                                    a missing variant is derived (greys reversed)
+  fabric-theme add-check TEXT       menu preview for add
+  fabric-theme remove SLUG          remove a user theme
+"""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config"))
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
+CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
+
+HERE = Path(__file__).resolve().parent
+SHIPPED = [Path("/usr/local/share/fabric/themes"), HERE.parent / "defaults/theme/themes"]
+USER = CONFIG / "fabric/themes"
+CHOICE = CONFIG / "fabric/theme.conf"
+PALETTE = CONFIG / "fabric/palette.yaml"
+OUT = STATE / "fabric/theme"
+HOOKS = CONFIG / "fabric/hooks/theme.d"
+DEFAULT = ("jhplateau", "dark")
+SLOTS = [f"base0{c}" for c in "0123456789ABCDEF"]
+CATALOG_API = "https://api.github.com/repos/tinted-theming/schemes/contents/base16"
+
+
+def die(msg, code=1):
+    print(msg, file=sys.stderr)
+    sys.exit(code)
+
+
+# ------------------------------------------------------------------ schemes
+
+def parse(text):
+    """Base16 YAML (flat or tinted-theming `palette:`) -> dict of slots + meta."""
+    out = {}
+    for line in text.splitlines():
+        m = re.match(r'\s*(base0[0-9A-Fa-f])\s*:\s*["\']?#?([0-9A-Fa-f]{6})', line)
+        if m:
+            out["base0" + m.group(1)[-1].upper()] = m.group(2).lower()
+            continue
+        m = re.match(r'\s*(scheme|name|author|variant)\s*:\s*["\']?(.*?)["\']?\s*$', line)
+        if m and m.group(1) not in out:
+            out[m.group(1)] = m.group(2)
+    if "name" in out and "scheme" not in out:
+        out["scheme"] = out.pop("name")
+    return out
+
+
+def complete(s):
+    return all(k in s for k in SLOTS)
+
+
+def derive(s, variant):
+    """The other variant: the eight greys reversed, accents kept (Atelier)."""
+    d = dict(s)
+    for i in range(8):
+        d[f"base0{i}"] = s[f"base0{7 - i}"]
+    d["variant"] = variant
+    return d
+
+
+def dump(s, variant, note=""):
+    lines = [f"# {note}" if note else "# Base16 scheme"]
+    lines.append(f'scheme: "{s.get("scheme", "Unnamed")}"')
+    lines.append(f'author: "{s.get("author", "")}"')
+    lines.append(f'variant: "{variant}"')
+    lines += [f'{k}: "{s[k]}"' for k in SLOTS]
+    return "\n".join(lines) + "\n"
+
+
+def theme_dir(slug):
+    for root in [USER] + SHIPPED:
+        d = root / slug
+        if (d / "dark.yaml").is_file() and (d / "light.yaml").is_file():
+            return d
+    return None
+
+
+def themes():
+    seen = {}
+    for root in SHIPPED[::-1] + [USER]:
+        if not root.is_dir():
+            continue
+        for d in sorted(root.iterdir()):
+            if (d / "dark.yaml").is_file() and (d / "light.yaml").is_file():
+                seen[d.name] = d
+    return seen
+
+
+def scheme(slug, mode):
+    d = theme_dir(slug)
+    if not d:
+        die(f"No theme '{slug}'.")
+    s = parse((d / f"{mode}.yaml").read_text())
+    if not complete(s):
+        die(f"{d / (mode + '.yaml')}: not all sixteen baseXX colours.")
+    return s
+
+
+def choice():
+    slug, mode = DEFAULT
+    try:
+        for line in CHOICE.read_text().splitlines():
+            k, _, v = line.partition("=")
+            if k.strip() == "theme" and v.strip():
+                slug = v.strip()
+            if k.strip() == "mode" and v.strip() in ("dark", "light"):
+                mode = v.strip()
+    except OSError:
+        pass
+    if not theme_dir(slug):
+        slug = DEFAULT[0]
+    return slug, mode
+
+
+def save_choice(slug, mode):
+    CHOICE.parent.mkdir(parents=True, exist_ok=True)
+    CHOICE.write_text(f"# Fabric OS colour theme (fabric-theme)\ntheme={slug}\nmode={mode}\n")
+
+
+# ------------------------------------------------------------------ colours
+
+def rgb(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def hexs(c):
+    return "".join(f"{max(0, min(255, round(v))):02x}" for v in c)
+
+
+def mix(a, b, t):
+    """a blended toward b by t (0 = a, 1 = b), hex in and out."""
+    return hexs(x + (y - x) * t for x, y in zip(rgb(a), rgb(b)))
+
+
+def roles(s, mode):
+    return {
+        "bg": s["base00"], "surface": s["base01"], "fg": s["base06"],
+        "muted": s["base04"], "accent": s["base09"], "border": s["base0B"],
+        "dim": s["base03"], "sel": s["base02"], "mode": mode,
+    }
+
+
+# ------------------------------------------------------------------ targets
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(text)
+    tmp.replace(path)
+
+
+def t_palette(s, mode):
+    write(PALETTE, "# Fabric OS :: the current colours, written by fabric-theme from the\n"
+          "# theme chosen in Menu › Setup › Cosmetics (~/.config/fabric/theme.conf).\n"
+          "# Edit the theme in ~/.config/fabric/themes/, not this file.\n"
+          + dump(s, mode).split("\n", 1)[1])
+
+
+def t_hyprland(s, mode):
+    lua = CONFIG / "fabric/hypr/theme.lua"
+    write(lua, "-- Fabric OS :: window borders from the colour theme (fabric-theme).\n"
+          "hl.config({ general = { col = {\n"
+          f'  active_border   = "rgba({s["base0B"]}ff)",\n'
+          f'  inactive_border = "rgba({s["base03"]}aa)",\n'
+          "} } })\n")
+
+
+def foot_colors(s):
+    ansi = [s["base00"], s["base08"], s["base0B"], s["base0A"], s["base0D"], s["base0E"], s["base0C"], s["base06"]]
+    bright = [s["base03"], s["base08"], s["base0B"], s["base0A"], s["base0D"], s["base0E"], s["base0C"], s["base07"]]
+    lines = [f"foreground={s['base06']}", f"background={s['base00']}",
+             f"selection-foreground={s['base06']}", f"selection-background={s['base02']}",
+             f"cursor={s['base00']} {s['base07']}"]
+    lines += [f"regular{i}={c}" for i, c in enumerate(ansi)]
+    lines += [f"bright{i}={c}" for i, c in enumerate(bright)]
+    return "\n".join(lines)
+
+
+def t_foot(slug, mode):
+    dark, light = scheme(slug, "dark"), scheme(slug, "light")
+    write(OUT / "foot.ini", "# Fabric OS :: foot colours (fabric-theme). foot switches between\n"
+          "# the two with the desktop's light/dark preference.\n"
+          f"[main]\ninitial-color-theme={mode}\n\n[colors-dark]\n{foot_colors(dark)}\n\n"
+          f"[colors-light]\n{foot_colors(light)}\n")
+    ini = CONFIG / "foot/foot.ini"
+    line = f"include={OUT / 'foot.ini'}"
+    try:
+        text = ini.read_text()
+    except OSError:
+        text = "[main]\n"
+    if line not in text:
+        # The include goes first in [main], before the user's own colours.
+        text = re.sub(r"^\[main\]\n", "[main]\n" + line + "\n", text, count=1, flags=re.M) \
+            if re.search(r"^\[main\]", text, re.M) else line + "\n" + text
+        write(ini, text)
+
+
+def t_btop(s, mode):
+    b = s
+    keys = {
+        "main_bg": b["base00"], "main_fg": b["base06"], "title": b["base06"], "hi_fg": b["base09"],
+        "selected_bg": b["base02"], "selected_fg": b["base07"], "inactive_fg": b["base03"],
+        "graph_text": b["base04"], "meter_bg": b["base02"], "proc_misc": b["base0B"],
+        "cpu_box": b["base0B"], "mem_box": b["base0A"], "net_box": b["base0E"], "proc_box": b["base09"],
+        "div_line": b["base02"], "temp_start": b["base0B"], "temp_mid": b["base0A"], "temp_end": b["base08"],
+        "cpu_start": b["base0B"], "cpu_mid": b["base0C"], "cpu_end": b["base0D"],
+        "free_start": b["base0B"], "free_mid": b["base0B"], "free_end": b["base0C"],
+        "cached_start": b["base0C"], "cached_mid": b["base0C"], "cached_end": b["base0D"],
+        "available_start": b["base0A"], "available_mid": b["base0A"], "available_end": b["base09"],
+        "used_start": b["base09"], "used_mid": b["base08"], "used_end": b["base08"],
+        "download_start": b["base0C"], "download_mid": b["base0D"], "download_end": b["base0E"],
+        "upload_start": b["base0A"], "upload_mid": b["base09"], "upload_end": b["base08"],
+        "process_start": b["base0B"], "process_mid": b["base0A"], "process_end": b["base08"],
+    }
+    theme = CONFIG / "btop/themes/fabric.theme"
+    write(theme, "# Fabric OS :: btop colours (fabric-theme)\n"
+          + "".join(f'theme[{k}]="#{v}"\n' for k, v in keys.items()))
+    conf = CONFIG / "btop/btop.conf"
+    if conf.is_file():
+        text = conf.read_text()
+        new = re.sub(r'^color_theme\s*=.*$', 'color_theme = "fabric"', text, flags=re.M)
+        if new != text:
+            write(conf, new)
+    old = CONFIG / "btop/themes/current.theme"     # Omarchy's link, dead here
+    if old.is_symlink() and not old.exists():
+        old.unlink()
+
+
+def t_neovim(s, mode):
+    spec = OUT / "neovim.lua"
+    colors = ",\n".join(f'        {k} = "#{s[k]}"' for k in SLOTS)
+    write(spec, f"""-- Fabric OS :: Neovim colours from the colour theme (fabric-theme).
+-- LazyVim loads this as a plugin spec (~/.config/nvim/lua/plugins/theme.lua).
+return {{
+  {{ "RRethy/base16-nvim", lazy = false, priority = 1000 }},
+  {{
+    "LazyVim/LazyVim",
+    opts = {{
+      colorscheme = function()
+        vim.o.background = "{mode}"
+        require("base16-colorscheme").setup({{
+{colors},
+        }})
+      end,
+    }},
+  }},
+}}
+""")
+    link = CONFIG / "nvim/lua/plugins/theme.lua"
+    if link.parent.is_dir() and (link.is_symlink() or not link.exists()):
+        if link.is_symlink():
+            link.unlink()
+        link.symlink_to(spec)
+
+
+def t_gtk(s, mode):
+    a, fg, bg = s["base09"], s["base06"], s["base00"]
+    on_accent = s["base07"] if mode == "dark" else s["base00"]
+    named = {
+        "accent_color": a, "accent_bg_color": a, "accent_fg_color": on_accent,
+        "window_bg_color": bg, "window_fg_color": fg,
+        "view_bg_color": bg, "view_fg_color": fg,
+        "headerbar_bg_color": s["base01"], "headerbar_fg_color": fg,
+        "headerbar_backdrop_color": bg, "headerbar_border_color": s["base02"],
+        "headerbar_shade_color": mix(bg, "000000", 0.3),
+        "sidebar_bg_color": s["base01"], "sidebar_fg_color": fg, "sidebar_backdrop_color": s["base01"],
+        "secondary_sidebar_bg_color": s["base01"], "secondary_sidebar_fg_color": fg,
+        "card_bg_color": s["base01"], "card_fg_color": fg,
+        "dialog_bg_color": s["base01"], "dialog_fg_color": fg,
+        "popover_bg_color": s["base01"], "popover_fg_color": fg,
+        "thumbnail_bg_color": s["base01"], "thumbnail_fg_color": fg,
+        "destructive_bg_color": s["base08"], "destructive_fg_color": on_accent, "destructive_color": s["base08"],
+        "success_bg_color": s["base0B"], "success_fg_color": on_accent, "success_color": s["base0B"],
+        "warning_bg_color": s["base0A"], "warning_fg_color": on_accent, "warning_color": s["base0A"],
+        "error_bg_color": s["base08"], "error_fg_color": on_accent, "error_color": s["base08"],
+    }
+    head = "/* Fabric OS :: GTK colours from the colour theme (fabric-theme). */\n"
+    defs = "".join(f"@define-color {k} #{v};\n" for k, v in named.items())
+    # libadwaita 1.8 reads the same names as CSS variables.
+    css_vars = ":root {\n" + "".join(f"  --{k.replace('_', '-')}: #{v};\n" for k, v in named.items()) + "}\n"
+    write(OUT / "gtk4.css", head + defs + css_vars)
+    gtk3 = {"theme_bg_color": bg, "theme_fg_color": fg, "theme_base_color": bg, "theme_text_color": fg,
+            "theme_selected_bg_color": a, "theme_selected_fg_color": on_accent,
+            "insensitive_bg_color": s["base01"], "insensitive_fg_color": s["base04"],
+            "borders": s["base02"], "unfocused_borders": s["base02"]}
+    write(OUT / "gtk3.css", head + defs + "".join(f"@define-color {k} #{v};\n" for k, v in gtk3.items()))
+    for ver, src in (("gtk-3.0", "gtk3.css"), ("gtk-4.0", "gtk4.css")):
+        css = CONFIG / ver / "gtk.css"
+        imp = f"@import url(\"file://{OUT / src}\");"
+        try:
+            text = css.read_text()
+        except OSError:
+            text = ""
+        if imp not in text:
+            write(css, imp + "\n" + text)
+    scheme_ = "prefer-dark" if mode == "dark" else "prefer-light"
+    gtk_theme = "Adwaita-dark" if mode == "dark" else "Adwaita"
+    run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme_])
+    run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", gtk_theme])
+
+
+def t_qt(s, mode):
+    q = {k: "#" + v for k, v in s.items() if k in SLOTS}
+    on_accent = q["base07"] if mode == "dark" else q["base00"]
+    # qt6ct's order: WindowText, Button, Light, Midlight, Dark, Mid, Text,
+    # BrightText, ButtonText, Base, Window, Shadow, Highlight,
+    # HighlightedText, Link, LinkVisited, AlternateBase, NoRole, ToolTipBase,
+    # ToolTipText, PlaceholderText, Accent.
+    active = [q["base06"], q["base01"], q["base03"], q["base02"], q["base00"], q["base02"], q["base06"],
+              q["base07"], q["base06"], q["base00"], q["base00"], "#000000", q["base09"], on_accent,
+              q["base0D"], q["base0E"], q["base01"], q["base00"], q["base01"], q["base06"], q["base04"], q["base09"]]
+    disabled = list(active)
+    for i in (0, 6, 8):
+        disabled[i] = q["base03"]
+    conf = (f"[ColorScheme]\nactive_colors={', '.join(active)}\ndisabled_colors={', '.join(disabled)}\n"
+            f"inactive_colors={', '.join(active)}\n")
+    write(CONFIG / "qt6ct/colors/fabric.conf", conf)
+    write(CONFIG / "qt5ct/colors/fabric.conf", conf)
+    for ct in ("qt6ct", "qt5ct"):
+        path = CONFIG / ct / f"{ct}.conf"
+        ini_set(path, "Appearance", {"color_scheme_path": str(CONFIG / ct / "colors/fabric.conf"),
+                                     "custom_palette": "true", "style": "Fusion"})
+    # KDE apps (KWrite, Dolphin) read their colours from kdeglobals.
+    c = lambda h: ",".join(str(v) for v in rgb(h))
+    groups = {
+        "Window": (s["base00"], s["base01"]), "View": (s["base00"], s["base01"]),
+        "Button": (s["base01"], s["base02"]), "Tooltip": (s["base01"], s["base02"]),
+        "Header": (s["base01"], s["base01"]), "Complementary": (s["base00"], s["base01"]),
+    }
+    if shutil.which("kwriteconfig6"):
+        for g, (bgc, alt) in groups.items():
+            for key, val in {"BackgroundNormal": bgc, "BackgroundAlternate": alt,
+                             "ForegroundNormal": s["base06"], "ForegroundInactive": s["base04"],
+                             "ForegroundActive": s["base09"], "ForegroundLink": s["base0D"],
+                             "ForegroundVisited": s["base0E"], "ForegroundNegative": s["base08"],
+                             "ForegroundNeutral": s["base0A"], "ForegroundPositive": s["base0B"],
+                             "DecorationFocus": s["base09"], "DecorationHover": s["base0B"]}.items():
+                run(["kwriteconfig6", "--file", "kdeglobals", "--group", f"Colors:{g}", "--key", key, c(val)])
+        for key, val in {"BackgroundNormal": s["base09"], "ForegroundNormal": on_accent[1:]}.items():
+            run(["kwriteconfig6", "--file", "kdeglobals", "--group", "Colors:Selection", "--key", key, c(val)])
+        run(["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme", "Fabric"])
+
+
+def ini_set(path, group, values):
+    """Set keys in one [group] of an INI file, keeping everything else."""
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        lines = []
+    out, in_group, done, seen_group = [], False, set(), False
+    for line in lines:
+        m = re.match(r"\s*\[(.*)\]\s*$", line)
+        if m:
+            if in_group:
+                out += [f"{k}={v}" for k, v in values.items() if k not in done]
+                done |= set(values)
+            in_group = m.group(1) == group
+            seen_group |= in_group
+            out.append(line)
+            continue
+        k = line.split("=", 1)[0].strip()
+        if in_group and k in values:
+            out.append(f"{k}={values[k]}")
+            done.add(k)
+        else:
+            out.append(line)
+    if in_group:
+        out += [f"{k}={v}" for k, v in values.items() if k not in done]
+    elif not seen_group:
+        out += [f"[{group}]"] + [f"{k}={v}" for k, v in values.items()]
+    write(path, "\n".join(out) + "\n")
+
+
+def t_plymouth(slug):
+    """The boot splash always uses the theme's dark variant."""
+    d = scheme(slug, "dark")
+    args = [mix(d["base00"], "000000", 0.45), d["base00"], d["base0B"], d["base06"], d["base05"]]
+    stamp = OUT / "plymouth"
+    try:
+        if stamp.read_text().split() == args:
+            return
+    except OSError:
+        pass
+    helper = "/usr/local/bin/fabric-plymouth-theme"
+    if not os.access(helper, os.X_OK) or not shutil.which("plymouth"):
+        return
+    # One sudoers rule (defaults/sudoers) lets exactly this helper run
+    # without a password; it checks its five colours itself. It rebuilds the
+    # boot images, which takes a while: in the background, with a note.
+    script = (f'if sudo -n {helper} "$@" >/dev/null 2>&1; then echo "$*" > {stamp}; '
+              f'else notify-send -a "Fabric OS" "Boot splash not recoloured" '
+              f'"The sudo rule for fabric-plymouth-theme is missing (install-defaults)."; fi')
+    subprocess.Popen(["bash", "-c", script, "fabric-theme"] + args, start_new_session=True,
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def run(cmd):
+    try:
+        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def apply(reload=True):
+    slug, mode = choice()
+    s = scheme(slug, mode)
+    OUT.mkdir(parents=True, exist_ok=True)
+    for target in (t_palette, t_hyprland, t_btop, t_neovim, t_gtk, t_qt):
+        try:
+            target(s, mode)
+        except Exception as e:      # one broken target must not stop the others
+            print(f"fabric-theme: {target.__name__[2:]}: {e}", file=sys.stderr)
+    try:
+        t_foot(slug, mode)
+    except Exception as e:
+        print(f"fabric-theme: foot: {e}", file=sys.stderr)
+    env = dict(os.environ, FABRIC_THEME=slug, FABRIC_THEME_MODE=mode, FABRIC_PALETTE=str(PALETTE))
+    if HOOKS.is_dir():
+        for hook in sorted(HOOKS.iterdir()):
+            if hook.is_file() and os.access(hook, os.X_OK):
+                subprocess.run([str(hook)], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if reload and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        run(["hyprctl", "reload"])
+    t_plymouth(slug)
+
+
+# ------------------------------------------------------------------ catalogue
+
+def fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": "fabric-theme"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read().decode()
+
+
+def catalog():
+    cache = CACHE / "fabric/tinted-base16.json"
+    try:
+        entries = json.loads(cache.read_text())
+    except (OSError, ValueError):
+        entries = [{"name": e["name"][:-5], "url": e["download_url"]}
+                   for e in json.loads(fetch(CATALOG_API)) if e["name"].endswith(".yaml")]
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(entries))
+    # Group the variants of one family: x / x-light, x-dark / x-light, …
+    fams = {}
+    for e in entries:
+        n = e["name"]
+        key = re.sub(r"-(dark|light)(?=-|$)", "", n)
+        variant = "light" if re.search(r"-light(-|$)", n) else "dark"
+        fams.setdefault(key, {}).setdefault(variant, e)
+    return fams
+
+
+def slugify(name):
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "theme"
+
+
+def add(arg, check=False):
+    arg = arg.strip()
+    variants = {}
+    if re.match(r"https?://", arg):
+        variants["x"] = parse(fetch(arg))
+        slug = slugify(Path(arg).stem)
+    elif Path(arg).expanduser().is_file():
+        p = Path(arg).expanduser()
+        variants["x"] = parse(p.read_text())
+        slug = slugify(p.stem)
+    else:
+        fams = catalog()
+        key = slugify(arg)
+        if key not in fams:
+            hits = [k for k in fams if key in k]
+            if check:
+                die("Not in the catalogue" + (": " + ", ".join(hits[:6]) if hits else ""))
+            die(f"'{arg}' is not in the tinted-theming catalogue.")
+        if check:
+            both = "dark + light" if len(fams[key]) == 2 else "the other variant derived"
+            print(f"Add {key} from tinted-theming ({both})")
+            return
+        for v, e in fams[key].items():
+            variants[v] = parse(fetch(e["url"]))
+        slug = key
+    if check:
+        print(f"Add {slug}")
+        return
+    # A single file: its own variant (or a guess by brightness), the other derived.
+    if "x" in variants:
+        s = variants.pop("x")
+        v = s.get("variant") if s.get("variant") in ("dark", "light") else \
+            ("light" if sum(rgb(s.get("base00", "000000"))) > 384 else "dark")
+        variants[v] = s
+    for v, s in variants.items():
+        if not complete(s):
+            die(f"The {v} scheme has not all sixteen baseXX colours.")
+    if "dark" not in variants:
+        variants["dark"] = derive(variants["light"], "dark")
+    if "light" not in variants:
+        variants["light"] = derive(variants["dark"], "light")
+    d = USER / slug
+    d.mkdir(parents=True, exist_ok=True)
+    for v, s in variants.items():
+        (d / f"{v}.yaml").write_text(dump(s, v, f"{s.get('scheme', slug)} — added by fabric-theme from {arg}"))
+    print(f"Added {slug}: {d}")
+
+
+# ------------------------------------------------------------------ main
+
+def main(argv):
+    cmd = argv[0] if argv else ""
+    rest = argv[1:]
+    if cmd == "list":
+        cur, mode = choice()
+        for slug, d in sorted(themes().items()):
+            name = parse((d / "dark.yaml").read_text()).get("scheme", slug)
+            where = "own" if d.parent == USER else "Fabric OS"
+            print(f"{name}\t{'● ' + mode if slug == cur else where}\t{slug}")
+    elif cmd == "current":
+        print(*choice())
+    elif cmd == "is":
+        sys.exit(0 if rest and choice()[0] == rest[0] else 1)
+    elif cmd == "is-mode":
+        sys.exit(0 if rest and choice()[1] == rest[0] else 1)
+    elif cmd == "set":
+        if not rest or not theme_dir(rest[0]):
+            die(f"No theme '{rest[0] if rest else ''}'.")
+        save_choice(rest[0], choice()[1])
+        apply()
+    elif cmd == "mode":
+        slug, mode = choice()
+        want = rest[0] if rest else "toggle"
+        if want == "toggle":
+            want = "light" if mode == "dark" else "dark"
+        if want not in ("dark", "light"):
+            die("usage: fabric-theme mode dark|light|toggle", 2)
+        save_choice(slug, want)
+        apply()
+    elif cmd == "apply":
+        apply(reload="--no-reload" not in rest)
+    elif cmd == "new":
+        name = " ".join(rest).strip() or die("usage: fabric-theme new NAME", 2)
+        slug = slugify(name)
+        d = USER / slug
+        if d.exists():
+            die(f"{d} exists already.")
+        cur, _ = choice()
+        d.mkdir(parents=True)
+        for v in ("dark", "light"):
+            s = dict(scheme(cur, v), scheme=name, author=os.environ.get("USER", ""))
+            (d / f"{v}.yaml").write_text(dump(s, v, f"{name} {v} — started from {cur}; change the hex values"))
+        print(d / "dark.yaml")
+    elif cmd == "catalog":
+        for key, vs in sorted(catalog().items()):
+            print(f"{key}\t{'dark + light' if len(vs) == 2 else next(iter(vs))}\t{key}")
+    elif cmd == "add":
+        add(" ".join(rest))
+    elif cmd == "add-check":
+        add(" ".join(rest), check=True)
+    elif cmd == "remove":
+        d = USER / (rest[0] if rest else "")
+        if not rest or not d.is_dir():
+            die("Only own themes (~/.config/fabric/themes) can be removed.")
+        if choice()[0] == rest[0]:
+            die("That theme is in use: choose another one first.")
+        shutil.rmtree(d)
+        print(f"Removed {rest[0]}")
+    else:
+        print(__doc__, file=sys.stderr)
+        sys.exit(2)
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except urllib.error.URLError as e:
+        die(f"Network: {e.reason}")

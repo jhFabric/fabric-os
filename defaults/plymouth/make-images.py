@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 # Draws the Plymouth theme's images (entry.png, bullet.png) in the
-# Plateau palette. Not installed; run it again after changing a colour or size:
+# Plateau palette; run it again after changing a size:
 #   python3 defaults/plymouth/make-images.py
-# Needs python-pillow. Drawn at 4x and scaled down for smooth edges.
+# fabric-plymouth-theme runs the installed copy with other colours, so the
+# splash follows the colour theme:
+#   make-images.py OUTDIR FIELD ACCENT LIGHT [LOGO_TEMPLATE]
+# (hex without #); with LOGO_TEMPLATE it also writes logo.png, the template's
+# shape in ACCENT. Needs python-pillow. Drawn at 4x, scaled down for smooth
+# edges.
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -16,8 +22,11 @@ TEAL = (0x4B, 0x8B, 0x8B, 255)    # base0B
 LIGHT = (0xE7, 0xDF, 0xDF, 255)   # base06
 
 
+OUT = HERE
+
+
 def save(img, w, h, name):
-    img.resize((w, h), Image.LANCZOS).save(HERE / name)
+    img.resize((w, h), Image.LANCZOS).save(OUT / name)
 
 
 def entry(w=300, h=48, border=2):
@@ -34,7 +43,25 @@ def bullet(size=10):
     save(img, size, size, "bullet.png")
 
 
+def rgba(h):
+    return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+
+
+def logo(template):
+    # Every pixel of the template in ACCENT, its alpha kept.
+    src = Image.open(template).convert("RGBA")
+    alpha = src.getchannel("A")
+    out = Image.new("RGBA", src.size, TEAL)
+    out.putalpha(alpha)
+    out.save(OUT / "logo.png")
+
+
 if __name__ == "__main__":
+    if len(sys.argv) >= 5:
+        OUT = Path(sys.argv[1])
+        FIELD, TEAL, LIGHT = (rgba(h) for h in sys.argv[2:5])
     entry()
     bullet()
-    print("entry.png bullet.png written to", HERE)
+    if len(sys.argv) >= 6:
+        logo(sys.argv[5])
+    print("images written to", OUT)

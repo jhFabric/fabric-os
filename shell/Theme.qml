@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Io
 
 // The desktop's colours and sizes. Colours come from the Base16 palette file
-// (~/.config/fabric/palette.yaml, installed from defaults/theme/), so a
+// (~/.config/fabric/palette.yaml, written by fabric-theme), so a
 // reskin is a different palette file and nothing in the shell changes.
 // The values below are only the fallback until the file is read.
 Singleton {

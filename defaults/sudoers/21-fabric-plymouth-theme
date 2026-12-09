@@ -1,0 +1,5 @@
+# Fabric OS: a colour theme change recolours the boot splash without a
+# password (Menu › Setup › Cosmetics, fabric-theme). Exactly this root-owned
+# helper; it accepts nothing but five rrggbb colours and rebuilds the boot
+# images. Everything else still asks for the password.
+%wheel ALL=(root) NOPASSWD: /usr/local/bin/fabric-plymouth-theme

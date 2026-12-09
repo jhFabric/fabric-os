@@ -1,14 +1,10 @@
-# Fabric OS :: the colour palette, in the standard Base16 format.
-# The single colour source of the desktop (decision 6): the shell, and later
-# Hyprland borders, foot and GTK/Qt, read these sixteen values. A reskin is a
-# different file of the same shape.
-#
-# JHPlateau — Atelier Plateau (dark) by Bram de Haan,
+# JHPlateau dark — Atelier Plateau by Bram de Haan,
 # https://atelierbram.github.io/syntax-highlighting/atelier-schemes/plateau/
 # Fabric OS roles: background base00, foreground base06 (base05 is too dim
 # for bar chrome), accent base09, active border base0B.
 scheme: "JHPlateau"
 author: "Bram de Haan (Atelier Plateau), adapted by Jonas"
+variant: "dark"
 base00: "1b1818"
 base01: "292424"
 base02: "585050"
