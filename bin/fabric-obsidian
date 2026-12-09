@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+#
+# fabric-obsidian — Obsidian's vaults for the bar's vault picker and META+SHIFT+O.
+#
+#   fabric-obsidian vaults        one line per vault, most recently used first:
+#                                   name<TAB>path<TAB>open|closed|special:<ws>
+#   fabric-obsidian list          the vaults as rows for the menu (hidden menu "obsidian")
+#   fabric-obsidian open NAME     open that vault as a normal window, or go to it
+#   fabric-obsidian pick          show the vault picker (META+SHIFT+O)
+#
+# Obsidian serves every vault from one process and keeps one window per vault,
+# so "open" first looks for that window. A vault whose window lives in a
+# special workspace — the JH Notebook overlay of jh-desktop-kit — is shown
+# there: Obsidian cannot give the same vault a second, normal window, and
+# clicking it in Obsidian's own vault switcher only asks the hidden window to
+# come forward.
+#
+# Vault windows are recognised by title: Obsidian names them
+# "<note> - <vault> - Obsidian <version>" (or "<vault> - Obsidian <version>").
+
+set -uo pipefail
+
+REGISTRY="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/obsidian.json"
+
+fail() {
+  printf 'fabric-obsidian: %s\n' "$1" >&2
+  command -v notify-send >/dev/null && notify-send "Obsidian" "$1"
+  exit 1
+}
+
+# name<TAB>path, newest first.
+registry() {
+  [[ -f $REGISTRY ]] || return 0
+  jq -r '[.vaults // {} | to_entries[] | .value | {p: (.path | sub("/+$"; "")), ts: (.ts // 0)}]
+         | sort_by(-.ts)[] | "\(.p | split("/") | last)\t\(.p)"' "$REGISTRY"
+}
+
+# The window of vault $1: "address<TAB>workspace name", or nothing.
+window_of() {
+  hyprctl clients -j 2>/dev/null | jq -r --arg v "$1 - Obsidian" '
+    first(.[] | select(.class == "md.obsidian.Obsidian")
+              | select((.title | startswith($v)) or (.title | contains(" - " + $v))
+                       or (.initialTitle | contains($v)))
+              | "\(.address)\t\(.workspace.name)") // empty'
+}
+
+special_visible() {
+  hyprctl monitors -j | jq -e --arg w "$1" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
+}
+
+# Bring the window forward wherever it lives.
+reveal() {
+  local addr=$1 ws=$2
+  if [[ $ws == special:* ]]; then
+    special_visible "$ws" || hyprctl dispatch "hl.dsp.workspace.toggle_special(\"${ws#special:}\")" >/dev/null
+  fi
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+}
+
+cmd="${1:-pick}"
+case "$cmd" in
+  vaults)
+    clients="$(hyprctl clients -j 2>/dev/null || echo '[]')"
+    while IFS=$'\t' read -r name path; do
+      [[ -n $name ]] || continue
+      state="$(jq -r --arg v "$name - Obsidian" '
+        first(.[] | select(.class == "md.obsidian.Obsidian")
+                  | select((.title | startswith($v)) or (.title | contains(" - " + $v)) or (.initialTitle | contains($v)))
+                  | if (.workspace.name | startswith("special:")) then .workspace.name else "open" end) // "closed"' <<<"$clients")"
+      printf '%s\t%s\t%s\n' "$name" "$path" "$state"
+    done < <(registry)
+    ;;
+
+  list)
+    # For the menu's list provider: label, detail, value.
+    registry | while IFS=$'\t' read -r name path; do
+      printf '%s\t%s\t%s\n' "$name" "${path/#$HOME/\~}" "$name"
+    done
+    ;;
+
+  open)
+    name="${2:-}"
+    [[ -n $name ]] || fail "open: which vault?"
+    name="${name##*/}"
+    registry | cut -f1 | grep -qxF -- "$name" || fail "No vault named \"$name\" in Obsidian."
+
+    if win="$(window_of "$name")" && [[ -n $win ]]; then
+      reveal "${win%%$'\t'*}" "${win#*$'\t'}"
+      exit 0
+    fi
+
+    uri="obsidian://open?vault=$(jq -rn --arg n "$name" '$n | @uri')"
+    out="$(mktemp -t fabric-obsidian.XXXXXX)"
+    trap 'rm -f "$out"' EXIT
+    setsid uwsm app -- obsidian "$uri" >"$out" 2>&1 </dev/null &
+    # Wait for the window; a vault the window rules put into a special
+    # workspace (silently) still has to be shown.
+    for _ in $(seq 1 150); do
+      sleep 0.1
+      if grep -qi "command line interface is not enabled" "$out" 2>/dev/null; then
+        fail "Enable Settings › General › Advanced › Command line interface in Obsidian, so a running Obsidian can open another vault."
+      fi
+      win="$(window_of "$name")"
+      [[ -n $win ]] && break
+    done
+    [[ -n $win ]] || exit 0          # still loading: Obsidian will show it itself
+    sleep 0.4                         # let a window rule or claim move it first
+    win="$(window_of "$name")"
+    [[ -n $win ]] && reveal "${win%%$'\t'*}" "${win#*$'\t'}"
+    ;;
+
+  pick)
+    # The bar's picker when the Obsidian widget is on the bar (own icon, or on
+    # the notebook button); else the same list in the menu.
+    mode="$(fabric-feature get obsidian 2>/dev/null || echo standalone)"
+    if [[ $mode != off ]] && qs -c fabric ipc call bar toggle obsidian >/dev/null 2>&1; then
+      exit 0
+    fi
+    qs -c fabric ipc call menu toggle obsidian >/dev/null
+    ;;
+
+  *)
+    sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac

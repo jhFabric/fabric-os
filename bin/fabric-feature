@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+#
+# fabric-feature — the optional parts of Fabric OS (Menu › Features).
+#
+#   fabric-feature get NAME            the feature's setting (its default if unset)
+#   fabric-feature is NAME VALUE       true while NAME is set to VALUE (menu ticks)
+#   fabric-feature set NAME VALUE      change it; the shell follows at once
+#
+#   fabric-feature installed PLUGIN    true while the plugin is installed
+#   fabric-feature install PLUGIN      fetch or update it and run its installer
+#   fabric-feature remove PLUGIN       run its uninstaller (downloaded data stays)
+#
+# Settings live in ~/.config/fabric/features.json, read live by the shell
+# (shell/Features.qml). Plugins are apps that also run without Fabric OS, each
+# in its own repository; their source is kept in
+# ~/.local/share/fabric/plugins/<name>. A plugin installs per user into
+# ~/.local/share/fabric-<name>/ and keeps its install.sh there, so
+# "install.sh --uninstall" works without the source.
+
+set -euo pipefail
+
+FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fabric/features.json"
+SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins"
+
+# Settings and their defaults; values outside the list are refused.
+declare -A DEFAULT=([obsidian]=standalone)
+declare -A VALUES=([obsidian]="standalone notebook off")
+
+# Plugins: repository, the command that shows it is installed.
+declare -A REPO=([translator]=git@github.com:jhFabric/fabric-translator.git)
+declare -A CMD=([translator]=fabric-translator)
+
+die() { printf 'fabric-feature: %s\n' "$1" >&2; exit 1; }
+
+get() {
+  local v=""
+  [[ -f $FILE ]] && v="$(jq -r --arg k "$1" '.[$k] // empty' "$FILE" 2>/dev/null || true)"
+  printf '%s\n' "${v:-${DEFAULT[$1]:-}}"
+}
+
+cmd="${1:-}"
+name="${2:-}"
+case "$cmd" in
+  get)
+    [[ -n ${DEFAULT[$name]+x} ]] || die "unknown feature '$name'"
+    get "$name"
+    ;;
+  is)
+    [[ "$(get "$name")" == "${3:-}" ]]
+    ;;
+  set)
+    value="${3:-}"
+    [[ -n ${VALUES[$name]+x} ]] || die "unknown feature '$name'"
+    [[ " ${VALUES[$name]} " == *" $value "* ]] || die "$name: one of ${VALUES[$name]}"
+    mkdir -p "$(dirname "$FILE")"
+    old="{}"
+    [[ -f $FILE ]] && old="$(cat "$FILE")"
+    jq --arg k "$name" --arg v "$value" '. + {($k): $v}' <<<"$old" >"$FILE.tmp" && mv "$FILE.tmp" "$FILE"
+    ;;
+  installed)
+    [[ -n ${CMD[$name]+x} ]] || die "unknown plugin '$name'"
+    command -v "${CMD[$name]}" >/dev/null || [[ -x "$HOME/.local/bin/${CMD[$name]}" ]]
+    ;;
+  install)
+    [[ -n ${REPO[$name]+x} ]] || die "unknown plugin '$name'"
+    dir="$SRC/$name"
+    if [[ -d $dir/.git ]]; then
+      echo ":: Updating $name"
+      git -C "$dir" pull --ff-only
+    else
+      echo ":: Fetching $name"
+      mkdir -p "$SRC"
+      git clone "${REPO[$name]}" "$dir"
+    fi
+    "$dir/install.sh"
+    ;;
+  remove)
+    [[ -n ${REPO[$name]+x} ]] || die "unknown plugin '$name'"
+    # Every plugin keeps its installer next to its code (see the header).
+    inst="${XDG_DATA_HOME:-$HOME/.local/share}/fabric-$name/install.sh"
+    [[ -x $inst ]] || inst="$SRC/$name/install.sh"
+    [[ -x $inst ]] || die "no installer for $name"
+    "$inst" --uninstall
+    ;;
+  *)
+    sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+    exit 2
+    ;;
+esac

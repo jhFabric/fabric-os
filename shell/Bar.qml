@@ -9,7 +9,8 @@ import qs.components
 // The top bar on one monitor, laid out like Jonas's bar on Omarchy
 // (requirement 2026-12-07: today's bar is the spec):
 //   left    menu icon, workspaces
-//   center  indicators, notebook, todo, clock, weather
+//   center  indicators, notebook, Obsidian vaults (Menu › Features), todo,
+//           clock, weather
 //   right   tray, keyboard layout, media, TIDAL, Claude, WireGuard,
 //           Bluetooth, displays, audio, network, power
 // Widgets still to come are listed in shell/README.md.
@@ -74,10 +75,13 @@ PanelWindow {
     spacing: Theme.gap / 2
 
     ScriptButton {
+      id: notebook
       icon: Qt.resolvedUrl("icons/notebook.png")
-      tooltip: "JH-Notebook"
+      tooltip: Features.obsidian === "notebook" ? "JH-Notebook — right click: vaults" : "JH-Notebook"
       onLeft: bar.bin + "jh-notebook"
+      onClicked: (button) => { if (button === Qt.RightButton && Features.obsidian === "notebook") obsidian.toggle() }
     }
+    Obsidian { id: obsidian; host: notebook }
     ScriptButton {
       icon: Qt.resolvedUrl("icons/todo.svg")
       tooltip: "Todos — click toggles, right click syncs"

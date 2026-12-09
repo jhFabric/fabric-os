@@ -139,6 +139,29 @@ confirms); and `ssh`, which takes the rest of the line (`ssh jonas@10.0.0.2`,
 A command can carry `when` (shown only while a shell condition holds) and
 `argument`/`suggest` (takes the rest of the line, with candidates).
 
+## Features and plugins
+
+*Menu › Features* holds the optional parts of the desktop. Settings go to
+`~/.config/fabric/features.json` through `bin/fabric-feature`
+(`get`/`is`/`set`), and the shell follows the file live
+(`shell/Features.qml`); a missing entry has its default.
+
+- **Obsidian** — the vault picker: every vault Obsidian knows, newest first;
+  choosing one opens it as a normal window or goes to its window
+  (`bin/fabric-obsidian`). A vault whose window lives in a special
+  workspace (the JH Notebook overlay) is shown there: Obsidian keeps one
+  window per vault. *Own bar icon* (default) puts it next to the notebook,
+  *On the notebook button* on the notebook's right click, *Off* removes it;
+  META+SHIFT+O (`fabric-obsidian pick`) opens it, or the same list in the
+  menu while it is off.
+- **Translator** — a *plugin*: an app with its own repository that also runs
+  without Fabric OS. `fabric-feature install translator` clones
+  `jhFabric/fabric-translator` into `~/.local/share/fabric/plugins/` (pulls
+  it when it is there) and runs its `install.sh`; plugins install per user
+  into `~/.local/share/fabric-<name>/` and keep their `install.sh` there for
+  `--uninstall`. The translator is an offline card (WikDict, OPUS-MT via
+  CTranslate2) on META+SHIFT+T (jh-desktop-kit).
+
 ## Your own config
 
 Fabric OS loads `~/.config/hypr/user.lua` at the end of its Hyprland config,
@@ -155,8 +178,9 @@ The apps menu
 (*Claude Code*, with *Continue last session* and *Choose a past session*) and
 the bar's Claude panel (*+* for a new session, the terminal button to continue) open Claude Code in a terminal
 window of its own (`fabric-claude`, class `fabric.claude`), with
-`--permission-mode auto`. Started from the home folder it opens in `~/Work`,
-since Claude Code does not remember trust for `$HOME`. `fabric-claude --inline`
+`--permission-mode auto`. Started from the home folder it opens in `~/Claude`,
+Claude Code's working folder (created when missing), since Claude Code does
+not remember trust for `$HOME`. `fabric-claude --inline`
 runs it in the current terminal; `--prompt "<text>"` starts with a prompt.
 The launcher and its icon are installed to `/usr/local/share`; Claude Code
 itself is the `claude-code` package (`packages/helios-user.packages`, `packages/venus-user.packages`).

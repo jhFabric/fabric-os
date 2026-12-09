@@ -516,6 +516,78 @@
       ]
     },
     {
+      "id": "features",
+      "label": "Features",
+      "icon": "󰐱",
+      "description": "Optional parts of the desktop",
+      "items": [
+        {
+          "id": "obsidian",
+          "label": "Obsidian",
+          "icon": "",
+          "description": "Where the vault picker sits (META+SHIFT+O)",
+          "items": [
+            {
+              "id": "standalone",
+              "label": "Own bar icon",
+              "icon": "",
+              "description": "Next to the notebook",
+              "action": "fabric-feature set obsidian standalone",
+              "checked": "fabric-feature is obsidian standalone"
+            },
+            {
+              "id": "notebook",
+              "label": "On the notebook button",
+              "icon": "󰠮",
+              "description": "Right click on the notebook",
+              "action": "fabric-feature set obsidian notebook",
+              "checked": "fabric-feature is obsidian notebook",
+              "when": "[[ -x ~/.local/bin/jh-notebook ]]"
+            },
+            {
+              "id": "off",
+              "label": "Off",
+              "icon": "󰅖",
+              "description": "META+SHIFT+O lists the vaults in the menu",
+              "action": "fabric-feature set obsidian off",
+              "checked": "fabric-feature is obsidian off"
+            }
+          ]
+        },
+        {
+          "id": "translator",
+          "label": "Translator",
+          "icon": "󰗊",
+          "description": "Offline, words to sentences (META+SHIFT+T)",
+          "items": [
+            {
+              "id": "open",
+              "label": "Open",
+              "icon": "󰗊",
+              "action": "fabric-translator",
+              "when": "fabric-feature installed translator"
+            },
+            {
+              "id": "install",
+              "label": "Install or update",
+              "icon": "󰇚",
+              "description": "German ⇄ English; more pairs in its From/To tabs",
+              "action": "fabric-dialog fabric-feature install translator",
+              "checked": "fabric-feature installed translator"
+            },
+            {
+              "id": "remove",
+              "label": "Remove",
+              "icon": "󰆴",
+              "description": "Downloaded languages stay",
+              "action": "fabric-dialog fabric-feature remove translator",
+              "when": "fabric-feature installed translator"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "reminder",
       "label": "Reminder",
       "icon": "󰀠",
@@ -669,6 +741,17 @@
           "action": "systemctl poweroff"
         }
       ]
+    },
+    {
+      "id": "obsidian",
+      "label": "Obsidian",
+      "icon": "",
+      "provider": "list",
+      "list": "fabric-obsidian list",
+      "action": "fabric-obsidian open",
+      "itemIcon": "",
+      "empty": "No vaults in Obsidian yet",
+      "hidden": true
     },
     {
       "id": "clipboard",
