@@ -1,0 +1,18 @@
+# Fabric OS :: pacman install script. Prints what to do; changes nothing
+# itself (a package update never touches the users' homes or enables
+# anything).
+
+post_install() {
+  cat <<'EOF'
+==> Fabric OS is installed. To switch the system over to it, run once:
+      sudo fabric-setup [--autologin USER]
+    and, as each user, fabric-user-init (Hyprland also runs it at login).
+    ./install.sh in the Fabric OS repository does all of this.
+EOF
+}
+
+post_upgrade() {
+  # Hyprland and the shell read the new defaults at the next login;
+  # `hyprctl reload` and a shell restart apply them at once.
+  :
+}

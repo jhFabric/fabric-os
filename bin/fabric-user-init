@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+#
+# fabric-user-init — give the current user Fabric OS's per-user defaults.
+#
+#   fabric-user-init            run what this user still lacks, and say what it did
+#   fabric-user-init --login    the same, silent; Hyprland runs it at every start
+#   fabric-user-init --force    also repeat the one-time steps (icon theme, sounds)
+#
+# Additive only: it creates what is missing and never replaces a file the
+# user wrote. Fabric OS's defaults themselves stay in /usr/share/fabric and
+# are read from there, so a package update reaches every user without
+# touching their home. The one exception is a copy an install from before
+# v0.1 placed into the home folder (recognised by its Fabric OS header): it
+# is moved aside once, so the shared default takes over.
+#
+# Done steps are listed in ~/.local/state/fabric/user-init.
+set -euo pipefail
+
+quiet=0 force=0
+for a in "$@"; do
+  case $a in
+    --login) quiet=1 ;;
+    --force) force=1 ;;
+    -h|--help) sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "fabric-user-init: unknown option $a" >&2; exit 2 ;;
+  esac
+done
+(( EUID != 0 )) || { echo "fabric-user-init: run as the user, not as root" >&2; exit 1; }
+
+CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
+DONE=$STATE/user-init
+SHARE=/usr/share/fabric
+# The stub new homes start with (FABRIC_SKEL only for tests).
+SKEL=${FABRIC_SKEL:-/etc/skel}
+mkdir -p "$STATE"
+touch "$DONE"
+
+say() { (( quiet )) || printf '  %s\n' "$*"; }
+done_before() { (( ! force )) && grep -qx "$1" "$DONE"; }
+mark() { grep -qx "$1" "$DONE" || echo "$1" >>"$DONE"; }
+# Move a file or folder aside, never delete it.
+aside() {
+  local dest="$STATE/pre-v0.1/$(date +%Y%m%d-%H%M%S)/${1#"$HOME"/}"
+  mkdir -p "$(dirname "$dest")"
+  mv "$1" "$dest"
+  say "moved aside: ${1/#$HOME/\~} → ${dest/#$HOME/\~}"
+}
+
+# --- Hyprland: the user's hyprland.lua is a stub that loads Fabric's file ----
+hypr=$CONFIG/hypr/hyprland.lua
+if [[ ! -e $hypr && ! -L $hypr ]]; then
+  install -Dm644 "$SKEL/.config/hypr/hyprland.lua" "$hypr"
+  say "~/.config/hypr/hyprland.lua (loads $SHARE/hypr/hyprland.lua)"
+elif [[ -f $hypr && ! -L $hypr ]] && head -1 "$hypr" | grep -q '^-- Fabric OS :: Hyprland defaults'; then
+  # A full copy placed by the pre-v0.1 installer: Fabric's file now lives in
+  # /usr/share. Written in place, because Hyprland reloads the moment the
+  # file changes and reports an error if it is briefly missing.
+  cp -a "$hypr" "$hypr.pre-fabric"
+  cat "$SKEL/.config/hypr/hyprland.lua" >"$hypr"
+  say "~/.config/hypr/hyprland.lua: now a stub (the old copy is hyprland.lua.pre-fabric)"
+fi
+
+# --- bash: one line in ~/.bashrc loads Fabric's defaults ---------------------
+line='[[ -r /usr/share/fabric/bash/bashrc ]] && . /usr/share/fabric/bash/bashrc  # Fabric OS'
+rc=$HOME/.bashrc
+if [[ -L $rc ]]; then
+  : # A link belongs to whoever placed it (a dotfiles repository): left alone.
+elif ! grep -qsF '/usr/share/fabric/bash/bashrc' "$rc"; then
+  if [[ -f $rc ]] && head -1 "$rc" | grep -q '^# ~/.bashrc :: Fabric OS'; then
+    # The pre-v0.1 installer's full copy: back to Arch's own ~/.bashrc.
+    cp -a "$rc" "$rc.pre-fabric"
+    cp /etc/skel/.bashrc "$rc"
+  elif [[ ! -e $rc ]]; then
+    cp /etc/skel/.bashrc "$rc"
+  fi
+  printf '\n%s\n' "$line" >>"$rc"
+  say "~/.bashrc: loads $SHARE/bash/bashrc"
+fi
+
+# --- Quickshell: Fabric's shell comes from /usr/share/fabric/shell -----------
+# The pre-v0.1 installer copied the shell into ~/.config/quickshell/fabric,
+# which would now shadow the packaged one. Once, and only that copy.
+if ! done_before legacy-shell-copy; then
+  qs=$CONFIG/quickshell/fabric
+  if [[ -d $qs && ! -L $qs ]] && grep -qs 'Fabric OS shell' "$qs/shell.qml"; then
+    aside "$qs"
+  fi
+  mark legacy-shell-copy
+fi
+
+# --- Colour theme: the palette the shell and the apps read ------------------
+if [[ ! -e $CONFIG/fabric/palette.yaml ]] && command -v fabric-theme >/dev/null; then
+  fabric-theme apply --no-reload >/dev/null 2>&1 && say "colour theme: $(fabric-theme current 2>/dev/null)"
+fi
+
+# --- Desktop settings: once, so the user's own choices stay ----------------
+if ! done_before desktop-settings && command -v gsettings >/dev/null; then
+  if [[ -d /usr/share/icons/Yaru-prussiangreen ]]; then
+    gsettings set org.gnome.desktop.interface icon-theme Yaru-prussiangreen 2>/dev/null || true
+  fi
+  # No system sounds: Hyprland's bell is muted in its config; this turns off
+  # GTK's event and input sounds.
+  gsettings set org.gnome.desktop.sound event-sounds false 2>/dev/null || true
+  gsettings set org.gnome.desktop.sound input-feedback-sounds false 2>/dev/null || true
+  gsettings set org.gnome.desktop.wm.preferences audible-bell false 2>/dev/null || true
+  say "icon theme and system sounds set"
+  mark desktop-settings
+fi
+
+# --- Keyring without a password of its own ----------------------------------
+# After an autologin nobody types a password that could unlock a keyring, so
+# apps (browsers, web apps, editors) could not store secrets. The disk
+# encryption protects it. An existing keyring is never touched.
+K=${XDG_DATA_HOME:-$HOME/.local/share}/keyrings
+if [[ ! -e $K/default ]]; then
+  mkdir -p "$K" && chmod 700 "$K"
+  printf '[keyring]\ndisplay-name=Default keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+    "$(date +%s)" >"$K/Default_keyring.keyring"
+  chmod 600 "$K/Default_keyring.keyring"
+  echo Default_keyring >"$K/default"
+  say "keyring without a password"
+fi
+
+# --- No idle while audio plays ----------------------------------------------
+if ! done_before idle-inhibit && systemctl --user cat wayland-pipewire-idle-inhibit.service >/dev/null 2>&1; then
+  systemctl --user enable -q wayland-pipewire-idle-inhibit.service 2>/dev/null && say "wayland-pipewire-idle-inhibit enabled"
+  mark idle-inhibit
+fi
+
+exit 0

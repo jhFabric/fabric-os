@@ -1,9 +1,11 @@
 # Fabric OS shell
 
 The desktop shell (Quickshell, QML): one top bar per monitor, the menu, the
-notifications and the on-screen display. Installed
-to `~/.config/quickshell/fabric` by `install/install-defaults.sh`, started by
-Hyprland as `uwsm app -- qs -c fabric`. While developing, run it straight
+notifications and the on-screen display. Installed to
+`/usr/share/fabric/shell` by the fabric-os package, found as the config
+`fabric` through `/etc/xdg/quickshell/fabric`, started by Hyprland as
+`uwsm app -- qs -c fabric`. A copy in `~/.config/quickshell/fabric` is a
+user's own fork and wins. While developing, run it straight
 from the repo with `qs -p shell`.
 
 | Path | What |
@@ -32,14 +34,14 @@ Sections (2026-12-09, Jonas's layout): **Apps** (Install, Remove, Launcher),
 **Setup** (Control Center, Cosmetics, Defaults, Launcher, Security, Config,
 User), **Tools** (Toggle, Features, Reminder), **Updates** (All, Fabric OS —
 planned, Arch, AUR, Flatpak, Firmware), **Wiki** (the system's docs,
-`docs/`, installed to `/usr/local/share/doc/fabric-os`), **System** (About,
+`docs/`, installed to `/usr/share/doc/fabric-os`), **System** (About,
 Snapshots, then lock … shutdown).
 
 `qs -c fabric ipc call menu toggle <path>` opens it (`root`, a dotted path such
 as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher, as
 before the regrouping); Hyprland binds META+SPACE to the top menu, META+ESCAPE
 and the power key to System (logind ignores the key,
-`defaults/logind/`). Type to search: the top menu and the launcher (tapping
+`system/logind.conf.d/`). Type to search: the top menu and the launcher (tapping
 META) search the same — every row, every launcher command and every app.
 Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
@@ -56,7 +58,7 @@ power-on reaches Windows when Linux does not start.
 they are. *Create* is a prompt for a description; `fabric-update` takes one
 ("before update") before every upgrade. Snapper keeps the last 5. *Roll back*
 lists them (the generic `list` provider; one sudo rule,
-`defaults/sudoers/20-fabric-snapshots`, lets exactly that read-only list run
+`system/sudoers.d/20-fabric-snapshots`, lets exactly that read-only list run
 without a password) and, after a confirmation, runs `snapper --ambit classic
 rollback`: a writable copy of the snapshot becomes btrfs's default subvolume,
 which `/` is mounted from (no `subvol=` in fstab or on the kernel command
@@ -187,7 +189,7 @@ line to show, Enter runs `action`.
 ## Keybinding viewer
 
 META+K lists every Hyprland binding that has a `description` (all of
-`defaults/hypr/hyprland.lua` do; give new ones one too), searchable by name or
+`share/hypr/hyprland.lua` do; give new ones one too), searchable by name or
 keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
@@ -208,8 +210,8 @@ without Fabric OS (fabric-translator) ships an identical copy.
 ## Colour themes
 
 `bin/fabric-theme`: a theme is `dark.yaml` + `light.yaml` (Base16) in
-`/usr/local/share/fabric/themes/<name>/` (shipped, from
-`defaults/theme/themes/`) or `~/.config/fabric/themes/<name>/` (own). The
+`/usr/share/fabric/themes/<name>/` (shipped, from
+`share/themes/`) or `~/.config/fabric/themes/<name>/` (own). The
 choice is `~/.config/fabric/theme.conf`. Applying writes the variant to
 `palette.yaml` (this shell reads it live) and generates into
 `~/.local/state/fabric/theme/` and the apps' own files: Hyprland borders
@@ -221,6 +223,6 @@ qt5ct (Fusion with the palette; `QT_QPA_PLATFORMTHEME=qt6ct` in
 run with `FABRIC_THEME`, `FABRIC_THEME_MODE` and `FABRIC_PALETTE` set
 (jh-desktop-kit themes Firefox, Thunderbird, VS Code, Claude Code and an
 Obsidian snippet there). Last, the boot splash: always the dark variant,
-through `bin/fabric-plymouth-theme`, the one root helper
-`defaults/sudoers/21-fabric-plymouth-theme` allows without a password; it
+through `libexec/fabric-plymouth-theme`, the one root helper
+`system/sudoers.d/21-fabric-plymouth-theme` allows without a password; it
 takes five checked colours and rebuilds the boot images in the background.

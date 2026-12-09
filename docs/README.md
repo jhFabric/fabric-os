@@ -7,10 +7,9 @@ were not asked for, and nothing removes the user's apps.
 This folder is the system's own documentation, the one *Menu › Wiki* opens.
 It describes Fabric OS itself, independent of any particular machine.
 
-> Status: a start. The architecture (one source of truth per setting, the
-> Unix file system hierarchy, Hyprland and Quickshell conventions, how
-> updates reach a machine) is still to be designed; until then the pages
-> here stay short.
+> Status: v0.1. How Fabric OS is built — the three layers, the package, the
+> configuration layers and the update contract — is in `adr/`. Changes per
+> version: `CHANGELOG.md`.
 
 ## The menu (META + SPACE)
 
@@ -29,7 +28,7 @@ things: apps, commands and every menu entry.
 ## Colour themes
 
 A theme is two Base16 schemes, `dark.yaml` and `light.yaml`. Fabric OS ships
-its themes in `/usr/local/share/fabric/themes/`; own themes live in
+its themes in `/usr/share/fabric/themes/`; own themes live in
 `~/.config/fabric/themes/<name>/`. `fabric-theme` writes the chosen variant
 to `~/.config/fabric/palette.yaml` and generates the colours of the shell,
 Hyprland, foot, btop, Neovim, GTK, Qt/KDE and the boot splash from it.
@@ -37,5 +36,5 @@ Other programs follow through hooks in `~/.config/fabric/hooks/theme.d/`.
 
 ## Commands
 
-Every menu action is a `fabric-*` command in `/usr/local/bin`; each prints
+Every menu action is a `fabric-*` command in `/usr/bin`; each prints
 its usage when run without arguments.

@@ -1,0 +1,16 @@
+# Fabric OS :: greetd. The disk password is the login: after LUKS, the user
+# below is signed in once per boot (initial_session). After a logout the plain
+# text greeter asks (default_session) until Fabric OS has its own greeter.
+# fabric-setup --autologin USER replaces @USER@; without --autologin it
+# drops the [initial_session] block, so only the greeter runs.
+
+[terminal]
+vt = 1
+
+[initial_session]
+command = "uwsm start -e -D Hyprland hyprland.desktop"
+user = "@USER@"
+
+[default_session]
+command = "agreety --cmd 'uwsm start -e -D Hyprland hyprland.desktop'"
+user = "greeter"

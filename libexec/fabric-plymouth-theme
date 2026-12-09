@@ -1,0 +1,45 @@
+#!/bin/bash
+# Fabric OS :: recolour the boot splash (root; run by fabric-theme through
+# the one sudoers rule /etc/sudoers.d/21-fabric-plymouth-theme, so a
+# theme change needs no password).
+#
+#   fabric-plymouth-theme BACKGROUND FIELD ACCENT LIGHT TEXT
+#
+# Five colours as rrggbb. Everything else is fixed: the sources come from
+# /usr/share/fabric/plymouth (the fabric-os package), the output goes to
+# /usr/share/plymouth/themes/fabric (generated, see fabric-setup),
+# then the boot images are rebuilt. Arguments are checked strictly because
+# this runs as root without a password.
+set -euo pipefail
+export PATH=/usr/bin
+umask 022
+
+(( EUID == 0 )) || { echo "fabric-plymouth-theme: run as root (sudo)" >&2; exit 1; }
+(( $# == 5 )) || { echo "usage: fabric-plymouth-theme BG FIELD ACCENT LIGHT TEXT" >&2; exit 2; }
+for c in "$@"; do
+  [[ $c =~ ^[0-9a-fA-F]{6}$ ]] || { echo "fabric-plymouth-theme: not a colour: $c" >&2; exit 2; }
+done
+
+SRC=/usr/share/fabric/plymouth
+DEST=/usr/share/plymouth/themes/fabric
+[[ -f $SRC/make-images.py && -f $SRC/fabric.script && -f $SRC/logo.png ]] ||
+  { echo "fabric-plymouth-theme: $SRC incomplete (reinstall fabric-os)" >&2; exit 1; }
+[[ -d $DEST ]] || { echo "fabric-plymouth-theme: no Fabric Plymouth theme set up (sudo fabric-setup)" >&2; exit 1; }
+
+# "rrggbb" -> "0.123, 0.456, 0.789" for the script module.
+frac() { awk -v r=$((16#${1:0:2})) -v g=$((16#${1:2:2})) -v b=$((16#${1:4:2})) \
+  'BEGIN { printf "%.3f, %.3f, %.3f", r / 255, g / 255, b / 255 }'; }
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+python3 -I "$SRC/make-images.py" "$tmp" "$2" "$3" "$4" "$SRC/logo.png" >/dev/null
+bg=$(frac "$1") text=$(frac "$5")
+sed -e "s/^Window.SetBackgroundTopColor(.*);/Window.SetBackgroundTopColor($bg);/" \
+    -e "s/^Window.SetBackgroundBottomColor(.*);/Window.SetBackgroundBottomColor($bg);/" \
+    -e "s/Image.Text(text, [0-9., ]*, 1, /Image.Text(text, $text, 1, /" \
+    "$SRC/fabric.script" >"$tmp/fabric.script"
+for f in fabric.script logo.png entry.png bullet.png; do
+  install -m644 "$tmp/$f" "$DEST/$f"
+done
+mkinitcpio -P >/dev/null
+echo "Boot splash recoloured."

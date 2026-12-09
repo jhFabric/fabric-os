@@ -1,0 +1,42 @@
+# Changelog
+
+Fabric OS follows semantic versioning; before 1.0 the minor number carries
+what a major one would. What an update may and may not change is the update
+contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
+
+## 0.1.0 — unreleased
+
+The architecture release: Fabric OS becomes a package for any Arch system.
+
+### Changed
+- Fabric OS is the pacman package `fabric-os` (`pkg/fabric-os/PKGBUILD`),
+  installed to `/usr/bin`, `/usr/lib/fabric` and `/usr/share/fabric` instead
+  of being copied into `/usr/local` and the home folder (ADR 0001, 0002).
+- `./install.sh` on an installed Arch replaces the stages 2 and 3; it removes
+  what an earlier install put into `/usr/local`.
+- `sudo fabric-setup` switches a system over (greetd, services, firewall,
+  boot splash); autologin only with `--autologin USER`, which `./install.sh`
+  chooses when the root file system is encrypted.
+- `fabric-user-init` gives each user the per-user defaults, only adding what
+  is missing; Hyprland runs it at login, so new users get them too.
+- `~/.config/hypr/hyprland.lua` is a stub that loads
+  `/usr/share/fabric/hypr/hyprland.lua`; a full copy from an earlier install
+  becomes the stub (kept as `hyprland.lua.pre-fabric`).
+- `~/.bashrc` keeps the user's own file and gains one line that loads
+  `/usr/share/fabric/bash/bashrc`.
+- The shell runs from `/usr/share/fabric/shell` (`qs -c fabric` through
+  `/etc/xdg/quickshell/fabric`); the copy in `~/.config/quickshell/fabric`
+  from an earlier install is moved to `~/.local/state/fabric/pre-v0.1/`.
+- logind drop-ins moved to `/usr/lib/systemd/logind.conf.d`; the boot
+  splash helper to `/usr/lib/fabric/fabric-plymouth-theme`.
+
+### Moved out of Fabric OS
+- The own base installer (`install-base.sh`) is optional:
+  `contrib/install-base/`. The official base is archinstall (ADR 0004).
+- `fabric-carryover`, `fabric-webapp-adopt` and the Omarchy clean-up are
+  one-time migration tools in `contrib/` (`contrib/omarchy/fabric-migrate-omarchy`).
+- Per-machine and personal package lists belong to the user's dotfiles; the
+  system's own dependencies are the package's `depends`.
+
+### Added
+- MIT license (ADR 0006); architecture decisions in `docs/adr/`.

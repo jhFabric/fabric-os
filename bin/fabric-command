@@ -18,7 +18,16 @@ set -uo pipefail
 usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 
 USER_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/commands.json
-BASE_FILE=${FABRIC_COMMANDS_BASE:-${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/fabric/menu/commands.json}
+# The shipped commands of the shell that runs: the user's own fork in
+# ~/.config/quickshell/fabric when there is one, else the packaged shell.
+base_file() {
+  local d
+  for d in "${XDG_CONFIG_HOME:-$HOME/.config}" ${XDG_CONFIG_DIRS//:/ } /etc/xdg; do
+    [[ -f $d/quickshell/fabric/menu/commands.json ]] && { echo "$d/quickshell/fabric/menu/commands.json"; return; }
+  done
+  echo /usr/share/fabric/shell/menu/commands.json
+}
+BASE_FILE=${FABRIC_COMMANDS_BASE:-$(base_file)}
 
 base() { [[ -r $BASE_FILE ]] && jq -c '.commands // []' "$BASE_FILE" 2>/dev/null || echo '[]'; }
 user() { [[ -r $USER_FILE ]] && jq -c '.commands // []' "$USER_FILE" 2>/dev/null || echo '[]'; }

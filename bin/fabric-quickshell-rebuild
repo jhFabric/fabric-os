@@ -9,12 +9,12 @@
 #   fabric-quickshell-rebuild --force   rebuild even if it matches
 #
 # The recipe is Arch's PKGBUILD with a pkgrel of 1.1, so Arch's own rebuild
-# (-2) replaces it later (/usr/local/share/fabric/quickshell/PKGBUILD, from
-# packages/quickshell/ in the Fabric OS repository). A failed build changes
+# (-2) replaces it later (/usr/share/fabric/quickshell/PKGBUILD, from
+# share/quickshell/ in the Fabric OS repository). A failed build changes
 # nothing and leaves a notification.
 set -uo pipefail
 
-RECIPE=/usr/local/share/fabric/quickshell/PKGBUILD
+RECIPE=/usr/share/fabric/quickshell/PKGBUILD
 BUILD=${XDG_CACHE_HOME:-$HOME/.cache}/fabric/quickshell-build
 mode=${1:-}
 
@@ -37,7 +37,7 @@ fail() {
   exit 1
 }
 
-[[ -r $RECIPE ]] || fail "The recipe $RECIPE is missing (stage 3 places it)."
+[[ -r $RECIPE ]] || fail "The recipe $RECIPE is missing (reinstall fabric-os)."
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 cp "$RECIPE" "$BUILD/"
 echo "==> Building Quickshell against Qt $qt (a few minutes)"

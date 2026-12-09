@@ -1,37 +1,63 @@
 # Fabric OS
 
-A personal daily-driver desktop on **Arch Linux, Hyprland and Quickshell**.
+A desktop on **Arch Linux, Hyprland and Quickshell** that changes only when
+its user decides it should.
+
+> Status: v0.1 in progress — the architecture release (see `CHANGELOG.md`
+> and `docs/adr/`). Not yet published.
 
 ## Principles
 
-- **Nothing changes unless Jonas decides it.** No unattended migrations, no
-  packages installed or removed by an update, no swapped display manager or
-  boot splash. An update is `pacman -Syu` after a snapshot, nothing more.
-- **No Omarchy code.** Omarchy is only the reference for which features and
-  which look are wanted; everything here is written anew.
-- **Arch repositories and the AUR only.** No third-party package repository.
-- **No downtime.** Every change is proven in the test VM against the
-  acceptance checklist before a real machine is reinstalled.
+- **Nothing changes unless the user decides it.** No unattended migrations,
+  no packages installed or removed by an update, no swapped display manager
+  or boot splash. Updates only add; what they may change is the update
+  contract (`docs/adr/0003-configuration-layers-and-the-update-contract.md`).
+- **Defaults are read, not copied.** Fabric OS's defaults live in
+  `/usr/share/fabric`; the user's files hold only what the user changed.
+- **Plain Arch.** A pacman package on an ordinary Arch install; Arch
+  repositories and the AUR only, no third-party package repository.
+- **Proven before it ships.** Every change is tested in the VM (`vm/`).
+
+## Install
+
+1. Install Arch Linux, e.g. with `archinstall`. Recommended for every Fabric
+   feature: LUKS2, btrfs with `@` as the default subvolume (snapshots and
+   rollback), systemd-boot, a swapfile the size of RAM (hibernation). Fabric
+   OS runs on any layout; features that need one show only where it exists.
+   `contrib/install-base/install-base.sh` builds exactly that layout from the
+   live ISO, wiping the whole disk.
+2. As your user (in `wheel`):
+
+```bash
+git clone https://github.com/jhFabric/fabric-os && cd fabric-os
+./install.sh                 # package, sudo fabric-setup, fabric-user-init
+reboot
+```
+
+Update: `git pull && ./install.sh --update` (package and user only; never the
+system setup). Other users of the machine get their defaults at their first
+login (`fabric-user-init`, run by Hyprland).
 
 ## Layout
 
-| Path | What it holds |
-|---|---|
-| `packages/` | `core.packages` (the OS and its UX; the test VM gets only this plus the kit's dependencies), `apps.packages` (applications), `helios.packages` (helios hardware), `helios-user.packages` (what Jonas installed on helios), `venus.packages` (venus hardware), `venus-user.packages` (what Jonas installed on venus; the FH VPN client comes back as a built package with the home folder), `omarchy-base-review.packages` (the confirmed triage the base list came from). All resolve in Arch repos or the AUR |
-| `install/` | `install-base.sh`: stage 1, a bootable LUKS + btrfs + systemd-boot plain Arch (linux and linux-lts, Snapper config for /, zram plus a swapfile the size of RAM for hibernation) from the live ISO (wipes the whole disk; no dual-boot mode yet) |
-| `bin/` | Fabric OS commands, installed to `/usr/local/bin`: package install/remove (repos, AUR, Flatpak), web apps, system and firmware update, screenshots, clipboard history, emoji picker, volume/brightness (backlight or DDC), display scales and modes, toggles, reminders, locking before sleep, wallpaper, Claude Code launcher, the Setup menu's commands (defaults, security, git, keyboard, region, network, `fabric-edit`), snapshots, carry-over across a reinstall, `fabric-dialog` |
-| `defaults/` | System and user defaults: greetd autologin into Hyprland, the Hyprland config, logind (power key → system menu; closing the lid on mains power does not suspend, as Omarchy does on venus today), Fabric's own app launchers and icons, the Plymouth boot splash (teal Arch logo, LUKS passphrase prompt; plymouth hook before encrypt, `quiet splash` on the boot entries); placed by `install/install-defaults.sh` (stage 3), which also enables the system services helios runs (CUPS, Avahi, systemd-resolved, power profiles, fstrim, Bluetooth, timesyncd) and the ufw firewall |
-| `shell/` | The Quickshell shell: bar and menu (see `shell/README.md`) |
-| `vm/` | Scripts for the plain-Arch test VM (QEMU/KVM, UEFI); `ssh fabric-vm` reaches it on port 2222 |
+One folder per install destination (`Makefile`, ADR 0001):
 
-
+| Path | Installed to | What it holds |
+|---|---|---|
+| `bin/` | `/usr/bin` | The `fabric-*` commands: every menu action, `fabric-setup` (switches a system over, root), `fabric-user-init` (a user's defaults) |
+| `libexec/` | `/usr/lib/fabric` | Helpers that are not commands (`fabric-plymouth-theme`, the one root helper sudo allows without a password) |
+| `shell/` | `/usr/share/fabric/shell` | The Quickshell shell: bar, menu, notifications, OSD, lock, polkit (see `shell/README.md`); `/etc/xdg/quickshell/fabric` links to it |
+| `share/` | `/usr/share/fabric` | Defaults read at run time: `hypr/hyprland.lua`, `bash/bashrc`, colour themes, the boot splash sources, greetd and mkinitcpio templates for `fabric-setup`, Quickshell's build recipe; launchers and icons go to `/usr/share` |
+| `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
+| `system/` | `/usr/lib/systemd/logind.conf.d`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; the two password-free sudo rules |
+| `docs/` | `/usr/share/doc/fabric-os` | The system's documentation (Menu › Wiki) and the architecture decisions (`docs/adr/`) |
+| `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout |
+| `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, the Omarchy migration, a logiops udev rule |
+| `vm/` | — | The plain-Arch test VM |
 
 ## Planning
 
-The plan, decisions and the acceptance checklist live in the wiki under
-`tasks/fabric-os/` (`plan.md`, `decisions.md`, `acceptance-checklist.md`).
-The live software inventory of each machine is written hourly by
-`jh-config-snapshot` into `jhFabric/<host>-config`, under `inventory/`.
+Architecture decisions: `docs/adr/`. Changes per version: `CHANGELOG.md`.
 
 ## Test VM
 
@@ -57,7 +83,7 @@ desktop's. The one exception is ALT+TAB, back and forth between the last two
 workspaces. Keys without a modifier are only the dedicated ones (volume,
 brightness, media, PRINT, the lid); SHIFT refines them (1 % steps, the window
 screenshot). Everything else is meant for launcher commands, not keys.
-`defaults/hypr/hyprland.lua` holds the set; META+K lists it. Notes:
+`share/hypr/hyprland.lua` holds the set; META+K lists it. Notes:
 
 - Workspaces are per monitor: META+1…0 go to this monitor's ten (Hyprland's
   monitor N owns the ids 10N+1…10N+10, the bar shows them as 1-10);
@@ -81,37 +107,33 @@ screenshot). Everything else is meant for launcher commands, not keys.
 - jh-desktop-kit's `bindings-fabric.lua` loads after Fabric's file and swaps
   in its own META+Q/E and the personal apps.
 
-## Carry-over across a reinstall
+## Migration tools (contrib/)
 
-`fabric-carryover` moves a machine's personal state over a reinstall on an
-encrypted USB stick: no account, no network service, no key.
+Not part of Fabric OS and not in the package; run them from the checkout.
 
-```bash
-fabric-carryover format /dev/sdX   # once: GPT, LUKS2, ext4 "fabric-carry"
-fabric-carryover size              # how much the home folder export copies
-fabric-carryover export            # before the reinstall (again: updates it)
-fabric-carryover import [host]     # after stages 1 and 2, before stage 3; default: this host name
-```
-
-The stick holds one folder per host. Export copies the home folder without
-`~/.cache`, the Trash and what `~/.config/fabric/carryover-exclude` lists
-(rsync patterns; a leading `/` is the home folder), and from `/etc` the SSH
-and dropbear host keys, NetworkManager connections, WireGuard, CUPS printers,
-Samba credentials, the ufw rules, the eduroam certificates (`/etc/easyroam-certs`), the logiops config and the Bluetooth pairings (`/var/lib/bluetooth`), plus the network mounts from `/etc/fstab`. Import puts
-those back without deleting anything, adds missing network mounts, rebuilds
-the initramfs when dropbear is in its hooks, and runs `fabric-webapp-adopt`.
-Syncthing comes back with its keys and settings but never with its database:
-it builds a new one, and import creates every configured folder that is
-missing (with its `.stfolder` marker), so a folder left out of the export is
-downloaded again instead of being taken for deleted. The order on a reinstall
-is stage 1, stage 2, import, stage 3, then jh-desktop-kit: stage 3 puts
-Fabric OS's own `~/.config/hypr/hyprland.lua`, `~/.bashrc` and
-`~/.bash_profile` over what an Omarchy home brings (keeping those as
-`*.pre-fabric`) and comments out Omarchy theme includes and commands in the
-foot, Alacritty, kitty and tmux configs.
-Each export also keeps all of `/etc` (`etc.tar.zst`) and the package lists,
-for reference only. Nothing personal is part of Fabric OS itself: what to
-leave out is the user's own file.
+- `contrib/carryover/fabric-carryover` moves a machine's personal state over
+  a reinstall on an encrypted USB stick (no account, no network service, no
+  key): `format /dev/sdX` once, `size`, `export` before the reinstall,
+  `import [host]` after `./install.sh`. It copies the home folder without
+  `~/.cache`, the Trash and what `~/.config/fabric/carryover-exclude` lists
+  (rsync patterns; a leading `/` is the home folder), and from `/etc` the SSH
+  and dropbear host keys, NetworkManager connections, WireGuard, CUPS
+  printers, Samba credentials, the ufw rules, eduroam certificates, the
+  logiops config, the Bluetooth pairings and the network mounts. Syncthing
+  comes back with its keys but never its database; import recreates its
+  folders, so a folder left out is downloaded again instead of being taken
+  for deleted. Each export also keeps all of `/etc` (`etc.tar.zst`) and the
+  package lists, for reference.
+- `contrib/omarchy/fabric-migrate-omarchy` cleans a home brought over from
+  Omarchy: Fabric's stubs instead of Omarchy's `hyprland.lua` and bashrc,
+  Omarchy lines in terminal configs off, dead links and units gone, web apps
+  made again (`fabric-webapp-adopt`). Every changed file stays as
+  `*.pre-fabric`. `fabric-carryover import` runs it when the home is
+  Omarchy's.
+- `contrib/install-base/install-base.sh`: the opinionated base layout (see
+  *Install*).
+- `contrib/logiops/90-fabric-logid.rules`: restarts logid when a Logitech
+  device appears (logiops 0.3.5 misses Bluetooth mice that connect later).
 
 ## Launcher commands
 
@@ -164,6 +186,8 @@ A command can carry `when` (shown only while a shell condition holds) and
 
 ## Your own config
 
+Your `~/.config/hypr/hyprland.lua` is a stub that loads Fabric OS's
+`/usr/share/fabric/hypr/hyprland.lua`; package updates change only that file.
 Fabric OS loads `~/.config/hypr/user.lua` at the end of its Hyprland config,
 with `~/.config` on the Lua path (`require("hypr.x")` finds
 `~/.config/hypr/x.lua`). Fabric OS never writes that file; what *Menu › Setup*
@@ -171,6 +195,11 @@ changes goes to `~/.config/fabric/hypr/`, loaded before it. Hyprland reloads by
 itself only when its own config changes: after editing `user.lua`, run
 `hyprctl reload`. `bin/fabric-launch-or-focus` and `bin/fabric-terminal-cwd`
 are there for such bindings.
+
+Bash works the same way: your `~/.bashrc` stays yours and has one line that
+loads `/usr/share/fabric/bash/bashrc`; own settings go below it or into
+`~/.config/bash/user.bash`. Menu rows and launcher commands merge
+`~/.config/fabric/menu.json` and `commands.json` over the shipped ones by `id`.
 
 ## Claude Code
 
@@ -182,8 +211,8 @@ window of its own (`fabric-claude`, class `fabric.claude`), with
 Claude Code's working folder (created when missing), since Claude Code does
 not remember trust for `$HOME`. `fabric-claude --inline`
 runs it in the current terminal; `--prompt "<text>"` starts with a prompt.
-The launcher and its icon are installed to `/usr/local/share`; Claude Code
-itself is the `claude-code` package (`packages/helios-user.packages`, `packages/venus-user.packages`).
+The launcher and its icon are installed to `/usr/share`; Claude Code
+itself is the `claude-code` package (AUR), not a dependency of Fabric OS.
 
 ## Web apps
 
@@ -201,8 +230,8 @@ the web app for its site, or in the default browser when there is none.
 Chromium stays installed as an emergency browser only. `fabric-webapp-zoom` opens
 `zoommtg://` and `zoomus://` meeting links in Zoom's web client.
 
-A home restored from Omarchy brings its launchers along: the installer's
-stage 3 runs `fabric-webapp-adopt`, which makes Omarchy's Chromium web apps
+A home restored from Omarchy brings its launchers along:
+`contrib/omarchy/fabric-webapp-adopt` (run by `fabric-migrate-omarchy`) makes Omarchy's Chromium web apps
 (`omarchy-launch-webapp`) again as Firefox web apps (a new sign-in in each),
 points the Zoom link handler at `fabric-webapp-zoom` and
 deletes the old web app launchers and those of Omarchy-only programs
@@ -216,8 +245,8 @@ version that is installed; Arch does not always rebuild its `quickshell`
 after a Qt update. `fabric-update` therefore ends with
 `fabric-quickshell-rebuild`: it compares the Qt version Quickshell was built
 against with `qt6-base` and, when they differ, builds Quickshell from
-`packages/quickshell/PKGBUILD` (Arch's recipe, placed by stage 3 in
-`/usr/local/share/fabric/quickshell/`), installs it and restarts the bar.
+`/usr/share/fabric/quickshell/PKGBUILD` (Arch's recipe, from
+`share/quickshell/`), installs it and restarts the bar.
 The recipe's pkgrel is `1.1`, so Arch's own rebuild (`-2`) replaces it. A
 failed build changes nothing and leaves a notification. `--check` only
 reports, `--force` rebuilds anyway. When Arch ships a new Quickshell

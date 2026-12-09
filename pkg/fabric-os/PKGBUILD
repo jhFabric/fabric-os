@@ -1,0 +1,63 @@
+# Fabric OS :: the system package, built from this checkout.
+#
+# ./install.sh builds and installs it (yay -B, so the AUR dependencies are
+# resolved too). By hand: `cd pkg/fabric-os && makepkg -si` after installing
+# the AUR dependencies (yay, yaru-icon-theme).
+#
+# The version is VERSION plus the commit count, so every new commit is an
+# upgrade for pacman: 0.1.0.r142.g1a2b3c4.
+
+pkgname=fabric-os
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
+arch=(any)
+url='https://github.com/jhFabric/fabric-os'
+license=(MIT)
+depends=(
+  # Compositor, shell, session, login
+  hyprland hyprland-guiutils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
+  quickshell uwsm greetd plymouth xdg-terminal-exec xdg-user-dirs
+  # Quickshell rebuild against a newer Qt (fabric-quickshell-rebuild)
+  base-devel cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
+  # Desktop tools the shell, the menu and the key bindings call
+  foot nautilus kate qalculate-qt libqalculate
+  wl-clipboard wtype cliphist hyprsunset hyprpicker grim slurp satty gpu-screen-recorder
+  brightnessctl ddcutil pamixer libnotify gnome-keyring qt6ct qt6-imageformats
+  tesseract tesseract-data-eng zbar qrencode unicode-emoji
+  # Look
+  gnome-themes-extra yaru-icon-theme noto-fonts noto-fonts-emoji woff2-font-awesome
+  ttf-jetbrains-mono-nerd
+  # Audio, Bluetooth, network, printing, power
+  wireplumber rtkit alsa-utils bluez bluez-utils bluez-tools networkmanager nss-mdns
+  cups cups-filters cups-pk-helper ufw wireless-regdb power-profiles-daemon fwupd
+  # Files and devices
+  dosfstools exfatprogs gvfs-mtp gvfs-smb ffmpegthumbnailer kernel-modules-hook
+  # Packages, web apps, updates
+  yay git pacman-contrib expac firefox firefoxpwa
+  # Command line the scripts and the bash defaults use
+  bash bash-completion python python-gobject jq fzf ripgrep fd bat less man-db
+  inotify-tools socat inetutils starship zoxide eza
+)
+optdepends=(
+  'snapper: Menu › System › Snapshots (btrfs root with @ as the default subvolume)'
+  'btrfs-progs: snapshots and the hibernation swapfile on btrfs'
+  'arch-install-scripts: rebuilding the boot files after a snapshot rollback'
+  'efibootmgr: Menu › System › Reboot to Windows'
+  'chromium: a second browser'
+  'tesseract-data-deu: German text recognition (fabric-ocr)'
+  'wayland-pipewire-idle-inhibit: no lock screen while audio plays'
+  'flatpak: Flatpak apps in Menu › Apps › Install'
+)
+backup=()
+install=fabric-os.install
+
+pkgver() {
+  cd "$startdir/../.."
+  printf '%s.r%s.g%s' "$(cat VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  cd "$startdir/../.."
+  make DESTDIR="$pkgdir" PREFIX=/usr install
+}

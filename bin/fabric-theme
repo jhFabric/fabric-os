@@ -5,7 +5,7 @@ A theme is a folder with two Base16 schemes, dark.yaml and light.yaml, in the
 standard Base16 format (baseXX: "rrggbb" lines). Fabric OS uses base06 as
 the text colour; a scheme whose text is base05 (Catppuccin) says so with
 `foreground: "base05"`, and the generated files use that slot instead.
-Shipped themes live in /usr/local/share/fabric/themes,
+Shipped themes live in /usr/share/fabric/themes,
 the user's own in ~/.config/fabric/themes; a user theme with the same name
 wins. The choice is ~/.config/fabric/theme.conf (theme=… and mode=…).
 
@@ -42,7 +42,7 @@ STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state"))
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", HOME / ".cache"))
 
 HERE = Path(__file__).resolve().parent
-SHIPPED = [Path("/usr/local/share/fabric/themes"), HERE.parent / "defaults/theme/themes"]
+SHIPPED = [Path("/usr/share/fabric/themes"), HERE.parent / "share/themes"]
 USER = CONFIG / "fabric/themes"
 CHOICE = CONFIG / "fabric/theme.conf"
 PALETTE = CONFIG / "fabric/palette.yaml"
@@ -411,7 +411,7 @@ def t_plymouth(slug):
             return
     except OSError:
         pass
-    helper = "/usr/local/bin/fabric-plymouth-theme"
+    helper = "/usr/lib/fabric/fabric-plymouth-theme"
     if not os.access(helper, os.X_OK) or not shutil.which("plymouth"):
         return
     # One sudoers rule (defaults/sudoers) lets exactly this helper run
@@ -419,7 +419,7 @@ def t_plymouth(slug):
     # boot images, which takes a while: in the background, with a note.
     script = (f'if sudo -n {helper} "$@" >/dev/null 2>&1; then echo "$*" > {stamp}; '
               f'else notify-send -a "Fabric OS" "Boot splash not recoloured" '
-              f'"The sudo rule for fabric-plymouth-theme is missing (install-defaults)."; fi')
+              f'"The sudo rule for fabric-plymouth-theme is missing (reinstall fabric-os)."; fi')
     subprocess.Popen(["bash", "-c", script, "fabric-theme"] + args, start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 

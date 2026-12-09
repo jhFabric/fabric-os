@@ -786,7 +786,7 @@
               "id": "readme",
               "label": "README",
               "icon": "󰈙",
-              "action": "fabric-edit /usr/local/share/doc/fabric-os/users.md",
+              "action": "fabric-edit /usr/share/doc/fabric-os/users.md",
               "description": "User management: planned; how to add users until then"
             },
             {
@@ -990,7 +990,7 @@
           "id": "readme",
           "label": "README",
           "icon": "󰈙",
-          "action": "fabric-edit /usr/local/share/doc/fabric-os/README.md",
+          "action": "fabric-edit /usr/share/doc/fabric-os/README.md",
           "description": "What Fabric OS is and how it is built"
         }
       ]

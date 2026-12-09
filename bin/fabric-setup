@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+#
+# fabric-setup — switch an Arch system over to Fabric OS (run as root).
+#
+#   sudo fabric-setup [--autologin USER] [--no-firewall] [--no-splash]
+#
+# The package only puts files in place; it enables nothing (Arch's rule).
+# This command is the one deliberate step that does: ./install.sh runs it
+# once, a package update never does. Running it again changes nothing that
+# is already set up. Every file it replaces is kept as <file>.pre-fabric.
+#
+#   --autologin USER   greetd signs USER in after boot (meant for a system
+#                      whose disk is encrypted: the disk password is the
+#                      login); without it greetd asks for user and password
+#   --no-firewall      leave ufw alone
+#   --no-splash        leave Plymouth, the initramfs and the boot entries alone
+set -euo pipefail
+
+SHARE=/usr/share/fabric
+autologin="" firewall=1 splash=1
+while (( $# )); do
+  case $1 in
+    --autologin) autologin=${2:?--autologin needs a user}; shift ;;
+    --no-firewall) firewall=0 ;;
+    --no-splash) splash=0 ;;
+    -h|--help) sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+(( EUID == 0 )) || { echo "fabric-setup: run as root (sudo fabric-setup)" >&2; exit 1; }
+[[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
+step() { printf '\n==> %s\n' "$*"; }
+
+# put SRC DEST: copy, keeping a differing existing file as DEST.pre-fabric.
+put() {
+  if [[ -f $2 ]] && ! cmp -s "$1" "$2"; then cp -a "$2" "$2.pre-fabric"; fi
+  if ! cmp -s "$1" "$2"; then install -Dm644 "$1" "$2" && echo "  $2"; fi
+}
+
+step "Login: greetd into Hyprland (through uwsm)"
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+if [[ -n $autologin ]]; then
+  id "$autologin" >/dev/null 2>&1 || { echo "fabric-setup: no user $autologin" >&2; exit 1; }
+  sed "s/@USER@/$autologin/" "$SHARE/greetd/config.toml" >"$tmp"
+else
+  # Without autologin only the greeter: drop the [initial_session] block.
+  sed '/^\[initial_session\]/,/^$/d' "$SHARE/greetd/config.toml" >"$tmp"
+fi
+put "$tmp" /etc/greetd/config.toml
+systemctl enable -q greetd.service
+systemctl set-default -q graphical.target 2>/dev/null || systemctl set-default graphical.target >/dev/null
+echo "  greetd enabled${autologin:+, autologin: $autologin}"
+
+step "System services"
+# Printing (socket-activated), mDNS for printers and .local names, DNS
+# through systemd-resolved, power profiles, weekly TRIM, Bluetooth, time
+# sync; USB printers over IPP and logiops when they are installed. A unit
+# whose package is missing is skipped.
+for u in cups.socket avahi-daemon.service systemd-resolved.service power-profiles-daemon.service \
+         fstrim.timer bluetooth.service systemd-timesyncd.service ipp-usb.service logid.service; do
+  if systemctl cat "$u" >/dev/null 2>&1; then systemctl enable --now -q "$u" && echo "  $u"; fi
+done
+[[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
+  { ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && echo "  /etc/resolv.conf → systemd-resolved"; }
+
+if (( firewall )) && command -v ufw >/dev/null; then
+  step "Firewall (ufw): incoming denied, outgoing allowed"
+  # SSH stays reachable while sshd is enabled (Menu › Setup › Security › SSHD
+  # adds and removes that rule later).
+  ufw default deny incoming >/dev/null
+  ufw default allow outgoing >/dev/null
+  if systemctl is-enabled -q sshd.service 2>/dev/null; then ufw allow ssh >/dev/null; fi
+  ufw --force enable >/dev/null
+  systemctl enable -q ufw.service
+  ufw status | sed 's/^/  /'
+fi
+
+step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"
+# Power key → system menu; closing the lid on mains power does not suspend.
+# logind reads its configuration again on SIGHUP; no restart, no logout.
+systemctl kill -s HUP systemd-logind 2>/dev/null && echo "  reloaded"
+
+if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
+  step "Boot splash: Plymouth with the LUKS prompt"
+  # The theme folder is generated, not shipped: a colour theme change
+  # recolours it (fabric-theme → /usr/lib/fabric/fabric-plymouth-theme).
+  # Here it gets the shipped colours the first time.
+  rebuild=0
+  theme=/usr/share/plymouth/themes/fabric
+  for f in fabric.plymouth fabric.script logo.png entry.png bullet.png; do
+    [[ -e $theme/$f ]] || { install -Dm644 "$SHARE/plymouth/$f" "$theme/$f" && echo "  $theme/$f" && rebuild=1; }
+  done
+  if [[ $(plymouth-set-default-theme) != fabric ]]; then
+    plymouth-set-default-theme fabric && echo "  default theme: fabric" && rebuild=1
+  fi
+  dropin=/etc/mkinitcpio.conf.d/zz-fabric-plymouth.conf
+  if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"; then
+    install -Dm644 "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin" && echo "  $dropin" && rebuild=1
+  fi
+  # "quiet splash" on systemd-boot's Linux entries. Other boot loaders: add
+  # the two words to the kernel command line by hand.
+  if [[ -d /boot/loader/entries ]]; then
+    while IFS= read -r entry; do
+      grep -q '^linux ' "$entry" || continue
+      for word in quiet splash; do
+        if ! grep -qE "^options .*(^| )$word( |$)" "$entry"; then
+          sed -i "/^options / s/\$/ $word/" "$entry" && echo "  $entry: $word"
+        fi
+      done
+    done < <(find /boot/loader/entries -name '*.conf')
+  else
+    echo "  not systemd-boot: add 'quiet splash' to the kernel command line yourself"
+  fi
+  if (( rebuild )); then
+    echo "  rebuilding the boot images"
+    mkinitcpio -P >/dev/null
+  fi
+fi
+
+echo
+echo "Fabric OS is set up. It takes effect at the next boot (or: systemctl restart greetd)."

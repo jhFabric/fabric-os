@@ -1,25 +1,32 @@
 #!/usr/bin/env bash
-# Fabric OS test VM :: copy the working tree's shell, bin and Hyprland config
-# into the running VM and restart the shell. Prints the shell's warnings.
+# Fabric OS test VM :: build the fabric-os package from the working tree,
+# install it in the running VM, refresh the VM user and restart the shell.
+# Prints Hyprland's config errors and the shell's warnings.
 #
-#   vm/deploy.sh            shell + bin + defaults/hypr/hyprland.lua
+#   vm/deploy.sh
 #
-# Needs `ssh fabric-vm` (see vm/run.sh for the port and key). On a VM
-# without passwordless sudo, FABRIC_VM_PASSWORD gives the VM user's password.
+# The VM gets exactly what ships: the package (pacman -U), then
+# fabric-user-init. Its dependencies must already be installed there
+# (./install.sh in the VM once). Needs `ssh fabric-vm` (see vm/run.sh for the
+# port and key). On a VM without passwordless sudo, FABRIC_VM_PASSWORD gives
+# the VM user's password.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+build=$(mktemp -d)
+trap 'rm -rf "$build"; git checkout -q -- pkg/fabric-os/PKGBUILD 2>/dev/null || true' EXIT
+(cd pkg/fabric-os && BUILDDIR=$build PKGDEST=$build SRCDEST=$build makepkg -d -f >/dev/null)
+pkg=$(ls "$build"/fabric-os-*.pkg.tar.zst)
+echo "built $(basename "$pkg")"
 pw=$(printf %q "${FABRIC_VM_PASSWORD:-}")
-tar cf - shell bin defaults | ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm "PW=$pw"'
+scp -q "$pkg" "${FABRIC_VM_USER:-$USER}@fabric-vm:/tmp/fabric-os.pkg.tar.zst"
+ssh -l "${FABRIC_VM_USER:-$USER}" fabric-vm "PW=$pw"'
   set -e
-  mkdir -p ~/fabric-os && cd ~/fabric-os && tar xf -
-  mkdir -p ~/.config/quickshell/fabric
-  cp -r shell/. ~/.config/quickshell/fabric/
-  if [ -n "$PW" ]; then printf "%s\n" "$PW" | sudo -S -p "" install -m755 -t /usr/local/bin bin/fabric-*
-  else sudo install -m755 -t /usr/local/bin bin/fabric-*; fi
-  cp defaults/hypr/hyprland.lua ~/.config/hypr/hyprland.lua      # in place
+  if [ -n "$PW" ]; then printf "%s\n" "$PW" | sudo -S -p "" pacman -U --noconfirm /tmp/fabric-os.pkg.tar.zst >/dev/null
+  else sudo pacman -U --noconfirm /tmp/fabric-os.pkg.tar.zst >/dev/null; fi
+  fabric-user-init
   export XDG_RUNTIME_DIR=/run/user/$(id -u) WAYLAND_DISPLAY=wayland-1
   export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr/" | head -1)
-  sleep 1
+  hyprctl reload >/dev/null; sleep 1
   errors=$(hyprctl configerrors | tr -d "\n")
   [ -z "$errors" ] || echo "hyprland config errors: $errors"
   pkill -x qs || true; sleep 0.5

@@ -1,3 +1,0 @@
-# ~/.bash_profile :: Fabric OS (placed by install/install-defaults.sh).
-# Login shells (the console, uwsm's environment) read ~/.bashrc as well.
-[[ -f ~/.bashrc ]] && . ~/.bashrc

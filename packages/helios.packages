@@ -1,7 +1,0 @@
-# Fabric OS :: helios hardware packages (NVIDIA RTX 4070 SUPER, AMD Radeon
-# 610M iGPU, USB4). nvidia-open and amd-ucode are in helios-user.packages.
-
-nvidia-utils                   # Arch extra build, matches Arch's nvidia-open
-libva-nvidia-driver            # video decode on the RTX 4070
-vulkan-radeon                  # the Radeon 610M iGPU
-bolt                           # Thunderbolt/USB4 ports

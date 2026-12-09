@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Fabric OS :: contrib — clean up a home folder brought over from Omarchy.
+#
+# Not part of Fabric OS itself: a one-time helper for users who move their
+# home from Omarchy (e.g. with contrib/carryover/fabric-carryover). Run it as
+# the user after ./install.sh. Safe to run again; every file it changes is
+# kept as <file>.pre-fabric.
+#
+#   contrib/omarchy/fabric-migrate-omarchy
+set -euo pipefail
+step() { printf '\n==> %s\n' "$*"; }
+[[ $EUID != 0 ]] || { echo "run as the normal user" >&2; exit 1; }
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+
+step "Hyprland and bash: Fabric OS's stubs instead of Omarchy's files"
+# Omarchy's hyprland.lua and bashrc only load Omarchy's own files, which are
+# gone. They are kept as *.pre-fabric; the stubs load Fabric OS's defaults
+# from /usr/share/fabric (see /etc/skel).
+for rel in .config/hypr/hyprland.lua .bashrc .bash_profile; do
+  f=$HOME/$rel
+  [[ -f $f && ! -L $f ]] && grep -qi omarchy "$f" || continue
+  cp -a "$f" "$f.pre-fabric"
+  install -Dm644 "/etc/skel/$rel" "$f"
+  echo "  ~/$rel"
+done
+
+step "Omarchy leftovers in terminal and Chromium configs"
+# A home brought over from Omarchy (fabric-carryover import) includes theme
+# files from ~/.local/state/omarchy and calls omarchy-* commands, which do not
+# exist here. Those lines are commented out; the file is kept as *.pre-fabric.
+# Chromium's flags loaded extensions from /usr/share/omarchy: every web app
+# then opened with "Failed to load extension" (venus, 2026-12-08).
+for f in "$HOME/.config/foot/foot.ini" "$HOME/.config/alacritty/alacritty.toml" \
+         "$HOME/.config/kitty/kitty.conf" "$HOME/.config/tmux/tmux.conf" \
+         "$HOME/.config/ghostty/config" "$HOME/.config/chromium-flags.conf"; do
+  [[ -f $f ]] && grep -Eq '^[[:space:]]*[^#[:space:]].*(/omarchy/|omarchy-)' "$f" || continue
+  cp -a "$f" "$f.pre-fabric"
+  sed -Ei 's/^([[:space:]]*[^#[:space:]].*(\/omarchy\/|omarchy-).*)$/# Omarchy, off in Fabric OS: \1/' "$f"
+  echo "  ${f/#$HOME/\~}"
+done
+
+step "Omarchy handlers in link and screen-share settings"
+# Omarchy's ~/.config/hyprland-mimeapps.list sends http(s) to
+# omarchy-browser.desktop, which does not exist here: links from apps then
+# open nowhere or in a fallback. Those lines go, and a list left with no
+# entry goes too, so mimeapps.list (Firefox) decides. Its xdph.conf names
+# hyprland-preview-share-picker, an Omarchy package; without it the portal's
+# own picker is used.
+ml=$HOME/.config/hyprland-mimeapps.list
+if [[ -f $ml ]] && grep -q '=omarchy-' "$ml"; then
+  cp -a "$ml" "$ml.pre-fabric"
+  sed -i '/=omarchy-[^;]*\.desktop$/d' "$ml"
+  grep -q '^[^#[]' "$ml" || rm -f "$ml"
+  echo "  ~/.config/hyprland-mimeapps.list"
+fi
+xd=$HOME/.config/hypr/xdph.conf
+if [[ -f $xd ]] && grep -q 'custom_picker_binary = hyprland-preview-share-picker' "$xd" &&
+   ! command -v hyprland-preview-share-picker >/dev/null; then
+  sed -i '/custom_picker_binary = hyprland-preview-share-picker/d' "$xd"
+  echo "  ~/.config/hypr/xdph.conf"
+fi
+
+step "Dead links and browser hosts into Omarchy"
+# Omarchy links its agent skills into ~/.claude, ~/.codex, ~/.pi and others,
+# and registers browser native-messaging hosts (copy URL, yt-dlp) in every
+# Chromium-family profile. All point into /usr/share/omarchy; here they
+# are dead, and an agent lists a skill it cannot read.
+while IFS= read -r -d '' l; do
+  [[ -e $l ]] && continue
+  rm -f -- "$l" && echo "  ${l/#$HOME/\~}"
+done < <(find "$HOME" -xdev -maxdepth 5 -type l -lname '/usr/share/omarchy/*' -print0 2>/dev/null)
+for f in "$HOME"/.config/{,*/}*/NativeMessagingHosts/com.omarchy.*.json \
+         "$HOME"/.mozilla/native-messaging-hosts/com.omarchy.*.json; do
+  [[ -f $f ]] || continue
+  [[ -e $(jq -r '.path // empty' "$f" 2>/dev/null) ]] && continue
+  rm -f -- "$f" && echo "  ${f/#$HOME/\~}"
+done
+
+step "Omarchy's compose include in ~/.XCompose"
+# Omarchy's ~/.XCompose includes /usr/share/omarchy/default/xcompose; the
+# missing file fails the whole table, so dead keys and Compose stop working
+# in every app (venus, 2026-12-08). The include becomes the locale's own
+# table ("%L"); the user's sequences stay. Kept as ~/.XCompose.pre-fabric.
+xc=$HOME/.XCompose
+if [[ -f $xc ]] && grep -q '^include "/usr/share/omarchy/' "$xc"; then
+  cp -a "$xc" "$xc.pre-fabric"
+  sed -i -e 's|^include "/usr/share/omarchy/.*"$|include "%L"|' -e '/omarchy-restart-xcompose/d' "$xc"
+  echo "  ~/.XCompose"
+fi
+
+step "Dead unit links from a restored home"
+# A home brought over from Omarchy enables Omarchy's user services
+# (omarchy-sleep-lock, owed, ...) through links in ~/.config/systemd/user/
+# *.wants that point at packages Fabric OS does not install. They do
+# nothing but fail; only links whose target is gone are removed.
+while IFS= read -r -d '' link; do
+  rm -f "$link" && echo "  ${link/#$HOME/\~}"
+done < <(find "$HOME/.config/systemd/user" -path '*.wants/*' -xtype l -print0 2>/dev/null)
+
+step "Launchers from a restored home"
+# Web apps made on Omarchy (Chromium) are made again as Firefox web apps
+# (firefoxpwa); Omarchy-only launchers move out of the apps menu (nothing is
+# deleted). Does nothing on a fresh home or on a second run.
+"$HERE/fabric-webapp-adopt"
+
+echo
+echo "Done."
