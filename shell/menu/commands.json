@@ -3,7 +3,11 @@
     "Fabric OS launcher commands: a name the launcher shows, aliases that only",
     "find it, and any bash command (run detached through bash -lc, like the",
     "menu's rows). Typing a part of the name or of an alias finds it, in any case.",
-    "Each command: id, name, aliases (list), command, optional icon (Nerd Font glyph).",
+    "Each command: id, name, aliases (list), command, optional icon (Nerd Font glyph),",
+    "optional when (a shell condition, as in menu.json: hidden while it fails),",
+    "optional argument (a hint: the command takes the rest of the search line,",
+    "\"ssh jonas@host\") with optional suggest (a command printing candidates as",
+    "label<TAB>detail<TAB>value, offered while typing).",
     "~/.config/fabric/commands.json has the same shape and is merged on top: a",
     "command with an existing id changes it, a new id adds one, and",
     "\"hidden\": true removes a shipped one. Menu › Setup › Launcher › Commands",
@@ -55,6 +59,115 @@
       ],
       "command": "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt",
       "icon": "󰃬"
+    },
+    {
+      "id": "format",
+      "name": "Formatieren",
+      "aliases": [
+        "Format",
+        "dd",
+        "plattmachen"
+      ],
+      "command": "fabric-dialog fabric-format",
+      "icon": "󱊞"
+    },
+    {
+      "id": "lock",
+      "name": "Lock",
+      "aliases": [
+        "Sperren",
+        "Bildschirm sperren"
+      ],
+      "command": "qs -c fabric ipc call lock lock",
+      "icon": "󰌾"
+    },
+    {
+      "id": "suspend",
+      "name": "Suspend",
+      "aliases": [
+        "Standby",
+        "Bereitschaft",
+        "Energie sparen",
+        "Sleep"
+      ],
+      "command": "systemctl suspend",
+      "icon": "󰒲"
+    },
+    {
+      "id": "hibernate",
+      "name": "Hibernate",
+      "aliases": [
+        "Ruhezustand"
+      ],
+      "command": "systemctl hibernate",
+      "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
+      "icon": "󰜗"
+    },
+    {
+      "id": "logout",
+      "name": "Logout",
+      "aliases": [
+        "Abmelden",
+        "Log out",
+        "Sign out"
+      ],
+      "command": "uwsm stop",
+      "icon": "󰍃"
+    },
+    {
+      "id": "reboot",
+      "name": "Reboot",
+      "aliases": [
+        "Neustart",
+        "Neu starten",
+        "Restart"
+      ],
+      "command": "systemctl reboot",
+      "icon": "󰜉"
+    },
+    {
+      "id": "shutdown",
+      "name": "Shutdown",
+      "aliases": [
+        "Herunterfahren",
+        "Ausschalten",
+        "Power off"
+      ],
+      "command": "systemctl poweroff",
+      "icon": "󰐥"
+    },
+    {
+      "id": "reboot-bios",
+      "name": "Reboot to BIOS",
+      "aliases": [
+        "BIOS",
+        "UEFI",
+        "Firmware-Einstellungen"
+      ],
+      "command": "systemctl reboot --firmware-setup",
+      "icon": "󰘚"
+    },
+    {
+      "id": "reboot-windows",
+      "name": "Reboot to Windows",
+      "aliases": [
+        "Windows",
+        "Windows starten"
+      ],
+      "command": "fabric-dialog fabric-windows reboot",
+      "when": "fabric-windows entry",
+      "icon": "󰖳"
+    },
+    {
+      "id": "ssh",
+      "name": "ssh",
+      "aliases": [
+        "SSH-Verbindung"
+      ],
+      "command": "fabric-ssh",
+      "argument": "user@host, or a host from ~/.ssh/config",
+      "suggest": "fabric-ssh --hosts",
+      "icon": "󰣀"
     }
   ]
 }

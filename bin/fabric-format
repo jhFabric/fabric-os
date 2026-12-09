@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# Fabric OS :: format a USB stick or SD card (launcher command "Formatieren").
+# Runs in a terminal (fabric-dialog): pick the device with the arrow keys,
+# then the file system, then a label; typing the device's name confirms.
+# Disks that hold the running system (/, /boot, /efi, /home, swap) are never
+# offered, internal disks only when they are removable or hot-pluggable.
+#
+#   fabric-format              interactive
+#   fabric-format --list       the devices it would offer, one per line
+#   fabric-format --dry-run    interactive, but print the commands instead
+#
+# The device gets one MBR partition over the whole disk (the most compatible
+# layout for cameras, TVs and car radios) and the chosen file system. dd
+# clears the first 16 MiB first, so no old partition table or file system
+# signature survives; "zero everything" overwrites the whole device with dd.
+set -uo pipefail
+
+DRY=0
+run() {
+  if ((DRY)); then printf '  would run: %s\n' "$*"; else "$@"; fi
+}
+
+die() { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
+
+# Every disk the running system lives on.
+system_disks() {
+  local src
+  {
+    for m in / /boot /efi /home; do
+      src=$(findmnt -no SOURCE "$m" 2>/dev/null | sed 's/\[.*//') && [[ -n $src ]] && echo "$src"
+    done
+    swapon --noheadings --show=NAME 2>/dev/null
+  } | sort -u | while read -r src; do
+    [[ -e $src ]] && lsblk -s -nro PATH,TYPE "$src" 2>/dev/null | awk '$2 == "disk" { print $1 }'
+  done | sort -u
+}
+
+# Offerable devices: path<TAB>one-line description.
+devices() {
+  local sys
+  sys=$(system_disks)
+  lsblk -J -d -b -o PATH,NAME,SIZE,TYPE,TRAN,RM,HOTPLUG,VENDOR,MODEL 2>/dev/null |
+    jq -r --arg sys "$sys" '
+      ($sys | split("\n")) as $system
+      | .blockdevices[]
+      | select(.type == "disk" and .size > 0)
+      | select(.path as $p | $system | index($p) | not)
+      | select((.name | test("^(zram|loop|sr|ram)")) | not)
+      | select(.rm == true or .rm == "1" or .hotplug == true or .hotplug == "1"
+               or .tran == "usb" or (.name | startswith("mmcblk")))
+      | [.path, .size, (.tran // ""), ([.vendor, .model] | map(select(. != null) | gsub("^\\s+|\\s+$"; "")) | join(" "))]
+      | @tsv' |
+    while IFS=$'\t' read -r path size tran model; do
+      local parts
+      parts=$(lsblk -nro FSTYPE "$path" | grep -v '^$' | paste -sd, | sed 's/,/, /g')
+      printf '%s\t%-14s %8s  %-4s %s%s\n' "$path" "$path" "$(numfmt --to=iec --suffix=B "$size")" \
+        "${tran:-sd}" "${model:-unknown device}" "${parts:+   [$parts]}"
+    done
+}
+
+pick_device() {
+  local list
+  list=$(devices)
+  [[ -n $list ]] || die "No USB stick or SD card found. Plug one in and start again."
+  fzf --delimiter=$'\t' --with-nth=2 --no-sort --layout=reverse --height=~60% \
+      --header=$'Which device? (arrows, Enter; Esc cancels)\nEverything on it will be erased.' \
+      <<<"$list" | cut -f1
+}
+
+# name<TAB>mkfs command<TAB>MBR type<TAB>label limit<TAB>shown line
+FILESYSTEMS=$(cat <<'EOF'
+exfat	mkfs.exfat	7	15	exFAT   Windows, macOS, Linux, cameras, most TVs; files over 4 GB — best for sticks and SD cards
+fat32	mkfs.vfat -F 32	c	11	FAT32   everything, also old devices, car radios, consoles, 3D printers; at most 4 GB per file
+ntfs	mkfs.ntfs -f	7	32	NTFS    Windows (read and write), Linux; macOS only reads it; for big external Windows disks
+ext4	mkfs.ext4 -F	83	16	ext4    Linux only; keeps owners and permissions; backups between Linux machines
+btrfs	mkfs.btrfs -f	83	255	btrfs   Linux only; snapshots and checksums; for large Linux data disks
+EOF
+)
+
+pick_fs() {
+  local line fs tool shown=""
+  while IFS=$'\t' read -r fs tool _ _ line; do
+    if command -v "${tool%% *}" >/dev/null; then shown+="$fs"$'\t'"$line"$'\n'
+    else shown+="-"$'\t'"$line  (needs ${fs/ntfs/ntfs-3g}: not installed)"$'\n'; fi
+  done <<<"$FILESYSTEMS"
+  fs=$(printf '%s' "$shown" | fzf --delimiter=$'\t' --with-nth=2 --no-sort --layout=reverse --height=~40% \
+        --header="Which file system? (Enter; Esc cancels)" | cut -f1) || return 130
+  [[ $fs != - ]] || die "That file system's tools are not installed."
+  echo "$fs"
+}
+
+partition_of() {
+  # /dev/sdb -> /dev/sdb1, /dev/mmcblk0 -> /dev/mmcblk0p1
+  local dev=$1
+  [[ $dev =~ [0-9]$ ]] && echo "${dev}p1" || echo "${dev}1"
+}
+
+main() {
+  local dev fs tool type max label zero=no answer part desc
+  [[ ${1:-} == --list ]] && { devices | cut -f2; exit 0; }
+  [[ ${1:-} == --dry-run ]] && DRY=1
+
+  dev=$(pick_device) || exit 130
+  [[ -n $dev ]] || exit 130
+  fs=$(pick_fs) || exit 130
+  IFS=$'\t' read -r _ tool type max _ < <(awk -F'\t' -v f="$fs" '$1 == f' <<<"$FILESYSTEMS")
+
+  read -rp "Label (Enter for none, at most $max characters): " label
+  label=${label:0:$max}
+  [[ $fs == fat32 ]] && label=${label^^}
+  read -rp "Overwrite the whole device with zeros first (slow, for giving it away)? [y/N] " answer
+  [[ ${answer,,} == y* ]] && zero=yes
+
+  desc=$(devices | awk -F'\t' -v d="$dev" '$1 == d { print $2 }')
+  echo
+  printf '\e[1m%s\e[0m\n' "$desc"
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS "$dev"
+  echo
+  printf 'Erase it and make one \e[1m%s\e[0m partition%s.\n' "$fs" "${label:+ labelled \"$label\"}"
+  read -rp "Type the device name ($(basename "$dev")) to go on: " answer
+  [[ $answer == "$(basename "$dev")" ]] || { echo "Not confirmed, nothing changed."; exit 1; }
+
+  ((DRY)) || sudo -v || die "sudo is needed to format."
+  # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
+  while read -r p; do
+    [[ -n $p ]] && run sudo umount "$p"
+  done < <(lsblk -nro PATH,MOUNTPOINTS "$dev" | awk 'NF > 1 { print $1 }')
+
+  set -e
+  if [[ $zero == yes ]]; then
+    echo "Zeroing $dev …"
+    run sudo dd if=/dev/zero of="$dev" bs=4M status=progress conv=fsync
+  else
+    run sudo dd if=/dev/zero of="$dev" bs=1M count=16 conv=fsync status=none
+  fi
+  run sudo wipefs -aq "$dev"
+  if ((DRY)); then echo "  would run: sudo sfdisk $dev <<< 'label: dos / type=$type'"
+  else printf 'label: dos\ntype=%s\n' "$type" | sudo sfdisk -q "$dev"; fi
+  run sudo udevadm settle
+  part=$(partition_of "$dev")
+  case $fs in
+    exfat) run sudo $tool ${label:+-L "$label"} "$part" ;;
+    fat32) run sudo $tool ${label:+-n "$label"} "$part" ;;
+    ntfs)  run sudo $tool ${label:+-L "$label"} "$part" ;;
+    # Owned by the user, so the stick is writable without sudo.
+    ext4)  run sudo $tool -E root_owner="$(id -u):$(id -g)" ${label:+-L "$label"} "$part" ;;
+    btrfs) run sudo $tool ${label:+-L "$label"} "$part" ;;
+  esac
+  run sync
+  set +e
+  echo
+  if ((DRY)); then echo "Dry run: nothing was changed."
+  else
+    lsblk -o NAME,SIZE,FSTYPE,LABEL "$dev"
+    printf '\n\e[32m%s is ready.\e[0m Unplug it, or open it in the file manager.\n' "$dev"
+    notify-send -a "Fabric OS" -i drive-removable-media "Formatted" "$desc → $fs" 2>/dev/null || true
+  fi
+}
+
+main "$@"

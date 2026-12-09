@@ -99,6 +99,7 @@ Singleton {
   function checkConditions() {
     if (!tree || guards.running) return
     const conds = conditions(tree, [])
+    for (const c of commands) if (c.when && conds.indexOf(c.when) < 0) conds.push(c.when)
     if (!conds.length) return
     guards.conds = conds
     guards.command = ["bash", "-c", conds.map((c, i) => `if (${c}) >/dev/null 2>&1; then echo ${i}; fi`).join("\n")]
@@ -156,10 +157,75 @@ Singleton {
       .sort((a, b) => a.name.localeCompare(b.name))
   }
 
-  // Shows the name, whichever alias matched; runs like any menu row.
+  // A command with `when` (a shell condition, like menu rows) only while it
+  // held at the last open.
+  function liveCommands() { return commands.filter(c => !c.when || whenOk[c.when] === true) }
+
+  // Shows the name, whichever alias matched; runs like any menu row. A
+  // command that takes an argument fills "name " into the search instead.
   function commandRow(c) {
-    return { kind: "action", node: { action: c.command }, label: c.name, aliases: c.aliases || [],
-             icon: c.icon || Theme.glyph(0xF018D), image: "", description: "Command" }
+    return { kind: c.argument ? "complete" : "action", node: { action: c.command }, fill: c.name + " ",
+             label: c.name, aliases: c.aliases || [], icon: c.icon || Theme.glyph(0xF018D), image: "",
+             description: c.argument ? "Command · " + c.argument : "Command" }
+  }
+
+  // ---------------------------------------------------------------- arguments
+
+  // A command with `argument` (a hint) takes the rest of the search line:
+  // "ssh jonas@10.0.0.2" runs `fabric-ssh jonas@10.0.0.2`. Its optional
+  // `suggest` command lists candidates (label<TAB>detail<TAB>value, like a
+  // list menu), offered while typing: "ssh moth" offers "ssh mothership".
+  property var suggested: ({ id: "", items: [] })
+
+  Process {
+    id: suggestProc
+    property string forId: ""
+    stdout: StdioCollector {
+      onStreamFinished: {
+        menu.suggested = { id: suggestProc.forId, items: text.split("\n").filter(l => l !== "").map(l => {
+          const f = l.split("\t")
+          return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0] }
+        }) }
+      }
+    }
+  }
+
+  function quote(s) { return "'" + s.replace(/'/g, "'\\''") + "'" }
+
+  // The command whose name or alias is the search's first word, with the
+  // rest; null unless a space follows that word.
+  function argumentCommand() {
+    const m = filter.match(/^\s*(\S+)\s+([\s\S]*)$/)
+    if (!m || !(current === tree || current.provider === "apps")) return null
+    const word = m[1].toLowerCase()
+    const c = liveCommands().find(k => k.argument && [k.name].concat(k.aliases || []).some(a => a.toLowerCase() === word))
+    return c ? { command: c, rest: m[2].trim() } : null
+  }
+
+  readonly property var argument: argumentCommand()
+
+  onArgumentChanged: {
+    const c = argument && argument.command
+    if (c && c.suggest && suggested.id !== c.id && !suggestProc.running) {
+      suggestProc.forId = c.id
+      suggestProc.command = ["bash", "-c", c.suggest]
+      suggestProc.running = true
+    }
+  }
+
+  function argumentRows(a) {
+    const c = a.command, rest = a.rest, low = rest.toLowerCase()
+    const icon = c.icon || Theme.glyph(0xF018D)
+    const offered = suggested.id === c.id ? suggested.items : []
+    const hits = offered.filter(s => (s.label + " " + s.detail).toLowerCase().indexOf(low) >= 0)
+      .map(s => ({ kind: "action", node: { action: c.command + " " + quote(s.value) }, label: c.name + " " + s.label,
+                   icon: icon, image: "", description: s.detail }))
+    const typed = rest !== "" && !offered.some(s => s.label === rest || s.value === rest)
+      ? [{ kind: "action", node: { action: c.command + " " + rest }, label: c.name + " " + rest,
+           icon: icon, image: "", description: c.argument }] : []
+    const rows = typed.concat(hits)
+    return rows.length ? rows
+      : [{ kind: "info", label: c.argument, icon: icon, image: "", description: "", muted: true }]
   }
 
   // ---------------------------------------------------------------- math
@@ -391,7 +457,7 @@ Singleton {
         out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
       if (c.items) flatten(c, here, out)
       if (c.provider === "apps") {
-        for (const k of commands) out.push(commandRow(k))
+        for (const k of liveCommands()) out.push(commandRow(k))
         for (const e of apps) out.push(appRow(e))
       }
     }
@@ -416,12 +482,13 @@ Singleton {
     let all
     if (current.provider === "prompt") return [promptRow(current)]
     if (calcMode) return [calcRow()]
+    if (argument) return argumentRows(argument)
     if (current.provider === "list") {
       all = listRows(current)
       if (f === "" || all[0].kind === "info") return all
     }
     // Commands are found by typing; the bare apps list shows apps only.
-    else if (current.provider === "apps") all = (f !== "" ? commands.map(commandRow) : []).concat(apps.map(appRow))
+    else if (current.provider === "apps") all = (f !== "" ? liveCommands().map(commandRow) : []).concat(apps.map(appRow))
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
@@ -431,7 +498,13 @@ Singleton {
     else return (current.items || []).filter(shown).map(n => itemRow(n))
     if (f === "") return all
     const words = f.split(/\s+/)
-    const hits = all.filter(r => matches(r, words))
+    // A command that runs the same as a menu row (Reboot) shows once.
+    const seen = {}
+    const hits = all.filter(r => matches(r, words)).filter(r => {
+      if (!r.node || !r.node.action || r.kind === "submenu") return true
+      if (seen[r.node.action]) return false
+      return (seen[r.node.action] = true)
+    })
     // Rows whose label (or a command's alias) starts with the search come
     // first; within each part commands come before apps.
     return hits.filter(r => leads(r, words[0]))
@@ -461,6 +534,7 @@ Singleton {
     stack = trail
     filter = ""
     cursor = 0
+    suggested = { id: "", items: [] }    // fresh candidates (ssh hosts) each time
     loadProvider(trail[trail.length - 1])
     opened = true
     checkConditions()
@@ -499,6 +573,10 @@ Singleton {
       if (row.node.stay) { runStaying(run); return }
       close()
       Quickshell.execDetached(run)
+    } else if (row.kind === "complete") {
+      filter = row.fill          // "ssh " — now type the argument
+      cursor = 0
+      prefilled()
     } else if (row.kind === "calc") {
       if (!calcOk) return
       const result = calcText

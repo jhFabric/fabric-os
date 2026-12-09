@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Fabric OS :: ssh from the launcher. Typing "ssh jonas@10.0.0.2" or
+# "ssh mothership" in the launcher runs this; it opens a terminal with the
+# connection. The window stays open when the connection fails, so the error
+# can be read.
+#
+#   fabric-ssh <ssh arguments…>   connect in a new terminal window
+#   fabric-ssh --hosts            the named hosts of ~/.ssh/config (and the
+#                                 files it includes): name<TAB>address<TAB>name
+set -uo pipefail
+
+# Host blocks of ssh's config, following Include; patterns (*, ?, !) are not
+# hosts to offer.
+hosts() {
+  local file=$1 depth=${2:-0} key rest inc
+  [[ -r $file ]] && ((depth < 5)) || return 0
+  while read -r key rest; do
+    case ${key,,} in
+      host)
+        # One line per Host statement (all its names), read without globbing.
+        read -ra names <<<"$rest"
+        printf 'H'
+        for h in "${names[@]}"; do [[ $h == *[\*\?\!]* ]] || printf '\t%s' "$h"; done
+        printf '\n' ;;
+      hostname)
+        printf 'N\t%s\n' "${rest%% *}" ;;
+      include)
+        for inc in $rest; do
+          [[ $inc == /* || $inc == '~'* ]] || inc=~/.ssh/$inc
+          inc=${inc/#\~/$HOME}
+          for f in $inc; do hosts "$f" $((depth + 1)); done
+        done ;;
+    esac
+  done < <(sed 's/#.*//; s/=/ /' "$file")
+}
+
+list() {
+  # Pair each Host with the HostName that follows it, before the next Host.
+  hosts "$HOME/.ssh/config" | awk -F'\t' '
+    $1 == "H" { flush(); for (i = 2; i <= NF; i++) pending[++n] = $i; next }
+    $1 == "N" { for (i = 1; i <= n; i++) addr[pending[i]] = $2; flush(); next }
+    function flush() { for (i = 1; i <= n; i++) if (!(pending[i] in seen)) { seen[pending[i]] = 1; order[++m] = pending[i] } n = 0 }
+    END { flush(); for (i = 1; i <= m; i++) printf "%s\t%s\t%s\n", order[i], addr[order[i]], order[i] }'
+}
+
+case ${1:-} in
+  --hosts) list ;;
+  ""|-h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *)
+    if [[ ${FABRIC_SSH_INNER:-} != 1 ]]; then
+      exec setsid uwsm app -- foot --title="ssh $*" env FABRIC_SSH_INNER=1 "$0" "$@" >/dev/null 2>&1
+    fi
+    ssh "$@"
+    status=$?
+    # 0: logged out; 130: Ctrl+C. Anything else is worth reading.
+    if ((status != 0 && status != 130)); then
+      read -n1 -rsp $'\n\e[31mssh ended with exit '"$status"$'. Press any key to close.\e[0m'
+    fi ;;
+esac
