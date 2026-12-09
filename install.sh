@@ -93,6 +93,13 @@ fi
 step "This user (fabric-user-init)"
 fabric-user-init
 
+# Arch's quickshell sometimes lags behind a Qt update; a fresh install meets
+# that at once (fabric-update handles it from then on).
+if ! fabric-quickshell-rebuild --check >/dev/null 2>&1; then
+  step "Quickshell rebuild for the installed Qt"
+  fabric-quickshell-rebuild || echo "  rebuild failed: run fabric-quickshell-rebuild later" >&2
+fi
+
 # A shell already running in this session is restarted from the new files.
 if [[ -n ${WAYLAND_DISPLAY:-} ]] && pgrep -f 'qs -c fabric$' >/dev/null; then
   qs kill -c fabric >/dev/null 2>&1 || true

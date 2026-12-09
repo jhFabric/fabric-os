@@ -103,10 +103,10 @@ if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
   # the two words to the kernel command line by hand.
   if [[ -d /boot/loader/entries ]]; then
     while IFS= read -r entry; do
-      grep -q '^linux ' "$entry" || continue
+      grep -qE '^linux[[:space:]]' "$entry" || continue
       for word in quiet splash; do
-        if ! grep -qE "^options .*(^| )$word( |$)" "$entry"; then
-          sed -i "/^options / s/\$/ $word/" "$entry" && echo "  $entry: $word"
+        if ! grep -qE "^options[[:space:]].*[[:space:]]$word([[:space:]]|\$)" "$entry"; then
+          sed -i "/^options[[:space:]]/ s/\$/ $word/" "$entry" && echo "  $entry: $word"
         fi
       done
     done < <(find /boot/loader/entries -name '*.conf')
