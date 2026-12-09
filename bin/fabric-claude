@@ -12,9 +12,10 @@
 #   fabric-claude --inline [...]     in this terminal instead of a new window
 #
 # It runs with --permission-mode auto, as on helios. Started from the home
-# folder (a key, the menu) it opens in ~/Work instead: Claude Code does not
-# remember trust for $HOME and would ask on every start. Anything after --
-# goes to claude unchanged.
+# folder (a key, the menu) it opens in ~/Claude, Claude Code's working folder,
+# instead (created when missing): Claude Code does not remember trust for
+# $HOME and would ask on every start. Anything after -- goes to claude
+# unchanged.
 set -uo pipefail
 
 inline=false
@@ -35,7 +36,9 @@ while (($#)); do
 done
 [[ -n ${prompt:-} ]] && args+=(-- "$prompt")
 
-[[ $PWD == "$HOME" && -d $HOME/Work ]] && cd "$HOME/Work"
+if [[ $PWD == "$HOME" ]]; then
+  mkdir -p "$HOME/Claude" && cd "$HOME/Claude"
+fi
 
 if ! command -v claude >/dev/null; then
   msg="Claude Code is not installed. Menu › Install › Package (or AUR): claude-code"
