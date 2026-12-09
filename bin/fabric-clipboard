@@ -1,15 +1,86 @@
 #!/usr/bin/env bash
-# Fabric OS :: clipboard history (cliphist), used by the menu.
+# Fabric OS :: clipboard history (cliphist), used by the menu, and image paste
+# into an SSH session.
 #
 #   fabric-clipboard list          the newest 100 entries: "id<TAB>preview"
 #   fabric-clipboard paste <id>    put an entry back on the clipboard and paste
 #                                  it into the focused window (Ctrl+V; in a
 #                                  terminal, Ctrl+Shift+V unless it is an image)
+#   fabric-clipboard ssh-paste <ssh-pid> <window-pid>
+#                                  upload the clipboard image to the host of that
+#                                  ssh process (/tmp/clip-*.<ext>) and paste the
+#                                  remote path into the window; called by META+V
 #   fabric-clipboard wipe          forget the whole history
 #
 # The history is filled by `wl-paste --watch cliphist store`, started with the
 # Hyprland session (defaults/hypr/hyprland.lua).
 set -uo pipefail
+
+notify() { notify-send -a "Fabric OS" "$@"; }
+
+# Send a key to the focused window as Hyprland's META+V does: synthetic, with
+# its own modifiers, so a META still held down does not reach the window.
+send_key() {  # <mods> <key>
+  hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$1\", key = \"$2\", state = \"down\" })" >/dev/null
+  sleep 0.05
+  hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$1\", key = \"$2\", state = \"up\" })" >/dev/null
+}
+
+# The ssh process running somewhere below <pid>, if any.
+find_ssh() {  # <pid> [depth]
+  local kid
+  (( ${2:-0} > 6 )) && return 1
+  for kid in $(cat "/proc/$1/task/$1/children" 2>/dev/null); do
+    if [[ $(cat "/proc/$kid/comm" 2>/dev/null) == ssh ]]; then echo "$kid"; return 0; fi
+    find_ssh "$kid" $(( ${2:-0} + 1 )) && return 0
+  done
+  return 1
+}
+
+ssh_paste() {  # <ssh-pid> <window-pid>
+  local sshpid=$1 winpid=$2 argv=() opts=() dest= i=1 a type ext remote saved
+  mapfile -d '' -t argv < "/proc/$sshpid/cmdline" || { notify "Image paste" "The ssh session is gone."; return 1; }
+  # Keep what reaches the same host as the same user (port, user, key, jump
+  # host, config, -o); drop forwards, which would collide with the open session.
+  while (( i < ${#argv[@]} )); do
+    a=${argv[i]}
+    case $a in
+      --) dest=${argv[i+1]:-}; break ;;
+      -[bBcFiIJlmopPS]) opts+=("$a" "${argv[i+1]:-}"); i=$((i+2)); continue ;;
+      -[DeELOQRWw]) i=$((i+2)); continue ;;
+      -[bBcFiIJlmopPS]?*) opts+=("$a") ;;
+      -*) ;;
+      *) dest=$a; break ;;
+    esac
+    i=$((i+1))
+  done
+  [[ -n $dest ]] || { notify "Image paste" "No host found in: ${argv[*]}"; return 1; }
+
+  type=$(wl-paste --list-types 2>/dev/null | grep -m1 '^image/')
+  [[ -n $type ]] || { notify "Image paste" "The clipboard holds no image."; return 1; }
+  ext=${type#image/}; ext=${ext%%[;+]*}; [[ $ext == jpeg ]] && ext=jpg
+  saved=$(mktemp --suffix=".$ext")
+  wl-paste --type "$type" >"$saved"
+
+  remote=$(ssh -T -o BatchMode=yes -o ConnectTimeout=5 "${opts[@]}" "$dest" \
+    "umask 077; f=/tmp/clip-\$(date +%Y%m%d-%H%M%S)-\$\$.$ext; cat >\"\$f\" && echo \"\$f\"" <"$saved" 2>/dev/null)
+  if [[ -z $remote ]]; then
+    notify "Image paste" "Upload to $dest failed."
+    rm -f "$saved"; return 1
+  fi
+
+  # Paste the path through the clipboard, then give the image back to it.
+  wl-copy -- "$remote " >/dev/null 2>&1
+  if [[ $(hyprctl activewindow -j | jq -r '.pid // 0') != "$winpid" ]]; then
+    notify "Image paste" "Uploaded to $dest:$remote — the path is on the clipboard."
+    rm -f "$saved"; return 0
+  fi
+  send_key "CTRL SHIFT" "V"
+  sleep 1
+  [[ $(wl-paste -n 2>/dev/null) == "$remote " ]] && wl-copy --type "$type" <"$saved" >/dev/null 2>&1
+  rm -f "$saved"
+}
+
 case ${1:-} in
   list)  cliphist list | head -100 ;;
   paste)
@@ -19,17 +90,26 @@ case ${1:-} in
     sleep 0.15
     # A terminal by its class or by its process (foot also runs under its own
     # app-ids: fabric.claude, fabric.dialog, jh-todo). A terminal pastes only
-    # text, so an image goes in with Ctrl+V for the program inside to read.
+    # text, so an image goes in with Ctrl+V for the program inside to read,
+    # or, in an SSH session, as the path of an uploaded copy.
     read -r class pid < <(hyprctl activewindow -j | jq -r '"\(.class // "-") \(.pid // 0)"')
     comm=$(cat "/proc/$pid/comm" 2>/dev/null)
     types=$(wl-paste --list-types 2>/dev/null)
+    image_only=false
+    grep -q '^image/' <<<"$types" && ! grep -q '^text/plain' <<<"$types" && image_only=true
     if [[ $class =~ ^(foot|footclient|kitty|Alacritty|com.mitchellh.ghostty)$ ||
-          $comm =~ ^(foot|kitty|alacritty|ghostty)$ ]] &&
-       ! { grep -q '^image/' <<<"$types" && ! grep -q '^text/plain' <<<"$types"; }; then
-      wtype -M ctrl -M shift v -m shift -m ctrl
+          $comm =~ ^(foot|kitty|alacritty|ghostty)$ ]]; then
+      if ! $image_only; then
+        wtype -M ctrl -M shift v -m shift -m ctrl
+      elif sshpid=$(find_ssh "$pid"); then
+        ssh_paste "$sshpid" "$pid"
+      else
+        wtype -M ctrl v -m ctrl
+      fi
     else
       wtype -M ctrl v -m ctrl
     fi ;;
+  ssh-paste) ssh_paste "${2:?ssh pid}" "${3:?window pid}" ;;
   wipe) cliphist wipe ;;
-  *) echo "usage: fabric-clipboard list | paste <id> | wipe" >&2; exit 2 ;;
+  *) echo "usage: fabric-clipboard list | paste <id> | ssh-paste <ssh-pid> <window-pid> | wipe" >&2; exit 2 ;;
 esac

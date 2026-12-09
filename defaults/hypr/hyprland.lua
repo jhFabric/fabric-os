@@ -442,12 +442,39 @@ local function clipboard_image_only()
   local types = "\n" .. f:read("a"); f:close()
   return types:find("\nimage/") ~= nil and types:find("\ntext/plain") == nil
 end
+-- The ssh process running somewhere below a terminal window, if any.
+local function ssh_below(pid, depth)
+  depth = depth or 0
+  if not pid or depth > 6 then return nil end
+  local f = io.open("/proc/" .. pid .. "/task/" .. pid .. "/children")
+  if not f then return nil end
+  local kids = f:read("a"); f:close()
+  for kid in kids:gmatch("%d+") do
+    local c = io.open("/proc/" .. kid .. "/comm")
+    local comm = c and c:read("l")
+    if c then c:close() end
+    if comm == "ssh" then return kid end
+    local found = ssh_below(kid, depth + 1)
+    if found then return found end
+  end
+  return nil
+end
 local function shortcut(mods, key, termMods)
   return function()
     local w = hl.get_active_window()
     local m = mods
-    if termMods and is_terminal(w) and not (key == "V" and clipboard_image_only()) then
-      m = termMods
+    if termMods and is_terminal(w) then
+      if not (key == "V" and clipboard_image_only()) then
+        m = termMods
+      else
+        -- In an SSH session the image cannot be read on the far side: upload
+        -- it to that host and paste the remote path instead.
+        local ssh = ssh_below(w.pid)
+        if ssh then
+          hl.exec_cmd("fabric-clipboard ssh-paste " .. ssh .. " " .. w.pid)
+          return
+        end
+      end
     end
     hl.dispatch(hl.dsp.send_key_state({ mods = m, key = key, state = "down" }))
     hl.timer(function()
