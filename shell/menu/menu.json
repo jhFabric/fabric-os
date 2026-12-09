@@ -14,10 +14,14 @@
     "  provider  'list': the lines `list` (a command) prints, as rows:",
     "            label<TAB>detail<TAB>value; Enter runs action with the value",
     "            as one argument. Optional empty (text when nothing is listed)",
-    "            and itemIcon.",
+    "            and itemIcon; stay: true comes back to the list (reloaded) after",
+    "            the action instead of closing; edit (a prompt item) makes Enter",
+    "            open that prompt filled with the row's 4th field, its value",
+    "            passed as the second argument to preview and action.",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
     "checked (shell condition, the row shows a tick while it holds),",
+    "stay: true on a prompt goes back one level after its action instead of closing.",
     "description (second line, also searched).",
     "~/.config/fabric/menu.json has the same shape and is merged on top: an item",
     "with an existing id changes that item, a new id adds a row."
@@ -274,6 +278,69 @@
               "icon": "󰧹",
               "action": "fabric-edit ~/.config/hypr/user.lua",
               "description": "Your own bindings (user.lua)"
+            }
+          ]
+        },
+        {
+          "id": "launcher",
+          "label": "Launcher",
+          "icon": "󰍉",
+          "description": "What tapping META finds",
+          "items": [
+            {
+              "id": "commands",
+              "label": "Commands",
+              "icon": "󰆍",
+              "description": "Names and aliases for any command",
+              "items": [
+                {
+                  "id": "add",
+                  "label": "Add",
+                  "icon": "󰐕",
+                  "description": "A new command",
+                  "provider": "prompt",
+                  "placeholder": "Name, aliases = command…",
+                  "hint": "Name first, then aliases, then = and the command: Pipette, farbwähler = fabric-pipette",
+                  "preview": "fabric-command --preview",
+                  "action": "fabric-command --save",
+                  "stay": true
+                },
+                {
+                  "id": "edit",
+                  "label": "Edit",
+                  "icon": "󰏫",
+                  "provider": "list",
+                  "list": "fabric-command list",
+                  "itemIcon": "󰆍",
+                  "empty": "No commands",
+                  "edit": {
+                    "provider": "prompt",
+                    "placeholder": "Name, aliases = command…",
+                    "hint": "Name first, then aliases, then = and the command: Pipette, farbwähler = fabric-pipette",
+                    "preview": "fabric-command --preview",
+                    "action": "fabric-command --save",
+                    "stay": true
+                  }
+                },
+                {
+                  "id": "delete",
+                  "label": "Delete",
+                  "icon": "󰆴",
+                  "provider": "list",
+                  "list": "fabric-command list",
+                  "itemIcon": "󰆴",
+                  "empty": "No commands",
+                  "action": "fabric-command --delete",
+                  "stay": true
+                },
+                {
+                  "id": "file",
+                  "label": "Open file",
+                  "icon": "󰷈",
+                  "action": "fabric-edit ~/.config/fabric/commands.json",
+                  "description": "Your commands as JSON, with icons"
+                }
+              ]
             }
           ]
         },

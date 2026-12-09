@@ -20,6 +20,9 @@ import qs.components
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
 //   qs -c fabric ipc call menu toggle root|apps|install|remove|update|system
+//
+// Besides apps and rows the search finds launcher commands (commands.json)
+// by name or alias, and "= <math>" shows a result in place.
 Singleton {
   id: menu
 
@@ -124,6 +127,75 @@ Singleton {
     }
   }
 
+  // ---------------------------------------------------------------- commands
+
+  // Launcher commands: a shown name, aliases that only find it, a bash
+  // command. commands.json beside this file, ~/.config/fabric/commands.json
+  // merged on top by id ("hidden": true removes a shipped one). They are found
+  // by typing in the apps menu (tapping META) and in the top menu's search.
+  readonly property string commandsBasePath: Qt.resolvedUrl("commands.json").toString().replace(/^file:\/\//, "")
+  readonly property string commandsUserPath: Quickshell.env("HOME") + "/.config/fabric/commands.json"
+  property var commands: []
+
+  FileView { id: cmdBase; path: menu.commandsBasePath; watchChanges: true; onFileChanged: reload(); onLoaded: menu.rebuildCommands() }
+  FileView {
+    id: cmdUser; path: menu.commandsUserPath; watchChanges: true; printErrors: false
+    onFileChanged: reload(); onLoaded: menu.rebuildCommands(); onLoadFailed: menu.rebuildCommands()
+  }
+
+  function rebuildCommands() {
+    const base = parse(cmdBase)
+    const user = cmdUser.loaded ? parse(cmdUser) : null
+    const list = ((base && base.commands) || []).slice()
+    for (const u of (user && user.commands) || []) {
+      const i = list.findIndex(c => c.id === u.id)
+      if (i >= 0) list[i] = Object.assign({}, list[i], u)
+      else list.push(u)
+    }
+    commands = list.filter(c => !c.hidden && c.name && c.command)
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  // Shows the name, whichever alias matched; runs like any menu row.
+  function commandRow(c) {
+    return { kind: "action", node: { action: c.command }, label: c.name, aliases: c.aliases || [],
+             icon: c.icon || Theme.glyph(0xF018D), image: "", description: "Command" }
+  }
+
+  // ---------------------------------------------------------------- math
+
+  // "= 19% of 240" in the apps menu or the top menu's search: one row with
+  // the result (fabric-calc, Qalculate!'s engine); Enter copies it.
+  property string calcText: ""
+  property bool calcOk: false
+  property bool calcStale: false
+  readonly property bool calcMode: /^\s*=/.test(filter)
+                                   && (!current || current === tree || current.provider === "apps")
+
+  Process {
+    id: calcProc
+    stdout: StdioCollector { id: calcOut }
+    stderr: StdioCollector { id: calcErr }
+    onExited: (code) => {
+      menu.calcOk = code === 0
+      menu.calcText = (code === 0 ? calcOut.text : calcErr.text).trim()
+      if (menu.calcStale) menu.runCalc()
+    }
+  }
+
+  function runCalc() {
+    if (!calcMode) { calcText = ""; calcOk = false; return }
+    if (calcProc.running) { calcStale = true; return }
+    calcStale = false
+    calcProc.command = ["fabric-calc", filter]
+    calcProc.running = true
+  }
+
+  function calcRow() {
+    return { kind: "calc", label: calcText || "…", icon: Theme.glyph(0xF00EC), image: "",
+             description: calcOk ? "Enter copies the result" : "", muted: !calcOk }
+  }
+
   // ---------------------------------------------------------------- clipboard
 
   property var clips: []           // [{ id, preview }] from fabric-clipboard list
@@ -197,9 +269,17 @@ Singleton {
   // `preview` (a command, given the input as one argument) prints the line to
   // show, or fails with the reason on stderr; Enter runs `action` the same way.
   // The reminder menu uses it ("15 Tea", "14:30 Meeting").
+  // A prompt opened from a `list` row with `edit` starts with that row's text
+  // and gets the row's value as a second argument (what is being changed).
   property string promptText: ""
   property bool promptOk: false
   property bool promptStale: false
+  property string promptContext: ""
+  signal prefilled()               // the input got text from outside: cursor to its end
+
+  function promptArgs(input) {
+    return promptContext !== "" ? ["fabric-menu", input, promptContext] : ["fabric-menu", input]
+  }
 
   Process {
     id: promptPreview
@@ -217,11 +297,32 @@ Singleton {
     if (promptPreview.running) { promptStale = true; return }
     promptStale = false
     if (filter.trim() === "") { promptText = ""; promptOk = false; return }
-    promptPreview.command = ["bash", "-c", current.preview + ' "$1"', "fabric-menu", filter]
+    promptPreview.command = ["bash", "-c", current.preview + ' "$@"'].concat(promptArgs(filter))
     promptPreview.running = true
   }
 
-  onFilterChanged: runPreview()
+  onFilterChanged: { runPreview(); runCalc() }
+
+  // A prompt or list with `stay` runs its action and comes back to the menu
+  // above (a list reloads), instead of closing: editing several rows in a row.
+  Process {
+    id: stayProc
+    onExited: {
+      if (!menu.opened) return
+      if (menu.current && menu.current.provider === "prompt") {
+        menu.stack = menu.stack.slice(0, -1)
+        menu.promptContext = ""
+        menu.filter = ""
+        menu.cursor = 0
+      }
+      menu.loadProvider(menu.current)
+    }
+  }
+
+  function runStaying(command) {
+    stayProc.command = command
+    stayProc.running = true
+  }
 
   function promptRow(node) {
     const empty = filter.trim() === ""
@@ -248,7 +349,7 @@ Singleton {
       menu.listError = code === 0 ? "" : (listErr.text.trim() || "Failed (exit " + code + ")")
       menu.listed = code !== 0 ? [] : listOut.text.split("\n").filter(l => l !== "").map(l => {
         const f = l.split("\t")
-        return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0] }
+        return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0], text: f[3] || "" }
       })
     }
   }
@@ -258,7 +359,7 @@ Singleton {
     if (listLoading) return note("…")
     if (listError !== "") return note(listError)
     if (!listed.length) return note(node.empty || "Nothing here")
-    return listed.map(e => ({ kind: "listitem", node: node, value: e.value, label: e.label,
+    return listed.map(e => ({ kind: "listitem", node: node, value: e.value, label: e.label, text: e.text,
                               icon: node.itemIcon || "", image: "", description: e.detail, keys: e.detail }))
   }
 
@@ -286,18 +387,26 @@ Singleton {
       const here = crumb ? crumb + " · " + c.label : c.label
       // A prompt menu has an action too (run on Enter), but is entered like a
       // submenu: one row either way.
-      if (c.action || c.provider === "prompt")
+      if (c.action || c.edit || c.provider === "prompt")
         out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
       if (c.items) flatten(c, here, out)
-      if (c.provider === "apps") for (const e of apps) out.push(appRow(e))
+      if (c.provider === "apps") {
+        for (const k of commands) out.push(commandRow(k))
+        for (const e of apps) out.push(appRow(e))
+      }
     }
     return out
   }
 
   function matches(row, words) {
-    const hay = (row.label + " " + row.description + " " +
+    const hay = (row.label + " " + row.description + " " + (row.aliases || []).join(" ") + " " +
                  (row.entry ? (row.entry.genericName || "") + " " + (row.entry.keywords || []).join(" ") : "")).toLowerCase()
     return words.every(w => hay.indexOf(w) >= 0)
+  }
+
+  // The label or one of a command's aliases starts with the search.
+  function leads(row, word) {
+    return [row.label].concat(row.aliases || []).some(s => s.toLowerCase().startsWith(word))
   }
 
   readonly property var rows: {
@@ -306,11 +415,13 @@ Singleton {
     const f = filter.trim().toLowerCase()
     let all
     if (current.provider === "prompt") return [promptRow(current)]
+    if (calcMode) return [calcRow()]
     if (current.provider === "list") {
       all = listRows(current)
       if (f === "" || all[0].kind === "info") return all
     }
-    else if (current.provider === "apps") all = apps.map(appRow)
+    // Commands are found by typing; the bare apps list shows apps only.
+    else if (current.provider === "apps") all = (f !== "" ? commands.map(commandRow) : []).concat(apps.map(appRow))
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
@@ -321,9 +432,10 @@ Singleton {
     if (f === "") return all
     const words = f.split(/\s+/)
     const hits = all.filter(r => matches(r, words))
-    // Rows whose label starts with the search come first.
-    return hits.filter(r => r.label.toLowerCase().startsWith(words[0]))
-      .concat(hits.filter(r => !r.label.toLowerCase().startsWith(words[0])))
+    // Rows whose label (or a command's alias) starts with the search come
+    // first; within each part commands come before apps.
+    return hits.filter(r => leads(r, words[0]))
+      .concat(hits.filter(r => !leads(r, words[0])))
       .slice(0, 60)
   }
 
@@ -364,8 +476,12 @@ Singleton {
   }
 
   function back() {
-    if (filter !== "") filter = ""
-    else if (stack.length) { stack = stack.slice(0, -1); cursor = 0 }
+    // An edit prompt was filled by the menu, not typed: Escape leaves it.
+    if (filter !== "" && promptContext === "") filter = ""
+    else if (stack.length) {
+      stack = stack.slice(0, -1); cursor = 0; promptContext = ""; filter = ""
+      loadProvider(current)     // a list shows its changes after an edit
+    }
     else close()
   }
 
@@ -379,9 +495,15 @@ Singleton {
       loadProvider(row.node)
     } else if (row.kind === "prompt") {
       if (!promptOk || filter.trim() === "") return
-      const input = filter.trim()
+      const run = ["bash", "-c", row.node.action + ' "$@"'].concat(promptArgs(filter.trim()))
+      if (row.node.stay) { runStaying(run); return }
       close()
-      Quickshell.execDetached(["bash", "-c", row.node.action + ' "$1"', "fabric-menu", input])
+      Quickshell.execDetached(run)
+    } else if (row.kind === "calc") {
+      if (!calcOk) return
+      const result = calcText
+      close()
+      Quickshell.execDetached(["bash", "-c", 'wl-copy -- "$1" >/dev/null 2>&1; notify-send -a "Fabric OS" "Copied" "$1"', "fabric-menu", result])
     } else if (row.kind === "emoji") {
       close()
       Quickshell.execDetached(["fabric-emoji", "pick", row.emoji])
@@ -395,8 +517,19 @@ Singleton {
       if (/\s/.test(row.entry.id)) Quickshell.execDetached(["uwsm", "app", "--"].concat(row.entry.command))
       else Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
     } else if (row.kind === "listitem") {
+      if (row.node.edit) {
+        // Into the list's own prompt, filled with the row's text.
+        stack = stack.concat([Object.assign({ label: row.label }, row.node.edit)])
+        promptContext = row.value
+        filter = row.text || row.label
+        cursor = 0
+        prefilled()
+        return
+      }
+      const run = ["bash", "-c", row.node.action + ' "$1"', "fabric-menu", row.value]
+      if (row.node.stay) { runStaying(run); return }
       close()
-      Quickshell.execDetached(["bash", "-c", row.node.action + ' "$1"', "fabric-menu", row.value])
+      Quickshell.execDetached(run)
     } else if (row.kind === "info") {
       return                       // read-only (keybindings)
     } else {
@@ -414,6 +547,9 @@ Singleton {
     function toggle(path: string): void { menu.toggle(path) }
     function open(path: string): void { menu.open(path) }
     function close(): void { menu.close() }
+    // Opens a menu with a search already typed in (scripts, tests):
+    //   qs -c fabric ipc call menu search apps "= 19% of 240"
+    function search(path: string, text: string): void { menu.open(path); menu.filter = text; menu.prefilled() }
   }
 
   // ---------------------------------------------------------------- window
@@ -456,7 +592,7 @@ Singleton {
         id: card
         // Clipboard entries, emoji names, keybindings and prompt previews are long:
         // those get the wide card.
-        width: menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider) ? 520 : 300
+        width: menu.calcMode || (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
@@ -496,6 +632,11 @@ Singleton {
               focus: true
               text: menu.filter
               onTextEdited: { menu.filter = text; menu.cursor = 0 }
+
+              Connections {
+                target: menu
+                function onPrefilled() { input.cursorPosition = input.text.length }
+              }
 
               Keys.onPressed: (event) => {
                 switch (event.key) {
@@ -543,7 +684,7 @@ Singleton {
               width: ListView.view.width
               // A prompt row wraps its line (the preview, a long message) to
               // two lines instead of cutting it off.
-              readonly property bool wraps: modelData.kind === "prompt"
+              readonly property bool wraps: modelData.kind === "prompt" || modelData.kind === "calc"
               height: wraps ? win.rowHeight + 22 : win.rowHeight
 
               Rectangle {

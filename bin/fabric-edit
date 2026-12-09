@@ -16,6 +16,12 @@ if [[ ! -e $file ]]; then
         '  "items": [' \
         '  ]' \
         '}' >"$file" ;;
+    */fabric/commands.json)
+      printf '%s\n' '{' \
+        '  "_doc": "Your launcher commands, merged on top of Fabric OS'"'"'s: an existing id changes that command, a new id adds one, \"hidden\": true removes a shipped one. Each: id, name, aliases, command, optional icon.",' \
+        '  "commands": [' \
+        '  ]' \
+        '}' >"$file" ;;
     */hypr/user.lua)
       printf '%s\n' '-- Your own Hyprland settings, loaded last by Fabric OS.' \
         '-- Example: hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox"), { description = "Browser" })' >"$file" ;;

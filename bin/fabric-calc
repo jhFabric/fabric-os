@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Fabric OS :: math in the launcher. Typing "= 19% of 240" in the launcher
+# shows the result in place; Enter copies it. Qalculate!'s engine (qalc)
+# does the work, so units, currencies and functions work too.
+#
+#   fabric-calc "<expression>"   the result on stdout, or why not on stderr
+#
+# "of" and "von" after a percentage mean "times" ("19% von 240" = 45.6);
+# qalc alone would read them as units.
+set -uo pipefail
+
+expr=$(sed -E 's/([0-9][0-9.,]*[[:space:]]*%)[[:space:]]+(of|von)[[:space:]]+/\1 * /gI' <<<"${1:-}")
+expr=$(sed 's/^[[:space:]]*=*[[:space:]]*//; s/[[:space:]]*$//' <<<"$expr")
+[[ -n $expr ]] || { echo "Type a calculation: = 19% of 240 · = 5 km to mi" >&2; exit 1; }
+command -v qalc >/dev/null || { echo "qalc is missing (package libqalculate)" >&2; exit 1; }
+
+out=$(timeout 3 qalc -t -- "$expr" 2>&1) || { echo "${out:-No result}" >&2; exit 1; }
+out=$(printf '%s' "$out" | tail -n1)
+[[ -n $out ]] || { echo "No result" >&2; exit 1; }
+printf '%s\n' "$out"

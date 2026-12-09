@@ -73,7 +73,8 @@ screenshot). Everything else is meant for launcher commands, not keys.
   the screen (`fabric-screenshot`); META+SHIFT+B starts and stops a screen
   recording (`fabric-screenrecord`, a red dot in the bar while it runs);
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
-  recognition (`fabric-ocr`) has no key.
+  recognition (`fabric-ocr`) has no key; the launcher finds it as
+  *Texterkennung* (see *Launcher commands*).
 - META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known
   finger unlocks the lock screen as well as sudo and polkit; the password
   always works.
@@ -111,6 +112,20 @@ foot, Alacritty, kitty and tmux configs.
 Each export also keeps all of `/etc` (`etc.tar.zst`) and the package lists,
 for reference only. Nothing personal is part of Fabric OS itself: what to
 leave out is the user's own file.
+
+## Launcher commands
+
+Everything without a key is reached by typing: tapping META opens the apps
+menu, and its search also finds *commands*, i.e. any bash command under one shown name
+plus aliases that only find it ("bildschirm" shows *Screenrecording*). The
+search ignores case and matches parts of words; a match at the start of the
+name or an alias ranks first, and commands come before apps.
+Fabric's own ones ship in `shell/menu/commands.json`; the user's live in
+`~/.config/fabric/commands.json` and win on the same id. *Menu › Setup ›
+Launcher › Commands* adds, edits and deletes them with one line,
+`Name, alias, alias = command` (`bin/fabric-command`); deleting a shipped one
+hides it. Typing `= 19% of 240` instead shows the result in place, and Enter
+copies it (`bin/fabric-calc`, Qalculate!'s engine).
 
 ## Your own config
 

@@ -1,0 +1,60 @@
+{
+  "_doc": [
+    "Fabric OS launcher commands: a name the launcher shows, aliases that only",
+    "find it, and any bash command (run detached through bash -lc, like the",
+    "menu's rows). Typing a part of the name or of an alias finds it, in any case.",
+    "Each command: id, name, aliases (list), command, optional icon (Nerd Font glyph).",
+    "~/.config/fabric/commands.json has the same shape and is merged on top: a",
+    "command with an existing id changes it, a new id adds one, and",
+    "\"hidden\": true removes a shipped one. Menu › Setup › Launcher › Commands",
+    "edits that file (fabric-command)."
+  ],
+  "commands": [
+    {
+      "id": "screenshot",
+      "name": "Screenshot",
+      "aliases": [],
+      "command": "fabric-screenshot region",
+      "icon": "󰹑"
+    },
+    {
+      "id": "screenrecording",
+      "name": "Screenrecording",
+      "aliases": [
+        "Bildschirmaufnahme",
+        "screenrecording"
+      ],
+      "command": "fabric-screenrecord",
+      "icon": "󰑊"
+    },
+    {
+      "id": "ocr",
+      "name": "Texterkennung",
+      "aliases": [
+        "Extract Text"
+      ],
+      "command": "fabric-ocr",
+      "icon": "󱄽"
+    },
+    {
+      "id": "pipette",
+      "name": "Pipette",
+      "aliases": [
+        "color-picker",
+        "farbwähler"
+      ],
+      "command": "fabric-pipette",
+      "icon": "󰈊"
+    },
+    {
+      "id": "calculator",
+      "name": "Calculator",
+      "aliases": [
+        "taschenrechner",
+        "calculator"
+      ],
+      "command": "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt",
+      "icon": "󰃬"
+    }
+  ]
+}
