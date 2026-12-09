@@ -99,6 +99,10 @@ hl.on("hyprland.start", function ()
   hl.exec_cmd("uwsm app -- fabric-lock-on-sleep")
   -- Clipboard history: every copied text and image goes to cliphist.
   hl.exec_cmd("uwsm app -- wl-paste --watch cliphist store")
+  -- The MIME types of the current clipboard, one per line, for META+V in a
+  -- terminal (see "Universal clipboard"). Lua cannot ask wl-paste itself:
+  -- wl-paste needs the compositor, which waits for the Lua bind to return.
+  hl.exec_cmd([[uwsm app -- wl-paste --watch sh -c 'cat >/dev/null; wl-paste --list-types >"$XDG_RUNTIME_DIR/fabric-clipboard-types" 2>/dev/null || : >"$XDG_RUNTIME_DIR/fabric-clipboard-types"']])
 end)
 
 
@@ -416,11 +420,35 @@ hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all 
 -- Universal clipboard: META+C/V/X/A send the app's own shortcut,
 -- CTRL+SHIFT+C/V in a terminal. Down and up are sent apart, which keeps
 -- Hyprland from leaving the synthetic key held.
+-- A window is a terminal by its class or by its process: foot also runs
+-- under its own app-ids (fabric.claude, fabric.dialog, jh-todo), where a
+-- plain CTRL+C would interrupt instead of copy.
 local terminals = { foot = true, footclient = true, kitty = true, Alacritty = true, ["com.mitchellh.ghostty"] = true }
+local terminalProcs = { foot = true, kitty = true, alacritty = true, ghostty = true }
+local function is_terminal(w)
+  if not w then return false end
+  if terminals[w.class] then return true end
+  local f = w.pid and io.open("/proc/" .. w.pid .. "/comm")
+  if not f then return false end
+  local comm = f:read("l"); f:close()
+  return terminalProcs[comm] == true
+end
+-- An image with no text on the clipboard (a screenshot, "Copy image"): a
+-- terminal can only paste text, so META+V sends CTRL+V and the program in
+-- the terminal (Claude Code) reads the image itself.
+local function clipboard_image_only()
+  local f = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/fabric-clipboard-types")
+  if not f then return false end
+  local types = "\n" .. f:read("a"); f:close()
+  return types:find("\nimage/") ~= nil and types:find("\ntext/plain") == nil
+end
 local function shortcut(mods, key, termMods)
   return function()
     local w = hl.get_active_window()
-    local m = (termMods and w and terminals[w.class]) and termMods or mods
+    local m = mods
+    if termMods and is_terminal(w) and not (key == "V" and clipboard_image_only()) then
+      m = termMods
+    end
     hl.dispatch(hl.dsp.send_key_state({ mods = m, key = key, state = "down" }))
     hl.timer(function()
       hl.dispatch(hl.dsp.send_key_state({ mods = m, key = key, state = "up" }))
