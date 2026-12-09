@@ -72,20 +72,24 @@ Scope {
         fillMode: Image.Stretch
       }
 
-      // The same picture at full resolution, only to read pixels from. It
-      // lies under the Image at its device size (a canvas paints only its
-      // own area, so a smaller one would read black); the Image covers it.
+      // The same picture, only to read pixels from. A Canvas keeps its
+      // pixels at the screen's device ratio: sized like the window, its
+      // buffer has exactly the screenshot's device pixels, so the picture
+      // drawn over its logical size lies 1:1 in it and getImageData reads
+      // device coordinates. (Sized in device pixels it was 1.5 times too big
+      // at scale 1.5, and the pixel read was off by a third of the position.)
+      // It lies under the Image, which covers it.
       Canvas {
         id: pixels
         z: -1
-        width: shot.sourceSize.width || 1
-        height: shot.sourceSize.height || 1
+        width: win.width
+        height: win.height
         property bool ready: false
         Component.onCompleted: loadImage(win.file)
         onImageLoaded: requestPaint()
         onPaint: {
           if (!isImageLoaded(win.file)) return
-          getContext("2d").drawImage(win.file, 0, 0)
+          getContext("2d").drawImage(win.file, 0, 0, width, height)
           ready = true
           area.sample()
         }
