@@ -31,7 +31,8 @@
 # LUKS_PASSPHRASE and USER_PASSWORD are asked for (twice, hidden) when unset.
 #
 # Optional environment, with defaults:
-#   FABRIC_HOSTNAME=fabric   FABRIC_USER=jonas   KEYMAP=de   XKBLAYOUT=de
+#   FABRIC_HOSTNAME=fabric   KEYMAP=de   XKBLAYOUT=de
+#   FABRIC_USER=…                    the login name; asked for when unset
 #   TIMEZONE=Europe/Berlin   LANG_DEFAULT=en_US.UTF-8   LC_TIME=de_DE.UTF-8
 #   AUTHORIZED_KEY="ssh-ed25519 …"   enables sshd and lets that key in as the user
 #   EXTRA_PACKAGES="…"               added to the pacstrap set
@@ -59,7 +60,7 @@ ask_secret() {  # ask_secret VAR "prompt": read twice, hidden, unless VAR is set
   printf -v "$1" '%s' "$a"
 }
 FABRIC_HOSTNAME=${FABRIC_HOSTNAME:-fabric}
-FABRIC_USER=${FABRIC_USER:-jonas}
+FABRIC_USER=${FABRIC_USER:-}
 KEYMAP=${KEYMAP:-de}
 XKBLAYOUT=${XKBLAYOUT:-de}
 TIMEZONE=${TIMEZONE:-Europe/Berlin}
@@ -91,6 +92,9 @@ else
   read -rp "Type the ROOT partition ($ROOT) to go on: " confirm
   [[ $confirm == "$ROOT" ]] || die "not confirmed, nothing changed"
 fi
+while [[ ! $FABRIC_USER =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; do
+  read -rp "Login name for the new system (lowercase, e.g. alex): " FABRIC_USER
+done
 ask_secret LUKS_PASSPHRASE "LUKS passphrase for $ROOT"
 ask_secret USER_PASSWORD "Password for $FABRIC_USER"
 

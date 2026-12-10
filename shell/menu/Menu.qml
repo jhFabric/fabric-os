@@ -193,7 +193,7 @@ Singleton {
   // ---------------------------------------------------------------- arguments
 
   // A command with `argument` (a hint) takes the rest of the search line:
-  // "ssh jonas@10.0.0.2" runs `fabric-ssh jonas@10.0.0.2`. Its optional
+  // "ssh user@10.0.0.2" runs `fabric-ssh user@10.0.0.2`. Its optional
   // `suggest` command lists candidates (label<TAB>detail<TAB>value, like a
   // list menu), offered while typing: "ssh moth" offers "ssh mothership".
   property var suggested: ({ id: "", items: [] })

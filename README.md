@@ -167,7 +167,7 @@ German aliases (*Neustart*, *Herunterfahren*, *Sperren* …); *Format a drive*
 (`bin/fabric-format`: a USB stick or SD card picked with the arrow keys,
 never a disk the system runs from, then exFAT/FAT32/NTFS/ext4/btrfs with a
 note on where each works, one MBR partition, typing the device name
-confirms); and `ssh`, which takes the rest of the line (`ssh jonas@10.0.0.2`,
+confirms); and `ssh`, which takes the rest of the line (`ssh user@10.0.0.2`,
 `ssh mothership`) and offers the hosts of `~/.ssh/config` while typing
 (`bin/fabric-ssh`, a terminal that stays open on a failed connection).
 A command can carry `when` (shown only while a shell condition holds) and

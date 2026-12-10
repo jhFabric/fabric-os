@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: ssh from the launcher. Typing "ssh jonas@10.0.0.2" or
+# Fabric OS :: ssh from the launcher. Typing "ssh user@10.0.0.2" or
 # "ssh mothership" in the launcher runs this; it opens a terminal with the
 # connection. The window stays open when the connection fails, so the error
 # can be read.
