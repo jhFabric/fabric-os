@@ -63,6 +63,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- `fabric-setup` turns on pacman's colour output and the Pac-Man progress
+  bar (`Color`, `ILoveCandy` in `/etc/pacman.conf`, the old file kept as
+  `.pre-fabric`).
 - Tab in an open bar panel opens the next widget's panel to the right,
   Shift+Tab the one to the left (around at the ends).
 - fabric-plugin-todo: a todo button for todoman (CalDAV) lists. Left click

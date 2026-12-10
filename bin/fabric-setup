@@ -77,6 +77,23 @@ if (( firewall )) && command -v ufw >/dev/null; then
   ufw status | sed 's/^/  /'
 fi
 
+step "pacman: colour and the Pac-Man progress bar"
+# pacman.conf has no drop-in folder for [options], so the two lines go into
+# /etc/pacman.conf itself: Color uncommented, ILoveCandy added after it.
+conf=/etc/pacman.conf
+if [[ -f $conf ]] && ! { grep -qE '^Color([[:space:]]|$)' "$conf" && grep -qE '^ILoveCandy([[:space:]]|$)' "$conf"; }; then
+  cp -a "$conf" "$conf.pre-fabric"
+  awk '
+    /^\[/ { if (opts && !done) { print "Color"; print "ILoveCandy"; done = 1 }
+            opts = ($0 == "[options]") }
+    opts && /^#?[[:space:]]*Color([[:space:]]|$)/ { next }
+    opts && /^ILoveCandy([[:space:]]|$)/ { next }
+    { print }
+    opts && /^\[options\]$/ { print "Color"; print "ILoveCandy"; done = 1 }
+  ' "$conf.pre-fabric" > "$conf"
+  echo "  $conf: Color, ILoveCandy"
+fi
+
 step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"
 # Power key → system menu; closing the lid on mains power does not suspend.
 # logind reads its configuration again on SIGHUP; no restart, no logout.
