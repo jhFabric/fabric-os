@@ -7,6 +7,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- The track note's logic moved out of a QML string into
+  `fabric-media-note`; the cover fetch is bounded (http(s) only, redirects
+  to https only, 3 s, 10 MB).
+- The todo widget syncs once per round (4 s after the last todo, or when
+  the panel closes) instead of once per todo; `fabric-todo sync` never
+  runs two vdirsyncers at once.
+- The media widget matches a player to its streaming service by plain
+  text, not a regular expression built from plugin.json.
 - One click rule for the bar: left opens a widget's panel, right runs its
   special function. New right clicks: media (the streaming service's
   overlay; play / pause moved to the middle button), audio (mute),

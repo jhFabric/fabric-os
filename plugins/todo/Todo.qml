@@ -7,6 +7,8 @@ import qs.components
 // The todo button. Left click: the list picker, like the Obsidian vault
 // picker; choosing a list gives a field that adds todos to it, one per
 // Enter, so a shopping round goes in one go (Esc goes back to the lists).
+// One sync follows a round: 4 s after the last todo, or when the panel
+// closes, not one per todo.
 // Right click: the pad, `pad` in bar.json (a command showing every todo,
 // e.g. a full todo app); without one, `fabric-todo pad`.
 //
@@ -75,9 +77,15 @@ BarButton {
     id: adder
     property string summary: ""
     onExited: (code) => {
-      if (code === 0) { root.added = [summary].concat(root.added); root.error = "" }
+      if (code === 0) { root.added = [summary].concat(root.added); root.error = ""; syncLater.restart() }
       else root.error = "Could not add “" + summary + "”"
     }
+  }
+
+  Timer { id: syncLater; interval: 4000; onTriggered: Quickshell.execDetached(["fabric-todo", "sync"]) }
+  Connections {
+    target: popup
+    function onOpenedChanged() { if (!popup.opened && syncLater.running) { syncLater.stop(); Quickshell.execDetached(["fabric-todo", "sync"]) } }
   }
 
   Popup {

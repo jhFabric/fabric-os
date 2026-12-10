@@ -4,8 +4,9 @@
 #
 #   fabric-todo lists              every list: "<id>\t<name>", the collection
 #                                  folders under todoman's path, empty ones too
-#   fabric-todo add LIST SUMMARY   a new todo in LIST; then one vdirsyncer sync
-#                                  in the background, so it reaches the server
+#   fabric-todo add LIST SUMMARY   a new todo in LIST (no sync: the widget
+#                                  syncs once after the last of a round)
+#   fabric-todo sync               one vdirsyncer sync, unless one runs already
 #   fabric-todo pad                all open todos in a terminal (the widget's
 #                                  right click when bar.json names no pad)
 set -uo pipefail
@@ -28,12 +29,13 @@ PY
     ;;
   add)
     [[ -n ${2:-} && -n ${3:-} ]] || { echo "usage: fabric-todo add LIST SUMMARY" >&2; exit 2; }
-    todo new -l "$2" -- "$3" >/dev/null || exit 1
-    if command -v vdirsyncer >/dev/null; then
-      setsid vdirsyncer -v WARNING sync >/dev/null 2>&1 </dev/null &
-    fi ;;
+    todo new -l "$2" -- "$3" >/dev/null ;;
+  sync)
+    # Concurrent syncs would contend for vdirsyncer's status database.
+    command -v vdirsyncer >/dev/null || exit 0
+    exec flock -n "${XDG_RUNTIME_DIR:-/tmp}/fabric-todo-sync.lock" vdirsyncer -v WARNING sync ;;
   pad)
     setsid uwsm app -- foot -a fabric-todo -T Todos sh -c 'todo list; printf "\n(any key closes)"; read -rsn1' \
       >/dev/null 2>&1 </dev/null & ;;
-  *) sed -n '5,11s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) sed -n '5,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

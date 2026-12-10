@@ -42,7 +42,7 @@ BarButton {
       const s = m.services.find(x => x.id === pick) || m.services[0]
       out.push({ name: s.name, command: m.command + " " + s.id,
                  icon: s.icon ? "file://" + reg[id].dir + "/" + s.icon : "",
-                 identity: new RegExp(s.identity || s.name, "i") })
+                 identity: (s.identity || s.name).toLowerCase() })
     }
     return out
   }
@@ -60,8 +60,12 @@ BarButton {
     later.restart()
   }
   Timer { id: later; property string command: ""; interval: 150; onTriggered: Run.cmd(command) }
+  // The service a player belongs to: its MPRIS identity or desktop entry
+  // contains the service's "identity" (plain text, any case).
   function serviceOf(p) {
-    return p ? services.find(s => s.identity.test(p.identity || "") || s.identity.test(p.desktopEntry || "")) || null : null
+    if (!p) return null
+    const names = ((p.identity || "") + "\n" + (p.desktopEntry || "")).toLowerCase()
+    return services.find(s => names.includes(s.identity)) || null
   }
 
   visible: player !== null || services.length > 0

@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Fabric OS :: the track-change note of the media widget (shell/Players.qml).
+#
+#   fabric-media-note ART TITLE ARTIST APP BUS
+#
+# Prints the note's id (notify-send -p), or nothing when no note was due.
+# No note while the player's window can be seen: BUS (the player's D-Bus
+# name) gives its process; when it or a parent up the tree owns a window on
+# a workspace shown on a monitor (the shown special workspace included),
+# the change stays quiet, so a video hovered in the browser in front of you
+# sends none. A player without a window (spotifyd, mpd) always notes.
+#
+# ART is the player's cover: a file:// path is used as it is; an http(s)
+# address is fetched into the runtime folder, a new name each time so no
+# image cache shows the old one. Any app on the session bus can name any
+# address here, so the fetch is bounded: http(s) only, redirects to https
+# only, 3 s, 10 MB.
+set -uo pipefail
+art=${1:-} title=${2:-} artist=${3:-} app=${4:-Media} bus=${5:-}
+
+pids=()
+if [[ -n $bus ]]; then
+  pid=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus \
+    GetConnectionUnixProcessID s "$bus" 2>/dev/null | cut -d ' ' -f 2)
+  for _ in 1 2 3 4 5; do
+    [[ $pid =~ ^[0-9]+$ && $pid -gt 1 ]] || break
+    pids+=("$pid")
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+  done
+fi
+if ((${#pids[@]})); then
+  shown=$(hyprctl monitors -j | jq -c '[.[] | .activeWorkspace.name, .specialWorkspace.name | select(length > 0)]')
+  list=$(IFS=,; echo "${pids[*]}")
+  hyprctl clients -j | jq -e --argjson pids "[$list]" --argjson shown "$shown" \
+    'any(.[]; (.pid as $p | $pids | index($p)) and (.workspace.name as $w | $shown | index($w)))' \
+    >/dev/null && exit 0
+fi
+
+dir=${XDG_RUNTIME_DIR:-/tmp} img=""
+rm -f "$dir"/fabric-media-art-*
+case $art in
+  file://*)
+    img=${art#file://}
+    img=$(printf '%b' "${img//%/\\x}") ;;
+  http://*|https://*)
+    f=$dir/fabric-media-art-$(date +%s%N)
+    curl -sfL --proto '=http,https' --proto-redir '=https' --max-filesize 10485760 -m 3 \
+      -o "$f" -- "$art" && img=$f ;;
+esac
+args=(-a "$app" -u low -t 5000 -p)
+[[ -n $img && -f $img ]] && args+=(-i "$img")
+notify-send "${args[@]}" -- "$title" "$artist"

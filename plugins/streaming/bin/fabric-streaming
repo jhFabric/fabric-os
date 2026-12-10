@@ -110,17 +110,21 @@ start() {
   fabric-webapp-launch "$URL" >/dev/null 2>&1 &
 }
 
+# A web app's window class comes from its site id (FFPWA-<id>); before the
+# web app exists, a class that matches nothing.
+web_class() {
+  local id
+  if id=$(fabric-webapp-launch --id "$URL" 2>/dev/null); then CLASS="^FFPWA-$id\$"; else CLASS='^$'; fi
+}
+
 toggle() {
   describe "${1:-$(chosen)}"
-  if [[ -z $APP ]]; then
-    local id
-    id=$(fabric-webapp-launch --id "$URL" 2>/dev/null) && CLASS="^FFPWA-$id\$" || CLASS='^$'
-  fi
+  [[ -n $APP ]] || web_class
   local addr
   addr=$(window)
   if [[ -z $addr ]]; then
     start
-    [[ -n $APP ]] || { id=$(fabric-webapp-launch --id "$URL" 2>/dev/null) && CLASS="^FFPWA-$id\$"; }
+    [[ -n $APP ]] || web_class
     for _ in $(seq 1 150); do
       sleep 0.1
       addr=$(window)
