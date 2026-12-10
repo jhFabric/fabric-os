@@ -40,16 +40,25 @@ BarButton {
       const pick = m.setting ? Features.values[m.setting] : ""
       const s = m.services.find(x => x.id === pick) || m.services[0]
       out.push({ name: s.name, command: m.command + " " + s.id,
+                 icon: s.icon ? "file://" + reg[id].dir + "/" + s.icon : "",
                  identity: new RegExp(s.identity || s.name, "i") })
     }
     return out
   }
   function showSource() {
     const p = player, s = serviceOf(p)
-    Popups.close()
-    if (s) Run.cmd(s.command)
-    else if (p && p.canRaise) p.raise()
+    if (s) runClosed(s.command)
+    else { Popups.close(); if (p && p.canRaise) p.raise() }
   }
+  // Close the panel first and run the command a moment later: the panel's
+  // focus grab is then gone before the overlay takes the focus (a grab
+  // left behind would keep every window from clicks and keys).
+  function runClosed(command) {
+    Popups.close()
+    later.command = command
+    later.restart()
+  }
+  Timer { id: later; property string command: ""; interval: 150; onTriggered: Run.cmd(command) }
   function serviceOf(p) {
     return p ? services.find(s => s.identity.test(p.identity || "") || s.identity.test(p.desktopEntry || "")) || null : null
   }
@@ -196,8 +205,9 @@ BarButton {
             IconButton {
               required property var modelData
               glyph: Theme.glyph(0xF03CC)
+              image: modelData.icon
               tooltip: modelData.name + ": show or hide"
-              onClicked: { const c = modelData.command; Popups.close(); Run.cmd(c) }
+              onClicked: root.runClosed(modelData.command)
             }
           }
         }
@@ -230,7 +240,7 @@ BarButton {
           icon: Theme.glyph(0xF03CC)
           text: modelData.name
           detail: "Start it; log in and pick music there"
-          onClicked: { const c = modelData.command; Popups.close(); Run.cmd(c) }
+          onClicked: root.runClosed(modelData.command)
         }
       }
     }

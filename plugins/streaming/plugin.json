@@ -22,19 +22,23 @@
       {
         "id": "tidal",
         "name": "TIDAL",
-        "identity": "tidal"
+        "identity": "tidal",
+        "icon": "tidal.svg"
       },
       {
         "id": "spotify",
         "name": "Spotify",
-        "identity": "spotify"
+        "identity": "spotify",
+        "icon": "spotify.svg"
       },
       {
         "id": "youtube-music",
         "name": "YouTube Music",
-        "identity": "youtube music"
+        "identity": "youtube music",
+        "icon": "youtube-music.svg"
       }
-    ]
+    ],
+    "iconsFrom": "Simple Icons 16.40.0 (simpleicons.org), CC0-1.0"
   },
   "commands": [
     {

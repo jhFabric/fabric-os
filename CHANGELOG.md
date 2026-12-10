@@ -7,6 +7,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- The media panel's streaming button shows the service's logo (TIDAL,
+  Spotify, YouTube Music; from Simple Icons, CC0), drawn in the text colour.
 - A leaner media panel: other players are listed only while they play too
   (paused browser tabs stay out), the streaming service is a small button
   beside the controls, a click on cover or title brings the source up,
@@ -85,6 +87,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   installs without a GitHub SSH key.
 
 ### Fixed
+- One track note per TIDAL track instead of two: the note's key is the
+  track alone, so the app and its Chromium twin changing title a moment
+  apart no longer count as two changes.
+- The media panel starts a streaming service 150 ms after it has closed,
+  so its focus grab is gone before the overlay takes the focus (a
+  suspected cause of a session where no window took clicks or keys until
+  the overlay was opened and closed again).
 - The media panel listed an Electron player twice (tidal-hifi: its own
   MPRIS service and Chromium's media session, chromium.instance<pid>). A
   browser-session player showing the same track as another is now left

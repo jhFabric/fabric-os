@@ -70,8 +70,12 @@ Singleton {
 
   // Title and artist arrive one after the other; the note waits until they
   // have settled. What already plays when the shell starts is not announced.
+  // The key is the track alone, not the player: an app and its browser
+  // session twin (see `list`) change title a moment apart, the chosen
+  // player flips between them meanwhile, and a key with the bus name in it
+  // counted that as two changes (two notes per TIDAL track).
   readonly property string trackKey: player && player.trackTitle
-    ? player.dbusName + "\n" + player.trackTitle + "\n" + (player.trackArtist || "") : ""
+    ? player.trackTitle + "\n" + (player.trackArtist || "") : ""
   property string announced: ""
   property bool primed: false
   property string noteId: ""

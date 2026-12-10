@@ -1,13 +1,16 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import qs
 
 // A square icon button in a panel's header (a Nerd Font glyph or a short
-// text), on the surface colour, lighter on hover. `tooltip` shows below it
+// text, or `image`: an SVG drawn in the text colour, e.g. a brand logo), on
+// the surface colour, lighter on hover. `tooltip` shows below it
 // after a moment's hover.
 Rectangle {
   id: ib
   property string glyph: ""
+  property url image: ""
   property string tooltip: ""
   signal clicked()
   property bool navigable: true
@@ -20,7 +23,27 @@ Rectangle {
   // next step up.
   color: mouse.pressed || keyFocus ? Theme.pressed : mouse.containsMouse ? Theme.hover : Theme.surface
 
+  Image {
+    id: img
+    visible: false
+    anchors.centerIn: parent
+    width: 15; height: 15
+    source: ib.image
+    sourceSize.width: Math.round(15 * Screen.devicePixelRatio)
+    sourceSize.height: Math.round(15 * Screen.devicePixelRatio)
+    fillMode: Image.PreserveAspectFit
+    layer.enabled: true
+  }
+  MultiEffect {
+    visible: ib.image != "" && img.status === Image.Ready
+    anchors.fill: img
+    source: img
+    colorization: 1.0
+    colorizationColor: Theme.foreground
+    brightness: 1.0
+  }
   Text {
+    visible: ib.image == "" || img.status !== Image.Ready
     anchors.centerIn: parent
     text: ib.glyph
     color: Theme.foreground
