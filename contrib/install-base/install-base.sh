@@ -175,6 +175,9 @@ ROOT_UUID=$(blkid -s UUID -o value "$ROOT")
 step "System configuration"
 # [multilib]: 32-bit libraries for Steam and Proton (lib32-*).
 sed -i '/^#\[multilib\]/,/^#Include/ s/^#//' /mnt/etc/pacman.conf
+# pacstrap synced only core and extra: without this, the first pacman -S on
+# the new system fails with "could not find database" for multilib.
+arch-chroot /mnt pacman -Sy >/dev/null
 ln -sf "/usr/share/zoneinfo/$TIMEZONE" /mnt/etc/localtime
 arch-chroot /mnt hwclock --systohc
 sed -i -e "s/^#\(${LANG_DEFAULT} UTF-8\)/\1/" -e "s/^#\(${LC_TIME} UTF-8\)/\1/" /mnt/etc/locale.gen
