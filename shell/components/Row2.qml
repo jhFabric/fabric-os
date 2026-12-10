@@ -2,8 +2,9 @@ import QtQuick
 import qs
 
 // A clickable list row in a panel: glyph, label, a dim second line, a dim
-// value on the right. `active` draws it in the accent colour (the current
-// output, the connected device…).
+// value on the right. `active` marks what is chosen (the current output,
+// the connected device…): violet text on a grey ground, as a pressed bar
+// button.
 Item {
   id: row
 
@@ -22,7 +23,8 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    color: mouse.containsMouse && row.enabled ? Theme.surface : "transparent"
+    color: row.active ? Theme.pressed
+         : mouse.containsMouse && row.enabled ? Theme.surface : "transparent"
   }
 
   Text {
@@ -30,14 +32,14 @@ Item {
     anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
     width: row.icon !== "" ? 24 : 0
     text: row.icon
-    color: row.active ? Theme.accent : Theme.foreground
+    color: row.active ? Theme.selected : Theme.foreground
     font.family: Theme.fontFamily
     font.pixelSize: 15
   }
 
   Column {
     anchors { left: glyph.right; leftMargin: 6; right: val.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
-    Label { width: parent.width; text: row.text; color: row.active ? Theme.accent : Theme.foreground }
+    Label { width: parent.width; text: row.text; color: row.active ? Theme.selected : Theme.foreground }
     Label { width: parent.width; visible: row.detail !== ""; text: row.detail; color: Theme.muted; font.pixelSize: 11 }
   }
 

@@ -7,6 +7,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- What is chosen in a panel (the connected network, the current audio
+  output, a connected device, an active tunnel) shows violet text on the
+  grey of a pressed bar button (`Theme.selected`, palette base0E), not
+  orange text.
 - App windows have a blue frame (palette base0C); the shell's own cards
   (bar panels, menu, notifications, volume OSD, password dialog) keep the
   teal one, now as their own role, `Theme.panelBorder`.

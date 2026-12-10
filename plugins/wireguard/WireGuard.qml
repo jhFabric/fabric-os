@@ -79,7 +79,8 @@ BarButton {
         Item {
           required property var modelData
           width: parent.width; height: 34
-          Label { anchors.verticalCenter: parent.verticalCenter; x: 6; text: modelData.name; color: modelData.active ? Theme.accent : Theme.foreground }
+          Rectangle { anchors.fill: parent; color: modelData.active ? Theme.pressed : "transparent" }
+          Label { anchors.verticalCenter: parent.verticalCenter; x: 6; text: modelData.name; color: modelData.active ? Theme.selected : Theme.foreground }
           Switch {
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
             checked: modelData.active

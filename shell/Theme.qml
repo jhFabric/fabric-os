@@ -39,6 +39,9 @@ Singleton {
   // password dialog), apart from the blue frame of app windows (base0C,
   // written to Hyprland by fabric-theme).
   readonly property color panelBorder: base0B
+  // What is chosen in a panel (the connected network, the current output):
+  // violet text on the bar's pressed grey.
+  readonly property color selected: base0E
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
 
