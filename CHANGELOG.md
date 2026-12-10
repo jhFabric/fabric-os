@@ -50,6 +50,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- Tab in an open bar panel opens the next widget's panel to the right,
+  Shift+Tab the one to the left (around at the ends).
 - fabric-plugin-todo: a todo button for todoman (CalDAV) lists. Left click
   picks a list, like the Obsidian vault picker, and adds todos to it, one
   per Enter, then syncs with vdirsyncer; right click opens every todo (a

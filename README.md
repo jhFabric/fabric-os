@@ -102,6 +102,9 @@ screenshot). Everything else is meant for launcher commands, not keys.
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
   recognition (`fabric-ocr`) has no key; the launcher finds it as
   *Text recognition* (see *Launcher commands*).
+- In an open bar panel the arrows and Enter work its controls, Tab opens
+  the next widget's panel to the right and Shift+Tab the one to the left,
+  Escape closes it.
 - META+SHIFT+M shows or hides the streaming service (see *Media and
   streaming*); the media keys control the player that started last.
 - META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known

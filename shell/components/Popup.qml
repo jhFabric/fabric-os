@@ -22,8 +22,14 @@ PopupWindow {
 
   signal aboutToOpen()
 
-  Component.onCompleted: if (name !== "") Popups.named = Popups.named.concat([popup])
-  Component.onDestruction: Popups.named = Popups.named.filter(p => p !== popup)
+  Component.onCompleted: {
+    Popups.all = Popups.all.concat([popup])
+    if (name !== "") Popups.named = Popups.named.concat([popup])
+  }
+  Component.onDestruction: {
+    Popups.all = Popups.all.filter(p => p !== popup)
+    Popups.named = Popups.named.filter(p => p !== popup)
+  }
 
   function toggle() {
     if (!opened) aboutToOpen()
@@ -91,6 +97,12 @@ PopupWindow {
   }
 
   function key(e) {
+    // Tab / Shift+Tab: on to the next widget's panel (a field that uses Tab
+    // itself, like the calendar's form, takes it before it gets here).
+    if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
+      Popups.step(e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier) ? -1 : 1)
+      return true
+    }
     if (textTarget && textTarget.visible) return typeInto(textTarget, e)
     const items = navItems()
     if (items.length === 0) return false
