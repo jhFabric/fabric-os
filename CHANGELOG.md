@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- One click rule for the bar: left opens a widget's panel, right runs its
+  special function. New right clicks: media (the streaming service's
+  overlay; play / pause moved to the middle button), audio (mute),
+  displays (the layout, as META+P), network (Wi-Fi on/off), power (the
+  next power profile).
 - The media panel's streaming button shows the service's logo (TIDAL,
   Spotify, YouTube Music; from Simple Icons, CC0), drawn in the text colour.
 - A leaner media panel: other players are listed only while they play too

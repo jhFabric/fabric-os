@@ -4,7 +4,7 @@ import Quickshell.Services.Pipewire
 import qs
 import qs.components
 
-// Output volume. Wheel: ±5 %, middle click: mute, left click: the panel with
+// Output volume. Wheel: ±5 %, right or middle click: mute, left click: the panel with
 // output and microphone volume and the devices to switch between.
 BarButton {
   id: root
@@ -59,7 +59,8 @@ BarButton {
 
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
-    else if (button === Qt.MiddleButton && sink && sink.audio) sink.audio.muted = !sink.audio.muted
+    // Right (and middle): mute / unmute the output.
+    else if (sink && sink.audio) sink.audio.muted = !sink.audio.muted
   }
   onScrolled: (steps) => setVolume(volume - steps * 0.05)
 

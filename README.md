@@ -102,6 +102,11 @@ screenshot). Everything else is meant for launcher commands, not keys.
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
   recognition (`fabric-ocr`) has no key; the launcher finds it as
   *Text recognition* (see *Launcher commands*).
+- Bar widgets: a left click opens the widget's panel, a right click runs
+  its one special function: Bluetooth on/off, Wi-Fi on/off, mute, the next
+  power profile, the display layout (as META+P), the WireGuard tunnel,
+  Claude's agents, the notebook overlay, every todo, the streaming
+  overlay. Calendar and weather keep their own (time format, refresh).
 - In an open bar panel the arrows and Enter work its controls, Tab opens
   the next widget's panel to the right and Shift+Tab the one to the left,
   Escape closes it.

@@ -39,7 +39,16 @@ BarButton {
   text: hasBattery ? batteryGlyph() : profileGlyph(PowerProfiles.profile)
   textColor: hasBattery && !charging && percent <= 15 ? Theme.base08 : Theme.foreground
   active: popup.opened
-  onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle() }
+  // Right: the next power profile (power saver, balanced, performance where
+  // the machine has it, and around).
+  onClicked: (button) => {
+    if (button === Qt.LeftButton) popup.toggle()
+    else if (button === Qt.RightButton) {
+      const order = [PowerProfile.PowerSaver, PowerProfile.Balanced]
+      if (PowerProfiles.hasPerformanceProfile) order.push(PowerProfile.Performance)
+      PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length]
+    }
+  }
 
   Process {
     id: stats

@@ -10,7 +10,8 @@ import qs.components
 // controls; a click on cover or title brings the source up (its window, or
 // a streaming service's overlay). Other players show only while they play
 // too, so paused browser tabs stay out. The player's own volume is left to
-// the app; the system volume is the audio widget's. Right or middle click:
+// the app; the system volume is the audio widget's. Right click: the chosen
+// streaming service's overlay (play / pause without one). Middle click:
 // play / pause. Wheel: next / previous track.
 //
 // Plugins add streaming services ("media" in plugin.json: a command, the
@@ -74,6 +75,9 @@ BarButton {
 
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
+    // Right: the chosen streaming service's overlay (as the button in the
+    // panel), play / pause when there is none. Middle: play / pause.
+    else if (button === Qt.RightButton && services.length) runClosed(services[0].command)
     else Players.playPause()
   }
   // A touchpad sends many small steps: one track per 400 ms at most.

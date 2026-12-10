@@ -43,7 +43,11 @@ BarButton {
 
   text: Theme.glyph(0xF0379)
   active: popup.opened
-  onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle() }
+  // Right: the display layout (extend, mirror, one screen), as META+P.
+  onClicked: (button) => {
+    if (button === Qt.LeftButton) popup.toggle()
+    else if (button === Qt.RightButton) { Popups.close(); Run.cmd("qs -c fabric ipc call menu toggle displays") }
+  }
 
   function refresh() { if (!read.running) read.running = true }
 

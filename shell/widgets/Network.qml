@@ -27,7 +27,11 @@ BarButton {
       : signal >= 40 ? Theme.glyph(0xF0922) : Theme.glyph(0xF091F)
   textColor: primary ? Theme.foreground : Theme.muted
   active: popup.opened
-  onClicked: (button) => { if (button === Qt.LeftButton) popup.toggle() }
+  // Right: Wi-Fi on / off, as the switch in the panel.
+  onClicked: (button) => {
+    if (button === Qt.LeftButton) popup.toggle()
+    else if (button === Qt.RightButton) { Run.cmd("nmcli radio wifi " + (root.wifiOn ? "off" : "on")); root.wifiOn = !root.wifiOn }
+  }
 
   function refresh() { if (!read.running) read.running = true }
 
