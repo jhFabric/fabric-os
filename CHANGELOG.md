@@ -87,6 +87,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   installs without a GitHub SSH key.
 
 ### Fixed
+- TIDAL no longer shows two notes per song: tidal-hifi's own song-change
+  notification is switched off when the streaming plugin starts it
+  (Fabric's media widget sends the note).
 - One track note per TIDAL track instead of two: the note's key is the
   track alone, so the app and its Chromium twin changing title a moment
   apart no longer count as two changes.

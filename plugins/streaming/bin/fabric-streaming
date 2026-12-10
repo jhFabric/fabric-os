@@ -82,7 +82,20 @@ allow_domains() {
   fi
 }
 
+# tidal-hifi sends a note of its own on every song change; Fabric's media
+# widget sends one already (bar.json {"id": "media", "notify": false} turns
+# that off), so the app's is switched off before it starts. Its settings
+# live in config.json, which it reads on every access.
+quiet_app_notes() {
+  local c=${XDG_CONFIG_HOME:-$HOME/.config}/tidal-hifi/config.json
+  [[ $APP == tidal-hifi && -f $c ]] || return 0
+  [[ $(jq -r '.notifications' "$c" 2>/dev/null) == false ]] && return 0
+  local t
+  t=$(jq '.notifications = false' "$c") && printf '%s\n' "$t" > "$c"
+}
+
 start() {
+  quiet_app_notes
   if [[ -n $APP ]]; then
     setsid uwsm app -- "$APP" >/dev/null 2>&1 </dev/null &
     return
