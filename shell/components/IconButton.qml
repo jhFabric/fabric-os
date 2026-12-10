@@ -16,7 +16,9 @@ Rectangle {
 
   implicitWidth: 28
   implicitHeight: 28
-  color: mouse.pressed ? Theme.pressed : mouse.containsMouse || keyFocus ? Theme.hover : Theme.surface
+  // It rests on the surface colour already, so the key cursor takes the
+  // next step up.
+  color: mouse.pressed || keyFocus ? Theme.pressed : mouse.containsMouse ? Theme.hover : Theme.surface
 
   Text {
     anchors.centerIn: parent

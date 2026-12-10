@@ -34,6 +34,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- The media widget is one button with a panel: cover, title, artist and
+  album, a seek slider with times, previous / play-pause / next, the
+  player's volume, the running players to choose from (the media keys
+  follow the choice) and "Open <player>". Right click plays or pauses, the
+  wheel skips tracks.
+- A new track is announced in a notification with its cover, whatever
+  changed it (the song ending, a media key, the panel, the app); off with
+  {"id": "media", "notify": false} in bar.json.
 - Bar panels work with the keyboard: Up/Down move a key cursor through rows,
   buttons, switches and sliders, Left/Right move a slider, Enter or Space
   acts like a click. Rows show three grounds: the cursor or pointer one

@@ -2,18 +2,27 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Mpris
+import qs.notify
 
-// The one media player the bar's buttons and the media keys act on: the one
-// that last started playing — pausing it keeps it the
-// target, so play resumes the same app, and another app takes over only by
-// starting to play itself. Until anything has played, the one playing now,
-// else the first that can be controlled.
+// The one media player the media widget and the media keys act on: the one
+// that last started playing — pausing it keeps it the target, so play
+// resumes the same app, and another app takes over only by starting to play
+// itself or by being chosen in the media panel. Until anything has played,
+// the one playing now, else the first that can be controlled.
+//
+// A new track of that player is announced in a notification, whatever
+// changed it: the song ending, a media key, the panel, the app itself. The
+// previous track's note is closed first (not replaced: a replaced note whose
+// card has timed out would stay off screen), and the note carries the cover. Off with
+// {"id": "media", "notify": false} in bar.json.
 Singleton {
   id: players
 
   // Bus name of the player that last went from not playing to playing.
   property string lastStarted: ""
+  property bool notifyTracks: true
 
   readonly property var player: {
     const list = Mpris.players.values
@@ -34,7 +43,52 @@ Singleton {
     }
   }
 
+  function select(p) { if (p) lastStarted = p.dbusName }
   function playPause() { if (player && player.canTogglePlaying) player.togglePlaying() }
   function next() { if (player && player.canGoNext) player.next() }
   function previous() { if (player && player.canGoPrevious) player.previous() }
+
+  // ------------------------------------------------------------ track notes
+
+  // Title and artist arrive one after the other; the note waits until they
+  // have settled. What already plays when the shell starts is not announced.
+  readonly property string trackKey: player && player.trackTitle
+    ? player.dbusName + "\n" + player.trackTitle + "\n" + (player.trackArtist || "") : ""
+  property string announced: ""
+  property bool primed: false
+  property string noteId: ""
+
+  onTrackKeyChanged: settle.restart()
+  Timer { id: settle; interval: 700; onTriggered: players.announce() }
+  Timer { interval: 3000; running: true; onTriggered: { players.primed = true; players.announced = players.trackKey } }
+
+  function announce() {
+    const p = player
+    if (!primed || trackKey === "" || trackKey === announced) return
+    announced = trackKey
+    if (!notifyTracks || !p.isPlaying) return
+    const old = Notifications.history.find(n => String(n.id) === noteId)
+    if (old) Notifications.dismiss(old)
+    note.command = ["bash", "-c", note.script, "fabric-media",
+                    p.trackArtUrl || "", p.trackTitle, p.trackArtist || "", p.identity || "Media"]
+    note.running = true
+  }
+
+  Process {
+    id: note
+    // The cover: a local file as it is, a web URL fetched into the runtime
+    // folder (a new name each time, so no image cache shows the old one).
+    readonly property string script: '
+      art=$1 title=$2 artist=$3 app=$4 img=""
+      dir=${XDG_RUNTIME_DIR:-/tmp}
+      rm -f "$dir"/fabric-media-art-*
+      case $art in
+        file://*) img=${art#file://}; img=$(printf "%b" "${img//%/\\\\x}") ;;
+        http://*|https://*) f=$dir/fabric-media-art-$(date +%s%N); curl -sfL -m 3 -o "$f" "$art" && img=$f ;;
+      esac
+      args=(-a "$app" -u low -t 5000 -p)
+      [[ -n $img && -f $img ]] && args+=(-i "$img")
+      notify-send "${args[@]}" -- "$title" "$artist"'
+    stdout: StdioCollector { onStreamFinished: { const id = text.trim(); if (/^[0-9]+$/.test(id)) players.noteId = id } }
+  }
 }
