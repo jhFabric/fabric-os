@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- Launcher commands are named in English throughout: *Screen recording*,
+  *Text recognition*, *Format a drive*, *SSH*; the German names stay as
+  aliases, so typing them still finds the commands.
 - Obsidian, Weather, Claude and WireGuard are plugins, each its own package
   (`fabric-plugin-obsidian`, `-weather`, `-claude`, `-wireguard`) built from
   `plugins/` with `fabric-os`. `bar.json` entries like `"weather"` keep

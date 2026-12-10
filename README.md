@@ -101,7 +101,7 @@ screenshot). Everything else is meant for launcher commands, not keys.
   recording (`fabric-screenrecord`, a red dot in the bar while it runs);
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
   recognition (`fabric-ocr`) has no key; the launcher finds it as
-  *Texterkennung* (see *Launcher commands*).
+  *Text recognition* (see *Launcher commands*).
 - META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known
   finger unlocks the lock screen as well as sudo and polkit; the password
   always works.
@@ -140,7 +140,7 @@ Not part of Fabric OS and not in the package; run them from the checkout.
 
 Everything without a key is reached by typing: tapping META opens the apps
 menu, and its search also finds *commands*, i.e. any bash command under one shown name
-plus aliases that only find it ("bildschirm" shows *Screenrecording*). The
+plus aliases that only find it ("bildschirm" shows *Screen recording*). The
 search ignores case and matches parts of words; a match at the start of the
 name or an alias ranks first, and commands come before apps.
 Fabric's own ones ship in `shell/menu/commands.json`; the user's live in
@@ -152,7 +152,7 @@ copies it (`bin/fabric-calc`, Qalculate!'s engine).
 
 Shipped commands beyond the capture tools: the system actions (Lock,
 Suspend, Hibernate, Logout, Reboot, Shutdown, Reboot to BIOS/Windows) with
-German aliases (*Neustart*, *Herunterfahren*, *Sperren* …); *Formatieren*
+German aliases (*Neustart*, *Herunterfahren*, *Sperren* …); *Format a drive*
 (`bin/fabric-format`: a USB stick or SD card picked with the arrow keys,
 never a disk the system runs from, then exFAT/FAT32/NTFS/ext4/btrfs with a
 note on where each works, one MBR partition, typing the device name

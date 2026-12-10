@@ -23,19 +23,21 @@
     },
     {
       "id": "screenrecording",
-      "name": "Screenrecording",
+      "name": "Screen recording",
       "aliases": [
         "Bildschirmaufnahme",
-        "screenrecording"
+        "Screenrecording"
       ],
       "command": "fabric-screenrecord",
       "icon": "󰑊"
     },
     {
       "id": "ocr",
-      "name": "Texterkennung",
+      "name": "Text recognition",
       "aliases": [
-        "Extract Text"
+        "Texterkennung",
+        "Extract text",
+        "OCR"
       ],
       "command": "fabric-ocr",
       "icon": "󱄽"
@@ -62,8 +64,9 @@
     },
     {
       "id": "format",
-      "name": "Formatieren",
+      "name": "Format a drive",
       "aliases": [
+        "Formatieren",
         "Format",
         "dd",
         "plattmachen"
@@ -160,7 +163,7 @@
     },
     {
       "id": "ssh",
-      "name": "ssh",
+      "name": "SSH",
       "aliases": [
         "SSH-Verbindung"
       ],
