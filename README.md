@@ -51,7 +51,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
 | `system/` | `/usr/lib/systemd/logind.conf.d`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation (Menu › Wiki) and the architecture decisions (`docs/adr/`) |
-| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps`, `streaming` |
+| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps`, `streaming`, `todo` |
 | `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout: `fabric-os` and the `fabric-plugin-*` packages |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, the Omarchy migration, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
@@ -167,8 +167,8 @@ A command can carry `when` (shown only while a shell condition holds) and
 ## Features and plugins
 
 **Plugins** are packages: `fabric-plugin-obsidian`, `-weather`, `-claude`,
-`-wireguard`, `-reminders`, `-webapps` and `-streaming`, built with
-`fabric-os` from this repository. A plugin is a
+`-wireguard`, `-reminders`, `-webapps`, `-streaming` and `-todo`, built
+with `fabric-os` from this repository. A plugin is a
 folder with a `plugin.json` (id, version, plugin `api`, bar `widgets`,
 launcher `commands`, `menu` rows, `settings`, `media` services) in `/usr/share/fabric/plugins/` or, for the user's own,
 `~/.local/share/fabric/plugins/`. `./install.sh` installs all of them the

@@ -65,7 +65,33 @@ PopupWindow {
     navItem = it
     if (it) it.keyFocus = true
   }
+  // A text field that takes typing while the bar holds the keyboard (a
+  // panel opened and used by keys alone): letters, Backspace, Delete, the
+  // cursor keys, Home/End and Enter go into it; Escape goes to its `key`
+  // handler first (Field), which may keep the panel open. Set it to the
+  // Field while it is the panel's point (the todo widget's entry field).
+  property Item textTarget: null
+  function typeInto(f, e) {
+    const t = f.input, at = t.cursorPosition
+    switch (e.key) {
+      case Qt.Key_Escape: f.key(e); return e.accepted
+      case Qt.Key_Return: case Qt.Key_Enter: f.accepted(); return true
+      case Qt.Key_Backspace: if (at > 0) t.remove(at - 1, at); return true
+      case Qt.Key_Delete: if (at < t.length) t.remove(at, at + 1); return true
+      case Qt.Key_Left: t.cursorPosition = Math.max(0, at - 1); return true
+      case Qt.Key_Right: t.cursorPosition = Math.min(t.length, at + 1); return true
+      case Qt.Key_Home: t.cursorPosition = 0; return true
+      case Qt.Key_End: t.cursorPosition = t.length; return true
+    }
+    if (e.text !== "" && e.text.charCodeAt(0) >= 32 && !(e.modifiers & (Qt.ControlModifier | Qt.MetaModifier))) {
+      t.insert(at, e.text)
+      return true
+    }
+    return false
+  }
+
   function key(e) {
+    if (textTarget && textTarget.visible) return typeInto(textTarget, e)
     const items = navItems()
     if (items.length === 0) return false
     const at = items.indexOf(navItem)

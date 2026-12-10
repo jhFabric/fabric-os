@@ -13,7 +13,7 @@
 pkgbase=fabric-os
 pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude
          fabric-plugin-wireguard fabric-plugin-reminders fabric-plugin-webapps
-         fabric-plugin-streaming)
+         fabric-plugin-streaming fabric-plugin-todo)
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
@@ -122,4 +122,11 @@ package_fabric-plugin-streaming() {
               'spotify-launcher: Spotify as a desktop app; else its web app'
               'fabric-plugin-webapps: the services as web apps')
   _plugin streaming
+}
+
+package_fabric-plugin-todo() {
+  pkgdesc='Fabric OS plugin: add todos to a todoman (CalDAV) list from the bar'
+  depends=(fabric-os todoman)
+  optdepends=('vdirsyncer: sync the lists with a CalDAV server')
+  _plugin todo
 }

@@ -50,6 +50,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- fabric-plugin-todo: a todo button for todoman (CalDAV) lists. Left click
+  picks a list, like the Obsidian vault picker, and adds todos to it, one
+  per Enter, then syncs with vdirsyncer; right click opens every todo (a
+  pad named in bar.json, else a terminal list). bar.json's "lists" picks,
+  orders and names the lists.
 - fabric-plugin-streaming: TIDAL, Spotify or YouTube Music play without a
   window on a workspace. The service (its app, else a web app) starts on
   the first click in the media panel or META+SHIFT+M, lives in a hidden

@@ -1,0 +1,11 @@
+{
+  "id": "todo",
+  "name": "Todo",
+  "version": "0.1.0",
+  "api": 1,
+  "fromCore": false,
+  "description": "Todo lists through todoman (CalDAV, synced by vdirsyncer): a bar button whose panel picks a list and adds todos to it; right click opens every todo.",
+  "widgets": {
+    "todo": "Todo.qml"
+  }
+}

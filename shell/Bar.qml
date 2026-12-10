@@ -27,7 +27,8 @@ PanelWindow {
   WlrLayershell.keyboardFocus: panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
   Item {
     focus: bar.panelOpen
-    Keys.onEscapePressed: Popups.close()
+    // Escape asks the panel first (an entry field may take it), else closes.
+    Keys.onEscapePressed: (e) => { if (!(Popups.current && Popups.current.key(e))) Popups.close() }
     Keys.onPressed: (e) => { if (Popups.current && Popups.current.key(e)) e.accepted = true }
   }
 
