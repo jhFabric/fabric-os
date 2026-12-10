@@ -4,7 +4,7 @@ import Quickshell.Hyprland
 import qs
 
 // A panel that drops down under a bar button, in the menu's look (square card,
-// violet border, Theme.panelBorder). A click outside it, Escape (handled by the bar, which holds
+// teal border, Theme.panelBorder). A click outside it, Escape (handled by the bar, which holds
 // the keyboard while a panel is open), or the button again closes it.
 //
 //   Popup { owner: someBarButton; Column { … } }

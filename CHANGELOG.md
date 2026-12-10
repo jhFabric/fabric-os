@@ -7,9 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
-- The shell's own cards (bar panels, menu, notifications, volume OSD,
-  password dialog) have a violet frame (`Theme.panelBorder`, palette
-  base0E); app windows keep the teal frame.
+- App windows have a blue frame (palette base0C); the shell's own cards
+  (bar panels, menu, notifications, volume OSD, password dialog) keep the
+  teal one, now as their own role, `Theme.panelBorder`.
 - Launcher commands are named in English throughout: *Screen recording*,
   *Text recognition*, *Format a drive*, *SSH*; the German names stay as
   aliases, so typing them still finds the commands.
@@ -49,6 +49,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   installs without a GitHub SSH key.
 
 ### Fixed
+- The boot splash recolours on systems without Pillow: fabric-os depends on
+  python-pillow, which the image generator needs; a failure names its real
+  cause instead of always blaming the sudo rule.
 - The tray's chevron shows again: its two glyphs had been lost in an edit;
   they are \u escapes now, like every other glyph in the shell.
 - The menu's search finds the plugins' launcher commands again (Reminder,
