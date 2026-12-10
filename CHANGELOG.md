@@ -110,6 +110,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   installs without a GitHub SSH key.
 
 ### Fixed
+- Menu actions that live in `~/.local/bin` (Translator › Open) were not
+  found: the menu runs them through `bash -lc`, and Arch's `~/.bashrc`
+  returns for non-interactive shells before Fabric's line.
+  `/etc/profile.d/fabric-local-bin.sh` puts `~/.local/bin` on PATH for every
+  login shell.
+- Menu › Setup › Defaults found neither VS Code nor Neovim: `fabric-default`
+  looked for `code.desktop` and `nvim.desktop`, now
+  `com.microsoft.VSCode.desktop` and `org.neovim.nvim.desktop` first.
 - TIDAL no longer shows two notes per song: tidal-hifi's own song-change
   notification is switched off when the streaming plugin starts it
   (Fabric's media widget sends the note).
