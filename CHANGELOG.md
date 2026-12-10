@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- The media button keeps the bar's full strength while nothing plays
+  (no more dimming), and shows the icon theme's "fabric-media" when the
+  theme has one, so an own icon theme can give it a picture of its own.
 - Track-change notes only for a player that cannot be seen: no note while
   the player's window (found by its process) is on a workspace shown on a
   monitor, so a video hovered or played in the browser in front of you

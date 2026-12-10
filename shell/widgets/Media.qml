@@ -45,9 +45,11 @@ BarButton {
   }
 
   visible: player !== null || services.length > 0
-  // Nerd Font (Material Design): music note; dim while paused.
+  // The icon theme's "fabric-media" when it has one (an own theme, e.g. a
+  // turntable), else the Nerd Font music note. Same strength whether
+  // something plays or not, like every other bar icon.
+  icon: Quickshell.iconPath("fabric-media", true)
   text: Theme.glyph(0xF075A)
-  textColor: player && player.isPlaying ? Theme.foreground : Theme.muted
   tooltip: player ? [player.trackTitle, player.trackArtist].filter(s => s).join(" — ") || player.identity : ""
   active: popup.opened
 
