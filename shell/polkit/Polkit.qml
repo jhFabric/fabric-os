@@ -70,7 +70,7 @@ Scope {
         height: column.implicitHeight + 36
         anchors.centerIn: parent
         color: Theme.background
-        border.color: Theme.base0B
+        border.color: Theme.panelBorder
         border.width: 2
 
         MouseArea { anchors.fill: parent }   // clicks inside do not cancel

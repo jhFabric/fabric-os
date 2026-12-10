@@ -35,6 +35,9 @@ Singleton {
   readonly property color foreground: base06
   readonly property color muted: base04
   readonly property color accent: base09
+  // The frame of the shell's own cards (panels, menu, notifications, OSD,
+  // password dialog), apart from the teal frame of app windows.
+  readonly property color panelBorder: base0E
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
 

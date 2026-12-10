@@ -17,7 +17,7 @@ Rectangle {
   width: 360
   height: content.implicitHeight + 24
   color: Theme.background
-  border.color: n.urgency === NotificationUrgency.Critical ? Theme.base08 : Theme.base0B
+  border.color: n.urgency === NotificationUrgency.Critical ? Theme.base08 : Theme.panelBorder
   border.width: 2
 
   // A file path, an image the sender sent, or a theme icon name that exists

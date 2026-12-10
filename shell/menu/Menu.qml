@@ -9,7 +9,7 @@ import qs
 import qs.components
 
 // The Fabric OS menu: a keyboard-first card in the middle of the focused
-// monitor (square card with a green border, the row under the cursor filled
+// monitor (square card with a violet border, the row under the cursor filled
 // and in the accent colour, chevrons on submenus). Its rows come from menu.json beside this file, then
 // the "menu" of every plugin that is on (plugin.json), then
 // ~/.config/fabric/menu.json, each merged on top by id. A row a plugin or the
@@ -701,7 +701,7 @@ Singleton {
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
-        border.color: Theme.base0B
+        border.color: Theme.panelBorder
         border.width: 2
 
         MouseArea { anchors.fill: parent }   // clicks inside do not close

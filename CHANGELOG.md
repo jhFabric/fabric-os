@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- The shell's own cards (bar panels, menu, notifications, volume OSD,
+  password dialog) have a violet frame (`Theme.panelBorder`, palette
+  base0E); app windows keep the teal frame.
 - Launcher commands are named in English throughout: *Screen recording*,
   *Text recognition*, *Format a drive*, *SSH*; the German names stay as
   aliases, so typing them still finds the commands.
