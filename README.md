@@ -25,7 +25,8 @@ its user decides it should.
    rollback), systemd-boot, a swapfile the size of RAM (hibernation). Fabric
    OS runs on any layout; features that need one show only where it exists.
    `contrib/install-base/install-base.sh` builds exactly that layout from the
-   live ISO, wiping the whole disk.
+   live ISO: `--wipe-disk` takes the whole disk, `--keep-partitions` reuses
+   two existing partitions (ESP and root) beside Windows and leaves the rest.
 2. As your user (in `wheel`):
 
 ```bash

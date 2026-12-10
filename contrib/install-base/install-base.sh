@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Fabric OS :: stage 1 — a bootable, encrypted plain-Arch base.
 #
-# Runs as root in the Arch live ISO. It WIPES the whole target disk, so it
-# refuses to run anywhere but the live ISO, and only with --wipe-disk.
-# (A disk shared with Windows needs a partition-preserving mode, which this
-# version does not have.)
+# Runs as root in the Arch live ISO, and refuses to run anywhere else. Two
+# modes:
+#   --wipe-disk        WIPES the whole of $DISK and partitions it anew
+#   --keep-partitions  keeps the partition table (a disk shared with Windows):
+#                      formats only the partitions named in ESP= and ROOT=,
+#                      after you type ROOT's name to confirm; every other
+#                      partition stays untouched. Boot entries left in NVRAM
+#                      for the old system on that ESP are removed.
 #
 # Layout:
 #   ESP      2 GiB  vfat, label FABRIC_EFI, mounted at /boot (kernels live here)
@@ -23,6 +27,8 @@
 #
 # Usage (in the live ISO):
 #   DISK=/dev/vda LUKS_PASSPHRASE=… USER_PASSWORD=… ./install-base.sh --wipe-disk
+#   ESP=/dev/nvme0n1p4 ROOT=/dev/nvme0n1p5 ./install-base.sh --keep-partitions
+# LUKS_PASSPHRASE and USER_PASSWORD are asked for (twice, hidden) when unset.
 #
 # Optional environment, with defaults:
 #   FABRIC_HOSTNAME=fabric   FABRIC_USER=jonas   KEYMAP=de   XKBLAYOUT=de
@@ -34,14 +40,24 @@ set -euo pipefail
 die() { echo "install-base: $*" >&2; exit 1; }
 step() { printf '\n==> %s\n' "$*"; }
 
-[[ ${1:-} == --wipe-disk ]] || die "this wipes \$DISK completely; pass --wipe-disk to confirm"
+MODE=${1:-}
+[[ $MODE == --wipe-disk || $MODE == --keep-partitions ]] ||
+  die "pass --wipe-disk (erases \$DISK completely) or --keep-partitions (formats only \$ESP and \$ROOT)"
 [[ $EUID == 0 ]] || die "run as root"
 [[ $(cat /etc/hostname 2>/dev/null) == archiso ]] || die "run this from the Arch live ISO only"
 [[ -d /sys/firmware/efi ]] || die "boot the live ISO in UEFI mode"
 
-DISK=${DISK:?set DISK, e.g. /dev/vda}
-LUKS_PASSPHRASE=${LUKS_PASSPHRASE:?set LUKS_PASSPHRASE}
-USER_PASSWORD=${USER_PASSWORD:?set USER_PASSWORD}
+ask_secret() {  # ask_secret VAR "prompt": read twice, hidden, unless VAR is set
+  local a b
+  [[ -n ${!1:-} ]] && return
+  while :; do
+    read -rsp "$2: " a; echo
+    read -rsp "$2 (again): " b; echo
+    [[ -n $a && $a == "$b" ]] && break
+    echo "Empty or not the same, once more."
+  done
+  printf -v "$1" '%s' "$a"
+}
 FABRIC_HOSTNAME=${FABRIC_HOSTNAME:-fabric}
 FABRIC_USER=${FABRIC_USER:-jonas}
 KEYMAP=${KEYMAP:-de}
@@ -52,10 +68,31 @@ LC_TIME=${LC_TIME:-de_DE.UTF-8}
 AUTHORIZED_KEY=${AUTHORIZED_KEY:-}
 EXTRA_PACKAGES=${EXTRA_PACKAGES:-}
 
-[[ -b $DISK ]] || die "$DISK is not a block device"
-part() { [[ $DISK == *[0-9] ]] && echo "${DISK}p$1" || echo "${DISK}$1"; }
-ESP=$(part 1)
-ROOT=$(part 2)
+if [[ $MODE == --wipe-disk ]]; then
+  DISK=${DISK:?set DISK, e.g. /dev/vda}
+  [[ -b $DISK ]] || die "$DISK is not a block device"
+  part() { [[ $DISK == *[0-9] ]] && echo "${DISK}p$1" || echo "${DISK}$1"; }
+  ESP=$(part 1)
+  ROOT=$(part 2)
+else
+  ESP=${ESP:?set ESP, e.g. /dev/nvme0n1p4}
+  ROOT=${ROOT:?set ROOT, e.g. /dev/nvme0n1p5}
+  for p in "$ESP" "$ROOT"; do
+    [[ $(lsblk -dno TYPE "$p" 2>/dev/null) == part ]] || die "$p is not a partition"
+    ! findmnt -S "$p" >/dev/null || die "$p is mounted"
+  done
+  [[ $ESP != "$ROOT" ]] || die "ESP and ROOT are the same partition"
+  DISK=/dev/$(lsblk -dno PKNAME "$ROOT")
+  [[ /dev/$(lsblk -dno PKNAME "$ESP") == "$DISK" ]] || die "ESP and ROOT are not on the same disk"
+  # The ESP's GPT identity survives mkfs: its boot entries are found by it.
+  ESP_PARTUUID=$(lsblk -dno PARTUUID "$ESP")
+  echo; lsblk -o NAME,SIZE,FSTYPE,PARTLABEL,LABEL "$DISK"; echo
+  echo "Formats ESP $ESP (vfat) and ROOT $ROOT (LUKS2 + btrfs); every other partition stays."
+  read -rp "Type the ROOT partition ($ROOT) to go on: " confirm
+  [[ $confirm == "$ROOT" ]] || die "not confirmed, nothing changed"
+fi
+ask_secret LUKS_PASSPHRASE "LUKS passphrase for $ROOT"
+ask_secret USER_PASSWORD "Password for $FABRIC_USER"
 
 case $(grep -m1 vendor_id /proc/cpuinfo | awk '{print $3}') in
   AuthenticAMD) UCODE=amd-ucode ;;
@@ -69,12 +106,22 @@ PACKAGES=(base linux linux-lts linux-firmware ${UCODE:+"$UCODE"} btrfs-progs cry
 # shellcheck disable=SC2206
 PACKAGES+=($EXTRA_PACKAGES)
 
-step "Partitioning $DISK (everything on it is erased)"
 umount -R /mnt 2>/dev/null || true
 cryptsetup close root 2>/dev/null || true
-wipefs -af "$DISK"
-sgdisk --zap-all "$DISK"
-sgdisk -n1:0:+2G -t1:ef00 -c1:FABRIC_EFI -n2:0:0 -t2:8309 -c2:FABRIC_ROOT "$DISK"
+if [[ $MODE == --wipe-disk ]]; then
+  step "Partitioning $DISK (everything on it is erased)"
+  wipefs -af "$DISK"
+  sgdisk --zap-all "$DISK"
+  sgdisk -n1:0:+2G -t1:ef00 -c1:FABRIC_EFI -n2:0:0 -t2:8309 -c2:FABRIC_ROOT "$DISK"
+else
+  step "Reusing $ESP and $ROOT on $DISK (the partition table stays)"
+  pnum() { cat "/sys/class/block/${1#/dev/}/partition"; }
+  # Only the names and the type codes of these two entries change.
+  sgdisk -t"$(pnum "$ESP")":ef00 -c"$(pnum "$ESP")":FABRIC_EFI \
+         -t"$(pnum "$ROOT")":8309 -c"$(pnum "$ROOT")":FABRIC_ROOT "$DISK"
+  wipefs -af "$ESP"
+  wipefs -af "$ROOT"
+fi
 partprobe "$DISK"; udevadm settle
 
 step "Encrypting the root partition (LUKS2)"
@@ -170,6 +217,13 @@ CMDLINE="cryptdevice=UUID=$ROOT_UUID:root root=/dev/mapper/root rootfstype=btrfs
 # 262). systemd-boot-update.service brings the binary up to the installed
 # systemd's version on boot.
 bootctl --esp-path=/mnt/boot install
+if [[ $MODE == --keep-partitions && -n $ESP_PARTUUID ]]; then
+  # The old system's entries on this ESP point at files that are gone now.
+  efibootmgr | grep -i "$ESP_PARTUUID" | grep -v 'Linux Boot Manager' |
+    sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\).*/\1/p' | while read -r n; do
+      efibootmgr -q -b "$n" -B && echo "  removed the stale boot entry Boot$n"
+    done || true
+fi
 printf '%s\n' 'default fabric.conf' 'timeout 3' 'editor no' > /mnt/boot/loader/loader.conf
 printf '%s\n' 'title   Fabric OS' 'linux   /vmlinuz-linux' 'initrd  /initramfs-linux.img' \
   "options $CMDLINE" > /mnt/boot/loader/entries/fabric.conf
