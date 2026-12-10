@@ -18,6 +18,11 @@ Item {
   property string tooltip: ""
   property bool active: false        // drawn as pressed, e.g. an open panel
   readonly property bool hovered: mouse.containsMouse
+  // Inside a panel (the calendar's month arrows) it takes the key cursor;
+  // the bar's own buttons are never in a panel's list.
+  property bool navigable: true
+  property bool keyFocus: false
+  function activate() { clicked(Qt.LeftButton) }
 
   signal clicked(int button)
   signal scrolled(int steps)
@@ -32,7 +37,7 @@ Item {
     anchors.margins: 2
     radius: Theme.radius
     color: mouse.pressed || root.active ? Theme.pressed
-         : mouse.containsMouse ? Theme.hover : "transparent"
+         : mouse.containsMouse || root.keyFocus ? Theme.hover : "transparent"
   }
 
   Image {

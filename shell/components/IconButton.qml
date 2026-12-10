@@ -10,10 +10,13 @@ Rectangle {
   property string glyph: ""
   property string tooltip: ""
   signal clicked()
+  property bool navigable: true
+  property bool keyFocus: false
+  function activate() { clicked() }
 
   implicitWidth: 28
   implicitHeight: 28
-  color: mouse.pressed ? Theme.pressed : mouse.containsMouse ? Theme.hover : Theme.surface
+  color: mouse.pressed ? Theme.pressed : mouse.containsMouse || keyFocus ? Theme.hover : Theme.surface
 
   Text {
     anchors.centerIn: parent

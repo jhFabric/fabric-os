@@ -134,6 +134,11 @@ Every panel opens from its button and by IPC on the focused monitor:
 `claude`, `bluetooth`, `wireguard`, `network`, `audio`, `displays`, `power`.
 One panel is open at a time; a click outside or Escape closes it. While a
 panel is open its bar holds the keyboard (that is how Escape reaches it), and
+passes the arrows and Enter on: Up/Down move a key cursor (a thin frame)
+through the panel's rows, buttons, switches and sliders in reading order,
+starting on the chosen row; Left/Right move a slider by 5 % or step along a
+row of buttons; Enter or Space acts like a click. A control joins by having
+`navigable`, `keyFocus` and `activate()` (`components/Popup.qml`). And
 the panel's outside-click grab is armed a moment after it maps: armed at once,
 Hyprland leaves the not yet existing panel off the grab and it gets no
 pointer input at all.

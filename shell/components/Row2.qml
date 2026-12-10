@@ -14,6 +14,10 @@ Item {
   property string value: ""
   property bool active: false
   property bool enabled: true
+  // The panel's key cursor (Popup.qml).
+  property bool navigable: true
+  property bool keyFocus: false
+  function activate() { if (enabled) clicked(Qt.LeftButton) }
 
   signal clicked(int button)
 
@@ -25,6 +29,15 @@ Item {
     anchors.fill: parent
     color: row.active ? Theme.pressed
          : mouse.containsMouse && row.enabled ? Theme.surface : "transparent"
+  }
+
+  // The key cursor: a thin frame, on top of hover and choice alike.
+  Rectangle {
+    anchors.fill: parent
+    visible: row.keyFocus
+    color: "transparent"
+    border.color: Theme.muted
+    border.width: 1
   }
 
   Text {

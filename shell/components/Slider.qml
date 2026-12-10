@@ -7,6 +7,11 @@ Item {
   id: sl
   property real value: 0
   signal moved(real value)
+  // Key cursor: Left/Right move it 5 %.
+  property bool navigable: true
+  property bool keyFocus: false
+  function activate() {}
+  function step(d) { moved(Math.max(0, Math.min(1, value + d * 0.05))) }
 
   implicitHeight: 22
   readonly property real shown: Math.max(0, Math.min(1, value))
@@ -23,6 +28,8 @@ Item {
     anchors.verticalCenter: parent.verticalCenter
     x: (sl.width - width) * sl.shown
     color: Theme.foreground
+    border.color: Theme.selected
+    border.width: sl.keyFocus ? 2 : 0
   }
 
   MouseArea {

@@ -21,13 +21,14 @@ PanelWindow {
   color: Theme.background
   WlrLayershell.namespace: "fabric-bar"
   // While one of its panels is open the bar takes the keyboard, so Escape
-  // closes the panel. A panel is a popup of the bar and gets no keys itself;
+  // closes the panel and the arrows and Enter work in it (Popup.key). A panel is a popup of the bar and gets no keys itself;
   // otherwise the bar never takes focus.
   readonly property bool panelOpen: Popups.current !== null && Popups.current.screenName === (screen ? screen.name : "")
   WlrLayershell.keyboardFocus: panelOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
   Item {
     focus: bar.panelOpen
     Keys.onEscapePressed: Popups.close()
+    Keys.onPressed: (e) => { if (Popups.current && Popups.current.key(e)) e.accepted = true }
   }
 
   Row {

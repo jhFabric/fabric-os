@@ -178,7 +178,10 @@ BarButton {
       Label {
         visible: root.current !== null && root.saved[root.current.name] !== undefined
         text: "Saved for " + (root.current ? root.current.name : "") + " · Forget"
-        color: forgetMouse.containsMouse ? Theme.accent : Theme.muted
+        color: forgetMouse.containsMouse || keyFocus ? Theme.accent : Theme.muted
+        property bool navigable: true
+        property bool keyFocus: false
+        function activate() { root.forgetScale() }
         font.pixelSize: 11
         MouseArea {
           id: forgetMouse

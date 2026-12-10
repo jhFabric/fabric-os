@@ -6,6 +6,9 @@ Item {
   id: sw
   property bool checked: false
   signal toggled()
+  property bool navigable: true
+  property bool keyFocus: false
+  function activate() { toggled() }
 
   implicitWidth: 34
   implicitHeight: 18
@@ -21,6 +24,14 @@ Item {
       color: Theme.foreground
       Behavior on x { NumberAnimation { duration: 120 } }
     }
+  }
+  Rectangle {                      // the key cursor
+    anchors { fill: parent; margins: -3 }
+    visible: sw.keyFocus
+    radius: height / 2
+    color: "transparent"
+    border.color: Theme.muted
+    border.width: 1
   }
   MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: sw.toggled() }
 }

@@ -35,6 +35,60 @@ PopupWindow {
   // hides its focused field calls takeKeys() so Escape keeps working.
   function takeKeys() { body.forceActiveFocus() }
 
+  // Arrow keys and Enter: a key cursor over the panel's controls. Anything
+  // with `navigable: true`, `keyFocus` and `activate()` takes part (Row2,
+  // Button2, Switch, Slider, IconButton, BarButton, and a few links); a
+  // control with `step(direction)` (Slider) takes Left/Right itself. The
+  // order is the reading order on screen. The cursor starts on the chosen
+  // row (`active`), else on the first control. The bar passes the keys
+  // (Bar.qml); once a click has given the panel the keyboard, its body does.
+  property Item navItem: null
+  function navItems() {
+    const out = []
+    const walk = (it) => {
+      for (const c of it.children) {
+        if (!c.visible) continue
+        if (c.navigable === true && c.enabled !== false) out.push(c)
+        walk(c)
+      }
+    }
+    walk(body)
+    const at = new Map(out.map(i => [i, i.mapToItem(body, 0, 0)]))
+    return out.sort((a, b) => {
+      const p = at.get(a), q = at.get(b)
+      return Math.abs(p.y - q.y) > 6 ? p.y - q.y : p.x - q.x
+    })
+  }
+  function setNav(it) {
+    if (navItem && navItem !== it) navItem.keyFocus = false
+    navItem = it
+    if (it) it.keyFocus = true
+  }
+  function key(e) {
+    const items = navItems()
+    if (items.length === 0) return false
+    const at = items.indexOf(navItem)
+    const move = (d) => {
+      if (at < 0) { setNav(items.find(i => i.active === true) || items[0]); return }
+      setNav(items[Math.max(0, Math.min(items.length - 1, at + d))])
+    }
+    switch (e.key) {
+      case Qt.Key_Down: move(1); return true
+      case Qt.Key_Up: move(-1); return true
+      case Qt.Key_Left: case Qt.Key_Right: {
+        const d = e.key === Qt.Key_Right ? 1 : -1
+        if (at >= 0 && typeof navItem.step === "function") navItem.step(d)
+        else move(d)
+        return true
+      }
+      case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
+        if (at >= 0) navItem.activate()
+        else move(1)
+        return true
+    }
+    return false
+  }
+
   anchor.item: owner
   anchor.rect.x: 0
   anchor.rect.y: 0
@@ -59,6 +113,7 @@ PopupWindow {
       id: body
       anchors { fill: parent; margins: popup.pad }
       Keys.onEscapePressed: Popups.close()
+      Keys.onPressed: (e) => { if (popup.key(e)) e.accepted = true }
     }
   }
 
@@ -68,7 +123,7 @@ PopupWindow {
   // is left off the grab's list, and then gets no pointer input at all (no
   // hover, no clicks) while the grab holds.
   property bool grabArmed: false
-  onVisibleChanged: if (visible) armGrab.restart(); else { armGrab.stop(); grabArmed = false }
+  onVisibleChanged: if (visible) armGrab.restart(); else { armGrab.stop(); grabArmed = false; setNav(null) }
   Timer { id: armGrab; interval: 60; onTriggered: popup.grabArmed = popup.visible }
 
   // While a screenshot is taken (Popups.held) the grab is off, so the

@@ -289,7 +289,10 @@ BarButton {
       Label {
         visible: !root.editing && root.calendarCommand !== ""
         text: "+ New event"
-        color: newLink.containsMouse ? Theme.accent : Theme.muted
+        color: newLink.containsMouse || keyFocus ? Theme.accent : Theme.muted
+        property bool navigable: true
+        property bool keyFocus: false
+        function activate() { root.startNew() }
         font.pixelSize: 12
         MouseArea {
           id: newLink

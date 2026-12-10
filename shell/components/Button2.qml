@@ -7,11 +7,14 @@ Rectangle {
   property string text: ""
   property bool active: false
   signal clicked()
+  property bool navigable: true
+  property bool keyFocus: false
+  function activate() { clicked() }
 
   implicitWidth: t.implicitWidth + 20
   implicitHeight: 26
   color: active ? Theme.base0B : mouse.containsMouse ? Theme.surface : "transparent"
-  border.color: active ? Theme.base0B : Theme.base02
+  border.color: keyFocus ? Theme.foreground : active ? Theme.base0B : Theme.base02
   border.width: 1
 
   Text {

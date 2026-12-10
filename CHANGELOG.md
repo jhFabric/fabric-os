@@ -34,6 +34,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- Bar panels work with the keyboard: Up/Down move a key cursor through rows,
+  buttons, switches and sliders, Left/Right move a slider, Enter or Space
+  acts like a click.
 - META+P chooses the display layout: extend, mirror, or only one of the
   connected screens; `fabric-display-mode` handles any number of screens
   (`only NAME`, `choices`), not only a laptop with one external screen.
