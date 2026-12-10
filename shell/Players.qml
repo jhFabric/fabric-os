@@ -24,9 +24,27 @@ Singleton {
   property string lastStarted: ""
   property bool notifyTracks: true
 
+  // The players, each once. An Electron app with its own MPRIS service
+  // (tidal-hifi) also shows up through Chromium's media session
+  // (org.mpris.MediaPlayer2.chromium.instance<pid>) with the same track; a
+  // browser-session player (".instance") showing the same title and artist
+  // as another player is that twin and is left out. The app's own service
+  // is the richer one: it can raise its window and has the cover as a link.
+  function same(a, b) {
+    return a !== b && a.trackTitle !== "" && a.trackTitle === b.trackTitle
+      && (a.trackArtist || "") === (b.trackArtist || "")
+  }
+  function twin(p) {
+    return /\.instance[_0-9]/.test(p.dbusName)
+      ? Mpris.players.values.find(o => !/\.instance[_0-9]/.test(o.dbusName) && same(p, o)) || null
+      : null
+  }
+  readonly property var list: Mpris.players.values.filter(p => twin(p) === null)
+
   readonly property var player: {
-    const list = Mpris.players.values
-    return list.find(p => p.dbusName === lastStarted)
+    const started = Mpris.players.values.find(p => p.dbusName === lastStarted)
+    const chosen = started ? twin(started) || started : null
+    return (chosen && list.includes(chosen) ? chosen : null)
       || list.find(p => p.isPlaying)
       || list.find(p => p.canControl)
       || null

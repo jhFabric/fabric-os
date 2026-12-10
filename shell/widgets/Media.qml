@@ -25,7 +25,7 @@ BarButton {
   Component.onCompleted: Players.notifyTracks = notify
 
   readonly property var player: Players.player
-  readonly property var all: Mpris.players.values
+  readonly property var all: Players.list
 
   // The chosen service of every plugin with a "media" part.
   readonly property var services: {

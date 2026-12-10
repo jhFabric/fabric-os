@@ -71,6 +71,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   installs without a GitHub SSH key.
 
 ### Fixed
+- The media panel listed an Electron player twice (tidal-hifi: its own
+  MPRIS service and Chromium's media session, chromium.instance<pid>). A
+  browser-session player showing the same track as another is now left
+  out; the app's own service stays.
 - The boot splash recolours on systems without Pillow: fabric-os depends on
   python-pillow, which the image generator needs; a failure names its real
   cause instead of always blaming the sudo rule.
