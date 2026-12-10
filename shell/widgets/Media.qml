@@ -11,6 +11,11 @@ import qs.components
 // row that brings the player's window up. Right or middle click: play /
 // pause. Wheel: next / previous track.
 //
+// Plugins add streaming services ("media" in plugin.json: a command, the
+// services, the setting that picks one; the streaming plugin): the panel
+// offers the chosen service, and the button shows even before anything
+// plays, so the first click on the service starts it.
+//
 // bar.json: {"id": "media", "notify": false} turns the track notes off.
 BarButton {
   id: root
@@ -22,7 +27,24 @@ BarButton {
   readonly property var player: Players.player
   readonly property var all: Mpris.players.values
 
-  visible: player !== null
+  // The chosen service of every plugin with a "media" part.
+  readonly property var services: {
+    const reg = Plugins.registry, out = []
+    for (const id of Object.keys(reg).sort()) {
+      const m = reg[id].enabled && reg[id].media
+      if (!m || !m.command || !(m.services || []).length) continue
+      const pick = m.setting ? Features.values[m.setting] : ""
+      const s = m.services.find(x => x.id === pick) || m.services[0]
+      out.push({ name: s.name, command: m.command + " " + s.id,
+                 identity: new RegExp(s.identity || s.name, "i") })
+    }
+    return out
+  }
+  function serviceOf(p) {
+    return p ? services.find(s => s.identity.test(p.identity || "") || s.identity.test(p.desktopEntry || "")) || null : null
+  }
+
+  visible: player !== null || services.length > 0
   // Nerd Font (Material Design): music note; dim while paused.
   text: Theme.glyph(0xF075A)
   textColor: player && player.isPlaying ? Theme.foreground : Theme.muted
@@ -69,9 +91,11 @@ BarButton {
       spacing: 8
 
       Heading { text: root.player ? root.player.identity : "Media" }
+      Label { visible: root.player === null; text: "Nothing playing"; color: Theme.muted }
 
       // Cover and track
       Row {
+        visible: root.player !== null
         width: parent.width
         spacing: 12
         Rectangle {
@@ -123,6 +147,7 @@ BarButton {
 
       // Controls: previous, play / pause, next
       Row {
+        visible: root.player !== null
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 10
         IconButton { glyph: Theme.glyph(0xF04AE); tooltip: "Previous"; opacity: root.player && root.player.canGoPrevious ? 1 : 0.4; onClicked: Players.previous() }
@@ -174,8 +199,22 @@ BarButton {
         }
       }
 
+      // The streaming services: shown or hidden as an overlay, started on
+      // the first click.
+      Repeater {
+        model: root.services
+        Row2 {
+          required property var modelData
+          icon: Theme.glyph(0xF03CC)
+          text: modelData.name
+          detail: "Show or hide; log in and pick music there"
+          onClicked: { const c = modelData.command; Popups.close(); Run.cmd(c) }
+        }
+      }
+
+      // Any other player: bring its window up.
       Row2 {
-        visible: root.player !== null && root.player.canRaise
+        visible: root.player !== null && root.player.canRaise && root.serviceOf(root.player) === null
         icon: Theme.glyph(0xF03CC)
         text: "Open " + (root.player ? root.player.identity : "")
         onClicked: { const p = root.player; Popups.close(); p.raise() }

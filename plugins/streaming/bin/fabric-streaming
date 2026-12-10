@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# Fabric OS :: a streaming service (TIDAL, Spotify, YouTube Music) that plays
+# without a window on a workspace. The service runs as its own app or as a
+# web app (the webapps plugin), parked in the hidden special workspace
+# "streaming"; it comes in as an overlay only to log in or pick music. The
+# media widget controls it like any player (MPRIS). Fabric keeps no
+# credentials: the login happens inside the service's own window.
+#
+#   fabric-streaming toggle [SERVICE]  start the service on first use (hidden,
+#                                      then shown), else show or hide it
+#   fabric-streaming name [SERVICE]    its name
+#   fabric-streaming choices           the services as menu rows
+#   fabric-streaming use SERVICE       the one META+SHIFT+M and the media
+#                                      panel open (setting "streaming")
+#
+# SERVICE is tidal, spotify or youtube-music; without it, the chosen one.
+# The desktop app wins when installed (tidal-hifi, spotify); otherwise the
+# web app, created on first use.
+set -uo pipefail
+
+WS=streaming
+SERVICES=(tidal spotify youtube-music)
+
+notify() { notify-send -a "Streaming" "$@" >/dev/null 2>&1 || true; }
+fail() { notify "$1"; echo "fabric-streaming: $1" >&2; exit 1; }
+
+chosen() {
+  local s
+  s=$(fabric-feature get streaming 2>/dev/null)
+  echo "${s:-tidal}"
+}
+
+# NAME, APP (desktop command, empty: web app only), CLASS (its window class
+# as a jq regex), URL and ICON (the web app's address and icon), DOMAINS
+# (where its login and consent pages live: the web app keeps them inside
+# instead of handing them to the browser).
+describe() {
+  case $1 in
+    tidal) NAME=TIDAL APP=tidal-hifi CLASS='^tidal-hifi$' URL=https://listen.tidal.com
+           DOMAINS="*.tidal.com,accounts.google.com,appleid.apple.com" ;;
+    spotify) NAME=Spotify CLASS='^[Ss]potify$' URL=https://open.spotify.com
+             APP=spotify; command -v spotify >/dev/null || APP=spotify-launcher
+             DOMAINS="*.spotify.com,accounts.google.com,appleid.apple.com,www.facebook.com" ;;
+    youtube-music) NAME="YouTube Music" APP="" CLASS="" URL=https://music.youtube.com
+                   DOMAINS="*.youtube.com,accounts.google.com,consent.google.com" ;;
+    *) fail "Unknown service: $1 (${SERVICES[*]})" ;;
+  esac
+  ICON="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/$1.png"
+  if [[ -z $APP ]] || ! command -v "$APP" >/dev/null; then APP=""; fi
+}
+
+window() {
+  hyprctl clients -j | jq -r --arg c "$CLASS" 'first(.[] | select(.class | test($c)) | .address) // empty'
+}
+workspace_of() {
+  hyprctl clients -j | jq -r --arg a "$1" 'first(.[] | select(.address == $a) | .workspace.name) // empty'
+}
+shown() {
+  hyprctl monitors -j | jq -e --arg w "special:$WS" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
+}
+park() {
+  hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:$WS\", window = \"address:$1\", follow = false })" >/dev/null
+}
+reveal() { shown || hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$WS\")" >/dev/null; }
+
+# Web apps hand pages of another site to the browser (the webapps plugin's
+# choice); a service's login and consent pages must stay in the app. They
+# join firefoxpwa.allowedDomains of the shared web app profile, which every
+# web app reads at its start.
+allow_domains() {
+  local js=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/profiles/00000000000000000000000000/user.js
+  [[ -f $js ]] || return 0
+  local now merged
+  now=$(sed -n 's/^user_pref("firefoxpwa.allowedDomains", "\(.*\)");$/\1/p' "$js" | tail -n 1)
+  merged=$(tr ',' '\n' <<<"$now,$DOMAINS" | sed '/^$/d' | sort -u | paste -sd, -)
+  [[ $merged == "$now" ]] && return 0
+  sed -i '/firefoxpwa.allowedDomains/d; /Fabric OS: login and consent pages of streaming/d' "$js"
+  printf '%s\n%s\n' "// Fabric OS: login and consent pages of streaming services stay in their web app." \
+    "user_pref(\"firefoxpwa.allowedDomains\", \"$merged\");" >> "$js"
+  if pgrep -f "firefoxpwa/profiles/00000000000000000000000000" >/dev/null; then
+    notify "Close all web apps once" "$NAME's login stays in its window only after the web apps start again."
+  fi
+}
+
+start() {
+  if [[ -n $APP ]]; then
+    setsid uwsm app -- "$APP" >/dev/null 2>&1 </dev/null &
+    return
+  fi
+  command -v fabric-webapp-launch >/dev/null \
+    || fail "$NAME needs its app or the Web apps plugin (fabric-plugin-webapps)"
+  if ! fabric-webapp-launch --id "$URL" >/dev/null; then
+    notify "Setting up $NAME" "A web app of its own; this takes a moment the first time."
+    fabric-webapp-install "$NAME" "$URL" "$ICON" >/dev/null 2>&1 || fail "Could not set up $NAME as a web app"
+  fi
+  allow_domains
+  fabric-webapp-launch "$URL" >/dev/null 2>&1 &
+}
+
+toggle() {
+  describe "${1:-$(chosen)}"
+  if [[ -z $APP ]]; then
+    local id
+    id=$(fabric-webapp-launch --id "$URL" 2>/dev/null) && CLASS="^FFPWA-$id\$" || CLASS='^$'
+  fi
+  local addr
+  addr=$(window)
+  if [[ -z $addr ]]; then
+    start
+    [[ -n $APP ]] || { id=$(fabric-webapp-launch --id "$URL" 2>/dev/null) && CLASS="^FFPWA-$id\$"; }
+    for _ in $(seq 1 150); do
+      sleep 0.1
+      addr=$(window)
+      [[ -n $addr ]] && break
+    done
+    [[ -n $addr ]] || fail "$NAME did not open a window within 15 s"
+    sleep 0.3
+    park "$addr"
+    reveal
+    return
+  fi
+  if [[ $(workspace_of "$addr") == "special:$WS" ]]; then
+    hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$WS\")" >/dev/null
+  else
+    park "$addr"
+    reveal
+  fi
+}
+
+case ${1:-} in
+  toggle) toggle "${2:-}" ;;
+  name) describe "${2:-$(chosen)}"; echo "$NAME" ;;
+  choices)
+    now=$(chosen)
+    for s in "${SERVICES[@]}"; do
+      describe "$s"
+      how=${APP:+app}; how=${how:-web app}
+      printf '%s\t%s\t%s\n' "$NAME" "$how$([[ $s == "$now" ]] && echo " · current")" "$s"
+    done ;;
+  use)
+    describe "${2:-}"
+    fabric-feature set streaming "$2" && notify "$NAME is the streaming service" "META+SHIFT+M or the media panel opens it." ;;
+  *) sed -n '9,16s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac

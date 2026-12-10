@@ -12,7 +12,8 @@
 
 pkgbase=fabric-os
 pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude
-         fabric-plugin-wireguard fabric-plugin-reminders fabric-plugin-webapps)
+         fabric-plugin-wireguard fabric-plugin-reminders fabric-plugin-webapps
+         fabric-plugin-streaming)
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
@@ -112,4 +113,13 @@ package_fabric-plugin-webapps() {
   depends=(fabric-os firefox firefoxpwa curl python fzf)
   optdepends=()
   _plugin webapps
+}
+
+package_fabric-plugin-streaming() {
+  pkgdesc='Fabric OS plugin: TIDAL, Spotify or YouTube Music hidden, as an overlay from the media panel'
+  depends=(fabric-os jq)
+  optdepends=('tidal-hifi: TIDAL as a desktop app (AUR); else its web app'
+              'spotify-launcher: Spotify as a desktop app; else its web app'
+              'fabric-plugin-webapps: the services as web apps')
+  _plugin streaming
 }

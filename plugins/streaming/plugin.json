@@ -1,0 +1,78 @@
+{
+  "id": "streaming",
+  "name": "Streaming",
+  "version": "0.1.0",
+  "api": 1,
+  "fromCore": true,
+  "description": "TIDAL, Spotify or YouTube Music without a window on a workspace: the service runs hidden and comes in as an overlay from the media panel or META+SHIFT+M.",
+  "settings": {
+    "streaming": {
+      "default": "tidal",
+      "values": [
+        "tidal",
+        "spotify",
+        "youtube-music"
+      ]
+    }
+  },
+  "media": {
+    "setting": "streaming",
+    "command": "fabric-streaming toggle",
+    "services": [
+      {
+        "id": "tidal",
+        "name": "TIDAL",
+        "identity": "tidal"
+      },
+      {
+        "id": "spotify",
+        "name": "Spotify",
+        "identity": "spotify"
+      },
+      {
+        "id": "youtube-music",
+        "name": "YouTube Music",
+        "identity": "youtube music"
+      }
+    ]
+  },
+  "commands": [
+    {
+      "id": "streaming",
+      "name": "Streaming",
+      "aliases": [
+        "Musik",
+        "Music",
+        "TIDAL",
+        "Spotify",
+        "YouTube Music"
+      ],
+      "icon": "\udb81\udf5a",
+      "command": "fabric-streaming toggle"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "tools",
+        "items": [
+          {
+            "id": "features",
+            "items": [
+              {
+                "id": "streaming",
+                "label": "Streaming service",
+                "icon": "\udb81\udf5a",
+                "provider": "list",
+                "list": "fabric-streaming choices",
+                "action": "fabric-streaming use",
+                "itemIcon": "\udb81\udf5a",
+                "description": "The service the media panel and META+SHIFT+M open"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

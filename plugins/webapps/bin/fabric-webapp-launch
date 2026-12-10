@@ -4,7 +4,11 @@
 # opens in the default browser.
 #
 #   fabric-webapp-launch <url>
-[[ -n ${1:-} ]] || { echo "usage: fabric-webapp-launch <url>" >&2; exit 2; }
+#   fabric-webapp-launch --id <url>    only print the web app's site id (its
+#                                      windows have the class FFPWA-<id>)
+only_id=0
+[[ ${1:-} == --id ]] && { only_id=1; shift; }
+[[ -n ${1:-} ]] || { echo "usage: fabric-webapp-launch [--id] <url>" >&2; exit 2; }
 url=$1
 
 config=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/config.json
@@ -21,6 +25,11 @@ for sid, site in json.load(open(sys.argv[1])).get("sites", {}).items():
             print(sid); sys.exit()
 PY
 )
+fi
+
+if ((only_id)); then
+  [[ -n $id ]] && echo "$id"
+  [[ -n $id ]]; exit
 fi
 
 if [[ -n $id ]]; then

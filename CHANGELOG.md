@@ -34,6 +34,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a `theme.conf` that names `jhplateau` keeps working.
 
 ### Added
+- fabric-plugin-streaming: TIDAL, Spotify or YouTube Music play without a
+  window on a workspace. The service (its app, else a web app) starts on
+  the first click in the media panel or META+SHIFT+M, lives in a hidden
+  special workspace and comes in as an overlay to log in or pick music;
+  the choice is in Menu › Tools › Features › Streaming service.
 - The media widget is one button with a panel: cover, title, artist and
   album, a seek slider with times, previous / play-pause / next, the
   player's volume, the running players to choose from (the media keys
