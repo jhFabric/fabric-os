@@ -44,6 +44,9 @@ Singleton {
   readonly property color selected: base0E
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
+  // Panel rows in three steps: hover (the key cursor or the pointer), pressed
+  // (what is chosen), and this, the chosen row under the cursor.
+  readonly property color pressedHover: Qt.rgba(base06.r, base06.g, base06.b, 0.26)
 
   // --- Sizes (logical pixels)
   readonly property int barHeight: 26

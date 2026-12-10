@@ -22,7 +22,6 @@ BarButton {
 
   property string overlay: ""        // command that shows the overlay vault
   property var vaults: []            // [{ name, path }], newest first
-  property int sel: 0
 
   icon: Qt.resolvedUrl("notebook.png")
   property string overlayName: "Notebook"  // what the overlay is called in the tooltip
@@ -57,7 +56,10 @@ BarButton {
           const f = l.split("\t")
           return { name: f[0], path: f[1] || "" }
         })
-        root.sel = Math.min(root.sel, Math.max(0, root.vaults.length - 1))
+        // The key cursor on the newest vault, so Enter opens it at once.
+        Qt.callLater(() => {
+          if (popup.opened && !popup.navItem && popup.navItems().length) popup.setNav(popup.navItems()[0])
+        })
       }
     }
   }
@@ -67,25 +69,15 @@ BarButton {
     owner: root
     name: "obsidian"                 // fabric-obsidian pick
     contentWidth: 300
-    onAboutToOpen: { root.sel = 0; root.refresh(); keyTimer.restart() }
+    onAboutToOpen: { root.refresh(); keyTimer.restart() }
 
-    // The keyboard comes to the panel once something in it has focus.
-    Timer { id: keyTimer; interval: 80; onTriggered: keys.forceActiveFocus() }
+    // The keyboard comes to the panel once something in it has focus; the
+    // arrows and Enter are the panel's own (Popup.key).
+    Timer { id: keyTimer; interval: 80; onTriggered: popup.takeKeys() }
 
     Column {
       width: parent.width
       spacing: 2
-
-      Item {
-        id: keys
-        width: 1; height: 1
-        Keys.onPressed: (e) => {
-          const n = root.vaults.length
-          if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) { if (n) root.sel = (root.sel + 1) % n; e.accepted = true }
-          else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab) { if (n) root.sel = (root.sel - 1 + n) % n; e.accepted = true }
-          else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { root.open(root.vaults[root.sel]); e.accepted = true }
-        }
-      }
 
       Heading { text: "Obsidian" }
       Label {
@@ -95,22 +87,12 @@ BarButton {
       }
       Repeater {
         model: root.vaults
-        Item {
+        Row2 {
           required property var modelData
-          required property int index
-          width: parent.width
-          height: row.height
-          Rectangle {
-            anchors.fill: parent
-            color: index === root.sel ? Theme.surface : "transparent"
-          }
-          Row2 {
-            id: row
-            icon: ""
-            text: modelData.name
-            detail: modelData.path.replace(Quickshell.env("HOME"), "~")
-            onClicked: root.open(modelData)
-          }
+          icon: "\uE6BB"
+          text: modelData.name
+          detail: modelData.path.replace(Quickshell.env("HOME"), "~")
+          onClicked: root.open(modelData)
         }
       }
     }

@@ -2,9 +2,9 @@ import QtQuick
 import qs
 
 // A clickable list row in a panel: glyph, label, a dim second line, a dim
-// value on the right. `active` marks what is chosen (the current output,
-// the connected device…): violet text on a grey ground, as a pressed bar
-// button.
+// value on the right. Grounds in three steps: the key cursor or the pointer
+// one grey lighter than the panel, what is chosen (`active`: the current
+// output, the connected device…) one more, with violet text.
 Item {
   id: row
 
@@ -27,17 +27,9 @@ Item {
 
   Rectangle {
     anchors.fill: parent
-    color: row.active ? Theme.pressed
-         : mouse.containsMouse && row.enabled ? Theme.surface : "transparent"
-  }
-
-  // The key cursor: a thin frame, on top of hover and choice alike.
-  Rectangle {
-    anchors.fill: parent
-    visible: row.keyFocus
-    color: "transparent"
-    border.color: Theme.muted
-    border.width: 1
+    readonly property bool lit: row.keyFocus || (mouse.containsMouse && row.enabled)
+    color: row.active ? (lit ? Theme.pressedHover : Theme.pressed)
+         : lit ? Theme.hover : "transparent"
   }
 
   Text {

@@ -35,7 +35,8 @@ PopupWindow {
   // hides its focused field calls takeKeys() so Escape keeps working.
   function takeKeys() { body.forceActiveFocus() }
 
-  // Arrow keys and Enter: a key cursor over the panel's controls. Anything
+  // Arrow keys and Enter: a key cursor over the panel's controls (drawn by
+  // each control, rows as a lighter ground). Anything
   // with `navigable: true`, `keyFocus` and `activate()` takes part (Row2,
   // Button2, Switch, Slider, IconButton, BarButton, and a few links); a
   // control with `step(direction)` (Slider) takes Left/Right itself. The

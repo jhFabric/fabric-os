@@ -13,8 +13,8 @@ Rectangle {
 
   implicitWidth: t.implicitWidth + 20
   implicitHeight: 26
-  color: active ? Theme.base0B : mouse.containsMouse ? Theme.surface : "transparent"
-  border.color: keyFocus ? Theme.foreground : active ? Theme.base0B : Theme.base02
+  color: active ? Theme.base0B : mouse.containsMouse || keyFocus ? Theme.hover : "transparent"
+  border.color: active ? Theme.base0B : Theme.base02
   border.width: 1
 
   Text {
