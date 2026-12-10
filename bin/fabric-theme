@@ -195,7 +195,7 @@ def t_hyprland(s, mode):
     lua = CONFIG / "fabric/hypr/theme.lua"
     write(lua, "-- Fabric OS :: window borders from the colour theme (fabric-theme).\n"
           "hl.config({ general = { col = {\n"
-          f'  active_border   = "rgba({s["base0B"]}ff)",\n'
+          f'  active_border   = "rgba({s["base0C"]}ff)",\n'
           f'  inactive_border = "rgba({s["base03"]}aa)",\n'
           "} } })\n")
 
@@ -422,9 +422,11 @@ def t_plymouth(slug):
     # One sudoers rule (defaults/sudoers) lets exactly this helper run
     # without a password; it checks its five colours itself. It rebuilds the
     # boot images, which takes a while: in the background, with a note.
-    script = (f'if sudo -n {helper} "$@" >/dev/null 2>&1; then echo "$*" > {stamp}; '
+    # The helper's last error line goes into the note (a missing sudo rule
+    # shows as sudo's "a password is required").
+    script = (f'if err=$(sudo -n {helper} "$@" 2>&1 >/dev/null); then echo "$*" > {stamp}; '
               f'else notify-send -a "Fabric OS" "Boot splash not recoloured" '
-              f'"The sudo rule for fabric-plymouth-theme is missing (reinstall fabric-os)."; fi')
+              f'"$(tail -n 1 <<<"$err")"; fi')
     subprocess.Popen(["bash", "-c", script, "fabric-theme"] + args, start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
