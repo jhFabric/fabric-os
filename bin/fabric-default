@@ -12,12 +12,15 @@
 # file types keep whatever the user set for them).
 set -uo pipefail
 
+# Each choice lists its desktop entries, current name first (VS Code's became
+# com.microsoft.VSCode.desktop in visual-studio-code-bin 1.140; Neovim ships
+# org.neovim.nvim.desktop). The first one installed is used.
 declare -A DESKTOP=(
-  [browser/firefox]=firefox.desktop
-  [browser/chromium]=chromium.desktop
-  [editor/kwrite]=org.kde.kwrite.desktop
-  [editor/code]=code.desktop
-  [editor/nvim]=nvim.desktop
+  [browser/firefox]="firefox.desktop"
+  [browser/chromium]="chromium.desktop"
+  [editor/kwrite]="org.kde.kwrite.desktop"
+  [editor/code]="com.microsoft.VSCode.desktop code.desktop"
+  [editor/nvim]="org.neovim.nvim.desktop nvim.desktop"
 )
 declare -A TYPES=(
   [browser]="x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml"
@@ -29,7 +32,7 @@ current() {
   first=${TYPES[$kind]%% *}
   id=$(xdg-mime query default "$first" 2>/dev/null)
   for key in "${!DESKTOP[@]}"; do
-    [[ $key == "$kind"/* && ${DESKTOP[$key]} == "$id" ]] && { echo "${key#*/}"; return; }
+    [[ $key == "$kind"/* && " ${DESKTOP[$key]} " == *" $id "* ]] && { echo "${key#*/}"; return; }
   done
   echo "${id%.desktop}"
 }
@@ -43,9 +46,10 @@ installed() {
 }
 
 set_default() {
-  local kind=$1 name=$2 id=${DESKTOP[$1/$2]:-}
-  [[ -n $id ]] || { echo "fabric-default: unknown $kind '$name'" >&2; exit 2; }
-  installed "$id" || { echo "fabric-default: $name is not installed" >&2; exit 1; }
+  local kind=$1 name=$2 candidates=${DESKTOP[$1/$2]:-} id=
+  [[ -n $candidates ]] || { echo "fabric-default: unknown $kind '$name'" >&2; exit 2; }
+  for c in $candidates; do installed "$c" && { id=$c; break; }; done
+  [[ -n $id ]] || { echo "fabric-default: $name is not installed" >&2; exit 1; }
   for type in ${TYPES[$kind]}; do xdg-mime default "$id" "$type"; done
   notify-send -a "Fabric OS" "Default $kind" "$name" 2>/dev/null || true
 }
