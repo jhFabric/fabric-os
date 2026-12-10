@@ -51,7 +51,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
 | `system/` | `/usr/lib/systemd/logind.conf.d`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation (Menu › Wiki) and the architecture decisions (`docs/adr/`) |
-| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps` |
+| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps`, `streaming` |
 | `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout: `fabric-os` and the `fabric-plugin-*` packages |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, the Omarchy migration, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
@@ -102,6 +102,8 @@ screenshot). Everything else is meant for launcher commands, not keys.
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
   recognition (`fabric-ocr`) has no key; the launcher finds it as
   *Text recognition* (see *Launcher commands*).
+- META+SHIFT+M shows or hides the streaming service (see *Media and
+  streaming*); the media keys control the player that started last.
 - META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known
   finger unlocks the lock screen as well as sudo and polkit; the password
   always works.
@@ -165,10 +167,10 @@ A command can carry `when` (shown only while a shell condition holds) and
 ## Features and plugins
 
 **Plugins** are packages: `fabric-plugin-obsidian`, `-weather`, `-claude`,
-`-wireguard`, `-reminders` and `-webapps`, built with `fabric-os` from this
-repository. A plugin is a
+`-wireguard`, `-reminders`, `-webapps` and `-streaming`, built with
+`fabric-os` from this repository. A plugin is a
 folder with a `plugin.json` (id, version, plugin `api`, bar `widgets`,
-launcher `commands`, `menu` rows, `settings`) in `/usr/share/fabric/plugins/` or, for the user's own,
+launcher `commands`, `menu` rows, `settings`, `media` services) in `/usr/share/fabric/plugins/` or, for the user's own,
 `~/.local/share/fabric/plugins/`. `./install.sh` installs all of them the
 first time and afterwards keeps the ones installed; a plugin cut out of the
 core later (`"fromCore"`) is added once, since the system had it before.
@@ -253,6 +255,35 @@ points the Zoom link handler at `fabric-webapp-zoom` and
 deletes the old web app launchers and those of Omarchy-only programs
 (Browser, Terminal, Editor, agents, Game Vibes), which would be dead entries
 in the apps menu. `--dry-run` shows what it would do; a second run changes nothing.
+
+## Media and streaming
+
+The media widget (`shell/widgets/Media.qml`, `shell/Players.qml`) controls
+every MPRIS player; the one that started playing last is the one the panel
+and the media keys act on. Its panel holds cover, title, a seek slider and
+previous / play-pause / next; a click on cover or title brings the source
+up. Other players are listed only while they play too, so paused browser
+tabs stay out, and an Electron app's Chromium twin (`chromium.instance<pid>`,
+e.g. tidal-hifi's) is left out. The bar button takes the icon theme's
+`fabric-media` when the theme has one, else a music note.
+
+Every track change sends one note with the cover, whether the track ended
+or was skipped, unless the player's window is in view (on a workspace a
+monitor shows); a player without a window always notifies.
+`{"id": "media", "notify": false}` in `bar.json` turns the notes off.
+
+`fabric-plugin-streaming` plays TIDAL, Spotify or YouTube Music without a
+window on a workspace: `fabric-streaming toggle` starts the service on first
+use (its app when installed, tidal-hifi or Spotify, else a web app made with
+the webapps plugin), parks it in the special workspace `streaming` and shows
+or hides it as an overlay to log in or pick music. Fabric keeps no
+credentials. The media panel offers it as a small button with the service's
+logo (Simple Icons, CC0); META+SHIFT+M does the same; Menu › Tools ›
+Features › Streaming service picks the service. A plugin offers services
+through `"media"` in its `plugin.json`: `{command, setting, services: [{id,
+name, identity, icon}]}`. For web apps the service's login and consent
+domains join `firefoxpwa.allowedDomains`, and tidal-hifi's own song note is
+switched off, so a song change shows one note.
 
 ## Quickshell and Qt updates
 
