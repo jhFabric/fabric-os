@@ -6,7 +6,7 @@
 #   fabric-security fingerprint     enrol a finger (again: add one or remove all); sudo, polkit and the lock screen accept it
 #   fabric-security fido2           register a FIDO2 key; sudo and polkit accept it
 #   fabric-security ssh-agent [on|off]   the keyring's SSH agent (gcr-ssh-agent)
-#   fabric-security sshd [on|off]        the OpenSSH server, with its ufw rule
+#   fabric-security sshd [on|off]        the OpenSSH server, with its ufw rule (local network only)
 #   fabric-security docker [on|off]      docker without sudo (the docker group)
 #   fabric-security has-fingerprint      exit 0 when a fingerprint reader exists
 #   fabric-security is <name>            exit 0 when ssh-agent/sshd/docker/
@@ -165,11 +165,11 @@ sshd() {
   if [[ $1 == on ]]; then
     need_packages openssh
     sudo systemctl enable --now sshd.service
-    if command -v ufw >/dev/null && ufw_active; then sudo ufw allow ssh >/dev/null && echo "ufw: SSH allowed."; fi
-    echo "SSH server on (port 22). Logins need a key in ~/.ssh/authorized_keys or the password."
+    if command -v ufw >/dev/null && ufw_active; then sudo fabric-ssh-firewall on || true; fi
+    echo "SSH server on (port 22, local network only). Logins need a key in ~/.ssh/authorized_keys or the password."
   else
     sudo systemctl disable --now sshd.service
-    if command -v ufw >/dev/null && ufw_active; then sudo ufw delete allow ssh >/dev/null && echo "ufw: SSH rule removed."; fi
+    if command -v ufw >/dev/null && ufw_active; then sudo fabric-ssh-firewall off || true; fi
     echo "SSH server off. Sessions that are open now stay open."
   fi
 }

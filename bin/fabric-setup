@@ -67,11 +67,14 @@ done
 
 if (( firewall )) && command -v ufw >/dev/null; then
   step "Firewall (ufw): incoming denied, outgoing allowed"
-  # SSH stays reachable while sshd is enabled (Menu › Setup › Security › SSHD
-  # adds and removes that rule later).
+  # SSH stays reachable from the local network only while sshd is enabled
+  # (fabric-ssh-firewall; Menu › Setup › Security › SSHD adds and removes
+  # that rule later).
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null
-  if systemctl is-enabled -q sshd.service 2>/dev/null; then ufw allow ssh >/dev/null; fi
+  if systemctl is-enabled -q sshd.service 2>/dev/null; then
+    fabric-ssh-firewall on | sed 's/^/  /' || true
+  fi
   ufw --force enable >/dev/null
   systemctl enable -q ufw.service
   ufw status | sed 's/^/  /'

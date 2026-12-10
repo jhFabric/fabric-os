@@ -7,6 +7,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- SSH is reachable from the local network only. `fabric-setup` and
+  *Security › SSHD* used to run `ufw allow ssh`, which opened port 22 to
+  every source; both now call the new `fabric-ssh-firewall`, which allows
+  port 22/tcp only from the subnet of the interface holding the default
+  route (or `FABRIC_SSH_FROM`), removes any older SSH rule first, and leaves
+  SSH closed when no network is found. On an existing machine,
+  `sudo fabric-ssh-firewall on` migrates the rule.
 - The track note's logic moved out of a QML string into
   `fabric-media-note`; the cover fetch is bounded (http(s) only, redirects
   to https only, 3 s, 10 MB).

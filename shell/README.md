@@ -110,7 +110,7 @@ edition; input methods (fcitx5) are not part of Fabric OS. Rows:
 | Audio, Wi-Fi, Bluetooth, Displays | open the bar's panel (Wi-Fi and Bluetooth only with the hardware) | `qs … ipc call bar toggle <panel>` |
 | Power Profile | Power saver / Balanced / Performance, the current one ticked | `powerprofilesctl` |
 | Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown) | `fabric-default` |
-| Security | Fingerprint (only with a reader), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule), Sudoless Docker (only with a docker group) — toggles, ticked while on | `fabric-security` |
+| Security | Fingerprint (only with a reader), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule: port 22 from the local network only), Sudoless Docker (only with a docker group) — toggles, ticked while on | `fabric-security` |
 | Git | asks for name and e-mail, writes the user's `~/.gitconfig` | `fabric-git` |
 | Config | open in the default editor: `~/.config/hypr/user.lua`, `~/.XCompose`, `~/.config/fabric/menu.json` (created with a starting text); Night Light is a prompt for its warmth in kelvin | `fabric-edit`, `fabric-toggle nightlight-temp` |
 | Keyboard | Layout: a prompt (`de deadacute`, `de,us`) checked against xkb's list, written to `~/.config/fabric/hypr/keyboard.lua`; Keybindings opens `user.lua` | `fabric-keyboard` |

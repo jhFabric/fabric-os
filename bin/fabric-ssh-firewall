@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Fabric OS :: the ufw rule for the OpenSSH server. SSH is reachable from the
+# local network only, never from everywhere: the rule names the subnet of the
+# interface that holds the default route (where the machine is when the rule
+# is set), or FABRIC_SSH_FROM when that is set (a CIDR, e.g. 10.0.0.0/24).
+# Runs as root (fabric-setup, and fabric-security through sudo).
+#
+#   fabric-ssh-firewall on      replace every SSH rule with one for the LAN
+#   fabric-ssh-firewall off     remove every SSH rule
+#   fabric-ssh-firewall subnet  print the subnet "on" would allow
+#
+# "Every SSH rule" is any rule for port 22 or the ssh service, including the
+# open "allow ssh" that earlier Fabric OS versions set, so running "on" again
+# migrates an existing machine.
+set -euo pipefail
+
+subnet() {
+  if [[ -n ${FABRIC_SSH_FROM:-} ]]; then echo "$FABRIC_SSH_FROM"; return; fi
+  local dev
+  dev=$(ip -4 route show default 2>/dev/null |
+        awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
+  [[ -n $dev ]] || return 1
+  # The kernel's link route of that interface is its subnet ("10.0.0.0/24 …").
+  ip -4 -o route show dev "$dev" scope link proto kernel 2>/dev/null | awk 'NR == 1 { print $1 }'
+}
+
+# The added rules in ufw's own syntax, one per line, without the leading "ufw"
+# and without a trailing comment (ufw delete matches the rule, not the note).
+ssh_rules() {
+  ufw show added 2>/dev/null | sed -n 's/^ufw //p' | sed "s/ comment '.*'\$//" |
+    grep -E "^allow (in )?(22|22/tcp|22/udp|ssh|OpenSSH)\$|^allow .* port 22( |\$)" || true
+}
+
+remove_rules() {
+  local rule
+  while IFS= read -r rule; do
+    [[ -n $rule ]] || continue
+    # shellcheck disable=SC2086  # the rule is ufw's own words, split on purpose
+    ufw delete $rule >/dev/null && echo "ufw: removed \"$rule\""
+  done < <(ssh_rules)
+}
+
+case ${1:-} in
+  on)
+    net=$(subnet) || net=""
+    if [[ ! $net =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+$ ]]; then
+      echo "ufw: no local network found (no default route), so SSH stays closed." >&2
+      echo "     Run 'fabric-security sshd on' again once the machine is online," >&2
+      echo "     or set FABRIC_SSH_FROM to a subnet such as 10.0.0.0/24." >&2
+      remove_rules
+      exit 1
+    fi
+    remove_rules
+    ufw allow from "$net" to any port 22 proto tcp comment 'ssh from LAN' >/dev/null
+    echo "ufw: SSH allowed from $net only."
+    ;;
+  off) remove_rules ;;
+  subnet) subnet || { echo "no default route" >&2; exit 1; } ;;
+  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
