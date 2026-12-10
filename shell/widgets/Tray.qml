@@ -37,7 +37,7 @@ Row {
   visible: items.length > 0
 
   BarButton {
-    text: root.open ? "" : ""
+    text: root.open ? "\uF105" : "\uF104"     // chevrons: right while open, left while folded
     textColor: Theme.muted
     onClicked: root.open = !root.open
   }

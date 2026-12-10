@@ -43,6 +43,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   installs without a GitHub SSH key.
 
 ### Fixed
+- The tray's chevron shows again: its two glyphs had been lost in an edit;
+  they are \u escapes now, like every other glyph in the shell.
 - The menu's search finds the plugins' launcher commands again (Reminder,
   Obsidian), and the reminder indicator opens Menu › Tools › Reminder.
 - The shell is restarted in one place, `fabric-shell-restart`: never while

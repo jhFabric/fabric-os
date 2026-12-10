@@ -50,7 +50,7 @@ Row {
 
   readonly property var entries: {
     // Re-evaluate when workspaces come and go or the shown one changes.
-    Hyprland.workspaces.values.length; Hyprland.monitors.values.length; shownId
+    Hyprland.workspaces.values.length; shownId
     const out = []
     for (let n = 1; n <= 10; n++) {
       const id = block + n
