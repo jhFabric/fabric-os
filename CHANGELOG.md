@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- Track-change notes only for a player that cannot be seen: no note while
+  the player's window (found by its process) is on a workspace shown on a
+  monitor, so a video hovered or played in the browser in front of you
+  stays quiet. TIDAL in its hidden overlay, or a player in the background
+  on another workspace, still notes every change.
 - What is chosen in a panel (the connected network, the current audio
   output, a connected device, an active tunnel) shows violet text on the
   grey of a pressed bar button (`Theme.selected`, palette base0E), not

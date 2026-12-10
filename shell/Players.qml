@@ -85,19 +85,36 @@ Singleton {
     if (!primed || trackKey === "" || trackKey === announced) return
     announced = trackKey
     if (!notifyTracks || !p.isPlaying) return
-    const old = Notifications.history.find(n => String(n.id) === noteId)
-    if (old) Notifications.dismiss(old)
     note.command = ["bash", "-c", note.script, "fabric-media",
-                    p.trackArtUrl || "", p.trackTitle, p.trackArtist || "", p.identity || "Media"]
+                    p.trackArtUrl || "", p.trackTitle, p.trackArtist || "", p.identity || "Media",
+                    p.dbusName]
     note.running = true
   }
 
   Process {
     id: note
+    // No note while the player's window can be seen: a video hovered or
+    // played in the browser in front of you needs none. The player's bus
+    // name gives its process; it, or a parent up the tree, owns windows
+    // (Hyprland knows each window's pid); a note is sent only when none of
+    // them is on a workspace shown on a monitor, the special workspace
+    // included. A player without a window (spotifyd, mpd) always notes.
+    //
     // The cover: a local file as it is, a web URL fetched into the runtime
     // folder (a new name each time, so no image cache shows the old one).
     readonly property string script: '
-      art=$1 title=$2 artist=$3 app=$4 img=""
+      art=$1 title=$2 artist=$3 app=$4 bus=$5 img=""
+      pid=$(busctl --user call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetConnectionUnixProcessID s "$bus" 2>/dev/null | cut -d " " -f 2)
+      pids=()
+      for _ in 1 2 3 4 5; do
+        [[ $pid =~ ^[0-9]+$ && $pid -gt 1 ]] || break
+        pids+=("$pid"); pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d " ")
+      done
+      if ((${#pids[@]})); then
+        shown=$(hyprctl monitors -j | jq -c "[.[] | .activeWorkspace.name, .specialWorkspace.name | select(length > 0)]")
+        list=$(IFS=,; echo "${pids[*]}")
+        hyprctl clients -j | jq -e --argjson pids "[$list]" --argjson shown "$shown" "any(.[]; (.pid as \\$p | \\$pids | index(\\$p)) and (.workspace.name as \\$w | \\$shown | index(\\$w)))" >/dev/null && exit 0
+      fi
       dir=${XDG_RUNTIME_DIR:-/tmp}
       rm -f "$dir"/fabric-media-art-*
       case $art in
@@ -107,6 +124,16 @@ Singleton {
       args=(-a "$app" -u low -t 5000 -p)
       [[ -n $img && -f $img ]] && args+=(-i "$img")
       notify-send "${args[@]}" -- "$title" "$artist"'
-    stdout: StdioCollector { onStreamFinished: { const id = text.trim(); if (/^[0-9]+$/.test(id)) players.noteId = id } }
+    // The previous note goes once the new one is out (a note replaced in
+    // place would not show again after it timed out).
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const id = text.trim()
+        if (!/^[0-9]+$/.test(id)) return
+        const old = Notifications.history.find(n => String(n.id) === players.noteId)
+        if (old) Notifications.dismiss(old)
+        players.noteId = id
+      }
+    }
   }
 }
