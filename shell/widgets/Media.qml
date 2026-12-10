@@ -6,15 +6,18 @@ import qs.components
 
 // The media widget: one button for the player that last started playing
 // (Players.qml, which the media keys control too); hidden while no player
-// runs. Left click: the panel with cover, track, a seek slider, the
-// controls, the player's volume, the running players to choose from and a
-// row that brings the player's window up. Right or middle click: play /
-// pause. Wheel: next / previous track.
+// runs. Left click: the panel with cover, track, a seek slider and the
+// controls; a click on cover or title brings the source up (its window, or
+// a streaming service's overlay). Other players show only while they play
+// too, so paused browser tabs stay out. The player's own volume is left to
+// the app; the system volume is the audio widget's. Right or middle click:
+// play / pause. Wheel: next / previous track.
 //
 // Plugins add streaming services ("media" in plugin.json: a command, the
 // services, the setting that picks one; the streaming plugin): the panel
-// offers the chosen service, and the button shows even before anything
-// plays, so the first click on the service starts it.
+// offers the chosen service as a small button beside the controls (a row
+// while nothing plays), and the button shows even before anything plays,
+// so the first click on the service starts it.
 //
 // bar.json: {"id": "media", "notify": false} turns the track notes off.
 BarButton {
@@ -26,6 +29,7 @@ BarButton {
 
   readonly property var player: Players.player
   readonly property var all: Players.list
+  readonly property var others: all.filter(p => p !== player && p.isPlaying)
 
   // The chosen service of every plugin with a "media" part.
   readonly property var services: {
@@ -39,6 +43,12 @@ BarButton {
                  identity: new RegExp(s.identity || s.name, "i") })
     }
     return out
+  }
+  function showSource() {
+    const p = player, s = serviceOf(p)
+    Popups.close()
+    if (s) Run.cmd(s.command)
+    else if (p && p.canRaise) p.raise()
   }
   function serviceOf(p) {
     return p ? services.find(s => s.identity.test(p.identity || "") || s.identity.test(p.desktopEntry || "")) || null : null
@@ -95,38 +105,50 @@ BarButton {
       Heading { text: root.player ? root.player.identity : "Media" }
       Label { visible: root.player === null; text: "Nothing playing"; color: Theme.muted }
 
-      // Cover and track
-      Row {
+      // Cover and track. A click brings the source up: a streaming service's
+      // overlay, else the player's window.
+      Item {
         visible: root.player !== null
         width: parent.width
-        spacing: 12
-        Rectangle {
-          width: 72; height: 72
-          color: Theme.surface
-          Image {
-            id: cover
-            anchors.fill: parent
-            source: root.player ? root.player.trackArtUrl : ""
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            visible: status === Image.Ready
+        height: track.height
+        Row {
+          id: track
+          width: parent.width
+          spacing: 12
+          Rectangle {
+            width: 72; height: 72
+            color: Theme.surface
+            Image {
+              id: cover
+              anchors.fill: parent
+              source: root.player ? root.player.trackArtUrl : ""
+              fillMode: Image.PreserveAspectCrop
+              asynchronous: true
+              visible: status === Image.Ready
+            }
+            Text {
+              anchors.centerIn: parent
+              visible: cover.status !== Image.Ready
+              text: Theme.glyph(0xF075A)
+              color: Theme.muted
+              font.family: Theme.fontFamily
+              font.pixelSize: 28
+            }
           }
-          Text {
-            anchors.centerIn: parent
-            visible: cover.status !== Image.Ready
-            text: Theme.glyph(0xF075A)
-            color: Theme.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: 28
+          Column {
+            width: parent.width - 84
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: 2
+            Label { width: parent.width; text: root.player ? (root.player.trackTitle || "Nothing playing") : ""; font.pixelSize: 14 }
+            Label { width: parent.width; text: root.player ? (root.player.trackArtist || "") : ""; color: Theme.muted }
+            Label { width: parent.width; text: root.player ? (root.player.trackAlbum || "") : ""; color: Theme.muted; font.pixelSize: 11 }
           }
         }
-        Column {
-          width: parent.width - 84
-          anchors.verticalCenter: parent.verticalCenter
-          spacing: 2
-          Label { width: parent.width; text: root.player ? (root.player.trackTitle || "Nothing playing") : ""; font.pixelSize: 14 }
-          Label { width: parent.width; text: root.player ? (root.player.trackArtist || "") : ""; color: Theme.muted }
-          Label { width: parent.width; text: root.player ? (root.player.trackAlbum || "") : ""; color: Theme.muted; font.pixelSize: 11 }
+        MouseArea {
+          anchors.fill: parent
+          enabled: root.player !== null && (root.serviceOf(root.player) !== null || root.player.canRaise)
+          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+          onClicked: root.showSource()
         }
       }
 
@@ -147,79 +169,69 @@ BarButton {
         }
       }
 
-      // Controls: previous, play / pause, next
-      Row {
+      // Controls: previous, play / pause, next; at the right a small button
+      // per streaming service that shows or hides its overlay.
+      Item {
         visible: root.player !== null
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 10
-        IconButton { glyph: Theme.glyph(0xF04AE); tooltip: "Previous"; opacity: root.player && root.player.canGoPrevious ? 1 : 0.4; onClicked: Players.previous() }
-        IconButton {
-          width: 44
-          glyph: root.player && root.player.isPlaying ? Theme.glyph(0xF03E4) : Theme.glyph(0xF040A)
-          tooltip: root.player && root.player.isPlaying ? "Pause" : "Play"
-          onClicked: Players.playPause()
-        }
-        IconButton { glyph: Theme.glyph(0xF04AD); tooltip: "Next"; opacity: root.player && root.player.canGoNext ? 1 : 0.4; onClicked: Players.next() }
-      }
-
-      // The player's own volume
-      Row {
         width: parent.width
-        spacing: 8
-        visible: root.player !== null && root.player.volumeSupported
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          width: 18
-          text: Theme.glyph(0xF057E)
-          color: Theme.foreground
-          font.family: Theme.fontFamily
-          font.pixelSize: 14
+        height: controls.height
+        Row {
+          id: controls
+          anchors.horizontalCenter: parent.horizontalCenter
+          spacing: 10
+          IconButton { glyph: Theme.glyph(0xF04AE); tooltip: "Previous"; opacity: root.player && root.player.canGoPrevious ? 1 : 0.4; onClicked: Players.previous() }
+          IconButton {
+            width: 44
+            glyph: root.player && root.player.isPlaying ? Theme.glyph(0xF03E4) : Theme.glyph(0xF040A)
+            tooltip: root.player && root.player.isPlaying ? "Pause" : "Play"
+            onClicked: Players.playPause()
+          }
+          IconButton { glyph: Theme.glyph(0xF04AD); tooltip: "Next"; opacity: root.player && root.player.canGoNext ? 1 : 0.4; onClicked: Players.next() }
         }
-        Slider {
-          width: parent.width - 26
-          anchors.verticalCenter: parent.verticalCenter
-          value: root.player ? root.player.volume : 0
-          onMoved: (v) => { if (root.player) root.player.volume = v }
+        Row {
+          anchors.right: parent.right
+          spacing: 6
+          Repeater {
+            model: root.services
+            IconButton {
+              required property var modelData
+              glyph: Theme.glyph(0xF03CC)
+              tooltip: modelData.name + ": show or hide"
+              onClicked: { const c = modelData.command; Popups.close(); Run.cmd(c) }
+            }
+          }
         }
       }
 
-      // The running players, when there is a choice
+      // Other players that are playing right now (paused browser tabs and
+      // the like stay out); a click makes one the controlled player.
       Column {
         width: parent.width
-        visible: root.all.length > 1
-        Heading { text: "Players" }
+        visible: root.others.length > 0
+        Heading { text: "Also playing" }
         Repeater {
-          model: root.all
+          model: root.others
           Row2 {
             required property var modelData
-            icon: modelData.isPlaying ? Theme.glyph(0xF040A) : Theme.glyph(0xF03E4)
+            icon: Theme.glyph(0xF040A)
             text: modelData.identity
             detail: modelData.trackTitle || ""
-            active: modelData === root.player
             onClicked: Players.select(modelData)
           }
         }
       }
 
-      // The streaming services: shown or hidden as an overlay, started on
-      // the first click.
+      // Nothing playing: the streaming services as rows, started on the
+      // first click.
       Repeater {
-        model: root.services
+        model: root.player === null ? root.services : []
         Row2 {
           required property var modelData
           icon: Theme.glyph(0xF03CC)
           text: modelData.name
-          detail: "Show or hide; log in and pick music there"
+          detail: "Start it; log in and pick music there"
           onClicked: { const c = modelData.command; Popups.close(); Run.cmd(c) }
         }
-      }
-
-      // Any other player: bring its window up.
-      Row2 {
-        visible: root.player !== null && root.player.canRaise && root.serviceOf(root.player) === null
-        icon: Theme.glyph(0xF03CC)
-        text: "Open " + (root.player ? root.player.identity : "")
-        onClicked: { const p = root.player; Popups.close(); p.raise() }
       }
     }
   }

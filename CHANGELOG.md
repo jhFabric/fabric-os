@@ -7,6 +7,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- A leaner media panel: other players are listed only while they play too
+  (paused browser tabs stay out), the streaming service is a small button
+  beside the controls, a click on cover or title brings the source up,
+  and the player-volume slider and the "Open <player>" row are gone.
+- The lock screen draws its password dots itself, spaced apart instead of
+  edge to edge.
 - The media button keeps the bar's full strength while nothing plays
   (no more dimming), and shows the icon theme's "fabric-media" when the
   theme has one, so an own icon theme can give it a picture of its own.

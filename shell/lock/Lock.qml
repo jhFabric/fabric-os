@@ -145,12 +145,25 @@ Scope {
           placeholder: root.busy ? "Checking…" : "Password"
           enabled: !root.busy
           input.echoMode: TextInput.Password
+          // The dots are drawn below, spaced apart (Qt's own password echo
+          // sets them edge to edge and takes no letter spacing); the typed
+          // text and its caret stay invisible.
+          input.color: "transparent"
+          input.cursorDelegate: Item {}
           height: 36
           fontSize: 15
           Component.onCompleted: takeFocus()
           onEnabledChanged: if (enabled) takeFocus()
           onAccepted: { const t = text; text = ""; root.submit(t) }
           onKey: (e) => { if (e.key === Qt.Key_Escape) { text = ""; e.accepted = true } }
+          Row {
+            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+            spacing: 9
+            Repeater {
+              model: Math.min(pass.text.length, Math.floor((pass.width - 24) / 17))
+              Rectangle { width: 8; height: 8; radius: 4; color: Theme.foreground }
+            }
+          }
         }
         Label {
           anchors.horizontalCenter: parent.horizontalCenter
