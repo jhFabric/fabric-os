@@ -20,6 +20,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   Fabric OS machine is migrated; an Omarchy home is no longer a supported
   starting point.
 
+### Fixed
+- The lock screen's PAM directory has a deny-all `other`, so libpam no longer
+  logs "no default config other" (err) every time the shell starts.
+- `fabric-brightness get` waits for any other DDC call, so the shell's start
+  no longer runs `ddcutil detect` and `getvcp` side by side ("flock() for
+  /dev/i2c-N failed" in the journal).
+
 ### Changed
 - `fabric-theme` reports a theme hook that fails (its name, exit status and
   last error line on stderr) instead of discarding its output.

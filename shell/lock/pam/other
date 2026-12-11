@@ -1,0 +1,8 @@
+#%PAM-1.0
+# Fabric OS lock screen: the fallback PAM reads for every service in this
+# directory. Without it libpam logs "no default config other" (err) each time
+# the lock starts a PAM context. Nothing uses it on purpose: deny everything.
+auth     required  pam_deny.so
+account  required  pam_deny.so
+password required  pam_deny.so
+session  required  pam_deny.so

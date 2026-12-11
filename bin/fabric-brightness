@@ -68,11 +68,14 @@ set_to() {   # $1 = percent, kept within 1..100
   true
 }
 
-# One change at a time: key repeat must not pile up DDC writes.
+# One DDC user at a time: key repeat must not pile up writes, and reads
+# (the Displays panel asks every monitor at once when the shell starts) must
+# not run ddcutil detect and getvcp side by side on the same I2C bus, which
+# fails with "flock() for /dev/i2c-N failed".
 exec 9>"$RUN/fabric-brightness.lock"
 
 case $cmd in
-  get) get ;;
+  get) internal || flock 9; get ;;
   set)
     [[ ${2:-} =~ ^[0-9]+$ ]] || { echo "usage: fabric-brightness set <percent>" >&2; exit 2; }
     flock 9; set_to "$2" ;;
