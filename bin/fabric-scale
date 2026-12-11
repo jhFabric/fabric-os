@@ -2,16 +2,18 @@
 # Fabric OS :: monitor scales that survive Hyprland reloads (the bar's
 # Displays panel).
 #
-#   fabric-scale list                  JSON {"DP-1": 1.5, ...}: saved scales
+#   fabric-scale list                  JSON {"DP-1": {"scale": 1.5, "mode": ...}}
 #   fabric-scale set <output> <scale>  save a scale for the output and reload
-#   fabric-scale forget <output>       drop it again; the config's scale returns
+#   fabric-scale rate <output> <hz>    save the mode at the current resolution
+#                                      whose refresh rate is nearest, and reload
+#   fabric-scale forget <output>       drop both; the config's scale and mode return
 #   fabric-scale up|down               the focused monitor one preset up or down
 #                                      (SUPER+code:61 and SUPER+SHIFT+code:61)
 #
 # Saved in ~/.config/fabric/hypr/scales.lua with the monitor's description,
 # which Fabric OS's hyprland.lua reads first: every monitor rule (its own, and
 # user.lua's) that names the screen, by connector or by "desc:", gets the
-# saved scale; mode and position stay as written. The scale is
+# saved scale and mode; the position stays as written. The scale is
 # rounded up to one Hyprland accepts for the output's current mode (whole
 # logical pixels in 1/120 steps).
 set -uo pipefail
@@ -20,30 +22,40 @@ FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/scales.lua
 
 die() { echo "fabric-scale: $*" >&2; exit 1; }
 
-# Saved entries as "output<TAB>scale<TAB>description" lines; the description
-# stays in its Lua-escaped form and is empty in a file from before it was kept.
+# Saved entries as "output<TAB>scale<TAB>mode<TAB>description" lines, empty
+# fields for what is not saved; the description stays Lua-escaped. The first
+# pattern reads files from before modes and descriptions were kept.
 entries() {
   [[ -f $FILE ]] || return 0
-  sed -nE -e 's/^  \["([A-Za-z0-9._-]+)"\] = ([0-9]+(\.[0-9]+)?),$/\1\t\2\t/p' \
-    -e 's/^  \["([A-Za-z0-9._-]+)"\] = \{ scale = ([0-9]+(\.[0-9]+)?), desc = "(.*)" \},$/\1\t\2\t\4/p' "$FILE"
+  sed -nE -e 's/^  \["([A-Za-z0-9._-]+)"\] = ([0-9]+(\.[0-9]+)?),$/\1\t\2\t\t/p' \
+    -e 's/^  \["([A-Za-z0-9._-]+)"\] = \{ (scale = ([0-9.]+), )?(mode = "([0-9x@.]+)", )?desc = "(.*)" \},$/\1\t\3\t\5\t\6/p' "$FILE"
 }
+
+# The saved entry for one output (empty if none), and all the others.
+entry()  { entries | awk -F'\t' -v o="$1" '$1 == o'; }
+others() { entries | awk -F'\t' -v o="$1" '$1 != o'; }
 
 # A description as the inside of a Lua string: no control characters,
 # backslash and double quote escaped.
 lua_escape() { tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 
-write() {   # reads "output<TAB>scale<TAB>description" lines on stdin
+# The monitor's description, Lua-escaped.
+describe() { hyprctl monitors -j | jq -r --arg o "$1" '.[] | select(.name == $o) | .description' | lua_escape; }
+
+write() {   # reads "output<TAB>scale<TAB>mode<TAB>description" lines on stdin
   local tmp
   mkdir -p "${FILE%/*}"
   tmp=$(mktemp "$FILE.XXXXXX")
   {
-    echo "-- Written by fabric-scale (the bar's Displays panel): one saved scale per"
-    echo "-- output, applied to every monitor rule that names it by connector or by"
+    echo "-- Written by fabric-scale (the bar's Displays panel): a saved scale and mode"
+    echo "-- per output, applied to every monitor rule that names it by connector or by"
     echo "-- \"desc:\". 'fabric-scale forget <output>' drops one."
     echo "return {"
-    sort -u | awk -F'\t' '
-      NF >= 2 && $3 != "" { printf "  [\"%s\"] = { scale = %s, desc = \"%s\" },\n", $1, $2, $3; next }
-      NF >= 2             { printf "  [\"%s\"] = %s,\n", $1, $2 }'
+    sort -u | awk -F'\t' '$1 != "" && ($2 != "" || $3 != "") {
+      printf "  [\"%s\"] = {", $1
+      if ($2 != "") printf " scale = %s,", $2
+      if ($3 != "") printf " mode = \"%s\",", $3
+      printf " desc = \"%s\" },\n", $4 }'
     echo "}"
   } > "$tmp" && mv "$tmp" "$FILE"
 }
@@ -75,24 +87,42 @@ case ${1:-} in
     echo "$out: scale $next"
     ;;
   list)
-    entries | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}'
+    entries | jq -Rn '[inputs | split("\t") | {(.[0]): ({}
+      + (if .[1] != "" then {scale: (.[1] | tonumber)} else {} end)
+      + (if .[2] != "" then {mode: .[2]} else {} end))}] | add // {}'
     ;;
   set)
     out=${2:-} want=${3:-}
     [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || die "not an output name: $out"
     [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "not a scale: $want"
-    IFS=$'\t' read -r w h desc < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width)\t\(.height)\t\(.description)"')
+    read -r w h < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width) \(.height)"')
     [[ -n ${w:-} ]] || die "no monitor $out"
     s=$(clean "$want" "$w" "$h")
-    desc=$(printf '%s' "$desc" | lua_escape)
-    { entries | awk -F'\t' -v o="$out" '$1 != o'; printf '%s\t%s\t%s\n' "$out" "$s" "$desc"; } | write
+    mode=$(entry "$out" | cut -f3)
+    { others "$out"; printf '%s\t%s\t%s\t%s\n' "$out" "$s" "$mode" "$(describe "$out")"; } | write
     hyprctl reload >/dev/null
     echo "$out: scale $s"
     ;;
+  rate)
+    out=${2:-} want=${3:-}
+    [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || die "not an output name: $out"
+    [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "not a refresh rate: $want"
+    hyprctl monitors -j | jq -e --arg o "$out" 'any(.[]; .name == $o)' >/dev/null || die "no monitor $out"
+    # Of the modes at the current resolution, the one nearest the wanted rate.
+    mode=$(hyprctl monitors -j | jq -r --arg o "$out" --argjson hz "$want" '
+      .[] | select(.name == $o) | "\(.width)x\(.height)@" as $p
+      | [.availableModes[] | select(startswith($p)) | sub("Hz$"; "")]
+      | min_by((split("@")[1] | tonumber) - $hz | fabs) // empty')
+    [[ $mode =~ ^[0-9]+x[0-9]+@[0-9.]+$ ]] || die "no mode for $out at its resolution"
+    scale=$(entry "$out" | cut -f2)
+    { others "$out"; printf '%s\t%s\t%s\t%s\n' "$out" "$scale" "$mode" "$(describe "$out")"; } | write
+    hyprctl reload >/dev/null
+    echo "$out: $mode"
+    ;;
   forget)
     out=${2:-}
-    entries | awk -F'\t' -v o="$out" '$1 != o' | write
+    others "$out" | write
     hyprctl reload >/dev/null
     ;;
-  *) sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

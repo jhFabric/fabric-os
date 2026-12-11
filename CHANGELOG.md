@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added
+- Displays panel: the refresh rates a monitor offers at its current
+  resolution; a click saves the mode (`fabric-scale rate <output> <hz>`) next
+  to the saved scale, kept across reloads, and "Forget" drops both.
+  `fabric-scale list` now gives `{"DP-1": {"scale": …, "mode": …}}`.
+
 ### Changed
 - A scale saved in the Displays panel (`fabric-scale`) now also applies to
   monitor rules that name the screen by `desc:` (the whole description or its

@@ -14,12 +14,13 @@
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
 
--- Scales chosen in the bar's Displays panel survive reloads: fabric-scale
--- saves them per output in ~/.config/fabric/hypr/scales.lua, with the
--- monitor's description. Every monitor rule from here on, user.lua's too,
--- passes through hl.monitor below and gets the saved scale of the screen it
--- names, by connector ("DP-1") or by description ("desc:<start of it>");
--- mode and position stay as written. A saved screen that no rule names, only
+-- Scales and refresh rates chosen in the bar's Displays panel survive
+-- reloads: fabric-scale saves them per output in
+-- ~/.config/fabric/hypr/scales.lua, with the monitor's description. Every
+-- monitor rule from here on, user.lua's too, passes through hl.monitor below
+-- and gets the saved scale and mode of the screen it names, by connector
+-- ("DP-1") or by description ("desc:<start of it>"); the position stays as
+-- written. A saved screen that no rule names, only
 -- the catch-all (output = ""), gets a rule of its own after user.lua, copied
 -- from the catch-all.
 local apply_saved_scales = function() end
@@ -31,9 +32,12 @@ do
     if ok and type(t) == "table" then
       for output, v in pairs(t) do
         if type(v) == "number" then v = { scale = v } end
-        if type(output) == "string" and type(v) == "table" and type(v.scale) == "number" then
-          entries[#entries + 1] = { output = output, scale = v.scale,
-                                    desc = type(v.desc) == "string" and v.desc or nil }
+        if type(output) == "string" and type(v) == "table" then
+          local e = { output = output,
+                      scale = type(v.scale) == "number" and v.scale or nil,
+                      mode = type(v.mode) == "string" and v.mode or nil,
+                      desc = type(v.desc) == "string" and v.desc ~= "" and v.desc or nil }
+          if e.scale or e.mode then entries[#entries + 1] = e end
         end
       end
     end
@@ -54,7 +58,9 @@ do
         catchall = rule
       else
         for _, e in ipairs(entries) do
-          if names(rule.output, e) then rule.scale, e.named = e.scale, true end
+          if names(rule.output, e) then
+            rule.scale, rule.mode, e.named = e.scale or rule.scale, e.mode or rule.mode, true
+          end
         end
       end
     end
@@ -65,7 +71,7 @@ do
       if not e.named then
         local rule = { mode = "preferred", position = "auto" }
         for k, v in pairs(catchall or {}) do rule[k] = v end
-        rule.output, rule.scale = e.output, e.scale
+        rule.output, rule.scale, rule.mode = e.output, e.scale or rule.scale, e.mode or rule.mode
         monitor(rule)
       end
     end

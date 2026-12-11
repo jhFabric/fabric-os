@@ -9,8 +9,9 @@ import qs.components
 // focused one at first) a brightness slider and scale presets. Brightness:
 // the backlight of a built-in panel or DDC/CI of an external monitor
 // (`fabric-brightness`); without either the slider stays hidden. Scales:
-// only those Hyprland accepts for the monitor's mode; a click saves it
-// (`fabric-scale`, kept across reloads) and "Forget" returns to the config's.
+// only those Hyprland accepts for the monitor's mode. Refresh rates: those
+// the monitor offers at its current resolution. A click saves either
+// (`fabric-scale`, kept across reloads); "Forget" returns to the config's.
 // A laptop with one external monitor also gets the display modes
 // (`fabric-display-mode`: extend, mirror, laptop only, external only).
 BarButton {
@@ -19,7 +20,7 @@ BarButton {
   property var monitors: []
   property string picked: ""
   property real brightness: -1     // -1: no control for the picked monitor
-  property var saved: ({})          // fabric-scale list: output -> scale
+  property var saved: ({})          // fabric-scale list: output -> {scale, mode}
   property string mode: "single"    // fabric-display-mode status
   readonly property var modes: [["extend", "Extend"], ["mirror", "Mirror"], ["laptop", "Laptop"], ["external", "External"]]
 
@@ -40,6 +41,20 @@ BarButton {
     }
     return out
   }
+
+  // The refresh rates offered at the current resolution, highest first.
+  readonly property var rates: {
+    if (!current || !current.availableModes) return []
+    const p = current.width + "x" + current.height + "@"
+    const out = []
+    for (const m of current.availableModes) {
+      if (!m.startsWith(p)) continue
+      const r = parseFloat(m.slice(p.length))
+      if (!isNaN(r) && !out.some(x => Math.abs(x - r) < 0.05)) out.push(r)
+    }
+    return out.sort((a, b) => b - a)
+  }
+  function hz(r) { return (Math.abs(r - Math.round(r)) < 0.03 ? Math.round(r) : r.toFixed(2)) + " Hz" }
 
   text: Theme.glyph(0xF0379)
   active: popup.opened
@@ -102,6 +117,11 @@ BarButton {
   function setScale(s) {
     if (!current) return
     Quickshell.execDetached(["fabric-scale", "set", current.name, String(s)])
+    refreshLater.restart()
+  }
+  function setRate(r) {
+    if (!current) return
+    Quickshell.execDetached(["fabric-scale", "rate", current.name, String(r)])
     refreshLater.restart()
   }
   function setMode(m) {
@@ -176,6 +196,21 @@ BarButton {
             text: String(modelData)
             active: root.current !== null && Math.abs(root.current.scale - modelData) < 0.01
             onClicked: root.setScale(modelData)
+          }
+        }
+      }
+      Heading { visible: root.rates.length > 1; text: "Refresh rate · " + (root.current ? root.current.name : "") }
+      Flow {
+        visible: root.rates.length > 1
+        width: parent.width
+        spacing: 6
+        Repeater {
+          model: root.rates
+          Button2 {
+            required property real modelData
+            text: root.hz(modelData)
+            active: root.current !== null && Math.abs(root.current.refreshRate - modelData) < 0.05
+            onClicked: root.setRate(modelData)
           }
         }
       }
