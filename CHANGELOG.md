@@ -13,6 +13,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `fabric-scale list` now gives `{"DP-1": {"scale": …, "mode": …}}`.
 
 ### Changed
+- Neovim's text uses Fabric OS's text colour (base06, as foot, the shell and
+  GTK do); base16-nvim drew it in base05, a dimmer grey in most themes.
 - `bluez-tools` is no longer a dependency: nothing in Fabric OS used it (it
   came with Omarchy's package list, for `bt-agent`). The Bluetooth panel
   pairs through BlueZ directly; a pairing agent for PIN devices is open.

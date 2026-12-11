@@ -263,7 +263,10 @@ def t_btop(s, mode):
 
 def t_neovim(s, mode):
     spec = OUT / "neovim.lua"
-    colors = ",\n".join(f'        {k} = "#{s[k]}"' for k in SLOTS)
+    # base16-nvim draws ordinary text in base05; Fabric OS's text colour is
+    # base06 (foot, the shell, GTK), so the editor gets that one there.
+    nv = dict(s, base05=s["base06"])
+    colors = ",\n".join(f'        {k} = "#{nv[k]}"' for k in SLOTS)
     write(spec, f"""-- Fabric OS :: Neovim colours from the colour theme (fabric-theme).
 -- LazyVim loads this as a plugin spec (~/.config/nvim/lua/plugins/theme.lua).
 return {{
