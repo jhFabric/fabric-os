@@ -21,6 +21,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- One mDNS stack: `fabric-setup` turns mDNS and LLMNR off in
+  systemd-resolved (`/etc/systemd/resolved.conf.d/fabric.conf`) and puts
+  `mdns_minimal` into `/etc/nsswitch.conf`, so Avahi alone answers and
+  resolves `.local`. Both stacks answered before: Avahi warned about the
+  other one and the machine showed up as `<host>-2`. LLMNR is off because
+  anyone on a shared network can answer its queries. Existing machines: run
+  `sudo fabric-setup` once (it keeps the autologin).
+- ufw drops LAN multicast (IGMP queries, Syncthing and SSDP discovery,
+  LLMNR) without a log line each, as it already did for broadcast
+  (`fabric-setup` adds one line to `after.rules` and `after6.rules`).
 - The lock screen's PAM directory has a deny-all `other`, so libpam no longer
   logs "no default config other" (err) every time the shell starts.
 - `fabric-brightness get` waits for any other DDC call, so the shell's start

@@ -78,6 +78,29 @@ done
 [[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
   { ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && echo "  /etc/resolv.conf → systemd-resolved"; }
 
+step "Name resolution: one mDNS stack (Avahi), no LLMNR"
+# Avahi and systemd-resolved both answered mDNS: Avahi warned about "another
+# mDNS stack" and the host appeared on the network as <host>-2. Avahi stays
+# (CUPS finds printers through it) and nss-mdns resolves .local names;
+# resolved does unicast DNS only. LLMNR is off: on a shared network anyone
+# can answer its name queries.
+printf '%s\n' "# Fabric OS (fabric-setup): mDNS through Avahi, no LLMNR." \
+  "[Resolve]" "MulticastDNS=no" "LLMNR=no" >"$tmp"
+changed=0
+cmp -s "$tmp" /etc/systemd/resolved.conf.d/fabric.conf || changed=1
+put "$tmp" /etc/systemd/resolved.conf.d/fabric.conf
+if ! grep -Eq '^hosts:.*mdns' /etc/nsswitch.conf; then
+  # Arch's line with mdns_minimal before resolve: .local names go to Avahi,
+  # everything else on as before.
+  if grep -Eq '^hosts:.*[[:space:]]resolve([[:space:]]|$)' /etc/nsswitch.conf; then
+    sed -E '/^hosts:/ s/[[:space:]]resolve([[:space:]]|$)/ mdns_minimal [NOTFOUND=return] resolve\1/' /etc/nsswitch.conf >"$tmp"
+  else
+    sed -E '/^hosts:/ s/^hosts:[[:space:]]*/hosts: mdns_minimal [NOTFOUND=return] /' /etc/nsswitch.conf >"$tmp"
+  fi
+  put "$tmp" /etc/nsswitch.conf && changed=1
+fi
+(( changed )) && systemctl try-restart systemd-resolved.service && echo "  systemd-resolved restarted"
+
 if (( firewall )) && command -v ufw >/dev/null; then
   step "Firewall (ufw): incoming denied, outgoing allowed"
   # SSH stays reachable from the local network only while sshd is enabled
@@ -88,7 +111,22 @@ if (( firewall )) && command -v ufw >/dev/null; then
   if systemctl is-enabled -q sshd.service 2>/dev/null; then
     fabric-ssh-firewall on | sed 's/^/  /' || true
   fi
+  # LAN multicast (router IGMP queries, Syncthing and SSDP discovery, LLMNR)
+  # stays dropped like everything unasked, but without a log line each: ufw
+  # already does this for broadcast; it flooded the journal with thousands of
+  # [UFW BLOCK] lines a day.
+  for f in /etc/ufw/after.rules:ufw:"-m addrtype --dst-type MULTICAST" \
+           /etc/ufw/after6.rules:ufw6:"-d ff00::/8"; do
+    file=${f%%:*} rest=${f#*:}; chain=${rest%%:*} match=${rest#*:}
+    [[ -f $file ]] && ! grep -q 'Fabric OS: no log for multicast' "$file" || continue
+    cp -a "$file" "$file.pre-fabric"
+    awk -v line="-A $chain-after-input $match -j $chain-skip-to-policy-input" '
+      /^COMMIT$/ && !done { print "# Fabric OS: no log for multicast (fabric-setup)"; print line; done = 1 }
+      { print }' "$file.pre-fabric" >"$file"
+    echo "  $file: multicast dropped without logging"
+  done
   ufw --force enable >/dev/null
+  ufw reload >/dev/null
   systemctl enable -q ufw.service
   ufw status | sed 's/^/  /'
 fi
