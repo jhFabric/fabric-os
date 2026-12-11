@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- `fabric-setup` run again keeps the current autologin: without
+  `--autologin USER` it reads the user from `/etc/greetd/config.toml`'s
+  `[initial_session]`; the new `--no-autologin` turns it off.
+  `./install.sh --no-autologin` passes it on. Before, every run without
+  `--autologin` dropped the autologin of an installed system.
 - SSH is reachable from the local network only. `fabric-setup` and
   *Security › SSHD* used to run `ufw allow ssh`, which opened port 22 to
   every source; both now call the new `fabric-ssh-firewall`, which allows

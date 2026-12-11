@@ -2,7 +2,7 @@
 #
 # fabric-setup — switch an Arch system over to Fabric OS (run as root).
 #
-#   sudo fabric-setup [--autologin USER] [--no-firewall] [--no-splash]
+#   sudo fabric-setup [--autologin USER | --no-autologin] [--no-firewall] [--no-splash]
 #
 # The package only puts files in place; it enables nothing (Arch's rule).
 # This command is the one deliberate step that does: ./install.sh runs it
@@ -11,19 +11,23 @@
 #
 #   --autologin USER   greetd signs USER in after boot (meant for a system
 #                      whose disk is encrypted: the disk password is the
-#                      login); without it greetd asks for user and password
+#                      login)
+#   --no-autologin     greetd asks for user and password
+#                      Without either, a run keeps what /etc/greetd/config.toml
+#                      has now (a fresh system: no autologin).
 #   --no-firewall      leave ufw alone
 #   --no-splash        leave Plymouth, the initramfs and the boot entries alone
 set -euo pipefail
 
 SHARE=/usr/share/fabric
-autologin="" firewall=1 splash=1
+autologin="" autologin_given=0 firewall=1 splash=1
 while (( $# )); do
   case $1 in
-    --autologin) autologin=${2:?--autologin needs a user}; shift ;;
+    --autologin) autologin=${2:?--autologin needs a user}; autologin_given=1; shift ;;
+    --no-autologin) autologin=""; autologin_given=1 ;;
     --no-firewall) firewall=0 ;;
     --no-splash) splash=0 ;;
-    -h|--help) sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -41,6 +45,15 @@ put() {
 step "Login: greetd into Hyprland (through uwsm)"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
+if (( ! autologin_given )) && [[ -f /etc/greetd/config.toml ]]; then
+  # A re-run keeps the current choice: the user of [initial_session], if any.
+  autologin=$(awk '/^\[/ { s = ($0 == "[initial_session]") }
+                   s && /^user[[:space:]]*=/ { gsub(/^[^"]*"|".*$/, ""); print; exit }' /etc/greetd/config.toml)
+  if [[ -n $autologin ]] && ! id "$autologin" >/dev/null 2>&1; then
+    echo "  autologin user $autologin no longer exists: dropped"; autologin=""
+  fi
+  if [[ -n $autologin ]]; then echo "  keeping the autologin of $autologin (--no-autologin drops it)"; fi
+fi
 if [[ -n $autologin ]]; then
   id "$autologin" >/dev/null 2>&1 || { echo "fabric-setup: no user $autologin" >&2; exit 1; }
   sed "s/@USER@/$autologin/" "$SHARE/greetd/config.toml" >"$tmp"

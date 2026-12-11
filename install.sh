@@ -171,7 +171,7 @@ if (( ! update )); then
     [[ $(lsblk -no TYPE "$src" 2>/dev/null | head -1) == crypt ]] && autologin=yes || autologin=no
   fi
   args=()
-  [[ $autologin == yes ]] && args=(--autologin "$USER")
+  [[ $autologin == yes ]] && args=(--autologin "$USER") || args=(--no-autologin)
   step "System setup (sudo fabric-setup ${args[*]})"
   sudo fabric-setup "${args[@]}"
 fi
