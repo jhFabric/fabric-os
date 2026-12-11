@@ -35,7 +35,7 @@ depends=(
   gnome-themes-extra yaru-icon-theme noto-fonts noto-fonts-emoji woff2-font-awesome
   ttf-jetbrains-mono-nerd
   # Audio, Bluetooth, network, printing, power
-  wireplumber rtkit alsa-utils bluez bluez-utils bluez-tools networkmanager nss-mdns
+  wireplumber rtkit alsa-utils bluez bluez-utils networkmanager nss-mdns
   cups cups-filters cups-pk-helper ufw wireless-regdb power-profiles-daemon fwupd
   # Files and devices
   dosfstools exfatprogs gvfs-mtp gvfs-smb ffmpegthumbnailer kernel-modules-hook

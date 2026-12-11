@@ -13,6 +13,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `fabric-scale list` now gives `{"DP-1": {"scale": …, "mode": …}}`.
 
 ### Changed
+- `bluez-tools` is no longer a dependency: nothing in Fabric OS used it (it
+  came with Omarchy's package list, for `bt-agent`). The Bluetooth panel
+  pairs through BlueZ directly; a pairing agent for PIN devices is open.
 - `fabric-shell-restart` starts the shell from the home folder. Run from
   `./install.sh` in the checkout, the shell kept that folder, so everything
   the bar and the menu started opened there — Claude Code among them, which
