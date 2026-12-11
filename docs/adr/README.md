@@ -13,3 +13,4 @@ editing history away.
 | [0005](0005-core-and-plugins.md) | Core and plugins, `plugin.json`, the bar as configuration | accepted |
 | [0006](0006-license.md) | MIT license | accepted |
 | [0007](0007-where-a-change-goes.md) | Where a change goes (core, plugin, dependency, `fabric-setup`, user, machine) and how it is made | accepted |
+| [0008](0008-secure-boot-with-own-keys.md) | Secure Boot with own keys (UKIs, sbctl, Microsoft keys kept) as a `fabric-security` opt-in | proposed |
