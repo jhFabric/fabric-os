@@ -12,3 +12,4 @@ editing history away.
 | [0004](0004-installation-on-plain-arch.md) | Installed on plain Arch (archinstall); own base installer optional | accepted |
 | [0005](0005-core-and-plugins.md) | Core and plugins, `plugin.json`, the bar as configuration | accepted |
 | [0006](0006-license.md) | MIT license | accepted |
+| [0007](0007-where-a-change-goes.md) | Where a change goes (core, plugin, dependency, `fabric-setup`, user, machine) and how it is made | accepted |

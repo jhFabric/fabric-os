@@ -60,7 +60,7 @@ for scope in system user; do
 done
 
 head_ "Journal (error and worse since boot)"
-if ! journalctl --system -b -q -n 1 -o cat 2>/dev/null | grep -q .; then
+if [[ -z $(journalctl --system -b -q -n 1 -o cat 2>/dev/null) ]]; then
   fail "cannot read the system journal (needs the wheel or systemd-journal group)"
 else
   lines=$(journalctl -b -p err -q --no-pager -o json 2>/dev/null |

@@ -16,7 +16,11 @@ its user decides it should.
   `/usr/share/fabric`; the user's files hold only what the user changed.
 - **Plain Arch.** A pacman package on an ordinary Arch install; Arch
   repositories and the AUR only, no third-party package repository.
-- **Proven before it ships.** Every change is tested in the VM (`vm/`).
+- **Proven before it ships.** `make check` passes; install, setup, login,
+  lock, firewall and boot changes are tested in the VM (`vm/`) first.
+- **One place for every change.** Core, plugin, dependency, `fabric-setup`,
+  the user's layer or the user's dotfiles — decided by
+  `docs/adr/0007-where-a-change-goes.md`.
 
 ## Install
 
@@ -60,6 +64,8 @@ One folder per install destination (`Makefile`, ADR 0001):
 ## Planning
 
 Architecture decisions: `docs/adr/`. Changes per version: `CHANGELOG.md`.
+Before changing anything: `docs/adr/0007-where-a-change-goes.md` (where it
+goes, and the check, VM, changelog and documentation steps).
 
 ## Test VM
 
@@ -248,7 +254,7 @@ site open in the default browser, which Hyprland focuses on its workspace
 (`focus_on_activate`). The menu's *Install › Web App* runs it, *Remove › Web
 App* runs `fabric-webapp-remove`. `fabric-webapp-launch URL` opens a URL in
 the web app for its site, or in the default browser when there is none.
-Chromium stays installed as an emergency browser only. `fabric-webapp-zoom` opens
+Chromium is an optional second browser (`optdepends`). `fabric-webapp-zoom` opens
 `zoommtg://` and `zoomus://` meeting links in Zoom's web client.
 
 ## Media and streaming

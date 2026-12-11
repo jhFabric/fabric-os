@@ -7,6 +7,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- ADR 0007: where a change goes (core, plugin, dependency, `fabric-setup`,
+  the user's layer, the user's dotfiles) and the steps every change takes
+  (`make check`, the VM for install/setup/login/lock/firewall/boot,
+  changelog, documentation in the same commit).
 - `fabric-doctor` (Menu › Tools › System check): failed system and user
   units, error-level journal lines since boot grouped by source, Hyprland
   config errors, and integrity (`.pacnew`/`.pacsave` in `/etc`, orphaned
@@ -31,6 +35,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- `fabric-doctor`'s journal access check no longer depends on a pipe race
+  (shellcheck SC2337).
 - `fabric-ssh-firewall on` leaves an SSH rule that is already exactly right
   in place instead of deleting and re-adding it on every `fabric-setup`.
 - One mDNS stack: `fabric-setup` turns mDNS and LLMNR off in
@@ -50,6 +56,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   /dev/i2c-N failed" in the journal).
 
 ### Changed
+- `make check` fails when `shellcheck` or `qmllint` is missing instead of
+  skipping the check.
 - `fabric-theme` reports a theme hook that fails (its name, exit status and
   last error line on stderr) instead of discarding its output.
 - Neovim's text uses Fabric OS's text colour (base06, as foot, the shell and

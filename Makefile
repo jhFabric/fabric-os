@@ -68,9 +68,9 @@ check:
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
 	  shellcheck -S warning $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
-	  else echo "shellcheck not installed: skipped"; fi
+	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \
 	    $(QMLLINT) -I shell $$f >/dev/null 2>&1 || { $(QMLLINT) -I shell $$f 2>&1 | grep -E '^Error' ; echo "qmllint: $$f"; exit 1; }; done; \
-	  else echo "qmllint not installed: skipped"; fi
+	  else echo "qmllint missing at $(QMLLINT): sudo pacman -S qt6-declarative (ADR 0007)"; exit 1; fi
 	@echo "check: ok"

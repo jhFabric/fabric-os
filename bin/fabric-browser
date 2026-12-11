@@ -10,7 +10,7 @@ private=0
 
 b=$(fabric-default browser)
 [[ $b == chromium || $b == firefox ]] || b=firefox
-command -v "$b" >/dev/null || b=chromium   # Chromium is in core, Firefox an app
+command -v "$b" >/dev/null || b=chromium   # Firefox is a dependency, Chromium optional
 case $b in
   chromium) cmd=(chromium); (( private )) && cmd+=(--incognito) ;;
   firefox) cmd=(firefox); (( private )) && cmd+=(--private-window) ;;
