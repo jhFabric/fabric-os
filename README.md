@@ -54,7 +54,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation (Menu › Wiki) and the architecture decisions (`docs/adr/`) |
 | `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps`, `streaming`, `todo` |
 | `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout: `fabric-os` and the `fabric-plugin-*` packages |
-| `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, the Omarchy migration, a logiops udev rule |
+| `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
 
 ## Planning
@@ -136,12 +136,6 @@ Not part of Fabric OS and not in the package; run them from the checkout.
   folders, so a folder left out is downloaded again instead of being taken
   for deleted. Each export also keeps all of `/etc` (`etc.tar.zst`) and the
   package lists, for reference.
-- `contrib/omarchy/fabric-migrate-omarchy` cleans a home brought over from
-  Omarchy: Fabric's stubs instead of Omarchy's `hyprland.lua` and bashrc,
-  Omarchy lines in terminal configs off, dead links and units gone, web apps
-  made again (`fabric-webapp-adopt`). Every changed file stays as
-  `*.pre-fabric`. `fabric-carryover import` runs it when the home is
-  Omarchy's.
 - `contrib/install-base/install-base.sh`: the opinionated base layout (see
   *Install*).
 - `contrib/logiops/90-fabric-logid.rules`: restarts logid when a Logitech
@@ -256,14 +250,6 @@ App* runs `fabric-webapp-remove`. `fabric-webapp-launch URL` opens a URL in
 the web app for its site, or in the default browser when there is none.
 Chromium stays installed as an emergency browser only. `fabric-webapp-zoom` opens
 `zoommtg://` and `zoomus://` meeting links in Zoom's web client.
-
-A home restored from Omarchy brings its launchers along:
-`contrib/omarchy/fabric-webapp-adopt` (run by `fabric-migrate-omarchy`) makes Omarchy's Chromium web apps
-(`omarchy-launch-webapp`) again as Firefox web apps (a new sign-in in each),
-points the Zoom link handler at `fabric-webapp-zoom` and
-deletes the old web app launchers and those of Omarchy-only programs
-(Browser, Terminal, Editor, agents, Game Vibes), which would be dead entries
-in the apps menu. `--dry-run` shows what it would do; a second run changes nothing.
 
 ## Media and streaming
 

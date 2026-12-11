@@ -48,10 +48,7 @@
 # without its files: the client would take them for deleted and delete them
 # on the server.
 #
-# Not part of Fabric OS itself (contrib/): run import after ./install.sh. For
-# a home that comes from Omarchy, import then runs
-# contrib/omarchy/fabric-migrate-omarchy, which puts Fabric OS's own Hyprland
-# and bash stubs over Omarchy's and keeps those as *.pre-fabric.
+# Not part of Fabric OS itself (contrib/): run import after ./install.sh.
 set -uo pipefail
 
 LABEL=fabric-carry
@@ -305,12 +302,6 @@ import_() {
     command -v mount.cifs >/dev/null || ! grep -q cifs "$src/fstab-network" || note "  mount.cifs is missing: install cifs-utils"
   fi
 
-  local migrate
-  migrate="$(dirname "$(readlink -f "$0")")/../omarchy/fabric-migrate-omarchy"
-  if [[ -x $migrate ]] && grep -rqs omarchy "$HOME/.config/hypr" "$HOME/.bashrc" "$HOME/.local/share/applications"; then
-    step "A home from Omarchy"
-    "$migrate"
-  fi
   echo; echo "Done. Log out and in again (or reboot) so every program reads its restored settings."
 }
 

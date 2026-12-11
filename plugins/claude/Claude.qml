@@ -4,8 +4,8 @@ import qs
 import qs.components
 
 // Claude Code usage. The icon turns orange from 80 % of the 5-hour session
-// and red from 95 %; a left click shows a slim panel in the manner of
-// Omarchy's agents panel: plan and today's prompts, one line per limit (thin
+// and red from 95 %; a left click shows a slim panel: plan and today's
+// prompts, one line per limit (thin
 // bar, time until it resets; bin/fabric-claude-usage), and buttons for the
 // usage page, the last session continued and a new one (bin/fabric-claude);
 // a right click on the icon opens the session overview.

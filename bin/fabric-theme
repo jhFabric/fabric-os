@@ -256,9 +256,6 @@ def t_btop(s, mode):
         new = re.sub(r'^color_theme\s*=.*$', 'color_theme = "fabric"', text, flags=re.M)
         if new != text:
             write(conf, new)
-    old = CONFIG / "btop/themes/current.theme"     # Omarchy's link, dead here
-    if old.is_symlink() and not old.exists():
-        old.unlink()
 
 
 def t_neovim(s, mode):

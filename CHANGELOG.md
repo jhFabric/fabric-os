@@ -12,6 +12,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   to the saved scale, kept across reloads, and "Forget" drops both.
   `fabric-scale list` now gives `{"DP-1": {"scale": …, "mode": …}}`.
 
+### Removed
+- The Omarchy migration (`contrib/omarchy`: `fabric-migrate-omarchy`,
+  `fabric-webapp-adopt`) and the compatibility bits for an Omarchy home
+  (`omarchy-launch-webapp` launchers in `fabric-webapp-remove`, Omarchy's btop
+  theme link in `fabric-theme`, the call in `fabric-carryover import`). Every
+  Fabric OS machine is migrated; an Omarchy home is no longer a supported
+  starting point.
+
 ### Changed
 - Neovim's text uses Fabric OS's text colour (base06, as foot, the shell and
   GTK do); base16-nvim drew it in base05, a dimmer grey in most themes.

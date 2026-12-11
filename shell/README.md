@@ -101,7 +101,7 @@ fourth field); *Setup › Launcher › Commands* is built from both.
 
 ## Setup
 
-*Menu › Setup* (Control Center and the rest) follows Omarchy's Setup section without Plugins, the terminal
+*Menu › Setup* (Control Center and the rest) holds the system settings; the terminal
 and dictation defaults, passwordless sudo and login, Secure Boot, language and
 edition; input methods (fcitx5) are not part of Fabric OS. Rows:
 

@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: pick web apps and remove them: firefoxpwa web apps are
-# uninstalled (launcher, icons and their site data), and launchers left from
-# the Chromium web apps (fabric-webapp-launch, omarchy-launch-webapp) are
-# deleted with their icons.
+# uninstalled (launcher, icons and their site data), and launchers that call
+# fabric-webapp-launch directly are deleted with their icons.
 set -uo pipefail
 
 APPS=$HOME/.local/share/applications
@@ -15,7 +14,7 @@ import json, sys
 for sid, site in json.load(open(sys.argv[1])).get("sites", {}).items():
     print(f"{site['config'].get('name') or sid}\tffpwa\t{sid}")
 PY
-  grep -l -E '^Exec=(fabric|omarchy)-launch-webapp|^Exec=fabric-webapp-launch' "$APPS"/*.desktop 2>/dev/null \
+  grep -l -E '^Exec=fabric-webapp-launch' "$APPS"/*.desktop 2>/dev/null \
     | while read -r f; do printf '%s (Chromium)\tlauncher\t%s\n' "$(sed -n 's/^Name=//p' "$f" | head -1)" "$f"; done
 }
 
