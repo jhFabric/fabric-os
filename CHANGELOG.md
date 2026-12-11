@@ -13,7 +13,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   packages; `--deep` verifies every package file, counts files only root
   can read as unchecked, and names the deviations Arch's install steps make
   on purpose instead of reporting them). Exit status 0 only when everything
-  is clean.
+  is clean. Journal lines that cannot be fixed at their source can be
+  accepted in `~/.config/fabric/doctor-accepted` (host, source, regex,
+  reason); they are counted and named with their reason, never hidden. With
+  sudo it checks the invoking user's units, Hyprland session and list.
 - Displays panel: the refresh rates a monitor offers at its current
   resolution; a click saves the mode (`fabric-scale rate <output> <hz>`) next
   to the saved scale, kept across reloads, and "Forget" drops both.
@@ -28,6 +31,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- `fabric-ssh-firewall on` leaves an SSH rule that is already exactly right
+  in place instead of deleting and re-adding it on every `fabric-setup`.
 - One mDNS stack: `fabric-setup` turns mDNS and LLMNR off in
   systemd-resolved (`/etc/systemd/resolved.conf.d/fabric.conf`) and puts
   `mdns_minimal` into `/etc/nsswitch.conf`, so Avahi alone answers and

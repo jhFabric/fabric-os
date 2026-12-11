@@ -50,6 +50,12 @@ case ${1:-} in
       remove_rules
       exit 1
     fi
+    # Already exactly that one rule: leave it (a re-run of fabric-setup
+    # should not delete and re-add it).
+    if [[ $(ssh_rules) == "allow from $net to any port 22 proto tcp" ]]; then
+      echo "ufw: SSH allowed from $net only (unchanged)."
+      exit 0
+    fi
     remove_rules
     ufw allow from "$net" to any port 22 proto tcp comment 'ssh from LAN' >/dev/null
     echo "ufw: SSH allowed from $net only."
