@@ -59,6 +59,10 @@ pkill -f "$PATTERN"
 for _ in {1..50}; do running || break; sleep 0.1; done
 running && { pkill -KILL -f "$PATTERN"; sleep 0.2; }
 
+# From $HOME, not from wherever this runs (install.sh in the checkout): every
+# program the bar and the menu start inherits the shell's working folder, and
+# fabric-claude opens in ~/Claude only when started from $HOME.
+cd "$HOME" || exit 1
 setsid uwsm app -- qs -c fabric >/dev/null 2>&1 </dev/null &
 for _ in {1..50}; do running && exit 0; sleep 0.1; done
 echo "fabric-shell-restart: the shell did not start (see: qs -c fabric log)" >&2

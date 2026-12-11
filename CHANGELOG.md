@@ -13,6 +13,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `fabric-scale list` now gives `{"DP-1": {"scale": …, "mode": …}}`.
 
 ### Changed
+- `fabric-shell-restart` starts the shell from the home folder. Run from
+  `./install.sh` in the checkout, the shell kept that folder, so everything
+  the bar and the menu started opened there — Claude Code among them, which
+  opens in `~/Claude` only when started from home.
 - A scale saved in the Displays panel (`fabric-scale`) now also applies to
   monitor rules that name the screen by `desc:` (the whole description or its
   start), keeping their mode and position. Before, such a screen got a second
