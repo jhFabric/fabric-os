@@ -280,6 +280,16 @@ name, identity, icon}]}`. For web apps the service's login and consent
 domains join `firefoxpwa.allowedDomains`, and tidal-hifi's own song note is
 switched off, so a song change shows one note.
 
+## System check
+
+`fabric-doctor` (*Menu › Tools › System check*) lists what is wrong on the
+machine: failed system and user units, error-level journal lines since boot
+grouped by source with their most frequent messages, Hyprland config errors,
+and integrity — `.pacnew`/`.pacsave` files in `/etc`, orphaned packages, and
+with `--deep` every package file that differs from pacman's record outside
+`/etc`. It filters nothing out as known noise: a line that should not count is
+fixed where it comes from. Exit status 0 means clean.
+
 ## Quickshell and Qt updates
 
 Quickshell uses Qt's private API and must be built against the exact Qt

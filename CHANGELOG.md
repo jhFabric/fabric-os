@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- `fabric-doctor` (Menu › Tools › System check): failed system and user
+  units, error-level journal lines since boot grouped by source, Hyprland
+  config errors, and integrity (`.pacnew`/`.pacsave` in `/etc`, orphaned
+  packages; `--deep` verifies every package file). Exit status 0 only when
+  everything is clean.
 - Displays panel: the refresh rates a monitor offers at its current
   resolution; a click saves the mode (`fabric-scale rate <output> <hz>`) next
   to the saved scale, kept across reloads, and "Forget" drops both.

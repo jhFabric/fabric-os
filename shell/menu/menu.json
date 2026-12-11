@@ -814,6 +814,13 @@
           ]
         },
         {
+          "id": "doctor",
+          "label": "System check",
+          "icon": "󰓙",
+          "action": "fabric-dialog fabric-doctor",
+          "description": "Failed units, errors since boot, config errors, integrity"
+        },
+        {
           "id": "features",
           "label": "Features",
           "icon": "󰐱",

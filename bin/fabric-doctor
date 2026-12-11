@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Fabric OS :: system check (Menu › Tools › System check). Lists what is wrong
+# on this machine right now, so "no errors" is one command:
+#
+#   failed systemd units (system and user)
+#   error-level journal lines since boot, grouped by source and message
+#   Hyprland config errors
+#   integrity: *.pacnew / *.pacsave in /etc, orphaned packages,
+#   packages whose files differ from what pacman installed (--deep)
+#
+#   fabric-doctor           the check; exit status 0 when everything is clean
+#   fabric-doctor --deep    also verify every package's files (slow, minutes)
+#   fabric-doctor --all     print every journal line instead of the summary
+#
+# Nothing is filtered away as "known noise": a line that should not count is
+# fixed where it comes from. Reading the system journal needs the wheel or
+# systemd-journal group (the setup user has wheel).
+set -uo pipefail
+
+deep=0 all=0
+for a in "$@"; do
+  case $a in
+    --deep) deep=1 ;;
+    --all) all=1 ;;
+    *) sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  esac
+done
+
+if [[ -t 1 ]]; then bad=$'\e[31m' ok=$'\e[32m' dim=$'\e[2m' off=$'\e[0m'; else bad="" ok="" dim="" off=""; fi
+problems=0
+head_() { printf '\n%s\n' "$1"; }
+fine() { printf '  %s✓%s %s\n' "$ok" "$off" "$1"; }
+fail() { printf '  %s✗%s %s\n' "$bad" "$off" "$1"; problems=$((problems + 1)); }
+show() { sed "s/^/    /"; }
+
+printf 'Fabric OS system check · %s · %s\n' "$(uname -n)" \
+  "$(pacman -Q fabric-os 2>/dev/null | cut -d' ' -f2 || echo 'fabric-os not installed')"
+printf '%sBooted %s%s\n' "$dim" "$(uptime -s 2>/dev/null)" "$off"
+
+head_ "Units"
+for scope in system user; do
+  flag=(); [[ $scope == user ]] && flag=(--user)
+  failed=$(systemctl "${flag[@]}" --failed --no-legend --plain 2>/dev/null | awk '{print $1}')
+  if [[ -z $failed ]]; then fine "no failed $scope units"
+  else fail "failed $scope units:"; show <<<"$failed"; fi
+done
+
+head_ "Journal (error and worse since boot)"
+if ! journalctl --system -b -q -n 1 -o cat 2>/dev/null | grep -q .; then
+  fail "cannot read the system journal (needs the wheel or systemd-journal group)"
+else
+  lines=$(journalctl -b -p err -q --no-pager -o json 2>/dev/null |
+    jq -r '[(.SYSLOG_IDENTIFIER // ._COMM // "kernel"), (.MESSAGE | if type == "array" then "(binary)" else . end)] | @tsv' 2>/dev/null)
+  if [[ -z $lines ]]; then
+    fine "no error lines"
+  elif (( all )); then
+    fail "$(wc -l <<<"$lines") error lines:"
+    show <<<"$lines"
+  else
+    n=$(wc -l <<<"$lines")
+    fail "$n error lines, by source:"
+    # Per source the line count and its two most frequent messages; numbers
+    # and hex vary per occurrence, so messages are grouped by their shape.
+    awk -F'\t' '{ m = $2; gsub(/0x[0-9a-fA-F]+|[0-9]+/, "#", m); gsub(/[[:space:]]+/, " ", m); if (m ~ /^ ?$/) m = "(empty message)"
+                  src[$1]++; shape[$1 "\t" substr(m, 1, 100)]++ }
+                END { for (k in shape) { split(k, f, "\t"); printf "%d\t%s\t%d\t%s\n", src[f[1]], f[1], shape[k], f[2] } }' <<<"$lines" |
+      sort -t$'\t' -k1,1nr -k2,2 -k3,3nr |
+      awk -F'\t' '$2 != last { last = $2; shown = 0; if (++sources > 12) exit; printf "%6d  %s\n", $1, $2 }
+                  shown < 2 { shown++; printf "        %5d× %s\n", $3, $4 }' | show
+    printf '    %s(fabric-doctor --all lists every line; journalctl -b -p err shows them with time)%s\n' "$dim" "$off"
+  fi
+fi
+
+head_ "Hyprland"
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || ls "${XDG_RUNTIME_DIR:-/run/user/$UID}"/hypr/*/.socket.sock >/dev/null 2>&1; then
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] ||
+    export HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$UID}"/hypr | head -1)
+  errs=$(hyprctl configerrors 2>/dev/null | grep -v -x -E '[[:space:]]*')
+  if [[ -z $errs ]]; then fine "no config errors"; else fail "config errors:"; show <<<"$errs"; fi
+else
+  printf '  %s– not running in a Hyprland session%s\n' "$dim" "$off"
+fi
+
+head_ "Integrity"
+pac=$(find /etc -xdev \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null | sort)
+if [[ -z $pac ]]; then fine "no .pacnew / .pacsave in /etc"
+else fail "config files pacman could not merge (compare and merge, then delete):"; show <<<"$pac"; fi
+orph=$(pacman -Qdtq 2>/dev/null)
+if [[ -z $orph ]]; then fine "no orphaned packages"
+else fail "orphaned packages (pacman -Rns them if unused):"; show <<<"$orph"; fi
+if (( deep )); then
+  # -Qkk compares size, mode and checksum of every file. Config files that
+  # were edited on purpose are expected here; anything under /usr is not.
+  changed=$(pacman -Qkk 2>/dev/null | grep -E '^warning: ' | grep -v -E ' /etc/| \(Modification time mismatch\)$' |
+            grep -v -E 'Permission denied' || true)
+  if [[ -z $changed ]]; then fine "every package file outside /etc matches pacman's record"
+  else fail "package files that differ from what pacman installed:"; show <<<"$changed"; fi
+else
+  printf '  %s– package files not verified (fabric-doctor --deep)%s\n' "$dim" "$off"
+fi
+
+echo
+if (( problems )); then
+  printf '%s%d problem area(s).%s\n' "$bad" "$problems" "$off"; exit 1
+fi
+printf '%sEverything clean.%s\n' "$ok" "$off"
