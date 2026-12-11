@@ -21,6 +21,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Changed
+- `fabric-theme` reports a theme hook that fails (its name, exit status and
+  last error line on stderr) instead of discarding its output.
 - Neovim's text uses Fabric OS's text colour (base06, as foot, the shell and
   GTK do); base16-nvim drew it in base05, a dimmer grey in most themes.
 - `bluez-tools` is no longer a dependency: nothing in Fabric OS used it (it
