@@ -7,6 +7,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
+- A scale saved in the Displays panel (`fabric-scale`) now also applies to
+  monitor rules that name the screen by `desc:` (the whole description or its
+  start), keeping their mode and position. Before, such a screen got a second
+  rule with `preferred`/`auto` that overrode the `desc:` rule. `scales.lua`
+  stores the description with each scale; older entries without it still
+  match by connector, saving the scale once more adds it.
 - `fabric-setup` run again keeps the current autologin: without
   `--autologin USER` it reads the user from `/etc/greetd/config.toml`'s
   `[initial_session]`; the new `--no-autologin` turns it off.

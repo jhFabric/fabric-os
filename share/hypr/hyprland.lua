@@ -15,34 +15,57 @@
 -- See https://wiki.hypr.land/configuring/core/monitors/
 
 -- Scales chosen in the bar's Displays panel survive reloads: fabric-scale
--- saves them per output in ~/.config/fabric/hypr/scales.lua. Every monitor
--- rule from here on, user.lua's too, passes through hl.monitor below and
--- gets the saved scale for its output; mode and position stay as written.
--- An output only a catch-all rule (output = "") covers gets a rule of its
--- own after user.lua, copied from the catch-all. Rules naming an output by
--- "desc:" are not matched; the panel saves connector names.
+-- saves them per output in ~/.config/fabric/hypr/scales.lua, with the
+-- monitor's description. Every monitor rule from here on, user.lua's too,
+-- passes through hl.monitor below and gets the saved scale of the screen it
+-- names, by connector ("DP-1") or by description ("desc:<start of it>");
+-- mode and position stay as written. A saved screen that no rule names, only
+-- the catch-all (output = ""), gets a rule of its own after user.lua, copied
+-- from the catch-all.
 local apply_saved_scales = function() end
 do
-  local saved = {}
+  local entries = {}
   local load = loadfile(os.getenv("HOME") .. "/.config/fabric/hypr/scales.lua")
   if load then
     local ok, t = pcall(load)
-    if ok and type(t) == "table" then saved = t end
+    if ok and type(t) == "table" then
+      for output, v in pairs(t) do
+        if type(v) == "number" then v = { scale = v } end
+        if type(output) == "string" and type(v) == "table" and type(v.scale) == "number" then
+          entries[#entries + 1] = { output = output, scale = v.scale,
+                                    desc = type(v.desc) == "string" and v.desc or nil }
+        end
+      end
+    end
   end
-  local monitor, named, catchall = hl.monitor, {}, nil
+  -- Does a rule's output name this saved screen?
+  local names = function(output, e)
+    if output == e.output then return true end
+    if e.desc and output:sub(1, 5) == "desc:" then
+      local d = output:sub(6):match("^%s*(.-)%s*$")
+      return d ~= "" and e.desc:sub(1, #d) == d
+    end
+    return false
+  end
+  local monitor, catchall = hl.monitor, nil
   hl.monitor = function(rule)
     if type(rule) == "table" and type(rule.output) == "string" then
-      if rule.output == "" then catchall = rule else named[rule.output] = true end
-      if saved[rule.output] then rule.scale = saved[rule.output] end
+      if rule.output == "" then
+        catchall = rule
+      else
+        for _, e in ipairs(entries) do
+          if names(rule.output, e) then rule.scale, e.named = e.scale, true end
+        end
+      end
     end
     return monitor(rule)
   end
   apply_saved_scales = function()
-    for output, scale in pairs(saved) do
-      if not named[output] then
+    for _, e in ipairs(entries) do
+      if not e.named then
         local rule = { mode = "preferred", position = "auto" }
         for k, v in pairs(catchall or {}) do rule[k] = v end
-        rule.output, rule.scale = output, scale
+        rule.output, rule.scale = e.output, e.scale
         monitor(rule)
       end
     end

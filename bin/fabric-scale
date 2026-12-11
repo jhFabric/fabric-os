@@ -8,9 +8,10 @@
 #   fabric-scale up|down               the focused monitor one preset up or down
 #                                      (SUPER+code:61 and SUPER+SHIFT+code:61)
 #
-# Saved in ~/.config/fabric/hypr/scales.lua, which Fabric OS's hyprland.lua
-# reads first: every monitor rule (its own, and user.lua's) gets the saved
-# scale for its output, mode and position stay as written. The scale is
+# Saved in ~/.config/fabric/hypr/scales.lua with the monitor's description,
+# which Fabric OS's hyprland.lua reads first: every monitor rule (its own, and
+# user.lua's) that names the screen, by connector or by "desc:", gets the
+# saved scale; mode and position stay as written. The scale is
 # rounded up to one Hyprland accepts for the output's current mode (whole
 # logical pixels in 1/120 steps).
 set -uo pipefail
@@ -19,22 +20,30 @@ FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/scales.lua
 
 die() { echo "fabric-scale: $*" >&2; exit 1; }
 
-# Saved entries as "output<TAB>scale" lines.
+# Saved entries as "output<TAB>scale<TAB>description" lines; the description
+# stays in its Lua-escaped form and is empty in a file from before it was kept.
 entries() {
   [[ -f $FILE ]] || return 0
-  sed -nE 's/^  \["([A-Za-z0-9._-]+)"\] = ([0-9]+(\.[0-9]+)?),$/\1\t\2/p' "$FILE"
+  sed -nE -e 's/^  \["([A-Za-z0-9._-]+)"\] = ([0-9]+(\.[0-9]+)?),$/\1\t\2\t/p' \
+    -e 's/^  \["([A-Za-z0-9._-]+)"\] = \{ scale = ([0-9]+(\.[0-9]+)?), desc = "(.*)" \},$/\1\t\2\t\4/p' "$FILE"
 }
 
-write() {   # reads "output<TAB>scale" lines on stdin
+# A description as the inside of a Lua string: no control characters,
+# backslash and double quote escaped.
+lua_escape() { tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+
+write() {   # reads "output<TAB>scale<TAB>description" lines on stdin
   local tmp
   mkdir -p "${FILE%/*}"
   tmp=$(mktemp "$FILE.XXXXXX")
   {
     echo "-- Written by fabric-scale (the bar's Displays panel): one saved scale per"
-    echo "-- output, applied to every monitor rule for it. 'fabric-scale forget <output>'"
-    echo "-- drops one."
+    echo "-- output, applied to every monitor rule that names it by connector or by"
+    echo "-- \"desc:\". 'fabric-scale forget <output>' drops one."
     echo "return {"
-    sort -u | awk -F'\t' 'NF == 2 { printf "  [\"%s\"] = %s,\n", $1, $2 }'
+    sort -u | awk -F'\t' '
+      NF >= 2 && $3 != "" { printf "  [\"%s\"] = { scale = %s, desc = \"%s\" },\n", $1, $2, $3; next }
+      NF >= 2             { printf "  [\"%s\"] = %s,\n", $1, $2 }'
     echo "}"
   } > "$tmp" && mv "$tmp" "$FILE"
 }
@@ -72,10 +81,11 @@ case ${1:-} in
     out=${2:-} want=${3:-}
     [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || die "not an output name: $out"
     [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "not a scale: $want"
-    read -r w h < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width) \(.height)"')
+    IFS=$'\t' read -r w h desc < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width)\t\(.height)\t\(.description)"')
     [[ -n ${w:-} ]] || die "no monitor $out"
     s=$(clean "$want" "$w" "$h")
-    { entries | awk -F'\t' -v o="$out" '$1 != o'; printf '%s\t%s\n' "$out" "$s"; } | write
+    desc=$(printf '%s' "$desc" | lua_escape)
+    { entries | awk -F'\t' -v o="$out" '$1 != o'; printf '%s\t%s\t%s\n' "$out" "$s" "$desc"; } | write
     hyprctl reload >/dev/null
     echo "$out: scale $s"
     ;;
