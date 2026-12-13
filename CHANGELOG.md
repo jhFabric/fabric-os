@@ -11,6 +11,25 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   the user's layer, the user's dotfiles) and the steps every change takes
   (`make check`, the VM for install/setup/login/lock/firewall/boot,
   changelog, documentation in the same commit).
+- AUR installs and updates ask only for the sudo password. `fabric-yay`
+  runs yay with every menu answered (no clean builds, no diffs, proceed,
+  make dependencies removed, sources cleaned) and `--sudoloop`, so the
+  password is asked once at the start; `fabric-update`, Menu › Apps ›
+  Install › AUR, `fabric-font`, `fabric-icons` and `fabric-cursor` use it.
+  In place of reading PKGBUILDs, `fabric-aur-check` is yay's PKGBUILD
+  "editor": it gets the build files of every AUR package about to be built,
+  dependencies included, and aborts the run before anything is built when a
+  maintainer changed since the last build, a package is younger than 14
+  days with fewer than 10 votes, a script pipes a download into a shell,
+  decodes base64 or opens `/dev/tcp`, an install script contacts the
+  network, or a source sits on a bare IP or a paste or file host. Orphaned
+  packages, `http://` sources, missing checksums, `eval`, setuid bits and
+  services enabled at install are shown as warnings. It never runs the
+  PKGBUILD. `fabric-aur-check --trust PKG` builds one blocked version
+  anyway; maintainers and trusted versions are kept in
+  `~/.local/state/fabric/aur-trust`. pacman still asks when a package has
+  to be removed for a conflicting one. A plain `yay` in a terminal is
+  unchanged.
 - `fabric-doctor` (Menu › Tools › System check): failed system and user
   units, error-level journal lines since boot grouped by source, Hyprland
   config errors, and integrity (`.pacnew`/`.pacsave` in `/etc`, orphaned

@@ -82,7 +82,7 @@ arch_pick() {
     [[ $src == AUR ]] && aur+=("$line") || repo+=("$line")
   done <<<"$picks"
   ((${#repo[@]})) && { sudo pacman -S --needed "${repo[@]}" || exit; }
-  ((${#aur[@]})) && { yay -S --needed "${aur[@]}" || exit; }
+  ((${#aur[@]})) && { fabric-yay -S --needed "${aur[@]}" || exit; }
   fc-cache -f >/dev/null 2>&1
   echo "Done."
 }

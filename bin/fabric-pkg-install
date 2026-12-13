@@ -6,7 +6,8 @@
 #   fabric-pkg-install --flatpak  Flathub
 #
 # Tab marks several packages; the right pane describes the one under the
-# cursor. Nothing is installed without the package manager's own confirmation.
+# cursor. Arch and Flathub installs ask for confirmation; AUR installs go
+# through fabric-yay: its build-file check instead of questions, then sudo.
 set -uo pipefail
 
 case ${1:-} in
@@ -14,7 +15,7 @@ case ${1:-} in
     title="AUR"
     list() { yay -Slq aur; }
     info='yay -Si --aur {1}'
-    install() { yay -S --needed "$@"; } ;;
+    install() { fabric-yay -S --needed "$@"; } ;;
   --flatpak)
     title="Flathub"
     list() { flatpak remote-ls --app --columns=application flathub; }

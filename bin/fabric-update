@@ -7,10 +7,11 @@
 #                            Flatpak is installed, then Quickshell rebuilt if
 #                            it no longer matches Qt
 #   fabric-update pacman     Arch repositories only (pacman -Syu), snapshot first
-#   fabric-update aur        AUR packages only (yay -Sua)
+#   fabric-update aur        AUR packages only (fabric-yay -Sua)
 #   fabric-update flatpak    Flatpak apps only
 #
-# The package managers show what changes and ask first.
+# pacman and Flatpak show what changes; AUR packages go through fabric-yay,
+# which checks their build files (fabric-aur-check) and asks only for sudo.
 set -uo pipefail
 
 snapshot() {
@@ -37,7 +38,7 @@ case ${1:-all} in
   all)
     snapshot
     echo "==> Arch repositories and AUR"
-    yay -Syu || exit
+    fabric-yay -Syu || exit
     if command -v flatpak >/dev/null; then
       echo; echo "==> Flatpak"
       flatpak update || exit
@@ -52,7 +53,7 @@ case ${1:-all} in
     kernel_note ;;
   aur)
     echo "==> AUR"
-    yay -Sua || exit ;;
+    fabric-yay -Sua || exit ;;
   flatpak)
     command -v flatpak >/dev/null || { echo "Flatpak is not installed."; exit 1; }
     echo "==> Flatpak"

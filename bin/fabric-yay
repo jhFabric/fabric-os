@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fabric OS :: yay without the questions; every Fabric OS command that
+# installs or updates from the AUR goes through it.
+#
+#   fabric-yay -Syu | -Sua | -S --needed PKG…    any yay command line
+#
+# yay normally asks four things per run: which build folders to clean, which
+# diffs to show, which PKGBUILDs to edit, and pacman's "Proceed?". Here they
+# are answered: clean none, show no diffs, hand every PKGBUILD to
+# fabric-aur-check instead of an editor (it aborts the run before anything is
+# built when a package looks wrong), proceed. --sudoloop asks for the sudo
+# password once at the start, so a long build does not stop for it again.
+# Make dependencies are removed afterwards and the sources cleaned.
+#
+# What still asks: sudo, and pacman when a package must be removed for a
+# conflicting one (yay leaves that confirmation to the user on purpose).
+exec yay \
+  --cleanmenu --answerclean None \
+  --diffmenu --answerdiff None \
+  --editmenu --answeredit All --editor /usr/bin/fabric-aur-check --editorflags '' \
+  --answerupgrade None \
+  --sudoloop --removemake --cleanafter --noconfirm \
+  "$@"

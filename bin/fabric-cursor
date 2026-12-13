@@ -84,7 +84,7 @@ install_pkg() {
   local pkg=$1 src
   src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
   [[ -n $src ]] || { echo "Not in the cursor catalogue: $pkg" >&2; return 2; }
-  if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else yay -S --needed "$pkg"; fi || return
+  if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else fabric-yay -S --needed "$pkg"; fi || return
   echo; echo "Installed. Choose it in Menu › Setup › Cosmetics › Cursor."
 }
 

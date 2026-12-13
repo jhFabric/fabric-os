@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# Fabric OS :: check AUR build files before yay builds them.
+#
+#   fabric-aur-check PKGBUILD…     the check; yay calls it as its "editor"
+#   fabric-aur-check --trust PKG   build PKG's current build files once anyway
+#
+# fabric-yay makes this yay's PKGBUILD editor with every edit menu answered
+# "All", so yay hands it the build files of every AUR package it is about to
+# build, dependencies included, before anything is built or sudo is asked.
+# A non-zero exit makes yay abort. Nothing here runs the PKGBUILD: it reads
+# its text, the .SRCINFO and the AUR's metadata.
+#
+# Blocks (exit 1): a maintainer other than the one recorded at the last build,
+# a package younger than 14 days with fewer than 10 votes, a download piped
+# into a shell, base64 decoding, /dev/tcp, network access in an install
+# script (it runs as root), sources on a bare IP address or a paste or file
+# host. Warns only: orphaned or out of date, http:// sources, SKIP checksums
+# on sources that are not VCS checkouts, eval, setuid bits, services enabled
+# by an install script.
+#
+# Recorded in ~/.local/state/fabric/aur-trust: the maintainer of each package
+# built, and the exact AUR commits trusted with --trust.
+set -uo pipefail
+
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
+LEDGER=$STATE/aur-trust
+BUILDDIR=${XDG_CACHE_HOME:-$HOME/.cache}/yay
+RPC=https://aur.archlinux.org/rpc/v5/info
+mkdir -p "$STATE"; touch "$LEDGER"
+
+red=$'\e[31m' yel=$'\e[33m' grn=$'\e[32m' dim=$'\e[2m' off=$'\e[0m'
+
+commit_of() { git -C "$1" rev-parse --short=12 HEAD 2>/dev/null || echo none; }
+
+if [[ ${1:-} == --trust ]]; then
+  pkg=${2:?usage: fabric-aur-check --trust PKG}
+  dir=$BUILDDIR/$pkg
+  [[ -d $dir ]] || { echo "No build files for $pkg in $BUILDDIR." >&2; exit 1; }
+  c=$(commit_of "$dir")
+  echo "trust $pkg $c" >>"$LEDGER"
+  echo "Trusted $pkg at AUR commit $c. Run the install or update again."
+  exit 0
+fi
+[[ $# -gt 0 && ${1:-} != -* ]] || { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+# The package folders yay handed over (PKGBUILD, .install, … of each).
+declare -A seen
+dirs=()
+for f in "$@"; do
+  d=$(dirname "$(readlink -f "$f")")
+  [[ -z ${seen[$d]:-} && -f $d/PKGBUILD ]] && { seen[$d]=1; dirs+=("$d"); }
+done
+(( ${#dirs[@]} )) || exit 0
+
+srcinfo() { [[ -f $1/.SRCINFO ]] && sed -n "s/^[[:space:]]*$2 = //p" "$1/.SRCINFO"; }
+
+# One RPC request for all packages, by their first pkgname.
+names=()
+for d in "${dirs[@]}"; do n=$(srcinfo "$d" pkgname | head -1); names+=("${n:-$(basename "$d")}"); done
+query=$(printf '&arg[]=%s' "${names[@]}")
+meta=$(curl -fsS --max-time 15 "$RPC?${query#&}" 2>/dev/null) || meta=""
+
+now=$(date +%s)
+blocked=0
+record=()
+
+for i in "${!dirs[@]}"; do
+  d=${dirs[$i]} name=${names[$i]} base=$(basename "${dirs[$i]}")
+  commit=$(commit_of "$d")
+  block=() warn=()
+
+  if grep -qx "trust $base $commit" "$LEDGER"; then
+    printf '%s==>%s %s %strusted at %s%s\n' "$grn" "$off" "$base" "$dim" "$commit" "$off"
+    continue
+  fi
+
+  # --- the AUR's metadata -------------------------------------------------
+  if [[ -n $meta ]]; then
+    m=$(jq -c --arg n "$name" 'first(.results[]? | select(.Name == $n)) // empty' <<<"$meta")
+    if [[ -z $m ]]; then
+      block+=("not found in the AUR as $name")
+    else
+      maint=$(jq -r '.Maintainer // ""' <<<"$m")
+      votes=$(jq -r '.NumVotes // 0' <<<"$m")
+      first=$(jq -r '.FirstSubmitted // 0' <<<"$m")
+      ood=$(jq -r '.OutOfDate // ""' <<<"$m")
+      known=$(awk -v p="$base" '$1=="maintainer" && $2==p {m=$3} END {print m}' "$LEDGER")
+      if [[ -n $known && $known != "${maint:--}" ]]; then
+        block+=("maintainer changed: was $known, is now ${maint:-nobody (orphaned)}")
+      fi
+      [[ -z $maint ]] && warn+=("orphaned: no maintainer looks after it")
+      if (( now - first < 14 * 86400 && votes < 10 )); then
+        block+=("new and unproven: first submitted $(( (now - first) / 86400 )) days ago, $votes votes")
+      fi
+      [[ -n $ood && $ood != null ]] && warn+=("flagged out of date")
+      record+=("maintainer $base ${maint:--}")
+    fi
+  else
+    warn+=("the AUR could not be reached: maintainer and age not checked")
+  fi
+
+  # --- sources and checksums (.SRCINFO) ------------------------------------
+  unsummed=()
+  for suffix in "" "_$(uname -m)"; do
+    mapfile -t srcs < <(srcinfo "$d" "source$suffix")
+    sums=()
+    for algo in sha256sums b2sums sha512sums sha1sums md5sums; do
+      mapfile -t sums < <(srcinfo "$d" "$algo$suffix")
+      (( ${#sums[@]} )) && break
+    done
+    for j in "${!srcs[@]}"; do
+      url=${srcs[$j]#*::}
+      [[ $url == *://* ]] || continue                       # a file in the AUR repo
+      host=${url#*://}; host=${host%%/*}; host=${host##*@}; host=${host%%:*}
+      if [[ $host =~ ^[0-9]+(\.[0-9]+){3}$ ]]; then
+        block+=("source on a bare IP address: $url")
+      elif [[ $host =~ (^|\.)(pastebin\.com|paste\.ee|hastebin\.com|termbin\.com|transfer\.sh|0x0\.st|file\.io|anonfiles\.com|mega\.nz|discord\.com|discordapp\.(com|net)|ngrok\.(io|app)|ngrok-free\.app|bit\.ly|tinyurl\.com|t\.me|gofile\.io)$ ]]; then
+        block+=("source on a paste or file host: $url")
+      elif [[ $url == http://* ]]; then
+        warn+=("unencrypted source: $url")
+      fi
+      # VCS checkouts and signatures (checked by gpg) have no checksum by nature.
+      if [[ ${sums[$j]:-} == SKIP && ! $url =~ ^(git|svn|hg|bzr|fossil)(\+|://) &&
+            ! $url =~ \.(sig|asc|sign)$ ]]; then
+        unsummed+=("$url")
+      fi
+    done
+  done
+  case ${#unsummed[@]} in
+    0) ;;
+    1) warn+=("no checksum for ${unsummed[0]}") ;;
+    *) warn+=("no checksum for ${#unsummed[@]} sources, e.g. ${unsummed[0]}") ;;
+  esac
+
+  # --- the scripts: PKGBUILD, install scripts, shipped shell files ---------
+  inst=$(srcinfo "$d" install | head -1)
+  files=("$d/PKGBUILD")
+  while IFS= read -r f; do files+=("$d/$f"); done < <(git -C "$d" ls-files 2>/dev/null |
+    grep -E '\.(install|sh|hook|bash)$' | grep -vx PKGBUILD)
+  for f in "${files[@]}"; do
+    [[ -f $f ]] || continue
+    rel=${f#"$d"/}
+    code=$(sed 's/^[[:space:]]*#.*//' "$f")                # comments do not count
+    grep -Eq '(curl|wget|fetch)[^|;&]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da|fi)?sh\b' <<<"$code" &&
+      block+=("$rel pipes a download into a shell")
+    grep -Eq 'base64[[:space:]]+(-[a-z]*d|--decode)' <<<"$code" && block+=("$rel decodes base64")
+    grep -Eq '/dev/(tcp|udp)/' <<<"$code" && block+=("$rel opens a raw network socket (/dev/tcp)")
+    grep -Eq '(^|[^[:alnum:]_-])eval[[:space:]]' <<<"$code" && warn+=("$rel uses eval")
+    grep -Eq 'chmod[[:space:]]+([ugo]*\+[a-z]*s|[0-7]?[4-7][0-7]{3}\b)' <<<"$code" && warn+=("$rel sets a setuid/setgid bit")
+    if [[ $rel == "$inst" || $rel == *.install ]]; then
+      grep -Eq '\b(curl|wget|nc|ncat|socat)\b' <<<"$code" &&
+        block+=("$rel (runs as root at install) contacts the network")
+      grep -Eq 'systemctl[[:space:]]+(--now[[:space:]]+)?(enable|start)' <<<"$code" &&
+        warn+=("$rel enables or starts a service")
+    fi
+  done
+
+  # --- verdict -------------------------------------------------------------
+  if (( ${#block[@]} )); then
+    blocked=1
+    printf '%s==> %s: blocked%s\n' "$red" "$base" "$off"
+    for b in "${block[@]}"; do printf '    %s✗%s %s\n' "$red" "$off" "$b"; done
+  else
+    printf '%s==>%s %s %sok%s\n' "$grn" "$off" "$base" "$dim" "$off"
+  fi
+  for w in "${warn[@]}"; do printf '    %s!%s %s\n' "$yel" "$off" "$w"; done
+done
+
+if (( blocked )); then
+  echo
+  echo "Nothing was built. Look at the files in $BUILDDIR/<package>/ and the"
+  echo "package's AUR page; to build it anyway, run"
+  echo "  fabric-aur-check --trust <package>"
+  echo "and start the install or update again."
+  exit 1
+fi
+
+# Remember who maintained what, for the next update's comparison.
+for r in "${record[@]}"; do
+  read -r _ p _ <<<"$r"
+  { grep -v "^maintainer $p " "$LEDGER"; echo "$r"; } >"$LEDGER.new"
+  mv "$LEDGER.new" "$LEDGER"
+done
+exit 0
