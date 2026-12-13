@@ -2,6 +2,10 @@
 # xdg-mime, GLib and KDE read this after the user's ~/.config/mimeapps.list,
 # so Menu › Setup › Defaults and Filetypes always win over it.
 [Default Applications]
+x-scheme-handler/http=firefox.desktop
+x-scheme-handler/https=firefox.desktop
+text/html=firefox.desktop
+application/xhtml+xml=firefox.desktop
 text/plain=org.kde.kwrite.desktop
 text/markdown=org.kde.kwrite.desktop
 text/x-markdown=org.kde.kwrite.desktop

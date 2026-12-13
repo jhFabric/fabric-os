@@ -40,7 +40,7 @@ depends=(
   # Files and devices
   dosfstools exfatprogs gvfs-mtp gvfs-smb ffmpegthumbnailer kernel-modules-hook
   # Packages, updates, the default browser
-  yay git pacman-contrib expac firefox
+  yay git pacman-contrib expac firefox  # the default browser (hyprland-mimeapps.list)
   # Command line the scripts and the bash defaults use
   bash bash-completion python python-gobject jq fzf ripgrep fd bat less man-db
   inotify-tools socat inetutils starship zoxide eza

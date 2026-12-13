@@ -109,7 +109,7 @@ edition; input methods (fcitx5) are not part of Fabric OS. Rows:
 |---|---|---|
 | Audio, Wi-Fi, Bluetooth, Displays | open the bar's panel (Wi-Fi and Bluetooth only with the hardware) | `qs … ipc call bar toggle <panel>` |
 | Power Profile | Power saver / Balanced / Performance, the current one ticked | `powerprofilesctl` |
-| Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown). KWrite is the editor out of the box (`/usr/share/applications/hyprland-mimeapps.list`), until a choice here overrides it | `fabric-default` |
+| Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown). Firefox and KWrite are the defaults out of the box (`/usr/share/applications/hyprland-mimeapps.list`), until a choice here overrides them | `fabric-default` |
 | Security | Fingerprint (only with a reader), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule: port 22 from the local network only), Sudoless Docker (only with a docker group) — toggles, ticked while on | `fabric-security` |
 | Git | asks for name and e-mail, writes the user's `~/.gitconfig` | `fabric-git` |
 | Config | open in the default editor: `~/.config/hypr/user.lua`, `~/.XCompose`, `~/.config/fabric/menu.json` (created with a starting text); Night Light is a prompt for its warmth in kelvin | `fabric-edit`, `fabric-toggle nightlight-temp` |

@@ -7,11 +7,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
-- KWrite is the default text editor out of the box: plain text and Markdown
-  open in it until *Menu › Setup › Defaults › Editor* chooses another
+- Firefox and KWrite are the default browser and text editor out of the
+  box: web links and HTML open in Firefox, plain text and Markdown in
+  KWrite, until *Menu › Setup › Defaults* chooses others
   (`/usr/share/applications/hyprland-mimeapps.list`, read after the user's
-  own `mimeapps.list`). Before, a new user had no editor, and Markdown went
-  to whichever app claimed it first.
+  own `mimeapps.list`). Before, a new user had no editor, Markdown went to
+  whichever app claimed it first, and the browser was set only if Firefox
+  asked for it.
 - KWrite and Kate follow the colour theme: `fabric-theme` writes the editor
   theme "Fabric" from the palette, with the same slots as the Plateau theme
   for VS Code, and chooses it in `kwriterc` and `katerc` (in place of
