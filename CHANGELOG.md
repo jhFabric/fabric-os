@@ -7,6 +7,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- Fabric OS is updated from its own pacman repository (ADR 0009). Every
+  push to `main` builds `fabric-os` and the plugins, signs them and the
+  database, and publishes them as the GitHub release `repo`
+  (`.github/workflows/repo.yml`). `fabric-setup` adds the key and `[fabric]`
+  to `/etc/pacman.conf` (`--no-repo` leaves it out), so *Menu › Updates* and
+  the update notice cover Fabric OS; `fabric-update` runs `fabric-user-init`,
+  `hyprctl reload` and a shell restart when `fabric-os` changed. Existing
+  machines: run `sudo fabric-setup` once.
 - ADR 0007: where a change goes (core, plugin, dependency, `fabric-setup`,
   the user's layer, the user's dotfiles) and the steps every change takes
   (`make check`, the VM for install/setup/login/lock/firewall/boot,

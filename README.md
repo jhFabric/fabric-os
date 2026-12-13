@@ -39,9 +39,13 @@ git clone https://github.com/jhFabric/fabric-os && cd fabric-os
 reboot
 ```
 
-Update: `git pull && ./install.sh --update` (package and user only; never the
-system setup). Other users of the machine get their defaults at their first
-login (`fabric-user-init`, run by Hyprland).
+Updates: `fabric-setup` adds Fabric OS's own signed pacman repository
+`[fabric]`, which CI rebuilds from every push to `main` (ADR 0009). From then
+on *Menu › Updates* (`fabric-update`) updates Fabric OS and its plugins with
+the rest of the system, and applies them to the running session. A checkout
+is needed only to try an unpushed change: `./install.sh --update` (package
+and user only; never the system setup). Other users of the machine get their
+defaults at their first login (`fabric-user-init`, run by Hyprland).
 
 ## Layout
 

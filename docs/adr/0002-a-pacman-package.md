@@ -1,6 +1,7 @@
 # ADR 0002 — Fabric OS is a pacman package; activation is a separate step
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); building on every machine from its checkout
+is superseded by [ADR 0009](0009-updates-from-the-fabric-repository.md)
 
 ## Context
 

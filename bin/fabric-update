@@ -6,7 +6,8 @@
 #                            repositories and AUR (yay), Flatpak apps if
 #                            Flatpak is installed, then Quickshell rebuilt if
 #                            it no longer matches Qt
-#   fabric-update pacman     Arch repositories only (pacman -Syu), snapshot first
+#   fabric-update pacman     Arch repositories only (pacman -Syu, Fabric OS's
+#                            own [fabric] included), snapshot first
 #   fabric-update aur        AUR packages only (fabric-yay -Sua)
 #   fabric-update flatpak    Flatpak apps only
 #
@@ -27,6 +28,19 @@ quickshell() {
   fabric-quickshell-rebuild
 }
 
+# Fabric OS itself comes from the [fabric] repository (ADR 0009). After it
+# changed: the user's new defaults, Hyprland's and the shell's new files.
+fabric_version() { pacman -Q fabric-os 2>/dev/null; }
+fabric_before=$(fabric_version)
+fabric_applied() {
+  [[ $(fabric_version) != "$fabric_before" ]] || return 0
+  echo; echo "==> Fabric OS: $(fabric_version | cut -d' ' -f2)"
+  fabric-user-init
+  hyprctl reload >/dev/null 2>&1 || true
+  fabric-shell-restart --if-running
+  echo "  What changed: /usr/share/doc/fabric-os/CHANGELOG.md"
+}
+
 # A new kernel is only used after a reboot.
 kernel_note() {
   if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
@@ -44,12 +58,14 @@ case ${1:-all} in
       flatpak update || exit
     fi
     quickshell
+    fabric_applied
     kernel_note ;;
   pacman)
     snapshot
     echo "==> Arch repositories"
     sudo pacman -Syu || exit
     quickshell
+    fabric_applied
     kernel_note ;;
   aur)
     echo "==> AUR"

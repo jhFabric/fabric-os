@@ -17,17 +17,20 @@
 #                      has now (a fresh system: no autologin).
 #   --no-firewall      leave ufw alone
 #   --no-splash        leave Plymouth, the initramfs and the boot entries alone
+#   --no-repo          leave pacman without the [fabric] repository (Fabric OS
+#                      is then updated only from a checkout: ./install.sh --update)
 set -euo pipefail
 
 SHARE=/usr/share/fabric
-autologin="" autologin_given=0 firewall=1 splash=1
+autologin="" autologin_given=0 firewall=1 splash=1 repo=1
 while (( $# )); do
   case $1 in
     --autologin) autologin=${2:?--autologin needs a user}; autologin_given=1; shift ;;
     --no-autologin) autologin=""; autologin_given=1 ;;
     --no-firewall) firewall=0 ;;
     --no-splash) splash=0 ;;
-    -h|--help) sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --no-repo) repo=0 ;;
+    -h|--help) sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;
   esac
   shift
@@ -146,6 +149,26 @@ if [[ -f $conf ]] && ! { grep -qE '^Color([[:space:]]|$)' "$conf" && grep -qE '^
     opts && /^\[options\]$/ { print "Color"; print "ILoveCandy"; done = 1 }
   ' "$conf.pre-fabric" > "$conf"
   echo "  $conf: Color, ILoveCandy"
+fi
+
+if (( repo )); then
+  step "pacman: the Fabric OS repository [fabric]"
+  # Fabric OS and its plugins are updated like every other package: CI builds
+  # them from main and publishes a signed repository as the GitHub release
+  # "repo" (ADR 0009). The signing key ships in this package; it is added to
+  # pacman's keyring and signed locally, so pacman trusts exactly it.
+  fpr=$(<"$SHARE/keys/repo.fingerprint")
+  if ! pacman-key --list-keys "$fpr" &>/dev/null; then
+    pacman-key --add "$SHARE/keys/repo.asc" >/dev/null
+    pacman-key --lsign-key "$fpr" >/dev/null
+    echo "  pacman keyring: Fabric OS repository key $fpr"
+  fi
+  if ! grep -qx '\[fabric\]' "$conf"; then
+    cp -a "$conf" "$conf.pre-fabric"
+    printf '\n[fabric]\nSigLevel = Required DatabaseRequired\nServer = %s\n' \
+      https://github.com/jhFabric/fabric-os/releases/download/repo >>"$conf"
+    echo "  $conf: [fabric]"
+  fi
 fi
 
 step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"

@@ -1,0 +1,92 @@
+# Fabric OS :: publish the [fabric] pacman repository (ADR 0009).
+#
+# Every push to main builds fabric-os and every fabric-plugin-* from that
+# commit, signs packages and database with the repository key (secret
+# FABRIC_REPO_KEY, public half in share/keys/), and replaces the assets of the
+# GitHub release "repo". Machines set up by fabric-setup have
+#   Server = https://github.com/jhFabric/fabric-os/releases/download/repo
+# and get the new version with their next pacman -Syu (Menu › Updates).
+name: repo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: repo
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel git make jq shellcheck qt6-declarative quickshell github-cli
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0              # pkgver counts the commits
+
+      - name: make check
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          make check
+
+      - name: Signing key
+        env:
+          KEY: ${{ secrets.FABRIC_REPO_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::secret FABRIC_REPO_KEY is not set"; exit 1; }
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          install -dm700 "$GNUPGHOME"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          fpr=$(cat share/keys/repo.fingerprint)
+          gpg --batch --list-secret-keys "$fpr" >/dev/null ||
+            { echo "::error::the secret key is not $fpr (share/keys/repo.fingerprint)"; exit 1; }
+          echo "GNUPGHOME=$GNUPGHOME" >>"$GITHUB_ENV"
+          echo "FPR=$fpr" >>"$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          sudo -u builder git config --global --add safe.directory '*'
+          # -d: the depends are the target system's, not needed to build files.
+          cd pkg/fabric-os && sudo -u builder makepkg -d --noconfirm
+          mkdir -p "$RUNNER_TEMP/repo"
+          mv ./*.pkg.tar.zst "$RUNNER_TEMP/repo/"
+
+      - name: Sign and index
+        working-directory: ${{ runner.temp }}/repo
+        run: |
+          for p in *.pkg.tar.zst; do gpg --batch --yes --detach-sign --no-armor -u "$FPR" "$p"; done
+          repo-add --sign --key "$FPR" fabric.db.tar.gz ./*.pkg.tar.zst
+          # Release assets cannot be symlinks: real copies under pacman's names.
+          for f in fabric.db fabric.files; do
+            cp --remove-destination "$f.tar.gz" "$f"
+            cp --remove-destination "$f.tar.gz.sig" "$f.sig"
+          done
+          ls -l
+
+      - name: Publish
+        working-directory: ${{ runner.temp }}/repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view repo >/dev/null 2>&1 ||
+            gh release create repo --target "$GITHUB_SHA" --prerelease --title "Fabric OS repository" \
+              --notes "The [fabric] pacman repository, rebuilt from main on every push. Not a release to download by hand: fabric-setup adds it to pacman."
+          # Packages first, the database last: a machine never sees a
+          # database whose packages are not there yet.
+          gh release upload repo --clobber ./*.pkg.tar.zst ./*.pkg.tar.zst.sig
+          gh release upload repo --clobber fabric.db fabric.db.sig fabric.files fabric.files.sig
+          # Drop packages of older builds; pacman keeps its own cache.
+          gh release view repo --json assets -q '.assets[].name' | while read -r a; do
+            [ -e "$a" ] || gh release delete-asset repo "$a" --yes
+          done

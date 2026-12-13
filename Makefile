@@ -22,7 +22,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth greetd mkinitcpio quickshell
+DATA     = hypr bash themes plymouth greetd mkinitcpio quickshell keys
 
 .PHONY: install install-plugin check
 
