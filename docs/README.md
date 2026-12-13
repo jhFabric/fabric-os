@@ -31,7 +31,7 @@ A theme is two Base16 schemes, `dark.yaml` and `light.yaml`. Fabric OS ships
 its themes in `/usr/share/fabric/themes/`; own themes live in
 `~/.config/fabric/themes/<name>/`. `fabric-theme` writes the chosen variant
 to `~/.config/fabric/palette.yaml` and generates the colours of the shell,
-Hyprland, foot, btop, Neovim, GTK, Qt/KDE and the boot splash from it.
+Hyprland, foot, btop, Neovim, GTK, Qt/KDE, KWrite/Kate and the boot splash from it.
 Other programs follow through hooks in `~/.config/fabric/hooks/theme.d/`.
 
 ## Commands

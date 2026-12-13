@@ -10,6 +10,7 @@
 #   shell/    -> /usr/share/fabric/shell; /etc/xdg/quickshell/fabric links to it
 #   share/    -> /usr/share/fabric      defaults the system reads at run time
 #   share/{applications,icons} -> /usr/share/{applications,icons/hicolor/scalable/apps}
+#                    (applications/ also holds hyprland-mimeapps.list, the default apps)
 #   skel/     -> /etc/skel              stubs a new user's home starts with
 #   system/   -> /usr/lib/systemd/..., /etc/sudoers.d, /etc/profile.d
 #   docs/     -> /usr/share/doc/fabric-os
@@ -38,6 +39,7 @@ install:
 	install -d $(DESTDIR)/etc/xdg/quickshell
 	ln -sfn $(PREFIX)/share/fabric/shell $(DESTDIR)/etc/xdg/quickshell/fabric
 	$(if $(wildcard share/applications/*.desktop),install -Dm644 -t $(USR)/share/applications share/applications/*.desktop)
+	install -Dm644 share/applications/hyprland-mimeapps.list $(USR)/share/applications/hyprland-mimeapps.list
 	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
 	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
 	install -dm750 $(DESTDIR)/etc/sudoers.d

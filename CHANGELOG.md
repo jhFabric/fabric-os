@@ -7,6 +7,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- KWrite is the default text editor out of the box: plain text and Markdown
+  open in it until *Menu › Setup › Defaults › Editor* chooses another
+  (`/usr/share/applications/hyprland-mimeapps.list`, read after the user's
+  own `mimeapps.list`). Before, a new user had no editor, and Markdown went
+  to whichever app claimed it first.
+- KWrite and Kate follow the colour theme: `fabric-theme` writes the editor
+  theme "Fabric" from the palette, with the same slots as the Plateau theme
+  for VS Code, and chooses it in `kwriterc` and `katerc` (in place of
+  Breeze's automatic light/dark). The apps show it at their next start; an
+  existing machine gets it with the next theme change or `fabric-theme apply`.
 - Fabric OS is updated from its own pacman repository (ADR 0009). Every
   push to `main` builds `fabric-os` and the plugins, signs them and the
   database, and publishes them as the GitHub release `repo`

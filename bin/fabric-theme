@@ -13,7 +13,7 @@ Applying a theme writes the chosen variant to ~/.config/fabric/palette.yaml
 (the shell reads it live) and generates every app's colours from it into
 ~/.local/state/fabric/theme/: Hyprland borders, foot (both variants, so foot
 follows the light/dark switch live), btop, Neovim, GTK 3/4, Qt (qt6ct and
-KDE's kdeglobals). Then it runs ~/.config/fabric/hooks/theme.d/* (other
+KDE's kdeglobals), and the editor theme "Fabric" for KWrite and Kate. Then it runs ~/.config/fabric/hooks/theme.d/* (other
 repositories theme their apps there: Firefox, VS Code, …) and recolours the
 boot splash through the one sudo rule for fabric-plymouth-theme.
 
@@ -376,6 +376,64 @@ def t_qt(s, mode):
         run(["kwriteconfig6", "--file", "kdeglobals", "--group", "General", "--key", "ColorScheme", "Fabric"])
 
 
+def t_kate(s, mode):
+    """KWrite and Kate: the editor area has colour themes of its own
+    (KSyntaxHighlighting), which kdeglobals does not reach. A theme "Fabric"
+    is written from the palette and chosen in kwriterc and katerc; the apps
+    show it at their next start. The slots follow the hand-made Plateau
+    theme for VS Code, so both editors colour code alike: keywords base0F,
+    functions and operators base0D, types base0A, numbers base09, strings
+    base0B, built-ins base0C, comments base03."""
+    h = lambda k: "#" + s[k]
+    fg = s["base06"]
+
+    def st(slot, bold=False, italic=False, underline=False):
+        c = h(slot) if slot in SLOTS else "#" + slot
+        d = {"text-color": c, "selected-text-color": c}
+        d.update({k: True for k, on in (("bold", bold), ("italic", italic), ("underline", underline)) if on})
+        return d
+
+    styles = {
+        "Normal": st(fg), "Variable": st(fg), "Keyword": st("base0F"), "ControlFlow": st("base0F"),
+        "Function": st("base0D"), "Operator": st("base0D"), "Import": st("base0D"),
+        "Preprocessor": st("base0D"), "BuiltIn": st("base0C"), "Extension": st("base0C"),
+        "Attribute": st("base0C", italic=True), "Annotation": st("base0C", italic=True),
+        "Char": st("base0B"), "SpecialChar": st("base0F"), "String": st("base0B"),
+        "VerbatimString": st("base0B"), "SpecialString": st("base0C"), "DataType": st("base0A"),
+        "Others": st("base0A"), "DecVal": st("base09"), "BaseN": st("base09"), "Float": st("base09"),
+        "Constant": st("base09"), "Comment": st("base03", italic=True),
+        "Documentation": st("base03", italic=True), "CommentVar": st("base0C", italic=True),
+        "RegionMarker": dict(st("base0D"), **{"background-color": h("base01")}),
+        "Information": st("base0A"), "Warning": st("base09"), "Alert": st("base08", bold=True),
+        "Error": st("base08", underline=True),
+    }
+    editor = {
+        "BackgroundColor": h("base00"), "CurrentLine": h("base01"),
+        "TextSelection": "#" + mix(s["base00"], s["base02"], 0.38),
+        "BracketMatching": h("base02"), "CodeFolding": h("base01"),
+        "IconBorder": h("base00"), "LineNumbers": h("base03"), "CurrentLineNumber": "#" + fg,
+        "Separator": h("base02"), "IndentationLine": h("base02"), "TabMarker": h("base02"),
+        "WordWrapMarker": h("base02"), "SpellChecking": h("base08"),
+        "SearchHighlight": "#" + mix(s["base00"], s["base0A"], 0.25),
+        "ReplaceHighlight": "#" + mix(s["base00"], s["base0B"], 0.25),
+        "ModifiedLines": h("base0E"), "SavedLines": h("base0B"),
+        "MarkBookmark": h("base0D"), "MarkBreakpointActive": h("base08"),
+        "MarkBreakpointReached": h("base0A"), "MarkBreakpointDisabled": h("base0E"),
+        "MarkExecution": h("base04"), "MarkWarning": h("base09"), "MarkError": h("base08"),
+        "TemplateBackground": h("base01"), "TemplatePlaceholder": h("base02"),
+        "TemplateFocusedPlaceholder": h("base03"), "TemplateReadOnlyPlaceholder": h("base01"),
+    }
+    theme = {"metadata": {"name": "Fabric", "revision": 1, "license": "MIT",
+                          "author": "Fabric OS (fabric-theme)"},
+             "text-styles": styles, "editor-colors": editor}
+    data = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share"))
+    write(data / "org.kde.syntax-highlighting/themes/fabric.theme", json.dumps(theme, indent=2) + "\n")
+    if shutil.which("kwriteconfig6"):
+        for rc in ("kwriterc", "katerc"):
+            for key, val in (("Auto Color Theme Selection", "false"), ("Color Theme", "Fabric")):
+                run(["kwriteconfig6", "--file", rc, "--group", "KTextEditor Renderer", "--key", key, val])
+
+
 def ini_set(path, group, values):
     """Set keys in one [group] of an INI file, keeping everything else."""
     try:
@@ -442,7 +500,7 @@ def apply(reload=True):
     slug, mode = choice()
     s = scheme(slug, mode)
     OUT.mkdir(parents=True, exist_ok=True)
-    for target in (t_palette, t_hyprland, t_btop, t_neovim, t_gtk, t_qt):
+    for target in (t_palette, t_hyprland, t_btop, t_neovim, t_gtk, t_qt, t_kate):
         try:
             target(s, mode)
         except Exception as e:      # one broken target must not stop the others

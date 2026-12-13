@@ -109,7 +109,7 @@ edition; input methods (fcitx5) are not part of Fabric OS. Rows:
 |---|---|---|
 | Audio, Wi-Fi, Bluetooth, Displays | open the bar's panel (Wi-Fi and Bluetooth only with the hardware) | `qs … ipc call bar toggle <panel>` |
 | Power Profile | Power saver / Balanced / Performance, the current one ticked | `powerprofilesctl` |
-| Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown) | `fabric-default` |
+| Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown). KWrite is the editor out of the box (`/usr/share/applications/hyprland-mimeapps.list`), until a choice here overrides it | `fabric-default` |
 | Security | Fingerprint (only with a reader), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule: port 22 from the local network only), Sudoless Docker (only with a docker group) — toggles, ticked while on | `fabric-security` |
 | Git | asks for name and e-mail, writes the user's `~/.gitconfig` | `fabric-git` |
 | Config | open in the default editor: `~/.config/hypr/user.lua`, `~/.XCompose`, `~/.config/fabric/menu.json` (created with a starting text); Night Light is a prompt for its warmth in kelvin | `fabric-edit`, `fabric-toggle nightlight-temp` |
@@ -247,7 +247,10 @@ choice is `~/.config/fabric/theme.conf`. Applying writes the variant to
 `[colors-light]`, so foot follows the light/dark preference live), btop,
 Neovim (base16-nvim through LazyVim), GTK 3/4 (`gtk.css` imports), qt6ct and
 qt5ct (Fusion with the palette; `QT_QPA_PLATFORMTHEME=qt6ct` in
-`hyprland.lua`), KDE's `kdeglobals`. Then `~/.config/fabric/hooks/theme.d/*`
+`hyprland.lua`), KDE's `kdeglobals`, and the editor theme "Fabric" for KWrite
+and Kate (`~/.local/share/org.kde.syntax-highlighting/themes/fabric.theme`,
+chosen in `kwriterc` and `katerc`; same slots as the Plateau VS Code theme).
+Then `~/.config/fabric/hooks/theme.d/*`
 run with `FABRIC_THEME`, `FABRIC_THEME_MODE` and `FABRIC_PALETTE` set
 (jh-desktop-kit themes Firefox, Thunderbird, VS Code, Claude Code and an
 Obsidian snippet there). Last, the boot splash: always the dark variant,

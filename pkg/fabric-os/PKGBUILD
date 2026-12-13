@@ -27,7 +27,7 @@ depends=(
   # Quickshell rebuild against a newer Qt (fabric-quickshell-rebuild)
   base-devel cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
   # Desktop tools the shell, the menu and the key bindings call
-  foot nautilus kate qalculate-qt libqalculate
+  foot nautilus kate qalculate-qt libqalculate  # kate brings KWrite, the default text editor
   wl-clipboard wtype cliphist hyprsunset hyprpicker grim slurp satty gpu-screen-recorder
   brightnessctl ddcutil pamixer libnotify gnome-keyring qt6ct qt6-imageformats
   tesseract tesseract-data-eng zbar qrencode unicode-emoji

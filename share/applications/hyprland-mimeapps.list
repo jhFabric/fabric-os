@@ -1,0 +1,7 @@
+# Fabric OS :: default apps for a Hyprland session (XDG_CURRENT_DESKTOP=Hyprland).
+# xdg-mime, GLib and KDE read this after the user's ~/.config/mimeapps.list,
+# so Menu › Setup › Defaults and Filetypes always win over it.
+[Default Applications]
+text/plain=org.kde.kwrite.desktop
+text/markdown=org.kde.kwrite.desktop
+text/x-markdown=org.kde.kwrite.desktop
