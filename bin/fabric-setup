@@ -159,8 +159,8 @@ if (( repo )); then
   # pacman's keyring and signed locally, so pacman trusts exactly it.
   fpr=$(<"$SHARE/keys/repo.fingerprint")
   if ! pacman-key --list-keys "$fpr" &>/dev/null; then
-    pacman-key --add "$SHARE/keys/repo.asc" >/dev/null
-    pacman-key --lsign-key "$fpr" >/dev/null
+    pacman-key --add "$SHARE/keys/repo.asc" &>/dev/null
+    pacman-key --lsign-key "$fpr" &>/dev/null
     echo "  pacman keyring: Fabric OS repository key $fpr"
   fi
   if ! grep -qx '\[fabric\]' "$conf"; then
