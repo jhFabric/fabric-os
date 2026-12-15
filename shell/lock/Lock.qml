@@ -76,11 +76,29 @@ Scope {
     }
   }
   function startFinger() {
-    if (!fingerprint || !sessionLock.locked || fprint.active) return
+    if (!fingerprint || !sessionLock.locked || fprint.active || fingerWake.running) return
     fingerStartedAt = Date.now()
     if (!fprint.start()) fingerprint = false
   }
   Timer { id: fingerRestart; interval: 800; onTriggered: root.startFinger() }
+
+  // After a wake from sleep (fabric-lock-on-sleep calls `lock woke`): a USB
+  // reader drops off the bus and comes back as a new device, so the run that
+  // was waiting before the sleep fails ("Failed to match") and the next ones
+  // fail at once, which switched the finger off for this lock. Stop that run,
+  // give the reader a few seconds, then check and start afresh.
+  function woke() {
+    if (!sessionLock.locked) return
+    fingerRestart.stop()
+    fingerWake.restart()
+    if (fprint.active) fprint.abort()
+    error = ""
+  }
+  Timer {
+    id: fingerWake
+    interval: 3000
+    onTriggered: { root.error = ""; fingerCheck.running = false; fingerCheck.running = true }
+  }
 
   function submit(text) {
     if (busy || text === "") return
@@ -212,11 +230,11 @@ Scope {
     user: Quickshell.env("USER")
     onPamMessage: {
       // pam_fprintd's own words: "Place your finger…", "Failed to match…"
-      if (messageIsError && sessionLock.locked && !root.busy) root.error = message
+      if (messageIsError && sessionLock.locked && !root.busy && !fingerWake.running) root.error = message
     }
     onCompleted: (result) => {
       if (result === PamResult.Success) { root.unlocked(); return }
-      if (!sessionLock.locked) return
+      if (!sessionLock.locked || fingerWake.running) return
       // A run that ends at once (no reader, fprintd gone) more than a few
       // times in a row means no fingerprint this time; the password stays.
       root.fingerFastFails = Date.now() - root.fingerStartedAt < 1500 ? root.fingerFastFails + 1 : 0
@@ -224,7 +242,7 @@ Scope {
       fingerRestart.restart()
     }
     onError: (err) => {
-      if (!sessionLock.locked) return
+      if (!sessionLock.locked || fingerWake.running) return
       root.fingerFastFails++
       if (root.fingerFastFails >= 3) { root.fingerprint = false; return }
       fingerRestart.restart()
@@ -273,6 +291,7 @@ Scope {
     target: "lock"
     function lock(): void { root.lock() }
     function isLocked(): string { return sessionLock.locked ? "true" : "false" }
+    function woke(): void { root.woke() }
     function toggleIdle(): void {
       root.idleLock = !root.idleLock
       root.notify(root.idleLock ? "Idle lock on" : "Idle lock off",

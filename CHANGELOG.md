@@ -131,6 +131,18 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- Lock screen: after a wake from sleep the fingerprint failed ("Failed to
+  match fingerprint") and only the password was left. A USB reader drops
+  off the bus while asleep and comes back as a new device; the run waiting
+  from before failed, the next ones failed at once and switched the finger
+  off for that lock. `fabric-lock-on-sleep` now tells the lock (`lock
+  woke`), which stops that run and starts the finger afresh after 3 s.
+- `fabric-format`, "zero everything": dd ran past the end of the device,
+  failed with "No space left on device" and so stopped before the
+  partition and file system were made; its progress also showed the page
+  cache's speed (1.6 GB/s, then a long stall). It now writes exactly the
+  device's size, past the cache (`oflag=direct`), and says that a stick
+  writes at its own speed.
 - Num lock at the disk password: Plymouth (26.134 and older) reads the
   keyboards itself and ignored the console's num lock, so the light was on
   but the number pad typed nothing. The `fabric-numlock` hook now presses Num

@@ -128,8 +128,12 @@ main() {
 
   set -e
   if [[ $zero == yes ]]; then
-    echo "Zeroing $dev …"
-    run sudo dd if=/dev/zero of="$dev" bs=4M status=progress conv=fsync
+    # Exactly the device's size (dd past the end fails, and set -e would
+    # stop before the partition), written past the page cache (oflag=direct)
+    # so the progress shows the stick's real speed, not the RAM's.
+    size=$(lsblk -bdno SIZE "$dev")
+    echo "Zeroing $dev ($((size / 1000000000)) GB; a USB stick writes at its own speed, often 10–100 MB/s) …"
+    run sudo dd if=/dev/zero of="$dev" bs=4M iflag=count_bytes count="$size" oflag=direct status=progress conv=fsync
   else
     run sudo dd if=/dev/zero of="$dev" bs=1M count=16 conv=fsync status=none
   fi

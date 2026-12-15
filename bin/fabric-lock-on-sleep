@@ -8,7 +8,8 @@
 # It holds a logind "delay" inhibitor, so logind waits for it before
 # sleeping: on PrepareForSleep it locks through the shell
 # (`qs -c fabric ipc call lock lock`), waits until the lock is on screen,
-# and only then releases the inhibitor. After the wake it takes a new one.
+# and only then releases the inhibitor. After the wake it takes a new one
+# and tells the lock (`lock woke`), which starts the fingerprint afresh.
 set -uo pipefail
 
 INHIBITOR=""
@@ -44,7 +45,8 @@ take
 while read -r path signal args; do
   case $signal in
     org.freedesktop.login1.Manager.PrepareForSleep)
-      if [[ $args == "(true,)" ]]; then lock_now sleep; release; else take; fi ;;
+      if [[ $args == "(true,)" ]]; then lock_now sleep; release
+      else take; qs -c fabric ipc call lock woke >/dev/null 2>&1; fi ;;
     org.freedesktop.login1.Session.Lock)
       [[ ${path%:} == "$session" ]] && lock_now lock-session ;;
   esac
