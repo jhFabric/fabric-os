@@ -91,7 +91,11 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal    = "foot"
-local menu        = "qs -c fabric ipc call menu toggle"
+local menu        = "qs -c fabric ipc call menu toggle"   -- for scripts
+-- Keys open the menu through Hyprland's global shortcuts, which the shell
+-- registers as fabric:menu-<path> (shell/menu/Menu.qml): no qs process per
+-- key press, the card shows about 30 ms sooner.
+local function menu_key(path) return hl.dsp.global("fabric:menu-" .. path) end
 
 -------------------
 ---- AUTOSTART ----
@@ -349,7 +353,9 @@ hl.gesture({
 
 local mainMod = "SUPER" -- the Windows key, called META in Fabric OS's docs
 -- Plugins' hypr files (ADR 0010) and user.lua read these.
-fabric = { mainMod = mainMod, terminal = terminal, menu = menu }
+-- menu_key(path) is the dispatcher for a menu key: root, apps, onoff,
+-- clipboard, displays, emoji, keybindings.
+fabric = { mainMod = mainMod, terminal = terminal, menu = menu, menu_key = menu_key }
 
 -- The rule: every system shortcut is META + key, and the
 -- only extension is META + SHIFT + key. No CTRL, no ALT, no AltGr, so no app
@@ -379,11 +385,11 @@ hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime que
 
 -- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:
 -- jh-desktop-kit), META+ESCAPE and the power key On/Off.
-hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"), { description = "Menu" })
-hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " onoff"), { description = "On/Off menu" })
+hl.bind(mainMod .. " + SPACE", menu_key("root"), { description = "Menu" })
+hl.bind(mainMod .. " + ESCAPE", menu_key("onoff"), { description = "On/Off menu" })
 -- The power key opens the same menu (logind ignores the key: defaults/logind),
 -- also while the screen is locked.
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " onoff"), { locked = true, description = "Power menu" })
+hl.bind("XF86PowerOff", menu_key("onoff"), { locked = true, description = "Power menu" })
 
 -- Lock now (shell/lock/Lock.qml).
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })
@@ -464,8 +470,8 @@ hl.bind(mainMod .. " + C", shortcut("CTRL", "C", "CTRL SHIFT"), { description = 
 hl.bind(mainMod .. " + V", shortcut("CTRL", "V", "CTRL SHIFT"), { description = "Paste" })
 hl.bind(mainMod .. " + X", shortcut("CTRL", "X"), { description = "Cut" })
 hl.bind(mainMod .. " + A", shortcut("CTRL", "A"), { description = "Select all" })
-hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
-hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(menu .. " displays"), { description = "Display layout: extend, mirror, one screen" })
+hl.bind(mainMod .. " + SHIFT + V", menu_key("clipboard"), { description = "Clipboard history" })
+hl.bind(mainMod .. " + P", menu_key("displays"), { description = "Display layout: extend, mirror, one screen" })
 
 -- Windows. Tiling only: META+T still floats one
 -- window, but no key changes a workspace's layout.
@@ -759,10 +765,10 @@ hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("fabric-screenshot screen"), { de
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("fabric-pipette"), { description = "Pipette (colour picker)" })
 
 -- Emoji picker: Enter types the emoji, recent ones first.
-hl.bind(mainMod .. " + PERIOD", hl.dsp.exec_cmd(menu .. " emoji"), { description = "Emoji" })
+hl.bind(mainMod .. " + PERIOD", menu_key("emoji"), { description = "Emoji" })
 
 -- Keybinding viewer: every binding above, searchable.
-hl.bind(mainMod .. " + K", hl.dsp.exec_cmd(menu .. " keybindings"), { description = "Keybindings" })
+hl.bind(mainMod .. " + K", menu_key("keybindings"), { description = "Keybindings" })
 
 --------------------------------
 ---- WINDOWS AND WORKSPACES ----

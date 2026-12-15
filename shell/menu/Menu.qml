@@ -896,6 +896,34 @@ Singleton {
     if (rows.length) cursor = (cursor + delta + rows.length) % rows.length
   }
 
+  // Keys open the menu through Hyprland's global shortcuts
+  // (`hl.dsp.global("fabric:menu-<path>")`, fabric.menu_key in Lua): no
+  // `qs ipc` process per key press, which was about 30 ms of the 55 it took
+  // the card to show (venus). A key bound on release (tapping META) may
+  // send only `released`: the first of the two counts, the other is
+  // ignored.
+  readonly property var shortcutPaths: ["root", "apps", "onoff", "clipboard", "displays", "emoji", "keybindings"]
+  property double shortcutAt: 0
+
+  function shortcut(path) {
+    const now = Date.now()
+    if (now - shortcutAt < 250) return
+    shortcutAt = now
+    toggle(path)
+  }
+
+  Variants {
+    model: menu.shortcutPaths
+    GlobalShortcut {
+      required property string modelData
+      appid: "fabric"
+      name: "menu-" + modelData
+      description: "Fabric OS menu: " + modelData
+      onPressed: menu.shortcut(modelData)
+      onReleased: menu.shortcut(modelData)
+    }
+  }
+
   IpcHandler {
     target: "menu"
     function toggle(path: string): void { menu.toggle(path) }

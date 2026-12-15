@@ -67,7 +67,13 @@ Sections (regrouped 2026-12-15):
 `qs -c fabric ipc call menu toggle <path>` opens it (`root`, a dotted path such
 as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher).
 Paths from before the regrouping (`system`, `tools.…`, `wiki`,
-`setup.cosmetics`, …) still open their new place (`renamed` in `Menu.qml`).
+`setup.cosmetics`, …) still open their new place (`renamed` in `Menu.qml`). Keys do
+not start that process: the shell registers Hyprland global shortcuts
+`fabric:menu-<path>` for `root`, `apps`, `onoff`, `clipboard`, `displays`,
+`emoji` and `keybindings`, bound with `fabric.menu_key("<path>")` in Lua
+(`hl.dsp.global`); that shows the card about 30 ms sooner (25–35 ms after
+the key instead of about 55, measured on venus). A key bound on release
+(tapping META) works too.
 Hyprland binds META+SPACE to the top menu, META+ESCAPE and the power key to
 On/Off (logind ignores the key, `system/logind.conf.d/`).
 
