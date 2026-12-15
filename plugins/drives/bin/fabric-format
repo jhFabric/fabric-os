@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Fabric OS :: format a USB stick or SD card (launcher command "Formatieren").
+# Fabric OS :: format a USB stick or SD card (the drives add-on: Menu ›
+# Toolbox › Format / Flash › Format, launcher command "Formatieren").
 # Runs in a terminal (fabric-dialog): pick the device with the arrow keys,
-# then the file system, then a label; typing the device's name confirms.
+# then the file system, then a name ("Drive" when none is typed); typing the
+# device's name confirms.
 # Disks that hold the running system (/, /boot, /efi, /home, swap) are never
 # offered, internal disks only when they are removable or hot-pluggable.
 #
 #   fabric-format              interactive
 #   fabric-format --list       the devices it would offer, one per line
+#   fabric-format --devices    the same as path<TAB>description (fabric-flash)
 #   fabric-format --dry-run    interactive, but print the commands instead
 #
 # The device gets one MBR partition over the whole disk (the most compatible
@@ -98,6 +101,7 @@ partition_of() {
 main() {
   local dev fs tool type max label zero=no answer part desc
   [[ ${1:-} == --list ]] && { devices | cut -f2; exit 0; }
+  [[ ${1:-} == --devices ]] && { devices; exit 0; }
   [[ ${1:-} == --dry-run ]] && DRY=1
 
   dev=$(pick_device) || exit 130
@@ -105,7 +109,8 @@ main() {
   fs=$(pick_fs) || exit 130
   IFS=$'\t' read -r _ tool type max _ < <(awk -F'\t' -v f="$fs" '$1 == f' <<<"$FILESYSTEMS")
 
-  read -rp "Label (Enter for none, at most $max characters): " label
+  read -rp "Name (Enter for \"Drive\", at most $max characters): " label
+  label=${label:-Drive}
   label=${label:0:$max}
   [[ $fs == fat32 ]] && label=${label^^}
   read -rp "Overwrite the whole device with zeros first (slow, for giving it away)? [y/N] " answer

@@ -32,18 +32,6 @@
       "icon": "󰈊"
     },
     {
-      "id": "format",
-      "name": "Format a drive",
-      "aliases": [
-        "Formatieren",
-        "Format",
-        "dd",
-        "plattmachen"
-      ],
-      "command": "fabric-dialog fabric-format",
-      "icon": "󱊞"
-    },
-    {
       "id": "lock",
       "name": "Lock",
       "aliases": [

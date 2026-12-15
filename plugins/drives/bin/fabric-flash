@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Fabric OS :: write a disk image to a USB stick or SD card (the drives
+# add-on: Menu › Toolbox › Format / Flash › Flash, launcher command "Flash").
+# Runs in a terminal (fabric-dialog): pick the image in the file chooser,
+# then the device with the arrow keys (the same devices as fabric-format:
+# never one the running system lives on); typing the device's name confirms.
+#
+#   fabric-flash [IMAGE]        interactive; IMAGE skips the file chooser
+#   fabric-flash --dry-run …    interactive, but print the commands instead
+#
+# Images: .iso, .img, .raw, and the same compressed as .xz, .gz, .zst or
+# .bz2 (unpacked on the way to the device). Options: check the written data
+# against the image afterwards (reads the device back; uncompressed images).
+set -uo pipefail
+
+DRY=0
+die() { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
+dim() { printf '\e[2m%s\e[0m\n' "$*"; }
+
+[[ ${1:-} == --dry-run ]] && { DRY=1; shift; }
+
+pick_image() {
+  local start=${XDG_DOWNLOAD_DIR:-$HOME/Downloads}
+  [[ -d $start ]] || start=$HOME
+  if [[ -n ${WAYLAND_DISPLAY:-} ]] && command -v zenity >/dev/null; then
+    zenity --file-selection --title="Image to write" --filename="$start/" \
+      --file-filter="Disk images | *.iso *.img *.raw *.iso.xz *.img.xz *.raw.xz *.img.gz *.iso.gz *.img.zst *.iso.zst *.img.bz2" \
+      --file-filter="All files | *" 2>/dev/null
+  else
+    # No display: the images in Downloads and the home folder.
+    find "$start" "$HOME" -maxdepth 2 -type f \
+      \( -iname '*.iso' -o -iname '*.img' -o -iname '*.raw' -o -iname '*.xz' -o -iname '*.gz' -o -iname '*.zst' -o -iname '*.bz2' \) \
+      2>/dev/null | sort -u | fzf --prompt "Image › " --height 15 --reverse
+  fi
+}
+
+pick_device() {
+  local list
+  list=$(fabric-format --devices)
+  [[ -n $list ]] || die "No USB stick or SD card found. Plug one in and start again."
+  fzf --delimiter=$'\t' --with-nth=2 --no-sort --layout=reverse --height=~60% \
+      --header=$'Write to which device? (arrows, Enter; Esc cancels)\nEverything on it will be replaced by the image.' \
+      <<<"$list" | cut -f1
+}
+
+# The command that prints the image's bytes, by its ending.
+reader() {
+  case ${1,,} in
+    *.xz) echo "xz -dc" ;;
+    *.gz) echo "gzip -dc" ;;
+    *.zst) echo "zstd -dc" ;;
+    *.bz2) echo "bzip2 -dc" ;;
+    *) echo "cat" ;;
+  esac
+}
+
+main() {
+  local image dev desc rd size devsize verify=no answer
+  image=${1:-}
+  if [[ -z $image ]]; then
+    echo "Pick the image in the file chooser …"
+    image=$(pick_image) || exit 130
+  fi
+  [[ -n $image ]] || exit 130
+  [[ -f $image ]] || die "Not a file: $image"
+  rd=$(reader "$image")
+  command -v "${rd%% *}" >/dev/null || die "${rd%% *} is needed to unpack $(basename "$image")."
+
+  dev=$(pick_device) || exit 130
+  [[ -n $dev ]] || exit 130
+  desc=$(fabric-format --devices | awk -F'\t' -v d="$dev" '$1 == d { print $2 }')
+
+  devsize=$(lsblk -bdno SIZE "$dev")
+  if [[ $rd == cat ]]; then
+    size=$(stat -c %s "$image")
+    ((size <= devsize)) || die "The image ($(numfmt --to=iec --suffix=B "$size")) is larger than the device ($(numfmt --to=iec --suffix=B "$devsize"))."
+    read -rp "Check the device against the image afterwards (reads it back)? [y/N] " answer
+    [[ ${answer,,} == y* ]] && verify=yes
+  else
+    dim "Compressed image: unpacked while writing; its size is checked by the device filling up."
+  fi
+
+  echo
+  printf '\e[1m%s\e[0m\n' "$desc"
+  lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS "$dev"
+  echo
+  printf 'Replace everything on it with \e[1m%s\e[0m.\n' "$(basename "$image")"
+  read -rp "Type the device name ($(basename "$dev")) to go on: " answer
+  [[ $answer == "$(basename "$dev")" ]] || { echo "Not confirmed, nothing changed."; exit 1; }
+
+  if ((DRY)); then
+    echo "  would run: sudo umount (its mounted partitions)"
+    echo "  would run: $rd '$image' | sudo dd of=$dev bs=4M oflag=direct conv=fsync status=progress"
+    [[ $verify == yes ]] && echo "  would run: sudo cmp -n $size '$image' $dev"
+    echo "Dry run: nothing was changed."
+    exit 0
+  fi
+
+  sudo -v || die "sudo is needed to write to the device."
+  # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
+  while read -r p; do
+    [[ -n $p ]] && { sudo umount "$p" || die "Could not unmount $p."; }
+  done < <(lsblk -nro PATH,MOUNTPOINTS "$dev" | awk 'NF > 1 { print $1 }')
+
+  echo "Writing … (a USB stick writes at its own speed, often 10–100 MB/s)"
+  # Past the page cache (oflag=direct): the progress shows the stick's speed.
+  $rd "$image" | sudo dd of="$dev" bs=4M oflag=direct iflag=fullblock conv=fsync status=progress ||
+    die "Writing failed. The device may be too small or was unplugged."
+  sync
+  if [[ $verify == yes ]]; then
+    echo "Checking …"
+    sudo cmp -n "$size" "$image" "$dev" || die "The device does not match the image: write it again or try another stick."
+    echo "The device matches the image."
+  fi
+  sudo partprobe "$dev" 2>/dev/null || true
+  echo
+  lsblk -o NAME,SIZE,FSTYPE,LABEL "$dev"
+  printf '\n\e[32m%s is ready.\e[0m Unplug it and boot from it, or use it as it is.\n' "$dev"
+  notify-send -a "Fabric OS" -i drive-removable-media "Flashed" "$(basename "$image") → $desc" 2>/dev/null || true
+}
+
+main "$@"

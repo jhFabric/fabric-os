@@ -1,0 +1,101 @@
+{
+  "id": "drives",
+  "name": "Format / Flash",
+  "version": "0.2.0",
+  "api": 1,
+  "tier": "addon",
+  "fromCore": true,
+  "description": "USB sticks and SD cards in Menu › Toolbox › Format / Flash: format one with a partition and a file system (named \"Drive\" unless another name is typed), or write a disk image to it; disks the running system uses are never offered.",
+  "commands": [
+    {
+      "id": "format",
+      "name": "Format a drive",
+      "aliases": [
+        "Formatieren",
+        "Format",
+        "dd",
+        "plattmachen"
+      ],
+      "command": "fabric-dialog fabric-format",
+      "icon": "󱊞"
+    },
+    {
+      "id": "flash",
+      "name": "Flash an image",
+      "aliases": [
+        "Flash",
+        "Image schreiben",
+        "ISO auf USB",
+        "Boot-Stick",
+        "dd"
+      ],
+      "command": "fabric-dialog fabric-flash",
+      "icon": "󰅢"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "toolbox",
+        "items": [
+          {
+            "id": "drives",
+            "label": "Format / Flash",
+            "icon": "󱊞",
+            "after": "ai",
+            "description": "USB sticks and SD cards — never the system's own disks",
+            "items": [
+              {
+                "id": "format",
+                "label": "Format",
+                "icon": "󱊞",
+                "description": "Erase it: one partition, a file system and a name (\"Drive\" by default)",
+                "action": "fabric-dialog fabric-format"
+              },
+              {
+                "id": "flash",
+                "label": "Flash",
+                "icon": "󰅢",
+                "description": "Write an image (.iso, .img, also compressed) picked in the file chooser",
+                "action": "fabric-dialog fabric-flash"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "util-linux (lsblk, sfdisk, wipefs) and coreutils (dd)",
+      "package": "util-linux, coreutils",
+      "url": "https://github.com/util-linux/util-linux"
+    },
+    {
+      "name": "Zenity",
+      "package": "zenity",
+      "url": "https://gitlab.gnome.org/GNOME/zenity"
+    }
+  ],
+  "package": {
+    "description": "Fabric OS plugin: format USB sticks and SD cards, write disk images to them",
+    "depends": [
+      "util-linux",
+      "coreutils",
+      "jq",
+      "fzf",
+      "dosfstools",
+      "exfatprogs",
+      "zenity",
+      "xz",
+      "zstd",
+      "gzip",
+      "bzip2"
+    ],
+    "optdepends": [
+      "ntfs-3g: format as NTFS",
+      "btrfs-progs: format as btrfs",
+      "e2fsprogs: format as ext4"
+    ]
+  }
+}
