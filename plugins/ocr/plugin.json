@@ -1,7 +1,7 @@
 {
   "id": "ocr",
   "name": "Text recognition",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -35,5 +35,17 @@
       "command": "fabric-ocr",
       "icon": "󱄽"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: text recognition of a screen region, QR code tools",
+    "depends": [
+      "tesseract",
+      "tesseract-data-eng",
+      "zbar",
+      "qrencode"
+    ],
+    "optdepends": [
+      "tesseract-data-deu: German text recognition"
+    ]
+  }
 }

@@ -12,7 +12,12 @@
 #   share/{applications,icons} -> /usr/share/{applications,icons/hicolor/scalable/apps}
 #                    (applications/ also holds hyprland-mimeapps.list, the default apps)
 #   skel/     -> /etc/skel              stubs a new user's home starts with
-#   system/   -> /usr/lib/systemd/..., /etc/sudoers.d, /etc/profile.d
+#   system/   -> /usr/lib/systemd/..., /etc/sudoers.d, /etc/profile.d,
+#                /usr/share/libalpm/hooks
+#   share/initcpio -> /usr/share/fabric/initcpio, not /usr/lib/initcpio:
+#                fabric-setup places the hooks in /etc/initcpio
+#                (libexec/fabric-initcpio-sync), so an update rebuilds the
+#                boot images only when a hook changed
 #   docs/     -> /usr/share/doc/fabric-os
 #   plugins/<id>/ -> /usr/share/fabric/plugins/<id>; its bin/, applications/
 #                    and hicolor/ go where the core's do
@@ -23,7 +28,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth greetd mkinitcpio quickshell keys
+DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys
 
 .PHONY: install install-plugin check
 
@@ -46,8 +51,7 @@ install:
 	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
 	install -Dm644 -t $(USR)/lib/systemd/system system/systemd/*.service
 	install -Dm644 -t $(USR)/lib/systemd/user system/systemd-user/*.service
-	install -Dm644 -t $(USR)/lib/initcpio/install share/initcpio/install/*
-	install -Dm644 -t $(USR)/lib/initcpio/hooks share/initcpio/hooks/*
+	install -Dm644 -t $(USR)/share/libalpm/hooks system/libalpm-hooks/*.hook
 	install -dm750 $(DESTDIR)/etc/sudoers.d
 	install -m440 -t $(DESTDIR)/etc/sudoers.d system/sudoers.d/*
 	install -Dm644 -t $(DESTDIR)/etc/profile.d system/profile.d/*.sh
@@ -75,15 +79,14 @@ check:
 	@for f in plugins/*/plugin.json; do jq -e '(.tier // "addon") | IN("core", "addon")' $$f >/dev/null || { echo "$$f: tier is core or addon (ADR 0010)"; exit 1; }; \
 	  for r in $$(jq -r '.requires // [] | .[]' $$f); do [ -f plugins/$$r/plugin.json ] || { echo "$$f: requires unknown plugin $$r"; exit 1; }; done; \
 	  h=$$(jq -r '.hypr // empty' $$f); [ -z "$$h" ] || [ -f "$$(dirname $$f)/$$h" ] || { echo "$$f: hypr file $$h missing"; exit 1; }; done
-	@names=" $$(bash -c 'source pkg/fabric-os/PKGBUILD && echo "$${pkgname[@]}"') "; \
-	for d in plugins/*/; do id=$$(basename $$d); \
+	@for d in plugins/*/; do id=$$(basename $$d); \
 	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \
-	  case "$$names" in *" fabric-plugin-$$id "*) ;; *) echo "PKGBUILD: fabric-plugin-$$id missing in pkgname"; exit 1;; esac; \
-	  grep -q "^package_fabric-plugin-$$id()" pkg/fabric-os/PKGBUILD || { echo "PKGBUILD: no package_fabric-plugin-$$id()"; exit 1; }; done
-	@for f in bin/* libexec/* install.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
+	  jq -e '(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$$")) and (.package.description | type == "string") and (.package.depends | type == "array")' $$d/plugin.json >/dev/null || \
+	    { echo "$$d: plugin.json needs version (x.y.z) and package.description, package.depends (pkg/fabric-plugin/PKGBUILD)"; exit 1; }; done
+	@for f in bin/* libexec/* install.sh pkg/build.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
-	  shellcheck -S warning $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
+	  shellcheck -S warning $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh pkg/build.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \

@@ -1,7 +1,7 @@
 {
   "id": "streaming",
   "name": "Streaming",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -92,5 +92,16 @@
       "url": "https://www.spotify.com/"
     }
   ],
-  "hypr": "hypr.lua"
+  "hypr": "hypr.lua",
+  "package": {
+    "description": "Fabric OS plugin: TIDAL, Spotify or YouTube Music hidden, as an overlay from the media panel",
+    "depends": [
+      "jq"
+    ],
+    "optdepends": [
+      "tidal-hifi: TIDAL as a desktop app (AUR); else its web app",
+      "spotify-launcher: Spotify as a desktop app; else its web app",
+      "fabric-plugin-webapps: the services as web apps"
+    ]
+  }
 }

@@ -14,8 +14,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 build=$(mktemp -d)
-trap 'rm -rf "$build"; git checkout -q -- pkg/fabric-os/PKGBUILD 2>/dev/null || true' EXIT
-(cd pkg/fabric-os && BUILDDIR=$build PKGDEST=$build SRCDEST=$build makepkg -d -f >/dev/null)
+trap 'rm -rf "$build"' EXIT
+pkg/build.sh "$build"
 pkgs=("$build"/fabric-*.pkg.tar.zst)
 for p in "${pkgs[@]}"; do echo "built $(basename "$p")"; done
 pw=$(printf %q "${FABRIC_VM_PASSWORD:-}")

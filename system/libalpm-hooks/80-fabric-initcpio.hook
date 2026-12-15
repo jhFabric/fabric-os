@@ -1,0 +1,14 @@
+# Fabric OS: a changed boot hook (fabric-numlock …) reaches /etc/initcpio,
+# where fabric-setup placed it, and the boot images are rebuilt; an update
+# that does not change a hook rebuilds nothing. Runs before mkinitcpio's own
+# hook (90-mkinitcpio-install).
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Target = usr/share/fabric/initcpio/*
+
+[Action]
+Description = Refreshing Fabric OS's boot hooks...
+When = PostTransaction
+Exec = /usr/lib/fabric/fabric-initcpio-sync --refresh

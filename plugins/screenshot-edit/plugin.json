@@ -1,7 +1,7 @@
 {
   "id": "screenshot-edit",
   "name": "Screenshot editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -13,5 +13,12 @@
       "package": "satty",
       "url": "https://github.com/gabm/Satty"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: Satty to annotate a screenshot",
+    "depends": [
+      "satty"
+    ],
+    "optdepends": []
+  }
 }

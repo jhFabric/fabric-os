@@ -1,0 +1,43 @@
+# Fabric OS :: one plugin as the package fabric-plugin-<id> (ADR 0005, ADR 0010).
+#
+#   FABRIC_PLUGIN=weather makepkg      (pkg/build.sh does this for every plugin)
+#
+# Everything a package needs comes from plugins/<id>/plugin.json, so a plugin
+# is one folder: "package": {"description", "depends", "optdepends"}; the
+# package always depends on fabric-os.
+#
+# The version is the plugin's own ("version" in plugin.json) plus the
+# commits that touched its folder, so an update brings a plugin only when it
+# changed: 0.2.0.r12.g1a2b3c4. A change outside plugins/<id> that alters what
+# the package installs (the Makefile's install-plugin rule) needs a commit in
+# the folder too. (Until 2026-12 every plugin had fabric-os's version,
+# 0.1.0.r213…; 0.2.0 is the first version of their own. No epoch: pacman's
+# file names would get a colon, which GitHub's release assets do not keep.)
+
+_id=${FABRIC_PLUGIN:?set FABRIC_PLUGIN to the plugin id (pkg/build.sh)}
+_root=$startdir/../..
+_json=$_root/plugins/$_id/plugin.json
+[[ -f $_json ]] || { echo "PKGBUILD: no $_json" >&2; exit 1; }
+
+pkgname=fabric-plugin-$_id
+pkgver=0.2.0
+pkgrel=1
+pkgdesc=$(jq -r '.package.description // ("Fabric OS plugin: " + (.name // .id))' "$_json")
+arch=(any)
+url='https://github.com/jhFabric/fabric-os'
+license=(MIT)
+makedepends=(jq)
+mapfile -t depends < <(jq -r '["fabric-os"] + (.package.depends // []) | .[]' "$_json")
+mapfile -t optdepends < <(jq -r '.package.optdepends // [] | .[]' "$_json")
+
+pkgver() {
+  cd "$_root"
+  printf '%s.r%s.g%s' "$(jq -r .version "$_json")" \
+    "$(git rev-list --count HEAD -- "plugins/$_id")" \
+    "$(git log -1 --format=%h -- "plugins/$_id")"
+}
+
+package() {
+  cd "$_root"
+  make DESTDIR="$pkgdir" PREFIX=/usr install-plugin P="$_id"
+}

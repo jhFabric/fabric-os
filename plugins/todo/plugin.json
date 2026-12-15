@@ -1,7 +1,7 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": false,
@@ -20,5 +20,14 @@
       "package": "vdirsyncer (optional)",
       "url": "https://github.com/pimutils/vdirsyncer"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: add todos to a todoman (CalDAV) list from the bar",
+    "depends": [
+      "todoman"
+    ],
+    "optdepends": [
+      "vdirsyncer: sync the lists with a CalDAV server"
+    ]
+  }
 }

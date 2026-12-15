@@ -1,7 +1,7 @@
 {
   "id": "wireguard",
   "name": "WireGuard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "addon",
   "fromCore": true,
@@ -15,5 +15,14 @@
       "package": "networkmanager, wireguard-tools (optional)",
       "url": "https://www.wireguard.com/"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: WireGuard tunnels of NetworkManager in the bar",
+    "depends": [
+      "networkmanager"
+    ],
+    "optdepends": [
+      "wireguard-tools: wg, for tunnels set up by hand"
+    ]
+  }
 }

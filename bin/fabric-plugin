@@ -32,6 +32,8 @@
 # A plugin is a folder with a plugin.json:
 #   {
 #     "id": "example", "name": "Example", "version": "1.0.0", "api": 1,
+#                                  version: the plugin's own (x.y.z); a
+#                                  Fabric package is <version>.r<commits>.g<hash>
 #     "tier": "core" | "addon",
 #     "requires": [ "browser" ],                 plugins it needs
 #     "description": "One sentence.",
@@ -49,6 +51,9 @@
 #     "thirdParty": [ {"name", "package", "url"} ]   the programs it wraps
 #     "systemUnits": [ "cups.socket" ]   system units enabled when it is
 #                                  installed through fabric-plugin
+#     "package": {"description", "depends": [ … ], "optdepends": [ … ]}
+#                                  Fabric's own plugins: the pacman package
+#                                  fabric-plugin-<id> (pkg/fabric-plugin)
 #   }
 # Plugins come from /usr/share/fabric/plugins/<id> (packages, fabric-plugin-<id>)
 # and ~/.local/share/fabric/plugins/<id> (the user's own; same id wins).

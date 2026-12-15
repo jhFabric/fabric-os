@@ -1,7 +1,7 @@
 {
   "id": "weather",
   "name": "Weather",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -47,5 +47,14 @@
       "package": "— (OpenStreetMap web service)",
       "url": "https://nominatim.org/"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: weather from Open-Meteo in the bar",
+    "depends": [
+      "curl",
+      "jq",
+      "python"
+    ],
+    "optdepends": []
+  }
 }

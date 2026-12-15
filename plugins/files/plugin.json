@@ -1,7 +1,7 @@
 {
   "id": "files",
   "name": "Files",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -23,5 +23,15 @@
       "url": "https://github.com/dirkvdb/ffmpegthumbnailer"
     }
   ],
-  "hypr": "hypr.lua"
+  "hypr": "hypr.lua",
+  "package": {
+    "description": "Fabric OS plugin: Nautilus as the file manager, with MTP, SMB and thumbnails",
+    "depends": [
+      "nautilus",
+      "gvfs-mtp",
+      "gvfs-smb",
+      "ffmpegthumbnailer"
+    ],
+    "optdepends": []
+  }
 }

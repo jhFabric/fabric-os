@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Fabric OS :: keep Fabric's initcpio hooks in /etc/initcpio (as root).
+#
+#   fabric-initcpio-sync NAME…            place these hooks (fabric-setup)
+#   fabric-initcpio-sync --refresh        refresh the placed hooks that the
+#                                         mkinitcpio configuration uses, and
+#                                         rebuild the images when one changed
+#                                         (the pacman hook 80-fabric-initcpio)
+#
+# The package ships the hooks in /usr/share/fabric/initcpio, outside
+# /usr/lib/initcpio: there every fabric-os update would make pacman rebuild
+# the boot images. mkinitcpio reads /etc/initcpio before /usr/lib/initcpio.
+# A package update never adds a hook to the boot: --refresh only writes the
+# hooks that HOOKS names (fabric-setup's drop-ins). Prints each file it writes.
+set -euo pipefail
+SRC=/usr/share/fabric/initcpio
+DST=/etc/initcpio
+
+place() {   # $1: hook name; prints the files written
+  local kind
+  for kind in install hooks; do
+    [[ -f $SRC/$kind/$1 ]] || continue
+    cmp -s "$SRC/$kind/$1" "$DST/$kind/$1" && continue
+    install -Dm644 "$SRC/$kind/$1" "$DST/$kind/$1" && echo "  $DST/$kind/$1"
+  done
+}
+
+if [[ ${1:-} == --refresh ]]; then
+  changed=
+  for f in "$SRC"/install/*; do
+    [[ -f $f ]] || continue
+    name=${f##*/}
+    # In use: HOOKS names it, through fabric-setup's drop-in (or a line of
+    # the user's own). That also carries a hook over from /usr/lib/initcpio,
+    # where fabric-os had it until 2026-12.
+    grep -qsw -- "$name" /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf || continue
+    out=$(place "$name")
+    [[ -z $out ]] || { echo "$out"; changed=1; }
+  done
+  if [[ -n $changed ]]; then mkinitcpio -P; fi
+  exit 0
+fi
+(($#)) || { sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+for name in "$@"; do
+  [[ -f $SRC/install/$name ]] || { echo "fabric-initcpio-sync: no hook $name in $SRC" >&2; exit 1; }
+  place "$name"
+done

@@ -1,7 +1,7 @@
 {
   "id": "editor",
   "name": "Editor",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -13,5 +13,12 @@
       "url": "https://apps.kde.org/kwrite/"
     }
   ],
-  "hypr": "hypr.lua"
+  "hypr": "hypr.lua",
+  "package": {
+    "description": "Fabric OS plugin: KWrite and Kate as the text editor, coloured by the theme",
+    "depends": [
+      "kate"
+    ],
+    "optdepends": []
+  }
 }

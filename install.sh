@@ -19,7 +19,7 @@
 #   --yes                          no questions from pacman and yay
 #
 # Steps: the AUR helper yay (bootstrapped from the AUR when missing), the
-# packages fabric-os and fabric-plugin-<id> (pkg/fabric-os, built from this
+# packages fabric-os and fabric-plugin-<id> (pkg/build.sh, built from this
 # checkout), then `sudo fabric-setup` and `fabric-user-init`. Nothing here
 # touches files a user wrote; what a step replaces is kept as <file>.pre-fabric.
 set -euo pipefail
@@ -80,7 +80,7 @@ done
 
 step "Fabric OS packages"
 srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
-mapfile -t available < <(awk '/^pkgname = fabric-plugin-/ { print substr($3, 15) }' <<<"$srcinfo")
+mapfile -t available < <(for f in "$REPO"/plugins/*/plugin.json; do basename "$(dirname "$f")"; done)
 
 # Which plugins. A first install gets the core plugins ("tier": "core", ADR
 # 0010); add-ons are named and come with --plugins +<id>. An update keeps the ones
@@ -142,11 +142,11 @@ if ((${#new[@]})); then echo "  new, not installed: ${new[*]} (add with --plugin
 
 # Dependencies of fabric-os and the chosen plugins, from the repositories and
 # the AUR; then makepkg builds without its own dependency check.
-deps() {   # the srcinfo's global depends plus those of the named packages
-  awk -v want=" fabric-os $(printf 'fabric-plugin-%s ' "${want[@]}")" '
-    /^pkgname = / { sec = $3; inpkg = 1; next }
-    /^\tdepends = / { if (!inpkg || index(want, " " sec " ")) print $3 }' <<<"$srcinfo" |
-    grep -v '^fabric-os\([<>=]\|$\)' | sort -u
+deps() {   # fabric-os's depends plus those of the chosen plugins (plugin.json)
+  {
+    awk '/^\tdepends = / { print $3 }' <<<"$srcinfo"
+    for p in "${want[@]}"; do jq -r '.package.depends // [] | .[]' "$REPO/plugins/$p/plugin.json"; done
+  } | grep -v '^fabric-os\([<>=]\|$\)' | sort -u
 }
 # pacman -T names what is not satisfied yet, counting what other packages
 # provide (yay-bin provides yay) and version limits; yay fetches only those.
@@ -160,10 +160,7 @@ fi
 # the checkout stays clean. The packages hold the working tree as it is.
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
-(cd "$REPO/pkg/fabric-os" &&
-  BUILDDIR=$build PKGDEST=$build SRCDEST=$build makepkg -f --nodeps >/dev/null)
-# makepkg writes the computed version back into the PKGBUILD: undo that.
-git -C "$REPO" checkout -q -- pkg/fabric-os/PKGBUILD 2>/dev/null || true
+"$REPO/pkg/build.sh" "$build" "${want[@]}"
 files=("$build"/fabric-os-[0-9]*.pkg.tar.*)
 for p in "${want[@]}"; do files+=("$build"/fabric-plugin-"$p"-[0-9]*.pkg.tar.*); done
 sudo pacman -U "${yes[@]}" "${files[@]}"

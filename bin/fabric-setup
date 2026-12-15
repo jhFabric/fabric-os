@@ -221,6 +221,8 @@ fi
 step "Num lock at the boot's password prompt (on a desktop chassis)"
 # The initcpio hook fabric-numlock, before plymouth and encrypt; it follows
 # the chassis, or /etc/fabric/numlock ("on" or "off"). Busybox images only.
+placed=$(/usr/lib/fabric/fabric-initcpio-sync fabric-numlock)
+[[ -z $placed ]] || { echo "$placed"; rebuild=1; }
 dropin=/etc/mkinitcpio.conf.d/zz-fabric-numlock.conf
 if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"; then
   install -Dm644 "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin" && echo "  $dropin" && rebuild=1

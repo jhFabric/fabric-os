@@ -7,7 +7,7 @@ REPO is the fabric-os checkout, OUT the wiki's Fabric-Plugins folder. For
 every plugins/<id>/plugin.json it writes Core/<Name>.md or Add-Ons/<Name>.md:
 what the plugin adds (bar widgets, menu rows, launcher commands, keys,
 settings), what it needs (its package depends, other plugins) and the
-third-party software it wraps, then the plugin's own README.md as "How it
+third-party software it wraps (all from plugin.json), then the plugin's own README.md as "How it
 works". Third-Party/<Name>.md gets one page per wrapped program with the
 plugins that use it. Generated at build time, so the pages never drift from
 the code. Run by `make install`.
@@ -19,7 +19,6 @@ from pathlib import Path
 
 repo, out = Path(sys.argv[1]), Path(sys.argv[2])
 menu = json.loads((repo / "shell/menu/menu.json").read_text())
-pkgbuild = (repo / "pkg/fabric-os/PKGBUILD").read_text()
 
 
 def labels(items: list, prefix: tuple = ()) -> dict:
@@ -49,16 +48,10 @@ def menu_rows(items: list, prefix: tuple = ()) -> list[tuple[str, str]]:
     return rows
 
 
-def package_depends(pid: str) -> tuple[list[str], list[str]]:
-    m = re.search(r"package_fabric-plugin-" + re.escape(pid) + r"\(\) \{(.*?)\n\}", pkgbuild, re.S)
-    if not m:
-        return [], []
-    body = m.group(1)
-    dep = re.search(r"\bdepends=\(([^)]*)\)", body)
-    opt = re.search(r"optdepends=\((.*?)\)\n", body, re.S)
-    deps = [d for d in (dep.group(1).split() if dep else []) if d != "fabric-os"]
-    opts = re.findall(r"'([^']+)'", opt.group(1)) if opt else []
-    return deps, opts
+def package_depends(p: dict) -> tuple[list[str], list[str]]:
+    """The package's depends and optdepends ("package" in plugin.json)."""
+    pkg = p.get("package", {})
+    return [d for d in pkg.get("depends", []) if d != "fabric-os"], list(pkg.get("optdepends", []))
 
 
 def keys(pdir: Path, hypr: str) -> list[tuple[str, str]]:
@@ -88,7 +81,7 @@ for folder in ("Core", "Add-Ons", "Third-Party"):
 for p in plugins:
     pid, name, pdir = p["id"], p.get("name", p["id"]), p["_dir"]
     tier = "core plugin" if p.get("tier") == "core" else "add-on"
-    deps, opts = package_depends(pid)
+    deps, opts = package_depends(p)
     lines = [f"# {name}", "", p.get("description", ""), "",
              "| | |", "|---|---|",
              f"| Plugin id | `{pid}` |",

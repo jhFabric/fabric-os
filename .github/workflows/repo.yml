@@ -1,9 +1,11 @@
 # Fabric OS :: publish the [fabric] pacman repository (ADR 0009).
 #
 # Every push to main builds fabric-os and every fabric-plugin-* from that
-# commit, signs packages and database with the repository key (secret
-# FABRIC_REPO_KEY, public half in share/keys/), and replaces the assets of the
-# GitHub release "repo". Machines set up by fabric-setup have
+# commit (pkg/build.sh), signs packages and database with the repository key
+# (secret FABRIC_REPO_KEY, public half in share/keys/), and replaces the
+# assets of the GitHub release "repo". A plugin's version changes only with
+# its folder (pkg/fabric-plugin/PKGBUILD): a package whose file name is
+# published already is kept as published, so machines get only what changed. Machines set up by fabric-setup have
 #   Server = https://github.com/jhFabric/fabric-os/releases/download/repo
 # and get the new version with their next pacman -Syu (Menu › Updates).
 name: repo
@@ -56,15 +58,34 @@ jobs:
           useradd -m builder
           chown -R builder "$GITHUB_WORKSPACE"
           sudo -u builder git config --global --add safe.directory '*'
-          # -d: the depends are the target system's, not needed to build files.
-          cd pkg/fabric-os && sudo -u builder makepkg -d --noconfirm
-          mkdir -p "$RUNNER_TEMP/repo"
-          mv ./*.pkg.tar.zst "$RUNNER_TEMP/repo/"
+          install -d -o builder "$RUNNER_TEMP/repo"
+          sudo -u builder pkg/build.sh "$RUNNER_TEMP/repo"
+
+      - name: Keep unchanged packages
+        working-directory: ${{ runner.temp }}/repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # Same name, same version: the published file and its signature stay,
+          # so its checksum in the database does not change either.
+          gh release view repo --json assets -q '.assets[].name' >"$RUNNER_TEMP/published" 2>/dev/null || true
+          for p in *.pkg.tar.zst; do
+            if grep -qxF "$p" "$RUNNER_TEMP/published" && grep -qxF "$p.sig" "$RUNNER_TEMP/published"; then
+              rm "$p"
+              gh release download repo -p "$p" -p "$p.sig"
+              echo "unchanged: $p"
+            else
+              echo "new: $p"
+            fi
+          done
 
       - name: Sign and index
         working-directory: ${{ runner.temp }}/repo
         run: |
-          for p in *.pkg.tar.zst; do gpg --batch --yes --detach-sign --no-armor -u "$FPR" "$p"; done
+          for p in *.pkg.tar.zst; do
+            [ -e "$p.sig" ] || gpg --batch --yes --detach-sign --no-armor -u "$FPR" "$p"
+          done
           repo-add --sign --key "$FPR" fabric.db.tar.gz ./*.pkg.tar.zst
           # Release assets cannot be symlinks: real copies under pacman's names.
           for f in fabric.db fabric.files; do
@@ -84,7 +105,9 @@ jobs:
               --notes "The [fabric] pacman repository, rebuilt from main on every push. Not a release to download by hand: fabric-setup adds it to pacman."
           # Packages first, the database last: a machine never sees a
           # database whose packages are not there yet.
-          gh release upload repo --clobber ./*.pkg.tar.zst ./*.pkg.tar.zst.sig
+          for p in *.pkg.tar.zst; do
+            grep -qxF "$p" "$RUNNER_TEMP/published" || gh release upload repo --clobber "$p" "$p.sig"
+          done
           gh release upload repo --clobber fabric.db fabric.db.sig fabric.files fabric.files.sig
           # Drop packages of older builds; pacman keeps its own cache.
           gh release view repo --json assets -q '.assets[].name' | while read -r a; do

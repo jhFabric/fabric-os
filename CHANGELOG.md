@@ -174,6 +174,19 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   /dev/i2c-N failed" in the journal).
 
 ### Changed
+- An update brings only what changed. Every plugin is a package of its own
+  with its own version (`version` in `plugin.json` plus the commits in its
+  folder: `0.2.0.r8.gadfd259`); its package description and dependencies
+  moved into `plugin.json` (`"package"`), built by `pkg/fabric-plugin/PKGBUILD`.
+  `pkg/build.sh` builds for the repository, `install.sh` and `vm/deploy.sh`;
+  the repository keeps a plugin's published package while its version
+  stays. All plugins move to 0.2.0 once, above the shared 0.1.0.r213.
+- The boot hooks (`fabric-numlock`) live in `/usr/share/fabric/initcpio`;
+  `fabric-setup` places them in `/etc/initcpio` and the pacman hook
+  `80-fabric-initcpio` refreshes a placed one, rebuilding the boot images
+  only when a hook changed (before, every fabric-os update rebuilt them).
+  Existing systems: nothing to do; the first update carries the hook over.
+
 - Switching workspace (META+1…0, META+TAB, the bar) also hides a special
   workspace shown on that monitor (scratchpad, notebook …).
 - Satty (screenshot-edit) opens as a floating, pinned window over the

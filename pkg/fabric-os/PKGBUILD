@@ -1,22 +1,16 @@
-# Fabric OS :: the system package and Fabric's plugins, built from this
-# checkout as one split package: fabric-os, and fabric-plugin-<id> for every
-# folder in plugins/ (ADR 0005).
+# Fabric OS :: the system package fabric-os, built from this checkout
+# (ADR 0005). Every plugin is a package of its own, built by
+# pkg/fabric-plugin/PKGBUILD from its plugin.json; pkg/build.sh builds both.
 #
 # ./install.sh installs the dependencies (repositories and AUR), builds, and
 # installs fabric-os with the plugins chosen. By hand: install the
-# dependencies, `cd pkg/fabric-os && makepkg -f`, then `sudo pacman -U` the
-# packages wanted.
+# dependencies, `pkg/build.sh OUT`, then `sudo pacman -U` the packages wanted.
 #
 # The version is VERSION plus the commit count, so every new commit is an
 # upgrade for pacman: 0.1.0.r142.g1a2b3c4.
 
-pkgbase=fabric-os
-pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude
-         fabric-plugin-wireguard fabric-plugin-reminders fabric-plugin-webapps
-         fabric-plugin-streaming fabric-plugin-todo
-         fabric-plugin-browser fabric-plugin-files fabric-plugin-editor
-         fabric-plugin-screenshot-edit fabric-plugin-calculator
-         fabric-plugin-screenrecord fabric-plugin-ocr fabric-plugin-printing)
+pkgname=fabric-os
+install=fabric-os.install
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
@@ -68,128 +62,7 @@ pkgver() {
   printf '%s.r%s.g%s' "$(cat VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
 }
 
-# The depends and optdepends above are fabric-os's; each plugin names its own.
-package_fabric-os() {
-  install=fabric-os.install
+package() {
   cd "$startdir/../.."
   make DESTDIR="$pkgdir" PREFIX=/usr install
-}
-
-_plugin() {
-  cd "$startdir/../.."
-  make DESTDIR="$pkgdir" PREFIX=/usr install-plugin P="$1"
-}
-
-package_fabric-plugin-obsidian() {
-  pkgdesc='Fabric OS plugin: Obsidian vault picker and notebook overlay in the bar'
-  depends=(fabric-os jq)
-  optdepends=('obsidian: the app whose vaults it lists')
-  _plugin obsidian
-}
-
-package_fabric-plugin-weather() {
-  pkgdesc='Fabric OS plugin: weather from Open-Meteo in the bar'
-  depends=(fabric-os curl jq python)
-  optdepends=()
-  _plugin weather
-}
-
-package_fabric-plugin-claude() {
-  pkgdesc='Fabric OS plugin: Claude Code usage in the bar and session windows'
-  depends=(fabric-os jq foot)
-  optdepends=('claude-code: Claude Code itself (AUR)')
-  _plugin claude
-}
-
-package_fabric-plugin-wireguard() {
-  pkgdesc='Fabric OS plugin: WireGuard tunnels of NetworkManager in the bar'
-  depends=(fabric-os networkmanager)
-  optdepends=('wireguard-tools: wg, for tunnels set up by hand')
-  _plugin wireguard
-}
-
-package_fabric-plugin-reminders() {
-  pkgdesc='Fabric OS plugin: reminders at a set time (systemd user timers)'
-  depends=(fabric-os libnotify systemd)
-  optdepends=()
-  _plugin reminders
-}
-
-package_fabric-plugin-webapps() {
-  pkgdesc='Fabric OS plugin: sites as apps of their own (Firefox, PWAsForFirefox)'
-  depends=(fabric-os firefox firefoxpwa curl python fzf)
-  optdepends=()
-  _plugin webapps
-}
-
-package_fabric-plugin-streaming() {
-  pkgdesc='Fabric OS plugin: TIDAL, Spotify or YouTube Music hidden, as an overlay from the media panel'
-  depends=(fabric-os jq)
-  optdepends=('tidal-hifi: TIDAL as a desktop app (AUR); else its web app'
-              'spotify-launcher: Spotify as a desktop app; else its web app'
-              'fabric-plugin-webapps: the services as web apps')
-  _plugin streaming
-}
-
-package_fabric-plugin-todo() {
-  pkgdesc='Fabric OS plugin: add todos to a todoman (CalDAV) list from the bar'
-  depends=(fabric-os todoman)
-  optdepends=('vdirsyncer: sync the lists with a CalDAV server')
-  _plugin todo
-}
-
-package_fabric-plugin-browser() {
-  pkgdesc='Fabric OS plugin: Firefox as the browser'
-  depends=(fabric-os firefox)
-  optdepends=()
-  _plugin browser
-}
-
-package_fabric-plugin-files() {
-  pkgdesc='Fabric OS plugin: Nautilus as the file manager, with MTP, SMB and thumbnails'
-  depends=(fabric-os nautilus gvfs-mtp gvfs-smb ffmpegthumbnailer)
-  optdepends=()
-  _plugin files
-}
-
-package_fabric-plugin-editor() {
-  pkgdesc='Fabric OS plugin: KWrite and Kate as the text editor, coloured by the theme'
-  depends=(fabric-os kate)
-  optdepends=()
-  _plugin editor
-}
-
-package_fabric-plugin-screenshot-edit() {
-  pkgdesc='Fabric OS plugin: Satty to annotate a screenshot'
-  depends=(fabric-os satty)
-  optdepends=()
-  _plugin screenshot-edit
-}
-
-package_fabric-plugin-calculator() {
-  pkgdesc='Fabric OS plugin: Qalculate! as the calculator app'
-  depends=(fabric-os qalculate-qt)
-  optdepends=()
-  _plugin calculator
-}
-
-package_fabric-plugin-screenrecord() {
-  pkgdesc='Fabric OS plugin: screen recording with gpu-screen-recorder'
-  depends=(fabric-os gpu-screen-recorder)
-  optdepends=()
-  _plugin screenrecord
-}
-
-package_fabric-plugin-ocr() {
-  pkgdesc='Fabric OS plugin: text recognition of a screen region, QR code tools'
-  depends=(fabric-os tesseract tesseract-data-eng zbar qrencode)
-  optdepends=('tesseract-data-deu: German text recognition')
-  _plugin ocr
-}
-
-package_fabric-plugin-printing() {
-  pkgdesc='Fabric OS plugin: printing with CUPS'
-  depends=(fabric-os cups cups-filters cups-pk-helper)
-  optdepends=()
-  _plugin printing
 }

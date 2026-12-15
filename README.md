@@ -61,7 +61,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `system/` | `/usr/lib/systemd/`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; `fabric-hardware.service` (the hardware page at boot); the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation and the architecture decisions (`docs/adr/`); `docs/wiki/` is Menu › Wiki (OS and Philosophy; the plugin pages are generated from `plugins/` by `docs/wiki/gen-plugin-pages.py`) |
 | `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`); core plugins and add-ons (ADR 0010) |
-| `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout: `fabric-os` and the `fabric-plugin-*` packages |
+| `pkg/` | — | `build.sh` builds the packages from this checkout: `fabric-os/PKGBUILD` the system, `fabric-plugin/PKGBUILD` each plugin from its `plugin.json` (own version per plugin) |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
 

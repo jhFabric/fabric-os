@@ -1,7 +1,7 @@
 {
   "id": "claude",
   "name": "Claude Code",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -15,5 +15,15 @@
       "package": "claude-code (AUR)",
       "url": "https://docs.claude.com/en/docs/claude-code/overview"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: Claude Code usage in the bar and session windows",
+    "depends": [
+      "jq",
+      "foot"
+    ],
+    "optdepends": [
+      "claude-code: Claude Code itself (AUR)"
+    ]
+  }
 }

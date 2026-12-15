@@ -1,7 +1,7 @@
 {
   "id": "screenrecord",
   "name": "Screen recording",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -25,5 +25,12 @@
       "icon": "󰑊"
     }
   ],
-  "hypr": "hypr.lua"
+  "hypr": "hypr.lua",
+  "package": {
+    "description": "Fabric OS plugin: screen recording with gpu-screen-recorder",
+    "depends": [
+      "gpu-screen-recorder"
+    ],
+    "optdepends": []
+  }
 }

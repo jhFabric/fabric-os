@@ -1,7 +1,7 @@
 {
   "id": "printing",
   "name": "Printing",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -15,5 +15,14 @@
   ],
   "systemUnits": [
     "cups.socket"
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: printing with CUPS",
+    "depends": [
+      "cups",
+      "cups-filters",
+      "cups-pk-helper"
+    ],
+    "optdepends": []
+  }
 }

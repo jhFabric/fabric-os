@@ -58,7 +58,10 @@ by id, so a user's bar is a file in the user's dotfiles.
 
 - `plugins/<id>/` in this repository is one plugin; `pkg/fabric-os/PKGBUILD`
   is a split package that builds `fabric-os` and `fabric-plugin-<id>` from
-  the same checkout and version. First out: `obsidian`, `weather`,
+  the same checkout and version (since 2026-12-15: each plugin is a package
+  of its own, built by `pkg/fabric-plugin/PKGBUILD` from its `plugin.json`,
+  with the plugin's own version, so an update brings only the plugins that
+  changed). First out: `obsidian`, `weather`,
   `claude`, `wireguard` — each a bar widget with its own commands and no
   hold on the rest of the shell. Media, display modes and reminders stay in
   the core while the OSD, key bindings and indicators depend on them.
