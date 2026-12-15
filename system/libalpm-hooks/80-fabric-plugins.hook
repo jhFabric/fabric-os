@@ -1,0 +1,14 @@
+# Fabric OS: a plugin package installed, upgraded or removed with pacman
+# (not through fabric-plugin) writes a stamp the shell watches, so bar,
+# menu and launcher pick up the plugin without a shell restart.
+[Trigger]
+Type = Path
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Target = usr/share/fabric/plugins/*/plugin.json
+
+[Action]
+Description = Telling the Fabric shell about changed plugins...
+When = PostTransaction
+Exec = /usr/bin/sh -c 'mkdir -p /var/lib/fabric && date +%s.%N > /var/lib/fabric/plugins.stamp'

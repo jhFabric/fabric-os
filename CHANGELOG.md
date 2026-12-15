@@ -151,6 +151,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- A plugin package installed or removed with pacman (`sudo pacman -S
+  fabric-plugin-vm`) now reaches the bar, menu and launcher at once: a
+  pacman hook writes `/var/lib/fabric/plugins.stamp`, which the shell
+  watches. Before, only `fabric-plugin` or a shell restart did.
 - Lock screen: after a wake from sleep the fingerprint failed ("Failed to
   match fingerprint") and only the password was left. A USB reader drops
   off the bus while asleep and comes back as a new device; the run waiting

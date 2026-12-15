@@ -45,4 +45,14 @@ Singleton {
     printErrors: false
     onFileChanged: plugins.refresh()
   }
+
+  // Written by a pacman hook (80-fabric-plugins.hook) whenever a plugin
+  // package comes, changes or goes, so `pacman -S fabric-plugin-…` shows up
+  // without a shell restart.
+  FileView {
+    path: "/var/lib/fabric/plugins.stamp"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: plugins.refresh()
+  }
 }
