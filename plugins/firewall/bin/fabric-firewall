@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# Fabric OS :: the firewall (ufw) from Menu › Setup › Security › Firewall.
+# Runs in a terminal (the menu starts it through fabric-dialog); everything
+# that reads or changes the rules asks for sudo there.
+#
+#   fabric-firewall active    exit 0 while the firewall is on (no sudo: reads
+#                             /etc/ufw/ufw.conf; the menu's "when")
+#   fabric-firewall show      the policy and the rules, numbered
+#   fabric-firewall add       a rule, asked step by step: allow or deny, a
+#                             port (8080, 8080/tcp, 6000:6010/udp), from
+#                             where (the local network, anywhere, an address)
+#   fabric-firewall remove    pick rules and delete them
+#   fabric-firewall enable    switch it on (incoming denied, outgoing allowed:
+#                             the policy fabric-setup set)
+#   fabric-firewall disable   switch it off, after a warning
+#
+# The rules for SSH belong to Setup › Security › SSHD (fabric-ssh-firewall);
+# removing them here closes SSH until SSHD is switched off and on again.
+set -uo pipefail
+
+CONF=/etc/ufw/ufw.conf
+
+red() { printf '\e[31m%s\e[0m\n' "$*"; }
+dim() { printf '\e[2m%s\e[0m\n' "$*"; }
+ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
+
+active() { grep -qs '^ENABLED=yes' "$CONF"; }
+
+need_ufw() { command -v ufw >/dev/null || { red "ufw is not installed."; exit 1; }; }
+
+# Picks one line with fzf; prints it, or exits 130 (cancelled).
+pick() {   # pick "Prompt" line…
+  local prompt=$1; shift
+  printf '%s\n' "$@" | fzf --prompt "$prompt › " --height 12 --reverse --no-info || exit 130
+}
+
+show() {
+  need_ufw
+  sudo ufw status verbose | sed -n '1,/^$/p'
+  echo
+  # The numbered list without its "Status:" line; a header only when rules exist.
+  sudo ufw status numbered | sed '1,/^$/d' | grep . || dim "No rules: everything incoming is denied."
+}
+
+add() {
+  need_ufw
+  local action port proto from where comment subnet rule
+  action=$(pick "Rule" "allow — let it in" "deny — keep it out") || exit 130
+  action=${action%% *}
+
+  while :; do
+    read -rp "Port (e.g. 8080, 8080/tcp, 6000:6010/udp): " port
+    [[ -z $port ]] && exit 130
+    if [[ $port =~ ^([0-9]{1,5}(:[0-9]{1,5})?)(/(tcp|udp))?$ ]]; then
+      proto=${BASH_REMATCH[4]}
+      port=${BASH_REMATCH[1]}
+      if [[ $port == *:* && -z $proto ]]; then red "A range needs /tcp or /udp."; continue; fi
+      break
+    fi
+    red "Not a port: $port"
+  done
+
+  subnet=$(fabric-ssh-firewall subnet 2>/dev/null) || subnet=
+  local choices=()
+  [[ -n $subnet ]] && choices+=("local network — $subnet")
+  choices+=("anywhere — every address, also from the internet" "an address or network — type it")
+  where=$(pick "From" "${choices[@]}") || exit 130
+  case $where in
+    "local network"*) from=$subnet ;;
+    anywhere*) from=any ;;
+    *)
+      read -rp "Address or network (e.g. 192.168.1.20 or 10.0.0.0/24): " from
+      [[ -n $from ]] || exit 130 ;;
+  esac
+  read -rp "Note (optional, e.g. what it is for): " comment
+
+  rule=("$action" from "$from" to any port "$port")
+  [[ -n $proto ]] && rule+=(proto "$proto")
+  [[ -n $comment ]] && rule+=(comment "$comment")
+  echo
+  echo "  ufw ${rule[*]}"
+  if [[ $action == allow && $from == any ]]; then
+    red "  This opens port $port to every address, the internet included."
+  fi
+  ask "Add this rule?" || exit 130
+  sudo ufw "${rule[@]}"
+}
+
+remove() {
+  need_ufw
+  local lines picked nums n
+  mapfile -t lines < <(sudo ufw status numbered | sed -n 's/^\[ *\([0-9]\+\)\] /\1\t/p')
+  ((${#lines[@]})) || { dim "No rules to remove."; return 0; }
+  mapfile -t picked < <(printf '%s\n' "${lines[@]}" | fzf --multi --with-nth 2.. --delimiter '\t' \
+    --prompt "Remove › " --header "Tab: mark several · Enter: remove · Esc: cancel" --height 16 --reverse)
+  ((${#picked[@]})) || exit 130
+  printf '  %s\n' "${picked[@]#*$'\t'}"
+  if grep -qE '(^|[^0-9])22(/tcp)?([^0-9]|$)' < <(printf '%s\n' "${picked[@]#*$'\t'}"); then
+    red "  A rule for port 22 is SSH's (Setup › Security › SSHD)."
+  fi
+  ask "Remove ${#picked[@]} rule(s)?" || exit 130
+  # Highest number first: deleting one renumbers the ones after it.
+  mapfile -t nums < <(printf '%s\n' "${picked[@]%%$'\t'*}" | sort -rn)
+  for n in "${nums[@]}"; do sudo ufw --force delete "$n" || exit 1; done
+}
+
+case ${1:-} in
+  active) active ;;
+  show) show ;;
+  add) add ;;
+  remove) remove ;;
+  enable)
+    need_ufw
+    sudo ufw --force enable && dim "Incoming connections are denied again, except what the rules allow." ;;
+  disable)
+    need_ufw
+    red "Without the firewall every service on this machine can be reached from"
+    red "the network it is in — at a café or a university, that is everyone there."
+    read -rp "Type 'off' to switch the firewall off: " r
+    [[ $r == off ]] || exit 130
+    sudo ufw disable ;;
+  *) sed -n '2,/^set /s/^# \{0,1\}//p' "$0" | sed '$d' >&2; exit 2 ;;
+esac

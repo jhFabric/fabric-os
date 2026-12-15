@@ -862,12 +862,16 @@ Singleton {
                   font.family: Theme.fontFamily
                   font.pixelSize: 15
                 }
+                // The second line: where a search hit lives, or what the row
+                // under the cursor does (two lines at most).
                 Text {
                   width: parent.width
-                  visible: text !== "" && menu.filter !== "" && !row.modelData.keys
+                  visible: text !== "" && (menu.filter !== "" || row.selected) && !row.modelData.keys
                   text: row.modelData.description
                   color: Theme.muted
                   elide: Text.ElideRight
+                  wrapMode: row.selected && menu.filter === "" ? Text.Wrap : Text.NoWrap
+                  maximumLineCount: row.selected && menu.filter === "" ? 2 : 1
                   font.family: Theme.fontFamily
                   font.pixelSize: 11
                 }

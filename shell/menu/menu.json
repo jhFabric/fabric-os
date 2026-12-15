@@ -320,6 +320,17 @@
                   "action": "fabric-toggle nightlight"
                 },
                 {
+                  "id": "nightlight-temp",
+                  "label": "Night Light warmth",
+                  "icon": "󰖔",
+                  "provider": "prompt",
+                  "preview": "fabric-toggle nightlight-temp check",
+                  "action": "fabric-toggle nightlight-temp set",
+                  "hint": "Warmth in kelvin: 1000 very warm … 6500 neutral",
+                  "placeholder": "Night light warmth in kelvin…",
+                  "description": "How warm Night Light is, in kelvin"
+                },
+                {
                   "id": "stay-awake",
                   "label": "Stay Awake",
                   "icon": "",
@@ -717,7 +728,7 @@
               "label": "FIDO2",
               "icon": "󰌆",
               "action": "fabric-dialog fabric-security fido2",
-              "description": "Unlock sudo and polkit with a security key",
+              "description": "A security key (YubiKey …) instead of the password for sudo and admin prompts",
               "checked": "fabric-security is fido2"
             },
             {
@@ -725,7 +736,7 @@
               "label": "SSH Agent",
               "icon": "󰣀",
               "action": "fabric-dialog fabric-security ssh-agent",
-              "description": "Keep SSH key passphrases in the keyring",
+              "description": "Unlock your SSH keys once per login: the keyring keeps the passphrase",
               "checked": "fabric-security is ssh-agent"
             },
             {
@@ -733,7 +744,7 @@
               "label": "SSHD",
               "icon": "󰒍",
               "action": "fabric-dialog fabric-security sshd",
-              "description": "Let others log in over SSH",
+              "description": "Let machines on the local network log in here over SSH (opens port 22 to it)",
               "checked": "fabric-security is sshd"
             },
             {
@@ -741,11 +752,12 @@
               "label": "Sudoless Docker",
               "icon": "󰡨",
               "action": "fabric-dialog fabric-security docker",
-              "description": "Docker without sudo (as good as root)",
+              "description": "Run docker without sudo — the docker group is as good as root",
               "checked": "fabric-security is docker",
               "when": "getent group docker"
             }
-          ]
+          ],
+          "description": "Firewall, security keys, SSH, Docker — each row ticked while on"
         },
         {
           "id": "config",
@@ -791,6 +803,13 @@
                   "icon": "󰍜",
                   "action": "fabric-edit ~/.config/fabric/menu.json",
                   "description": "Your rows on top of this menu"
+                },
+                {
+                  "id": "bar",
+                  "label": "Bar",
+                  "icon": "󰍜",
+                  "description": "What the bar shows (bar.json, laid over Fabric's)",
+                  "action": "fabric-edit ~/.config/fabric/bar.json"
                 },
                 {
                   "id": "commands",
@@ -844,21 +863,99 @@
               ]
             },
             {
-              "id": "nightlight",
-              "label": "Night Light",
-              "icon": "󰖔",
-              "provider": "prompt",
-              "preview": "fabric-toggle nightlight-temp check",
-              "action": "fabric-toggle nightlight-temp set",
-              "hint": "Warmth in kelvin: 1000 very warm … 6500 neutral",
-              "placeholder": "Night light warmth in kelvin…"
-            },
-            {
               "id": "xcompose",
               "label": "XCompose",
               "icon": "󰌌",
               "action": "fabric-edit ~/.XCompose",
               "description": "Compose-key sequences, for apps started after saving"
+            },
+            {
+              "id": "system",
+              "label": "System files",
+              "icon": "󰒓",
+              "description": "Files under /etc, opened after the password (sudoedit)",
+              "items": [
+                {
+                  "id": "fstab",
+                  "label": "fstab",
+                  "icon": "󰈙",
+                  "description": "Disks and network shares mounted at boot · /etc/fstab",
+                  "action": "fabric-edit --root /etc/fstab",
+                  "when": "test -f /etc/fstab"
+                },
+                {
+                  "id": "hosts",
+                  "label": "hosts",
+                  "icon": "󰈙",
+                  "description": "Names this machine resolves itself · /etc/hosts",
+                  "action": "fabric-edit --root /etc/hosts",
+                  "when": "test -f /etc/hosts"
+                },
+                {
+                  "id": "pacman",
+                  "label": "pacman.conf",
+                  "icon": "󰈙",
+                  "description": "Repositories and pacman's options · /etc/pacman.conf",
+                  "action": "fabric-edit --root /etc/pacman.conf",
+                  "when": "test -f /etc/pacman.conf"
+                },
+                {
+                  "id": "makepkg",
+                  "label": "makepkg.conf",
+                  "icon": "󰈙",
+                  "description": "How AUR packages are built · /etc/makepkg.conf",
+                  "action": "fabric-edit --root /etc/makepkg.conf",
+                  "when": "test -f /etc/makepkg.conf"
+                },
+                {
+                  "id": "mkinitcpio",
+                  "label": "mkinitcpio.conf",
+                  "icon": "󰈙",
+                  "description": "What the initramfs holds; rebuild with mkinitcpio -P after a change · /etc/mkinitcpio.conf",
+                  "action": "fabric-edit --root /etc/mkinitcpio.conf",
+                  "when": "test -f /etc/mkinitcpio.conf"
+                },
+                {
+                  "id": "environment",
+                  "label": "environment",
+                  "icon": "󰈙",
+                  "description": "Variables for every user and session · /etc/environment",
+                  "action": "fabric-edit --root /etc/environment",
+                  "when": "test -f /etc/environment"
+                },
+                {
+                  "id": "locale",
+                  "label": "locale.gen",
+                  "icon": "󰈙",
+                  "description": "Locales to generate; run locale-gen after a change · /etc/locale.gen",
+                  "action": "fabric-edit --root /etc/locale.gen",
+                  "when": "test -f /etc/locale.gen"
+                },
+                {
+                  "id": "vconsole",
+                  "label": "vconsole.conf",
+                  "icon": "󰈙",
+                  "description": "Keyboard layout and font of the text console · /etc/vconsole.conf",
+                  "action": "fabric-edit --root /etc/vconsole.conf",
+                  "when": "test -f /etc/vconsole.conf"
+                },
+                {
+                  "id": "greetd",
+                  "label": "config.toml",
+                  "icon": "󰈙",
+                  "description": "The login (greetd) · /etc/greetd/config.toml",
+                  "action": "fabric-edit --root /etc/greetd/config.toml",
+                  "when": "test -f /etc/greetd/config.toml"
+                },
+                {
+                  "id": "sshd",
+                  "label": "sshd_config",
+                  "icon": "󰈙",
+                  "description": "The SSH server's settings · /etc/ssh/sshd_config",
+                  "action": "fabric-edit --root /etc/ssh/sshd_config",
+                  "when": "test -f /etc/ssh/sshd_config"
+                }
+              ]
             }
           ]
         },
@@ -875,11 +972,18 @@
           "icon": "󰀄",
           "items": [
             {
+              "id": "password",
+              "label": "Password",
+              "icon": "󰌋",
+              "description": "Change your login password (also sudo and the lock screen)",
+              "action": "fabric-dialog passwd"
+            },
+            {
               "id": "fingerprint",
               "label": "Fingerprint",
               "icon": "󰈷",
               "action": "fabric-dialog fabric-security fingerprint",
-              "description": "Unlock sudo, polkit and the lock screen with a finger",
+              "description": "Enrol a finger: sudo, admin prompts and the lock screen accept it (only with a reader)",
               "checked": "fabric-security is fingerprint",
               "when": "fabric-security has-fingerprint"
             },

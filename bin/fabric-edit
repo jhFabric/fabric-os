@@ -4,7 +4,35 @@
 # editor opens on the right path.
 #
 #   fabric-edit <file>
+#   fabric-edit --root <file>   a system file (Config › System files): sudoedit
+#                               in a terminal asks for the password, the
+#                               default editor edits a copy, and the file is
+#                               written back when the editor closes
 set -uo pipefail
+
+# The command that edits a file and waits until the editor is closed, for the
+# default editor (sudoedit writes the file back only after that).
+waiting_editor() {
+  case $(xdg-mime query default text/plain 2>/dev/null) in
+    org.kde.kwrite.desktop) command -v kwrite >/dev/null && { echo kwrite; return; } ;;
+    org.kde.kate.desktop) command -v kate >/dev/null && { echo "kate --block"; return; } ;;
+    code.desktop|visual-studio-code.desktop) command -v code >/dev/null && { echo "code --wait"; return; } ;;
+    codium.desktop|vscodium.desktop) command -v codium >/dev/null && { echo "codium --wait"; return; } ;;
+  esac
+  local e
+  for e in ${EDITOR:-} nvim vim nano vi; do command -v "$e" >/dev/null && { echo "$e"; return; }; done
+  return 1
+}
+
+if [[ ${1:-} == --root ]]; then
+  file=${2:?usage: fabric-edit --root <file>}
+  editor=$(waiting_editor) || { notify-send -a "Fabric OS" "No text editor" "Install one first." 2>/dev/null; exit 1; }
+  if [[ -t 0 ]]; then   # already in a terminal (fabric-dialog)
+    SUDO_EDITOR=$editor exec sudoedit "$file"
+  fi
+  exec fabric-dialog env SUDO_EDITOR="$editor" sudoedit "$file"
+fi
+
 file=${1:?usage: fabric-edit <file>}
 
 if [[ ! -e $file ]]; then
@@ -21,6 +49,10 @@ if [[ ! -e $file ]]; then
         '  "_doc": "Your launcher commands, merged on top of Fabric OS'"'"'s: an existing id changes that command, a new id adds one, \"hidden\": true removes a shipped one. Each: id, name, aliases, command, optional icon.",' \
         '  "commands": [' \
         '  ]' \
+        '}' >"$file" ;;
+    */fabric/bar.json)
+      printf '%s\n' '{' \
+        '  "_doc": "Your bar, laid over Fabric OS'"'"'s key by key (left, center, right, indicators); see /usr/share/fabric/shell/README.md, Bar layout."' \
         '}' >"$file" ;;
     */hypr/user.lua)
       printf '%s\n' '-- Your own Hyprland settings, loaded last by Fabric OS.' \

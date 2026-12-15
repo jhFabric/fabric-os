@@ -1,0 +1,85 @@
+{
+  "id": "firewall",
+  "name": "Firewall",
+  "version": "0.2.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "The firewall (ufw) in Menu › Setup › Security › Firewall: show, add and remove rules, switch it on and off; everything asks for the password.",
+  "menu": {
+    "items": [
+      {
+        "id": "setup",
+        "items": [
+          {
+            "id": "security",
+            "items": [
+              {
+                "id": "firewall",
+                "label": "Firewall",
+                "icon": "",
+                "before": "fido2",
+                "description": "Which connections from outside get in (ufw)",
+                "checked": "fabric-firewall active",
+                "items": [
+                  {
+                    "id": "show",
+                    "label": "Show rules",
+                    "icon": "󰈙",
+                    "description": "The policy and every rule",
+                    "action": "fabric-dialog fabric-firewall show"
+                  },
+                  {
+                    "id": "add",
+                    "label": "Add rule",
+                    "icon": "󰐕",
+                    "description": "Allow or deny a port, from the local network, anywhere or one address",
+                    "action": "fabric-dialog fabric-firewall add"
+                  },
+                  {
+                    "id": "remove",
+                    "label": "Remove rule",
+                    "icon": "󰆴",
+                    "description": "Pick rules and delete them",
+                    "action": "fabric-dialog fabric-firewall remove"
+                  },
+                  {
+                    "id": "on",
+                    "label": "Switch on",
+                    "icon": "󰐥",
+                    "description": "Incoming denied, outgoing allowed",
+                    "when": "! fabric-firewall active",
+                    "action": "fabric-dialog fabric-firewall enable"
+                  },
+                  {
+                    "id": "off",
+                    "label": "Switch off",
+                    "icon": "󰐥",
+                    "description": "Everything on this machine becomes reachable — with a warning",
+                    "when": "fabric-firewall active",
+                    "action": "fabric-dialog fabric-firewall disable"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "ufw",
+      "package": "ufw",
+      "url": "https://launchpad.net/ufw"
+    }
+  ],
+  "package": {
+    "description": "Fabric OS plugin: the firewall (ufw) in the menu",
+    "depends": [
+      "ufw",
+      "fzf"
+    ],
+    "optdepends": []
+  }
+}
