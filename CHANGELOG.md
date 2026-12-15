@@ -74,6 +74,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- Claude plugin: the usage check no longer hammers Anthropic. A 429 is
+  answered with the wait Anthropic names (Retry-After, saved in
+  `~/.cache/fabric/claude-usage.backoff`); until then nothing is sent and
+  the last good limits stay on screen, marked with their time. Without a
+  sign-in token nothing is sent at all and the panel says Claude Code is
+  signed out: an empty token is answered with 429 too, which showed as
+  "rate limiting" on a machine where Claude Code had lost its sign-in.
 - An update that teaches `fabric-theme` a new app now reaches existing
   users: `fabric-user-init` (at login, after `fabric-update` and
   `./install.sh --update`) applies the user's chosen theme once more when

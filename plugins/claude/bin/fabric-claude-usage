@@ -2,7 +2,7 @@
 """Fabric OS :: Claude Code usage for the bar, as JSON on stdout.
 
   fabric-claude-usage           cached answer if younger than 5 minutes
-  fabric-claude-usage --force   ask Anthropic now
+  fabric-claude-usage --force   ask Anthropic now (not while it asked to wait)
 
 Limits (5-hour session, weekly) come from Anthropic's usage endpoint, asked
 with Claude Code's own sign-in (~/.claude/.credentials.json); nothing else
@@ -11,6 +11,12 @@ session logs (~/.claude/projects). The answer:
 
   {"tier": "Pro", "limits": [{"label", "percent" 0..1, "resetsAt" ISO}],
    "todayPrompts": 12, "problem": "", "checkedAt": ISO}
+
+When Anthropic answers 429 it names a wait (Retry-After); until then no
+request is sent, and the last good limits are shown with the problem and
+their age ("stale": true). Without a sign-in token nothing is sent at all:
+an empty Bearer token is answered with 429 too, which looked like a rate
+limit while Claude Code was in fact signed out.
 """
 import datetime as dt
 import json
@@ -24,6 +30,7 @@ from pathlib import Path
 CLAUDE = Path(os.environ.get("CLAUDE_CONFIG_DIR", Path.home() / ".claude"))
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "fabric" / "claude-usage.json"
 ENDPOINT = "https://api.anthropic.com/api/oauth/usage"
+BACKOFF = CACHE.with_name("claude-usage.backoff")   # epoch until which we wait
 MAX_AGE = 300
 
 WINDOWS = [("five_hour", "Session (5 hours)"), ("seven_day", "Week (all models)"),
@@ -64,6 +71,14 @@ def today_prompts() -> int:
   return count
 
 
+def wait_after(error: urllib.error.HTTPError) -> int:
+  """Seconds Anthropic asked us to wait (Retry-After), 15 minutes if unsaid."""
+  try:
+    return max(60, min(int(error.headers.get("Retry-After", "")), 6 * 3600))
+  except ValueError:
+    return 900
+
+
 def limits(token: str) -> tuple[list, str]:
   request = urllib.request.Request(ENDPOINT, headers={
     "Authorization": "Bearer " + token,
@@ -77,7 +92,11 @@ def limits(token: str) -> tuple[list, str]:
     if error.code in (401, 403):
       return [], "Sign-in expired: start Claude Code once to renew it"
     if error.code == 429:
-      return [], "Anthropic is rate limiting usage checks; try later"
+      until = time.time() + wait_after(error)
+      BACKOFF.parent.mkdir(parents=True, exist_ok=True)
+      BACKOFF.write_text(str(int(until)))
+      return [], "Anthropic is rate limiting usage checks; next check at " + \
+        dt.datetime.fromtimestamp(until).strftime("%H:%M")
     return [], f"Usage endpoint answered {error.code}"
   except (urllib.error.URLError, TimeoutError, ValueError) as error:
     return [], f"Usage endpoint unreachable ({error})"
@@ -109,15 +128,39 @@ def main() -> None:
     return
 
   answer["tier"] = (login.get("subscriptionType") or "").capitalize()
-  if login.get("expiresAt") and login["expiresAt"] / 1000 < time.time():
+  waiting = backoff_until()
+  if not login.get("accessToken"):
+    answer["problem"] = "Claude Code is signed out: run claude and /login"
+  elif login.get("expiresAt") and login["expiresAt"] / 1000 < time.time():
     answer["problem"] = "Sign-in expired: start Claude Code once to renew it"
+  elif waiting:
+    answer["problem"] = "Anthropic is rate limiting usage checks; next check at " + \
+      dt.datetime.fromtimestamp(waiting).strftime("%H:%M")
   else:
-    answer["limits"], answer["problem"] = limits(login.get("accessToken", ""))
+    answer["limits"], answer["problem"] = limits(login["accessToken"])
 
   if answer["limits"]:
+    BACKOFF.unlink(missing_ok=True)
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(answer))
+  elif answer["problem"].startswith("Anthropic is rate limiting") and CACHE.exists():
+    # Keep the last good limits on screen, marked as old.
+    try:
+      last = json.loads(CACHE.read_text())
+      answer["limits"], answer["stale"] = last.get("limits", []), True
+      answer["problem"] += " (shown: " + last.get("checkedAt", "?")[11:16] + ")"
+    except ValueError:
+      pass
   print(json.dumps(answer))
+
+
+def backoff_until() -> float:
+  """The epoch until which Anthropic asked us to wait, or 0."""
+  try:
+    until = float(BACKOFF.read_text())
+  except (OSError, ValueError):
+    return 0
+  return until if until > time.time() else 0
 
 
 if __name__ == "__main__":
