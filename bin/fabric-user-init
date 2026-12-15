@@ -94,6 +94,19 @@ fi
 if [[ ! -e $CONFIG/fabric/palette.yaml ]] && command -v fabric-theme >/dev/null; then
   fabric-theme apply --no-reload >/dev/null 2>&1 && say "colour theme: $(fabric-theme current 2>/dev/null)"
 fi
+# An update that taught fabric-theme a new app (KWrite's editor theme came
+# after the first installs) reaches existing users here: when the generator
+# changed since the last run, the user's chosen theme is applied once more.
+# Only what fabric-theme generates is rewritten; the choice stays the user's.
+if command -v fabric-theme >/dev/null && [[ -e $CONFIG/fabric/palette.yaml ]]; then
+  generator=$(sha256sum "$(command -v fabric-theme)" | cut -d' ' -f1)
+  if [[ $(cat "$STATE/theme-generator" 2>/dev/null) != "$generator" ]] || (( force )); then
+    if fabric-theme apply --no-reload >/dev/null 2>&1; then
+      mkdir -p "$STATE" && printf '%s\n' "$generator" >"$STATE/theme-generator"
+      say "colour theme applied again for this Fabric OS version"
+    fi
+  fi
+fi
 
 # --- Desktop settings: once, so the user's own choices stay ----------------
 if ! done_before desktop-settings && command -v gsettings >/dev/null; then

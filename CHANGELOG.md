@@ -74,6 +74,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- An update that teaches `fabric-theme` a new app now reaches existing
+  users: `fabric-user-init` (at login, after `fabric-update` and
+  `./install.sh --update`) applies the user's chosen theme once more when
+  `fabric-theme` changed (fingerprint in
+  `~/.local/state/fabric/theme-generator`). Before, KWrite and Kate kept
+  Breeze until the next theme change.
 - `fabric-doctor`'s journal access check no longer depends on a pipe race
   (shellcheck SC2337).
 - `fabric-ssh-firewall on` leaves an SSH rule that is already exactly right
