@@ -73,9 +73,11 @@ On/Off (logind ignores the key, `system/logind.conf.d/`).
 
 **Menu and launcher are two tools.** Typing in the menu searches the menu's
 own rows only. The launcher (Apps › Launcher, tapping META) searches the
-apps and the launcher commands, shows `= <math>`, and Escape closes it — it
-never goes back into the menu; Left and Backspace on an empty line do
-nothing there.
+apps, the launcher commands and the files picked before, in the categories
+All, Apps, Files and Commands (Tab), ranked by what was picked
+(`menu/Ranking.qml`, `~/.local/state/fabric/launcher.json`); it shows
+`= <math>`, and Escape closes it — it never goes back into the menu; Left
+and Backspace on an empty line do nothing there.
 Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.

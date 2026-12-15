@@ -147,7 +147,7 @@ Singleton {
 
   function appRow(entry) {
     return {
-      kind: "app", entry: entry, label: entry.name, icon: "",
+      kind: "app", key: "app:" + entry.id, entry: entry, label: entry.name, icon: "",
       image: entry.icon ? Quickshell.iconPath(entry.icon, true) : "",
       description: ""
     }
@@ -191,7 +191,7 @@ Singleton {
   // Shows the name, whichever alias matched; runs like any menu row. A
   // command that takes an argument fills "name " into the search instead.
   function commandRow(c) {
-    return { kind: c.argument ? "complete" : "action", node: { action: c.command }, fill: c.name + " ",
+    return { kind: c.argument ? "complete" : "action", key: "cmd:" + (c.id || c.name), node: { action: c.command }, fill: c.name + " ",
              label: c.name, aliases: c.aliases || [], icon: c.icon || Theme.glyph(0xF018D), image: "",
              description: c.argument ? "Command · " + c.argument : "Command" }
   }
@@ -253,6 +253,138 @@ Singleton {
     const rows = typed.concat(hits)
     return rows.length ? rows
       : [{ kind: "info", label: c.argument, icon: icon, image: "", description: "", muted: true }]
+  }
+
+  // ---------------------------------------------------------------- launcher
+
+  // The launcher's categories; Tab and Shift+Tab switch them (All again on
+  // every open). All holds the apps, the commands and the files picked
+  // before; Files searches the home folder (fabric-files).
+  readonly property var categories: ["All", "Apps", "Files", "Commands"]
+  property int category: 0
+  readonly property string categoryName: categories[category]
+
+  function switchCategory(delta) {
+    category = (category + delta + categories.length) % categories.length
+    cursor = 0
+    if (categoryName === "Files") { pruneFiles(); runFiles() }
+  }
+
+  property var files: []             // [{ name, where, path, kind }] for filesFor
+  property string filesFor: "\u0000"
+  property bool filesLoading: false
+
+  Timer { id: filesTimer; interval: 120; onTriggered: menu.runFiles() }
+
+  Process {
+    id: filesProc
+    property string forText: ""
+    stdout: StdioCollector {
+      onStreamFinished: {
+        menu.files = text.split("\n").filter(l => l !== "").map(l => {
+          const f = l.split("\t")
+          return { name: f[0], where: f[1] || "", path: f[2] || f[0], kind: f[3] || "file" }
+        })
+        menu.filesFor = filesProc.forText
+        menu.filesLoading = false
+        if (menu.inLauncher && menu.categoryName === "Files" && menu.filter.trim() !== filesProc.forText) menu.runFiles()
+      }
+    }
+  }
+
+  // Recent files on an empty line, else a search (the newest line wins).
+  function runFiles() {
+    if (!inLauncher || categoryName !== "Files" || filesProc.running) return
+    const t = filter.trim()
+    filesProc.forText = t
+    filesLoading = true
+    filesProc.command = t === "" ? ["fabric-files", "recent", "30"] : ["fabric-files", "search", t, "40"]
+    filesProc.running = true
+  }
+
+  // Picked files that are gone leave the ranking (a share that is away
+  // counts as there).
+  Process {
+    id: existsProc
+    property var asked: []
+    stdout: StdioCollector { id: existsOut }
+    onExited: (code) => {
+      if (code !== 0) return
+      const keep = {}
+      for (const p of existsOut.text.split("\n")) if (p !== "") keep["file:" + p] = true
+      Ranking.prune("file:", keep)
+    }
+  }
+
+  function pruneFiles() {
+    const paths = Ranking.scoredFiles()
+    if (!paths.length || existsProc.running) return
+    existsProc.command = ["fabric-files", "exists"].concat(paths)
+    existsProc.running = true
+  }
+
+  function home(path) {
+    const h = Quickshell.env("HOME")
+    return path === h || path.startsWith(h + "/") ? "~" + path.slice(h.length) : path
+  }
+
+  function fileRow(f) {
+    return { kind: "file", key: "file:" + f.path, path: f.path, fileKind: f.kind, label: f.name,
+             icon: f.kind === "dir" ? Theme.glyph(0xF024B) : Theme.glyph(0xF0214), image: "",
+             description: home(f.path.slice(0, f.path.length - f.name.length - 1)) || "/" }
+  }
+
+  // A picked file from the ranking alone (its folder or file kind as picked).
+  function scoredFileRow(path) {
+    const item = Ranking.items["file:" + path] || {}
+    return fileRow({ name: path.slice(path.lastIndexOf("/") + 1) || path, path: path, kind: item.kind || "file" })
+  }
+
+  // The launcher's rows for the search F (lower case, trimmed). Rows rank by
+  // what was picked (Ranking.rank), then as before: names that start with
+  // the search first, commands before apps.
+  function launcherRows(f) {
+    whenOk
+    Ranking.items
+    Ranking.typed
+    const cat = categoryName
+    let pool = []
+    if (cat === "Files") {
+      const fetched = filesFor === filter.trim() ? files : []
+      const seen = {}
+      pool = Ranking.scoredFiles().map(scoredFileRow).concat(fetched.map(fileRow)).filter(r => !seen[r.key] && (seen[r.key] = true))
+      if (!pool.length)
+        return [{ kind: "info", label: filesLoading ? "…" : f === "" ? "No recent files" : "Nothing found",
+                  icon: Theme.glyph(0xF0214), image: "", description: "", muted: true }]
+      if (f === "") return pool.slice(0, 60)
+      // The search found them by name already; the picked ones must match.
+      const words = f.split(/\s+/)
+      return order(pool.filter(r => !r.key.startsWith("file:") || fetched.some(x => "file:" + x.path === r.key) || matches(r, words)), f, words).slice(0, 60)
+    }
+    if (cat === "All" || cat === "Commands") pool = pool.concat(liveCommands().map(commandRow))
+    if (cat === "All" || cat === "Apps") pool = pool.concat(apps.map(appRow))
+    if (cat === "All") pool = pool.concat(Ranking.scoredFiles().map(scoredFileRow))
+    if (f === "") {
+      // Empty: in All the apps, and what was picked before on top; in the
+      // others the whole category, picked ones on top.
+      if (cat === "All") pool = pool.filter(r => r.kind === "app" || Ranking.score(r.key) > 0)
+      return order(pool, "", [""]).slice(0, cat === "All" || cat === "Apps" ? 400 : 200)
+    }
+    const words = f.split(/\s+/)
+    const seen = {}
+    const hits = pool.filter(r => matches(r, words)).filter(r => {
+      if (!r.node || !r.node.action) return true
+      if (seen[r.node.action]) return false
+      return (seen[r.node.action] = true)
+    })
+    return order(hits, f, words).slice(0, 60)
+  }
+
+  // Sorted by rank, the order of ROWS breaking ties.
+  function order(rows, f, words) {
+    return rows.map((r, i) => ({ r: r, i: i, k: Ranking.rank(r.key, f, f !== "" && leads(r, words[0])) }))
+      .sort((a, b) => b.k - a.k || a.i - b.i)
+      .map(x => x.r)
   }
 
   // ---------------------------------------------------------------- math
@@ -397,7 +529,11 @@ Singleton {
     promptPreview.running = true
   }
 
-  onFilterChanged: { runPreview(); runCalc() }
+  onFilterChanged: {
+    runPreview()
+    runCalc()
+    if (inLauncher && categoryName === "Files") filesTimer.restart()
+  }
 
   // A prompt or list with `stay` runs its action and comes back to the menu
   // above (a list reloads), instead of closing: editing several rows in a row.
@@ -526,7 +662,9 @@ Singleton {
   }
 
   function matches(row, words) {
-    const hay = (row.label + " " + row.description + " " + (row.aliases || []).join(" ") + " " +
+    // A file is found by its name, not by the folders on its way.
+    const hay = row.kind === "file" ? row.label.toLowerCase() :
+                (row.label + " " + row.description + " " + (row.aliases || []).join(" ") + " " +
                  (row.entry ? (row.entry.genericName || "") + " " + (row.entry.keywords || []).join(" ") : "")).toLowerCase()
     return words.every(w => hay.indexOf(w) >= 0)
   }
@@ -548,8 +686,7 @@ Singleton {
       all = listRows(current)
       if (f === "" || all[0].kind === "info") return all
     }
-    // The launcher searches the commands and the apps; empty, it lists the apps.
-    else if (current.provider === "apps") all = f !== "" ? liveCommands().map(commandRow).concat(apps.map(appRow)) : apps.map(appRow)
+    else if (current.provider === "apps") return launcherRows(f)
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
@@ -627,9 +764,25 @@ Singleton {
     filter = ""
     cursor = 0
     suggested = { id: "", items: [] }    // fresh candidates (ssh hosts) each time
+    category = 0
     loadProvider(trail[trail.length - 1])
     opened = true
     checkConditions()
+    if (inLauncher) pruneRanking()
+  }
+
+  // Apps and commands that are gone leave the ranking.
+  function pruneRanking() {
+    if (apps.length) {
+      const keep = {}
+      for (const a of apps) keep["app:" + a.id] = true
+      Ranking.prune("app:", keep)
+    }
+    if (commands.length) {
+      const keep = {}
+      for (const c of commands) keep["cmd:" + (c.id || c.name)] = true
+      Ranking.prune("cmd:", keep)
+    }
   }
 
   function close() { opened = false; filter = ""; stack = [] }
@@ -656,6 +809,9 @@ Singleton {
   function activate(index) {
     const row = rows[index]
     if (!row) return
+    // A pick in the launcher counts for the ranking.
+    if (inLauncher && row.key)
+      Ranking.picked(row.key, filter, rows[0] && rows[0].key, row.kind === "file" ? { kind: row.fileKind } : null)
     if (row.kind === "submenu") {
       stack = stack.concat([row.node])
       filter = ""
@@ -682,6 +838,9 @@ Singleton {
     } else if (row.kind === "clip") {
       close()
       Quickshell.execDetached(["fabric-clipboard", "paste", row.clip.id])
+    } else if (row.kind === "file") {
+      close()
+      Quickshell.execDetached(["xdg-open", row.path])
     } else if (row.kind === "app") {
       close()
       // uwsm refuses desktop IDs with spaces ("Home Space.desktop", Steam's
@@ -770,7 +929,9 @@ Singleton {
         id: card
         // Clipboard entries, emoji names, keybindings and prompt previews are long:
         // those get the wide card.
-        width: menu.calcMode || (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) ? 520 : 300
+        // The launcher is wide enough for its categories, Files for paths.
+        width: menu.inLauncher ? (menu.categoryName === "Files" ? 560 : 460)
+             : menu.calcMode || (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
@@ -820,8 +981,9 @@ Singleton {
                 switch (event.key) {
                 case Qt.Key_Down: menu.move(1); break
                 case Qt.Key_Up: menu.move(-1); break
-                case Qt.Key_Tab: menu.move(1); break
-                case Qt.Key_Backtab: menu.move(-1); break
+                // Tab switches the launcher's category, elsewhere it moves.
+                case Qt.Key_Tab: if (menu.inLauncher) menu.switchCategory(1); else menu.move(1); break
+                case Qt.Key_Backtab: if (menu.inLauncher) menu.switchCategory(-1); else menu.move(-1); break
                 case Qt.Key_Return: case Qt.Key_Enter: menu.activate(menu.cursor); break
                 case Qt.Key_Escape: menu.back(); break
                 case Qt.Key_Right:
@@ -845,6 +1007,35 @@ Singleton {
                 }
                 event.accepted = true
               }
+            }
+          }
+
+          // The launcher's categories under its search line; Tab switches.
+          Row {
+            visible: menu.inLauncher && !menu.calcMode && !menu.argument
+            leftPadding: 4
+            spacing: 14
+            bottomPadding: 4
+
+            Repeater {
+              model: menu.categories
+              Text {
+                required property string modelData
+                required property int index
+                text: modelData
+                color: index === menu.category ? Theme.accent : Theme.muted
+                font.family: Theme.fontFamily
+                font.pixelSize: 12
+                font.bold: index === menu.category
+                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: menu.switchCategory(parent.index - menu.category) }
+              }
+            }
+            Text {
+              text: "Tab ⇄"
+              color: Theme.muted
+              opacity: 0.6
+              font.family: Theme.fontFamily
+              font.pixelSize: 12
             }
           }
 
@@ -916,7 +1107,7 @@ Singleton {
                 // under the cursor does (two lines at most).
                 Text {
                   width: parent.width
-                  visible: text !== "" && (menu.filter !== "" || row.selected) && !row.modelData.keys
+                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file") && !row.modelData.keys
                   text: row.modelData.description
                   color: Theme.muted
                   elide: Text.ElideRight

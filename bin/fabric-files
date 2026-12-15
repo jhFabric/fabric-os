@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Fabric OS :: folders and files for the launcher (its Files category).
+
+  fabric-files recent [N]        the files and folders used last, newest first
+                                 (GTK's recently-used.xbel: what file
+                                 managers, browsers and editors opened)
+  fabric-files search TEXT [N]   folders and files under the home folder
+                                 whose name contains TEXT (fd, case
+                                 ignored; hidden folders, caches, git and
+                                 node_modules are left out; symlinks are not
+                                 followed, so mounted shares stay out)
+  fabric-files exists PATH…      the paths that still exist
+
+Each row: name <TAB> where (the folder, ~ for home) <TAB> path <TAB> kind
+("dir" or "file").
+"""
+
+import os
+import subprocess
+import sys
+import urllib.parse
+import xml.etree.ElementTree as ET
+
+HOME = os.path.expanduser("~")
+XBEL = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "recently-used.xbel")
+EXCLUDE = [".cache", ".git", "node_modules", ".local/share/Trash", "__pycache__", ".venv", ".cargo", ".rustup",
+           ".npm", ".mozilla", ".steam", ".var", "go/pkg"]
+
+
+NETWORK = {"cifs", "smb3", "nfs", "nfs4", "fuse.sshfs", "fuse.rclone", "davfs", "9p"}
+
+
+def network_mounts():
+    """Mount points of network filesystems: a path there is not checked
+    (a share that is away would hang the check)."""
+    try:
+        with open("/proc/self/mounts") as f:
+            return [l.split()[1].replace("\\040", " ") for l in f if len(l.split()) > 2 and l.split()[2] in NETWORK]
+    except OSError:
+        return []
+
+
+def remote_prefixes():
+    """Where paths are on a network share: its mount points and the
+    symlinks in the home folder that point into one (~/Storage -> the
+    share). Found without touching the share."""
+    mounts = network_mounts()
+    prefixes = list(mounts)
+    try:
+        names = os.listdir(HOME)
+    except OSError:
+        names = []
+    for name in names:
+        link = os.path.join(HOME, name)
+        if not os.path.islink(link):
+            continue
+        target = os.readlink(link)
+        target = target if os.path.isabs(target) else os.path.normpath(os.path.join(HOME, target))
+        if any(target == m or target.startswith(m + "/") for m in mounts):
+            prefixes.append(link)
+    return prefixes
+
+
+def present(path, remote):
+    if any(path == m or path.startswith(m + "/") for m in remote):
+        return True
+    return os.path.exists(path)
+
+
+def where(path):
+    parent = os.path.dirname(path)
+    return "~" + parent[len(HOME):] if parent == HOME or parent.startswith(HOME + "/") else parent
+
+
+def row(path, kind=None):
+    kind = kind or ("dir" if os.path.isdir(path) else "file")
+    name = os.path.basename(path.rstrip("/")) or path
+    return f"{name}\t{where(path)}\t{path}\t{kind}"
+
+
+def recent(limit):
+    try:
+        root = ET.parse(XBEL).getroot()
+    except (OSError, ET.ParseError):
+        return
+    seen, marks = set(), []
+    for b in root.iter("bookmark"):
+        href = b.get("href", "")
+        if not href.startswith("file://"):
+            continue
+        path = urllib.parse.unquote(href[len("file://"):])
+        if path in seen:
+            continue
+        seen.add(path)
+        mime = next((m.get("type", "") for m in b.iter("{http://www.freedesktop.org/standards/shared-mime-info}mime-type")), "")
+        marks.append((b.get("visited") or b.get("modified") or b.get("added") or "", path,
+                      "dir" if mime == "inode/directory" else "file"))
+    marks.sort(reverse=True)
+    remote = remote_prefixes()
+    shown = 0
+    for _, path, kind in marks:
+        if shown >= limit:
+            break
+        if present(path, remote):
+            print(row(path, kind))
+            shown += 1
+
+
+def search(text, limit):
+    if not text.strip():
+        return
+    cmd = ["fd", "--ignore-case", "--fixed-strings", "--max-results", str(limit), "--color", "never"]
+    for e in EXCLUDE:
+        cmd += ["--exclude", e]
+    cmd += ["--", text.strip(), HOME]
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    paths = [p.rstrip("/") for p in out.splitlines() if p]
+    # Folders first, then by how short the path is: the likelier hit on top.
+    paths.sort(key=lambda p: (not os.path.isdir(p), p.count("/"), len(p)))
+    for p in paths:
+        print(row(p))
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    cmd, args = argv[1], argv[2:]
+    if cmd == "recent":
+        recent(int(args[0]) if args else 30)
+    elif cmd == "search":
+        if not args:
+            print("search TEXT [N]", file=sys.stderr)
+            return 2
+        search(args[0], int(args[1]) if len(args) > 1 else 40)
+    elif cmd == "exists":
+        for p in args:
+            if os.path.exists(p):
+                print(p)
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv))
+    except BrokenPipeError:
+        sys.exit(0)

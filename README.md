@@ -158,8 +158,23 @@ Everything without a key is reached by typing: tapping META opens the
 launcher (separate from the menu since 2026-12-15: the menu's own search finds
 menu rows only, Escape closes the launcher), and its search also finds *commands*, i.e. any bash command under one shown name
 plus aliases that only find it ("bildschirm" shows *Screen recording*). The
-search ignores case and matches parts of words; a match at the start of the
-name or an alias ranks first, and commands come before apps.
+search ignores case and matches parts of words. Tab switches the categories
+**All**, **Apps**, **Files** and **Commands**; Files finds folders and files
+in the home folder by name (`bin/fabric-files`: `fd`, without hidden
+folders, caches and mounted shares) and lists the recently used ones on an
+empty line.
+
+The launcher learns: what is picked (Enter or a click; Escape does not
+count) ranks higher from then on, also on an empty line, and higher still
+for the same typed text (`ff` → Firefox). Time does not count, only
+launcher uses: a row ranked first that is passed over five times in a row
+loses 15 % on each further pass, down to 1, and one pick of it ends that;
+scores stop at 50, so a new favourite can overtake an old one. Apps,
+commands and files that are gone leave the ranking. Among rows with the
+same score, a match at the start of the name or an alias ranks first, and
+commands come before apps. The ranking lives in
+`~/.local/state/fabric/launcher.json` (`shell/menu/Ranking.qml`); *Apps ›
+Forget the ranking* starts it over.
 Fabric's own ones ship in `shell/menu/commands.json`; the user's live in
 `~/.config/fabric/commands.json` and win on the same id. *Menu › Toolbox ›
 Commands* adds, edits and deletes them with one line,

@@ -98,6 +98,13 @@
               "action": "fabric-dialog fabric-pkg-remove --flatpak"
             }
           ]
+        },
+        {
+          "id": "ranking",
+          "label": "Forget the ranking",
+          "icon": "󰑓",
+          "description": "The launcher forgets what you picked: apps, commands and files rank by name again",
+          "action": "fabric-dialog bash -c 'read -rp \"Forget what the launcher learned? [y/N] \" a; [[ $a == [yY]* ]] || exit 130; rm -f ~/.local/state/fabric/launcher.json && echo Forgotten.'"
         }
       ]
     },
