@@ -20,7 +20,9 @@
 #                boot images only when a hook changed
 #   docs/     -> /usr/share/doc/fabric-os
 #   plugins/<id>/ -> /usr/share/fabric/plugins/<id>; its bin/, applications/
-#                    and hicolor/ go where the core's do
+#                    and hicolor/ go where the core's do, nautilus/ to
+#                    nautilus-python's extensions, dbus/ to D-Bus's session
+#                    services
 # contrib/, vm/ and pkg/ are not installed.
 
 QMLLINT ?= /usr/lib/qt6/bin/qmllint
@@ -73,6 +75,8 @@ install-plugin:
 	if [ -n "$$(ls -A $(PLUGIN)/bin 2>/dev/null)" ]; then install -Dm755 -t $(USR)/bin $(PLUGIN)/bin/*; fi
 	if [ -n "$$(ls -A $(PLUGIN)/applications 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/applications $(PLUGIN)/applications/*.desktop; fi
 	if [ -n "$$(ls -A $(PLUGIN)/hicolor 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps $(PLUGIN)/hicolor/*.svg; fi
+	if [ -n "$$(ls -A $(PLUGIN)/nautilus 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/nautilus-python/extensions $(PLUGIN)/nautilus/*.py; fi
+	if [ -n "$$(ls -A $(PLUGIN)/dbus 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/dbus-1/services $(PLUGIN)/dbus/*.service; fi
 
 check:
 	@for f in plugins/*/plugin.json; do jq -e '.id and .api' $$f >/dev/null || { echo "$$f: id and api required"; exit 1; }; done
