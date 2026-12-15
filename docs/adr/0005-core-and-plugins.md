@@ -2,7 +2,7 @@
 
 Status: accepted (2026-12-09) — bar layout and plugin widgets in v0.1; the
 first plugin packages and plugin launcher commands in 0.2; key bindings and
-units from plugins follow
+units from plugins follow; terms, tiers and plugin key bindings in ADR 0010
 
 ## Context
 

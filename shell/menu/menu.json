@@ -531,6 +531,76 @@
           ]
         },
         {
+          "id": "plugins",
+          "label": "Plugins",
+          "icon": "󰐱",
+          "description": "Core plugins, add-ons and your own (ADR 0010)",
+          "items": [
+            {
+              "id": "switch",
+              "label": "On / off",
+              "icon": "󰔡",
+              "provider": "list",
+              "list": "fabric-plugin choices all",
+              "action": "fabric-plugin toggle",
+              "stay": true,
+              "itemIcon": "󰐱",
+              "empty": "No plugins installed",
+              "description": "Enter switches; installed stays installed"
+            },
+            {
+              "id": "install",
+              "label": "Install",
+              "icon": "󰇚",
+              "provider": "list",
+              "list": "fabric-plugin choices available",
+              "action": "fabric-dialog fabric-plugin install",
+              "itemIcon": "󰇚",
+              "empty": "Every plugin is installed",
+              "description": "Add-ons and core plugins removed before"
+            },
+            {
+              "id": "remove",
+              "label": "Remove",
+              "icon": "󰆴",
+              "provider": "list",
+              "list": "fabric-plugin choices removable",
+              "action": "fabric-dialog fabric-plugin remove",
+              "itemIcon": "󰆴",
+              "empty": "No plugins installed",
+              "description": "A core plugin asks first and names what goes with it"
+            },
+            {
+              "id": "fork",
+              "label": "Fork",
+              "icon": "󰘬",
+              "provider": "list",
+              "list": "fabric-plugin choices forkable",
+              "action": "fabric-dialog fabric-plugin fork",
+              "itemIcon": "󰘬",
+              "empty": "Nothing to fork",
+              "description": "Your own copy, which wins over the package and survives updates"
+            },
+            {
+              "id": "new",
+              "label": "New",
+              "icon": "󰐕",
+              "provider": "prompt",
+              "placeholder": "Plugin id…",
+              "hint": "Lowercase letters, digits and hyphens, e.g. my-tools",
+              "preview": "printf 'A new plugin in ~/.local/share/fabric/plugins/%s\\n' \"$1\"",
+              "action": "fabric-dialog fabric-plugin new"
+            },
+            {
+              "id": "own",
+              "label": "Your plugins",
+              "icon": "󰉋",
+              "action": "mkdir -p ~/.local/share/fabric/plugins && xdg-open ~/.local/share/fabric/plugins",
+              "description": "~/.local/share/fabric/plugins"
+            }
+          ]
+        },
+        {
           "id": "launcher",
           "label": "Launcher",
           "icon": "󰍉",

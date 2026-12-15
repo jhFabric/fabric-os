@@ -1,0 +1,27 @@
+{
+  "id": "files",
+  "name": "Files",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Nautilus as the file manager on META+E, with phones (MTP), network shares (SMB) and video thumbnails.",
+  "thirdParty": [
+    {
+      "name": "Nautilus (GNOME Files)",
+      "package": "nautilus",
+      "url": "https://apps.gnome.org/Nautilus/"
+    },
+    {
+      "name": "GVfs",
+      "package": "gvfs-mtp, gvfs-smb",
+      "url": "https://wiki.gnome.org/Projects/gvfs"
+    },
+    {
+      "name": "ffmpegthumbnailer",
+      "package": "ffmpegthumbnailer",
+      "url": "https://github.com/dirkvdb/ffmpegthumbnailer"
+    }
+  ],
+  "hypr": "hypr.lua"
+}

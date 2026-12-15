@@ -7,6 +7,24 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- Core, core plugins, add-ons, third party and userspace (ADR 0010).
+  Applications left the core into core plugins, installed by default and
+  removable: `browser` (Firefox), `files` (Nautilus, MTP, SMB,
+  thumbnails), `editor` (KWrite/Kate), `screenshot-edit` (Satty),
+  `calculator` (Qalculate!), `screenrecord`, `ocr` and `printing` (CUPS).
+  `webapps` requires `browser`. `wireguard` is an add-on, not installed on
+  a new system. Existing systems keep everything: `fabric-update` runs
+  `fabric-plugin adopt`, which installs the plugins cut out of the core
+  (`/usr/share/fabric/plugin-index.json`), and `install.sh` does the same.
+- Plugins bring key bindings and window rules (`"hypr"` in
+  `plugin.json`): META+E (files), META+SHIFT+W (editor), META+R
+  (calculator), META+SHIFT+B (screenrecord) and META+SHIFT+M (streaming)
+  moved out of the core's `hyprland.lua`. `fabric-plugin` writes
+  `~/.config/fabric/hypr/plugins.lua`, loaded before `user.lua`.
+- *Menu › Setup › Plugins* and `fabric-plugin toggle|install|remove|fork|new`:
+  a core plugin warns before it is removed and takes the plugins that
+  require it along; a fork is a copy in `~/.local/share/fabric/plugins`
+  that wins over the package; `new` writes a working skeleton.
 - Firefox and KWrite are the default browser and text editor out of the
   box: web links and HTML open in Firefox, plain text and Markdown in
   KWrite, until *Menu › Setup › Defaults* chooses others
@@ -74,6 +92,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- Without the plugin's program the core does without: the screenshot note
+  has no Edit button without Satty, `fabric-browser` says that no browser
+  is installed, `fabric-edit` falls back to a terminal editor when the
+  default editor was removed (its desktop file is checked), and a
+  recording's "Show in folder" opens the default file manager when
+  Nautilus is missing.
 - Claude plugin: the usage check no longer hammers Anthropic. A 429 is
   answered with the wait Anthropic names (Retry-After, saved in
   `~/.cache/fabric/claude-usage.backoff`); until then nothing is sent and

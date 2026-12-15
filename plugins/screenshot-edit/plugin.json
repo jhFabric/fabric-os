@@ -1,0 +1,16 @@
+{
+  "id": "screenshot-edit",
+  "name": "Screenshot editor",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Satty behind the screenshot notification's Edit button: arrows, text, blur and crop on a fresh screenshot.",
+  "thirdParty": [
+    {
+      "name": "Satty",
+      "package": "satty",
+      "url": "https://github.com/gabm/Satty"
+    }
+  ]
+}

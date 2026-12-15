@@ -3,9 +3,22 @@
   "name": "Todo",
   "version": "0.1.0",
   "api": 1,
+  "tier": "core",
   "fromCore": false,
   "description": "Todo lists through todoman (CalDAV, synced by vdirsyncer): a bar button whose panel picks a list and adds todos to it; right click opens every todo.",
   "widgets": {
     "todo": "Todo.qml"
-  }
+  },
+  "thirdParty": [
+    {
+      "name": "todoman",
+      "package": "todoman",
+      "url": "https://github.com/pimutils/todoman"
+    },
+    {
+      "name": "vdirsyncer (optional)",
+      "package": "vdirsyncer",
+      "url": "https://github.com/pimutils/vdirsyncer"
+    }
+  ]
 }

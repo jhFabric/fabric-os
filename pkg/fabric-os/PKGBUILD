@@ -13,7 +13,10 @@
 pkgbase=fabric-os
 pkgname=(fabric-os fabric-plugin-obsidian fabric-plugin-weather fabric-plugin-claude
          fabric-plugin-wireguard fabric-plugin-reminders fabric-plugin-webapps
-         fabric-plugin-streaming fabric-plugin-todo)
+         fabric-plugin-streaming fabric-plugin-todo
+         fabric-plugin-browser fabric-plugin-files fabric-plugin-editor
+         fabric-plugin-screenshot-edit fabric-plugin-calculator
+         fabric-plugin-screenrecord fabric-plugin-ocr fabric-plugin-printing)
 pkgver=0.1.0
 pkgrel=1
 pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when its user decides'
@@ -27,20 +30,21 @@ depends=(
   # Quickshell rebuild against a newer Qt (fabric-quickshell-rebuild)
   base-devel cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
   # Desktop tools the shell, the menu and the key bindings call
-  foot nautilus kate qalculate-qt libqalculate  # kate brings KWrite, the default text editor
-  wl-clipboard wtype cliphist hyprsunset hyprpicker grim slurp satty gpu-screen-recorder
+  # (applications are plugins: browser, files, editor, calculator … ADR 0010)
+  foot libqalculate
+  wl-clipboard wtype cliphist hyprsunset hyprpicker grim slurp
   brightnessctl ddcutil pamixer libnotify gnome-keyring qt6ct qt6-imageformats
-  tesseract tesseract-data-eng zbar qrencode unicode-emoji
+  unicode-emoji
   # Look
   gnome-themes-extra yaru-icon-theme noto-fonts noto-fonts-emoji woff2-font-awesome
   ttf-jetbrains-mono-nerd
-  # Audio, Bluetooth, network, printing, power
+  # Audio, Bluetooth, network, power
   wireplumber rtkit alsa-utils bluez bluez-utils networkmanager nss-mdns
-  cups cups-filters cups-pk-helper ufw wireless-regdb power-profiles-daemon fwupd
+  ufw wireless-regdb power-profiles-daemon fwupd
   # Files and devices
-  dosfstools exfatprogs gvfs-mtp gvfs-smb ffmpegthumbnailer kernel-modules-hook
-  # Packages, updates, the default browser
-  yay git pacman-contrib expac firefox  # the default browser (hyprland-mimeapps.list)
+  dosfstools exfatprogs kernel-modules-hook
+  # Packages and updates
+  yay git pacman-contrib expac
   # Command line the scripts and the bash defaults use
   bash bash-completion python python-gobject jq fzf ripgrep fd bat less man-db
   inotify-tools socat inetutils starship zoxide eza
@@ -51,7 +55,6 @@ optdepends=(
   'arch-install-scripts: rebuilding the boot files after a snapshot rollback'
   'efibootmgr: Menu › System › Reboot to Windows'
   'chromium: a second browser'
-  'tesseract-data-deu: German text recognition (fabric-ocr)'
   'wayland-pipewire-idle-inhibit: no lock screen while audio plays'
   'flatpak: Flatpak apps in Menu › Apps › Install'
 )
@@ -129,4 +132,60 @@ package_fabric-plugin-todo() {
   depends=(fabric-os todoman)
   optdepends=('vdirsyncer: sync the lists with a CalDAV server')
   _plugin todo
+}
+
+package_fabric-plugin-browser() {
+  pkgdesc='Fabric OS plugin: Firefox as the browser'
+  depends=(fabric-os firefox)
+  optdepends=()
+  _plugin browser
+}
+
+package_fabric-plugin-files() {
+  pkgdesc='Fabric OS plugin: Nautilus as the file manager, with MTP, SMB and thumbnails'
+  depends=(fabric-os nautilus gvfs-mtp gvfs-smb ffmpegthumbnailer)
+  optdepends=()
+  _plugin files
+}
+
+package_fabric-plugin-editor() {
+  pkgdesc='Fabric OS plugin: KWrite and Kate as the text editor, coloured by the theme'
+  depends=(fabric-os kate)
+  optdepends=()
+  _plugin editor
+}
+
+package_fabric-plugin-screenshot-edit() {
+  pkgdesc='Fabric OS plugin: Satty to annotate a screenshot'
+  depends=(fabric-os satty)
+  optdepends=()
+  _plugin screenshot-edit
+}
+
+package_fabric-plugin-calculator() {
+  pkgdesc='Fabric OS plugin: Qalculate! as the calculator app'
+  depends=(fabric-os qalculate-qt)
+  optdepends=()
+  _plugin calculator
+}
+
+package_fabric-plugin-screenrecord() {
+  pkgdesc='Fabric OS plugin: screen recording with gpu-screen-recorder'
+  depends=(fabric-os gpu-screen-recorder)
+  optdepends=()
+  _plugin screenrecord
+}
+
+package_fabric-plugin-ocr() {
+  pkgdesc='Fabric OS plugin: text recognition of a screen region, QR code tools'
+  depends=(fabric-os tesseract tesseract-data-eng zbar qrencode)
+  optdepends=('tesseract-data-deu: German text recognition')
+  _plugin ocr
+}
+
+package_fabric-plugin-printing() {
+  pkgdesc='Fabric OS plugin: printing with CUPS'
+  depends=(fabric-os cups cups-filters cups-pk-helper)
+  optdepends=()
+  _plugin printing
 }

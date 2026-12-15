@@ -91,7 +91,6 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal    = "foot"
-local fileManager = "nautilus --new-window"
 local menu        = "qs -c fabric ipc call menu toggle"
 
 -------------------
@@ -331,6 +330,8 @@ hl.gesture({
 ---------------------
 
 local mainMod = "SUPER" -- the Windows key, called META in Fabric OS's docs
+-- Plugins' hypr files (ADR 0010) and user.lua read these.
+fabric = { mainMod = mainMod, terminal = terminal, menu = menu }
 
 -- The rule: every system shortcut is META + key, and the
 -- only extension is META + SHIFT + key. No CTRL, no ALT, no AltGr, so no app
@@ -353,14 +354,10 @@ hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close window"
 -- Apps
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal), { description = "Terminal" })
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { description = "Browser" })
--- The editors: the default one (Menu › Setup › Defaults) and KWrite.
+-- The default editor (Menu › Setup › Defaults).
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime query default text/plain)"]]), { description = "Editor" })
-hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("uwsm app -- kwrite"), { description = "Text editor (KWrite)" })
--- The calculator on META+R: Qalculate!
-local calculator = "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt"
-hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
-hl.bind("XF86Calculator", hl.dsp.exec_cmd(calculator), { description = "Calculator" })
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager), { description = "File manager" })
+-- File manager (META+E), KWrite (META+SHIFT+W), calculator (META+R) and the
+-- other app keys come with their plugins' hypr files (ADR 0010).
 
 -- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:
 -- jh-desktop-kit), META+ESCAPE and the power key the system menu.
@@ -451,8 +448,6 @@ hl.bind(mainMod .. " + X", shortcut("CTRL", "X"), { description = "Cut" })
 hl.bind(mainMod .. " + A", shortcut("CTRL", "A"), { description = "Select all" })
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.exec_cmd(menu .. " clipboard"), { description = "Clipboard history" })
 hl.bind(mainMod .. " + P", hl.dsp.exec_cmd(menu .. " displays"), { description = "Display layout: extend, mirror, one screen" })
--- The streaming service (fabric-plugin-streaming), hidden until called.
-hl.bind(mainMod .. " + SHIFT + M", hl.dsp.exec_cmd("fabric-streaming toggle"), { description = "Streaming service (show or hide)" })
 
 -- Windows. Tiling only: META+T still floats one
 -- window, but no key changes a workspace's layout.
@@ -719,9 +714,7 @@ hl.bind("PRINT", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "S
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("fabric-screenshot window"), { description = "Screenshot of the window" })
 hl.bind(mainMod .. " + PRINT", hl.dsp.exec_cmd("fabric-screenshot screen"), { description = "Screenshot of the screen" })
--- Screen recording: the same key starts (pick a monitor or a region) and
--- stops it; the bar's red dot stops it too.
-hl.bind(mainMod .. " + SHIFT + B", hl.dsp.exec_cmd("fabric-screenrecord"), { description = "Screen recording start or stop" })
+-- Screen recording (META+SHIFT+B) comes with the screenrecord plugin.
 -- Pipette: the colour under the pointer; click copies, Tab hex ↔ rgb.
 hl.bind(mainMod .. " + SHIFT + C", hl.dsp.exec_cmd("fabric-pipette"), { description = "Pipette (colour picker)" })
 
@@ -814,6 +807,23 @@ do
       f:close()
       dofile(dir .. name .. ".lua")
     end
+  end
+end
+
+-----------------
+---- PLUGINS ----
+-----------------
+
+-- Key bindings and window rules of the plugins that are installed and on
+-- (ADR 0010): fabric-plugin writes ~/.config/fabric/hypr/plugins.lua, which
+-- loads each plugin's own hypr file. After the menu's choices, before
+-- user.lua, so the user's own file still has the last word.
+do
+  local path = os.getenv("HOME") .. "/.config/fabric/hypr/plugins.lua"
+  local f = io.open(path)
+  if f then
+    f:close()
+    dofile(path)
   end
 end
 

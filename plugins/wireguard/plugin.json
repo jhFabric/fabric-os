@@ -3,9 +3,17 @@
   "name": "WireGuard",
   "version": "0.1.0",
   "api": 1,
+  "tier": "addon",
   "fromCore": true,
   "description": "WireGuard tunnels (NetworkManager profiles) in the bar, switched with a click.",
   "widgets": {
     "wireguard": "WireGuard.qml"
-  }
+  },
+  "thirdParty": [
+    {
+      "name": "WireGuard via NetworkManager",
+      "package": "networkmanager, wireguard-tools",
+      "url": "https://www.wireguard.com/"
+    }
+  ]
 }

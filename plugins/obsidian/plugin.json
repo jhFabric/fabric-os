@@ -3,9 +3,16 @@
   "name": "Obsidian",
   "version": "0.1.0",
   "api": 1,
+  "tier": "core",
   "fromCore": true,
   "settings": {
-    "obsidian": { "default": "picker", "values": ["picker", "overlay"] }
+    "obsidian": {
+      "default": "picker",
+      "values": [
+        "picker",
+        "overlay"
+      ]
+    }
   },
   "description": "Obsidian in the bar: a vault picker, optionally a notebook overlay on the other click.",
   "widgets": {
@@ -81,5 +88,12 @@
         "hidden": true
       }
     ]
-  }
+  },
+  "thirdParty": [
+    {
+      "name": "Obsidian",
+      "package": "obsidian",
+      "url": "https://obsidian.md/"
+    }
+  ]
 }

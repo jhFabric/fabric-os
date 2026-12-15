@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: screenshot. Saves to ~/Pictures/Screenshots, copies the image
-# to the clipboard and shows a notification whose "Edit" opens it in Satty.
+# to the clipboard and shows a notification whose "Edit" opens it in Satty
+# (screenshot-edit plugin).
 #
 #   fabric-screenshot [region|window|screen]   default: region (drag to pick;
 #                                              Escape cancels)
@@ -28,10 +29,15 @@ hold false
 # wl-copy stays running to serve the clipboard: keep it off our output.
 wl-copy --type image/png < "$file" >/dev/null 2>&1
 
-# The notification waits for a click in the background; "Edit" opens Satty.
-(
-  action=$(notify-send -a Screenshot -i "$file" -A edit=Edit \
-    "Screenshot copied" "Saved as ${file/#$HOME/\~}")
-  [[ $action == edit ]] && exec satty --filename "$file" --output-filename "$file" --copy-command wl-copy
-) </dev/null >/dev/null 2>&1 &
-disown
+# The notification waits for a click in the background; "Edit" opens Satty
+# when the screenshot-edit plugin brought it (ADR 0010).
+if command -v satty >/dev/null; then
+  (
+    action=$(notify-send -a Screenshot -i "$file" -A edit=Edit \
+      "Screenshot copied" "Saved as ${file/#$HOME/\~}")
+    [[ $action == edit ]] && exec satty --filename "$file" --output-filename "$file" --copy-command wl-copy
+  ) </dev/null >/dev/null 2>&1 &
+  disown
+else
+  notify-send -a Screenshot -i "$file" "Screenshot copied" "Saved as ${file/#$HOME/\~}"
+fi

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# fabric-plugin — the plugins of Fabric OS.
+# fabric-plugin — the plugins of Fabric OS (ADR 0005, ADR 0010).
 #
 #   fabric-plugin list [--json]     installed plugins (the shell reads --json)
 #   fabric-plugin info ID           one plugin's plugin.json and folder
@@ -8,10 +8,32 @@
 #   fabric-plugin disable ID        keep it installed, but unused
 #   fabric-plugin path ID           its folder
 #   fabric-plugin on ID             true while it is installed and on (menu "when")
+#   fabric-plugin toggle ID         on ↔ off, with a notification (the menu)
+#   fabric-plugin install ID        install a plugin from the [fabric] repository
+#   fabric-plugin remove ID         remove it; a core plugin asks first and
+#                                   takes the plugins that require it along
+#   fabric-plugin fork ID           copy a packaged plugin into your own
+#                                   plugins; your copy wins from then on
+#   fabric-plugin new ID            a working skeleton of a plugin of your own
+#   fabric-plugin hypr [--reload]   write the Hyprland file that loads the
+#                                   plugins' key bindings (fabric-user-init
+#                                   runs it at every login)
+#   fabric-plugin adopt             install the plugins an update cut out of
+#                                   the core (fabric-update runs it) and name
+#                                   the new add-ons
+#   fabric-plugin choices KIND      menu lists: all, available, removable,
+#                                   forkable, own
+#
+# Terms (ADR 0010): a *core plugin* ("tier": "core") is installed by
+# default and may be removed; an *add-on* ("tier": "addon", or no tier) is
+# not installed by default; *third party* is the software a plugin wraps
+# ("thirdParty"); the user's own and forked plugins are *userspace*.
 #
 # A plugin is a folder with a plugin.json:
 #   {
 #     "id": "example", "name": "Example", "version": "1.0.0", "api": 1,
+#     "tier": "core" | "addon",
+#     "requires": [ "browser" ],                 plugins it needs
 #     "description": "One sentence.",
 #     "widgets": { "button": "Button.qml" },    bar widgets, as "example.button" in bar.json
 #                                               (a widget named like the plugin: "example")
@@ -22,6 +44,11 @@
 #     "settings": { "key": {"default", "values": [ … ]} }   choices for
 #                                  fabric-feature (features.json), read live
 #                                  by the plugin through Features.values
+#     "hypr": "hypr.lua",          key bindings and window rules, loaded by
+#                                  Hyprland while the plugin is on
+#     "thirdParty": [ {"name", "package", "url"} ]   the programs it wraps
+#     "systemUnits": [ "cups.socket" ]   system units enabled when it is
+#                                  installed through fabric-plugin
 #   }
 # Plugins come from /usr/share/fabric/plugins/<id> (packages, fabric-plugin-<id>)
 # and ~/.local/share/fabric/plugins/<id> (the user's own; same id wins).
@@ -33,27 +60,35 @@ set -euo pipefail
 
 API=1
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/plugins.json
-DIRS=(/usr/share/fabric/plugins "${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins")
+SYSTEM=${FABRIC_PLUGIN_SYSTEM:-/usr/share/fabric/plugins}
+OWN=${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins
+DIRS=("$SYSTEM" "$OWN")
+INDEX=${FABRIC_PLUGIN_INDEX:-/usr/share/fabric/plugin-index.json}
+HYPR=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/plugins.lua
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
 
 die() { echo "fabric-plugin: $*" >&2; exit 1; }
 command -v jq >/dev/null || die "jq is missing"
 
 # Every plugin as one JSON object, later folders overriding earlier ones.
 registry() {
-  local disabled='[]' d f
+  local disabled='[]' d f own
   # An empty or broken plugins.json counts as "nothing switched off".
   [[ -s $CONF ]] && disabled=$(jq -c '(.disabled // []) | arrays' "$CONF" 2>/dev/null) || true
   [[ -n $disabled ]] || disabled='[]'
   {
     for d in "${DIRS[@]}"; do
+      own=false; [[ $d == "$OWN" ]] && own=true
       for f in "$d"/*/plugin.json; do
         [[ -f $f ]] || continue
-        jq -c --arg dir "${f%/plugin.json}" '. + {dir: $dir}' "$f" 2>/dev/null ||
+        jq -c --arg dir "${f%/plugin.json}" --argjson own "$own" '. + {dir: $dir, own: $own}' "$f" 2>/dev/null ||
           echo "fabric-plugin: $f is not valid JSON" >&2
       done
     done
   } | jq -cs --argjson disabled "$disabled" --argjson api "$API" '
       map(select(.id)) | map(. as $p | {key: .id, value: ($p
+        + {tier: (if $p.tier == "core" then "core" else "addon" end)}
+        + {requires: ($p.requires // [])}
         + {enabled: (($disabled | index($p.id)) == null and ($p.api // 0) == $api)}
         + {widgets: (($p.widgets // {}) | with_entries(.value = ($p.dir + "/" + .value)))})})
       | from_entries'
@@ -67,19 +102,258 @@ save_disabled() {   # $1: jq filter on the disabled list
 }
 
 known() { registry | jq -e --arg id "$1" 'has($id)' >/dev/null || die "no plugin '$1' (fabric-plugin list)"; }
+packaged() { pacman -Q "fabric-plugin-$1" >/dev/null 2>&1; }
+valid_id() { [[ $1 =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]] || die "an id is lowercase letters, digits and hyphens: '$1'"; }
+
+# The Hyprland file: every plugin that is on and has a "hypr" file. Hyprland
+# checks each path again when it reads the file, so a plugin removed since
+# costs nothing. Prints "changed" when the file changed.
+write_hypr() {
+  local body new
+  body=$(registry | jq -r '
+    [.[] | select(.enabled and ((.hypr // "") != "")) | .dir + "/" + .hypr] | sort | .[]
+    | "  " + tojson + ","')
+  new=$(cat <<EOF
+-- Generated by fabric-plugin (ADR 0010): the key bindings and window rules
+-- of the plugins that are installed and on. Rewritten when a plugin is
+-- switched, forked or created, and at every login; edit user.lua instead.
+for _, path in ipairs({
+$body
+}) do
+  local f = io.open(path)
+  if f then
+    f:close()
+    local ok, err = pcall(dofile, path)
+    if not ok then print("fabric plugin " .. path .. ": " .. tostring(err)) end
+  end
+end
+EOF
+)
+  mkdir -p "$(dirname "$HYPR")"
+  if [[ ! -f $HYPR ]] || [[ $(cat "$HYPR") != "$new" ]]; then
+    printf '%s\n' "$new" >"$HYPR.tmp" && mv "$HYPR.tmp" "$HYPR"
+    echo changed
+  fi
+}
+reload_hypr() {
+  if [[ -n $(write_hypr) ]]; then hyprctl reload >/dev/null 2>&1 || true; fi
+}
+
+# The system units of the named plugins ("systemUnits"), enabled once they
+# are installed; a unit that is enabled already is left alone.
+enable_units() {
+  local id u
+  for id in "$@"; do
+    for u in $(jq -r '.systemUnits // [] | .[]' "$SYSTEM/$id/plugin.json" 2>/dev/null); do
+      systemctl is-enabled -q "$u" 2>/dev/null && continue
+      sudo systemctl enable --now "$u" && echo "  $u enabled"
+    done
+  done
+}
+
+confirm() {   # $1: question; yes on y/Y
+  local a
+  read -rp "$1 [y/N] " a
+  [[ $a == [yY]* ]]
+}
+
+install_plugin() {
+  local id=$1 reg req pkgs=()
+  valid_id "$id"
+  [[ -f $INDEX ]] || die "no plugin index ($INDEX)"
+  jq -e --arg id "$id" 'has($id)' "$INDEX" >/dev/null || die "no plugin '$id' in Fabric OS"
+  for req in $(jq -r --arg id "$id" '.[$id].requires // [] | .[]' "$INDEX") "$id"; do
+    packaged "$req" || pkgs+=("fabric-plugin-$req")
+  done
+  ((${#pkgs[@]})) || { echo "$id is installed."; return; }
+  sudo pacman -S --needed "${pkgs[@]}"
+  enable_units "${pkgs[@]#fabric-plugin-}"
+  reload_hypr
+  echo "$id: installed. Its bar widget, if any, shows after a shell restart (fabric-shell-restart)."
+}
+
+remove() {
+  local id=$1 reg dependents=() tier d
+  known "$id"
+  reg=$(registry)
+  if [[ $(jq -r --arg id "$id" '.[$id].own' <<<"$reg") == true ]]; then
+    local dir; dir=$(jq -r --arg id "$id" '.[$id].dir' <<<"$reg")
+    if [[ -d $SYSTEM/$id ]]; then
+      echo "$id: your copy in $dir is in use; without it the packaged plugin takes over again."
+    else
+      echo "$id is your own plugin in $dir."
+    fi
+    confirm "Move $dir to the trash?" || exit 130
+    gio trash "$dir" 2>/dev/null || die "could not move $dir to the trash"
+    reload_hypr
+    echo "$id: removed from your plugins."
+    return
+  fi
+  packaged "$id" || die "$id is not installed as a package (fabric-plugin list)"
+  tier=$(jq -r --arg id "$id" '.[$id].tier' <<<"$reg")
+  mapfile -t dependents < <(jq -r --arg id "$id" \
+    '.[] | select((.requires | index($id)) != null) | .id' <<<"$reg")
+  local pkgs=("fabric-plugin-$id")
+  for d in "${dependents[@]}"; do packaged "$d" && pkgs+=("fabric-plugin-$d"); done
+  if [[ $tier == core ]]; then
+    echo -e "\e[33m$id is a core plugin: Fabric OS installs it by default.\e[0m"
+    jq -r --arg id "$id" '.[$id] | "  \(.name // .id): \(.description // "")"' <<<"$reg"
+  fi
+  if ((${#dependents[@]})); then echo "These plugins require it and go along: ${dependents[*]}"; fi
+  confirm "Remove ${pkgs[*]}?" || exit 130
+  sudo pacman -Rns "${pkgs[@]}"
+  reload_hypr
+}
+
+fork() {
+  local id=$1 src dst
+  valid_id "$id"
+  src=$SYSTEM/$id dst=$OWN/$id
+  [[ -f $src/plugin.json ]] || die "no packaged plugin '$id' to fork"
+  [[ ! -e $dst ]] || die "$dst exists already: that is your copy"
+  mkdir -p "$OWN"
+  cp -R "$src" "$dst"
+  jq --arg v "$(jq -r '.version // "?"' "$src/plugin.json")" '. + {forkedFrom: $v}' \
+    "$dst/plugin.json" >"$dst/plugin.json.tmp" && mv "$dst/plugin.json.tmp" "$dst/plugin.json"
+  reload_hypr
+  echo "$id: forked into $dst"
+  echo "Your copy is used from now on and survives updates; the programs it"
+  echo "calls in /usr/bin still come from the package. 'fabric-plugin remove $id'"
+  echo "brings the packaged one back. A widget change needs fabric-shell-restart."
+}
+
+new() {
+  local id=$1 dst name
+  valid_id "$id"
+  dst=$OWN/$id
+  [[ ! -e $dst && ! -e $SYSTEM/$id ]] || die "a plugin '$id' exists already"
+  name=$(sed -E 's/(^|-)([a-z])/\U\2/g' <<<"$id")
+  mkdir -p "$dst"
+  jq -n --arg id "$id" --arg name "$name" '{
+    id: $id, name: $name, version: "0.1.0", api: 1, tier: "addon",
+    description: "What \($name) does, in one sentence.",
+    widgets: {($id): "Widget.qml"},
+    hypr: "hypr.lua",
+    commands: [{id: $id, name: $name, aliases: [], command: "notify-send \($name) \"Hello from your plugin\"", icon: "󰐱"}],
+    menu: {items: [{id: "tools", items: [{id: $id, label: $name, icon: "󰐱",
+      description: "From your plugin \($id)", action: "notify-send \($name) \"Hello from the menu\""}]}]}
+  }' >"$dst/plugin.json"
+  cat >"$dst/Widget.qml" <<EOF
+import QtQuick
+import qs
+import qs.components
+
+// A bar button. Add it to the bar with "$id" in ~/.config/fabric/bar.json,
+// e.g. {"right": ["$id", …]}. The plugins in /usr/share/fabric/plugins
+// show what else a widget can do (panels, settings, polling).
+BarButton {
+  text: Theme.glyph(0xF0431)
+  tooltip: "$name"
+  onClicked: Run.cmd("notify-send '$name' 'Clicked'")
+}
+EOF
+  cat >"$dst/hypr.lua" <<'EOF'
+-- Key bindings and window rules of this plugin. Hyprland loads this file
+-- while the plugin is on (fabric-plugin hypr); fabric.mainMod is META.
+-- hl.bind(fabric.mainMod .. " + SHIFT + F12", hl.dsp.exec_cmd("notify-send hello"), { description = "My plugin" })
+EOF
+  cat >"$dst/README.md" <<EOF
+# $name
+
+Your own Fabric OS plugin, in \`$dst\`.
+
+- \`plugin.json\` — what it adds: a launcher command, a row in Menu › Tools,
+  a bar widget and key bindings. Every key is explained by
+  \`fabric-plugin --help\`.
+- \`Widget.qml\` — the bar widget; add \`"$id"\` to \`~/.config/fabric/bar.json\`.
+- \`hypr.lua\` — key bindings, loaded while the plugin is on.
+
+Menu rows and commands show the next time the menu opens; a widget needs a
+shell restart (\`fabric-shell-restart\`); key bindings come with
+\`fabric-plugin hypr --reload\`.
+EOF
+  reload_hypr
+  echo "$id: created in $dst"
+}
+
+# Plugins cut out of the core reach a system updated through pacman: every
+# plugin in the core's index that this system has not seen and that carries
+# fromCore is installed; new add-ons are only named. The seen ones are
+# remembered in plugins-known, the same file install.sh keeps.
+adopt() {
+  [[ -f $INDEX ]] || die "no plugin index ($INDEX)"
+  local known_file=$STATE/plugins-known known=() want=() named=() id fromcore tier
+  [[ -f $known_file ]] && mapfile -t known <"$known_file"
+  while IFS=$'\t' read -r id fromcore tier; do
+    [[ " ${known[*]} " == *" $id "* ]] && continue
+    if packaged "$id"; then continue
+    elif [[ $fromcore == true ]]; then want+=("fabric-plugin-$id")
+    else named+=("$id ($tier)")
+    fi
+  done < <(jq -r 'to_entries[] | [.key, (.value.fromCore // false | tostring), (.value.tier // "addon")] | @tsv' "$INDEX")
+  if ((${#want[@]})); then
+    echo "  out of the core into plugins: ${want[*]#fabric-plugin-}"
+    sudo pacman -S --needed --noconfirm "${want[@]}" || return 1
+    enable_units "${want[@]#fabric-plugin-}"
+  fi
+  if ((${#named[@]})); then echo "  new plugins, not installed: ${named[*]} (Menu › Setup › Plugins)"; fi
+  mkdir -p "$STATE"
+  { [[ ${#known[@]} -gt 0 ]] && printf '%s\n' "${known[@]}"; jq -r 'keys[]' "$INDEX"; } |
+    sed '/^$/d' | sort -u >"$known_file.tmp" && mv "$known_file.tmp" "$known_file"
+  reload_hypr
+}
+
+# Menu lists: "label<TAB>detail<TAB>value"; the detail stays short (the
+# menu row has room for a few words).
+choices() {
+  local reg id name tier
+  reg=$(registry)
+  local kind='(if .own then "yours" elif .tier == "core" then "core plugin" else "add-on" end)'
+  case ${1:-all} in
+    all) jq -r ".[] | \"\\(.name // .id)\\t\\($kind) · \\(if .enabled then \"on\" else \"off\" end)\\t\\(.id)\"" <<<"$reg" ;;
+    removable) jq -r ".[] | \"\\(.name // .id)\\t\\($kind)\\t\\(.id)\"" <<<"$reg" ;;
+    forkable) jq -r ".[] | select(.own | not) | \"\\(.name // .id)\\t\\($kind)\\t\\(.id)\"" <<<"$reg" ;;
+    own) jq -r '.[] | select(.own) | "\(.name // .id)\t\(.id)\t\(.dir)"' <<<"$reg" ;;
+    available)
+      [[ -f $INDEX ]] || return 0
+      while IFS=$'\t' read -r id name tier; do
+        packaged "$id" || printf '%s\t%s\t%s\n' "$name" "$([[ $tier == core ]] && echo "core plugin" || echo add-on)" "$id"
+      done < <(jq -r 'to_entries[] | [.key, (.value.name // .key), (.value.tier // "addon")] | @tsv' "$INDEX") ;;
+    *) die "choices: all, available, removable, forkable, own" ;;
+  esac
+}
+
+usage() { awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "$0"; }
 
 case ${1:-} in
   list)
     if [[ ${2:-} == --json ]]; then registry
     else
-      registry | jq -r 'to_entries[] | .value |
-        "\(.id)\t\(.version // "-")\t\(if .enabled then "on" else "off" end)\t\(.name // "")\t\(.dir)"' |
-        column -t -s $'\t' -N ID,VERSION,STATE,NAME,FOLDER 2>/dev/null || true
+      registry | jq -r '.[] |
+        "\(.id)\t\(.version // "-")\t\(.tier)\(if .own then "/own" else "" end)\t\(if .enabled then "on" else "off" end)\t\(.name // "")\t\(.dir)"' |
+        column -t -s $'\t' -N ID,VERSION,TIER,STATE,NAME,FOLDER 2>/dev/null || true
     fi ;;
   info) known "${2:-}"; registry | jq --arg id "$2" '.[$id]' ;;
   path) known "${2:-}"; registry | jq -r --arg id "$2" '.[$id].dir' ;;
   on) registry | jq -e --arg id "${2:-}" '.[$id].enabled == true' >/dev/null ;;
-  enable) known "${2:-}"; save_disabled "map(select(. != \"$2\"))"; echo "$2: on" ;;
-  disable) known "${2:-}"; save_disabled "(. + [\"$2\"]) | unique"; echo "$2: off" ;;
-  *) sed -n '3,31p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  enable) known "${2:-}"; save_disabled "map(select(. != \"$2\"))"; reload_hypr; echo "$2: on" ;;
+  disable) known "${2:-}"; save_disabled "(. + [\"$2\"]) | unique"; reload_hypr; echo "$2: off" ;;
+  toggle)
+    known "${2:-}"
+    if registry | jq -e --arg id "$2" '.[$id].enabled' >/dev/null; then
+      save_disabled "(. + [\"$2\"]) | unique"; msg="$2: off"
+    else
+      save_disabled "map(select(. != \"$2\"))"; msg="$2: on"
+    fi
+    reload_hypr
+    notify-send -a "Fabric OS" "Plugins" "$msg" 2>/dev/null || echo "$msg" ;;
+  install) [[ -n ${2:-} ]] || die "install ID"; install_plugin "$2" ;;
+  remove) [[ -n ${2:-} ]] || die "remove ID"; remove "$2" ;;
+  fork) [[ -n ${2:-} ]] || die "fork ID"; fork "$2" ;;
+  new) [[ -n ${2:-} ]] || die "new ID"; new "$2" ;;
+  hypr) if [[ ${2:-} == --reload ]]; then reload_hypr; else write_hypr >/dev/null; fi ;;
+  adopt) adopt ;;
+  choices) choices "${2:-all}" ;;
+  -h|--help) usage ;;
+  *) usage >&2; exit 2 ;;
 esac

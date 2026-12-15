@@ -38,7 +38,7 @@ stop() {
         "Recording saved" "${file/#$HOME/\~}")
       case $choice in
         open) exec xdg-open "$file" ;;
-        folder) exec nautilus --select "$file" ;;
+        folder) if command -v nautilus >/dev/null; then exec nautilus --select "$file"; else exec xdg-open "${file%/*}"; fi ;;
       esac
     ) </dev/null >/dev/null 2>&1 &
     disown

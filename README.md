@@ -60,7 +60,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
 | `system/` | `/usr/lib/systemd/logind.conf.d`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation (Menu › Wiki) and the architecture decisions (`docs/adr/`) |
-| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`): `obsidian`, `weather`, `claude`, `wireguard`, `reminders`, `webapps`, `streaming`, `todo` |
+| `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`); core plugins and add-ons (ADR 0010) |
 | `pkg/` | — | `fabric-os/PKGBUILD`, built from this checkout: `fabric-os` and the `fabric-plugin-*` packages |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
@@ -179,19 +179,35 @@ A command can carry `when` (shown only while a shell condition holds) and
 
 ## Features and plugins
 
-**Plugins** are packages: `fabric-plugin-obsidian`, `-weather`, `-claude`,
-`-wireguard`, `-reminders`, `-webapps`, `-streaming` and `-todo`, built
-with `fabric-os` from this repository. A plugin is a
-folder with a `plugin.json` (id, version, plugin `api`, bar `widgets`,
-launcher `commands`, `menu` rows, `settings`, `media` services) in `/usr/share/fabric/plugins/` or, for the user's own,
-`~/.local/share/fabric/plugins/`. `./install.sh` installs all of them the
-first time and afterwards keeps the ones installed; a plugin cut out of the
-core later (`"fromCore"`) is added once, since the system had it before.
-`--plugins weather,claude` (or `all`, `none`) sets the list, `--plugins
-+claude,-weather` changes it. `fabric-plugin list` shows them,
-`fabric-plugin disable <id>` switches one off without removing it. A plugin's
-bar widget is named in `bar.json` by its id (`"weather"`); its menu rows and
-commands are merged into the menu while it is on. ADR 0005 has the reasons.
+**Core, plugins, userspace** (ADR 0010). The *core* (`fabric-os`) runs on
+its own; applications are *plugins*, one package each, built with
+`fabric-os` from this repository. A *core plugin* is installed by default
+and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
+(KWrite), `screenshot-edit` (Satty), `calculator` (Qalculate!),
+`screenrecord`, `ocr`, `printing` (CUPS), `webapps`, `todo`, `reminders`,
+`weather`, `claude`, `obsidian`, `streaming`. An *add-on* is not installed
+by default: `wireguard`. The outside programs a plugin wraps are its *third
+party*; the user's own and forked plugins are *userspace*.
+
+A plugin is a folder with a `plugin.json` (id, version, plugin `api`,
+`tier`, `requires`, bar `widgets`, launcher `commands`, `menu` rows,
+`settings`, `media` services, a `hypr` file with key bindings,
+`thirdParty`, `systemUnits`) in `/usr/share/fabric/plugins/` or, for the
+user's own, `~/.local/share/fabric/plugins/` (same id wins).
+`./install.sh` installs the core plugins the first time and afterwards keeps
+the ones installed; a plugin cut out of the core later (`"fromCore"`) is
+added once, since the system had it before — by `install.sh`, and by
+`fabric-update` through `fabric-plugin adopt`. `--plugins weather,claude`
+(or `all`, `none`) sets the list, `--plugins +wireguard,-weather` changes
+it; a plugin brings the plugins it `requires`.
+
+*Menu › Setup › Plugins* (and `fabric-plugin`) switches plugins on and off,
+installs and removes them — a core plugin warns and names the plugins that
+go with it — forks a packaged plugin into your own folder, where your copy
+wins and survives updates, and creates a new plugin from a skeleton. A
+plugin's bar widget is named in `bar.json` by its id (`"weather"`); its menu
+rows, commands and key bindings are merged in while it is on (key bindings
+through `~/.config/fabric/hypr/plugins.lua`, before `user.lua`).
 
 *Menu › Features* holds the optional parts of the desktop. Settings go to
 `~/.config/fabric/features.json` through `bin/fabric-feature`

@@ -1,0 +1,29 @@
+{
+  "id": "screenrecord",
+  "name": "Screen recording",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Records the screen or a region with gpu-screen-recorder; META+SHIFT+B starts and stops, the bar shows a recording.",
+  "thirdParty": [
+    {
+      "name": "GPU Screen Recorder",
+      "package": "gpu-screen-recorder",
+      "url": "https://git.dec05eba.com/gpu-screen-recorder/about/"
+    }
+  ],
+  "commands": [
+    {
+      "id": "screenrecording",
+      "name": "Screen recording",
+      "aliases": [
+        "Bildschirmaufnahme",
+        "Screenrecording"
+      ],
+      "command": "fabric-screenrecord",
+      "icon": "󰑊"
+    }
+  ],
+  "hypr": "hypr.lua"
+}

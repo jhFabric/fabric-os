@@ -36,6 +36,8 @@ install:
 	find $(SHARE) -type d -exec chmod 755 {} +
 	find $(SHARE) -type f -exec chmod 644 {} +
 	chmod 755 $(SHARE)/plymouth/make-images.py
+	jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), requires: (.requires // []), description}}) | from_entries' plugins/*/plugin.json >$(SHARE)/plugin-index.json
+	chmod 644 $(SHARE)/plugin-index.json
 	install -d $(DESTDIR)/etc/xdg/quickshell
 	ln -sfn $(PREFIX)/share/fabric/shell $(DESTDIR)/etc/xdg/quickshell/fabric
 	$(if $(wildcard share/applications/*.desktop),install -Dm644 -t $(USR)/share/applications share/applications/*.desktop)
@@ -61,6 +63,9 @@ install-plugin:
 
 check:
 	@for f in plugins/*/plugin.json; do jq -e '.id and .api' $$f >/dev/null || { echo "$$f: id and api required"; exit 1; }; done
+	@for f in plugins/*/plugin.json; do jq -e '(.tier // "addon") | IN("core", "addon")' $$f >/dev/null || { echo "$$f: tier is core or addon (ADR 0010)"; exit 1; }; \
+	  for r in $$(jq -r '.requires // [] | .[]' $$f); do [ -f plugins/$$r/plugin.json ] || { echo "$$f: requires unknown plugin $$r"; exit 1; }; done; \
+	  h=$$(jq -r '.hypr // empty' $$f); [ -z "$$h" ] || [ -f "$$(dirname $$f)/$$h" ] || { echo "$$f: hypr file $$h missing"; exit 1; }; done
 	@names=" $$(bash -c 'source pkg/fabric-os/PKGBUILD && echo "$${pkgname[@]}"') "; \
 	for d in plugins/*/; do id=$$(basename $$d); \
 	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \

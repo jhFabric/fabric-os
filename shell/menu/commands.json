@@ -22,27 +22,6 @@
       "icon": "󰹑"
     },
     {
-      "id": "screenrecording",
-      "name": "Screen recording",
-      "aliases": [
-        "Bildschirmaufnahme",
-        "Screenrecording"
-      ],
-      "command": "fabric-screenrecord",
-      "icon": "󰑊"
-    },
-    {
-      "id": "ocr",
-      "name": "Text recognition",
-      "aliases": [
-        "Texterkennung",
-        "Extract text",
-        "OCR"
-      ],
-      "command": "fabric-ocr",
-      "icon": "󱄽"
-    },
-    {
       "id": "pipette",
       "name": "Pipette",
       "aliases": [
@@ -51,16 +30,6 @@
       ],
       "command": "fabric-pipette",
       "icon": "󰈊"
-    },
-    {
-      "id": "calculator",
-      "name": "Calculator",
-      "aliases": [
-        "taschenrechner",
-        "calculator"
-      ],
-      "command": "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt",
-      "icon": "󰃬"
     },
     {
       "id": "format",

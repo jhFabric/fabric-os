@@ -35,6 +35,9 @@ fabric_before=$(fabric_version)
 fabric_applied() {
   [[ $(fabric_version) != "$fabric_before" ]] || return 0
   echo; echo "==> Fabric OS: $(fabric_version | cut -d' ' -f2)"
+  # Plugins this update cut out of the core (ADR 0010) are installed now, so
+  # nothing the system had goes missing or is left as an orphan.
+  fabric-plugin adopt || echo -e "\e[33mPlugins: fabric-plugin adopt failed; run it again.\e[0m"
   fabric-user-init
   hyprctl reload >/dev/null 2>&1 || true
   fabric-shell-restart --if-running

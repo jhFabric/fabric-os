@@ -82,7 +82,8 @@ step "Fabric OS packages"
 srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
 mapfile -t available < <(awk '/^pkgname = fabric-plugin-/ { print substr($3, 15) }' <<<"$srcinfo")
 
-# Which plugins. A first install gets all of them. An update keeps the ones
+# Which plugins. A first install gets the core plugins ("tier": "core", ADR
+# 0010); add-ons are named and come with --plugins +<id>. An update keeps the ones
 # installed, so a plugin its user removed stays removed; a plugin this
 # system has not seen before is added only when it was cut out of the core
 # ("fromCore" in its plugin.json: the system had it as part of fabric-os),
@@ -96,8 +97,11 @@ has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
 from_core() { [[ $(jq -r '.fromCore // false' "$REPO/plugins/$1/plugin.json" 2>/dev/null) == true ]]; }
 
 want=() new=()
+tier() { jq -r '.tier // "addon"' "$REPO/plugins/$1/plugin.json" 2>/dev/null; }
 if ! pacman -Q fabric-os >/dev/null 2>&1 || [[ ! -f $known_file ]]; then
-  want=("${available[@]}")
+  for p in "${available[@]}"; do
+    if [[ $(tier "$p") == core ]]; then want+=("$p"); else new+=("$p"); fi
+  done
 else
   mapfile -t known <"$known_file"
   # plugins-chosen (before 0.2) lists the plugins chosen, not those seen: a
@@ -126,6 +130,12 @@ case $plugins in
 esac
 for p in "${want[@]}"; do
   has "$p" "${available[@]}" || die "no plugin '$p' (there are: ${available[*]})"
+done
+# A plugin brings the plugins it requires (webapps needs browser).
+for p in "${want[@]}"; do
+  for r in $(jq -r '.requires // [] | .[]' "$REPO/plugins/$p/plugin.json"); do
+    has "$r" "${want[@]}" || { want+=("$r"); echo "  $p requires $r: added"; }
+  done
 done
 echo "  plugins: ${want[*]:-none}"
 if ((${#new[@]})); then echo "  new, not installed: ${new[*]} (add with --plugins +<id>)"; fi

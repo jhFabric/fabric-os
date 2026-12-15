@@ -10,8 +10,9 @@ editing history away.
 | [0002](0002-a-pacman-package.md) | A pacman package; `fabric-setup` and `fabric-user-init` as explicit steps | accepted; the build on every machine superseded by 0009 |
 | [0003](0003-configuration-layers-and-the-update-contract.md) | Defaults are read, not copied; updates only add | accepted |
 | [0004](0004-installation-on-plain-arch.md) | Installed on plain Arch (archinstall); own base installer optional | accepted |
-| [0005](0005-core-and-plugins.md) | Core and plugins, `plugin.json`, the bar as configuration | accepted |
+| [0005](0005-core-and-plugins.md) | Core and plugins, `plugin.json`, the bar as configuration | accepted; terms and tiers refined by 0010 |
 | [0006](0006-license.md) | MIT license | accepted |
 | [0007](0007-where-a-change-goes.md) | Where a change goes (core, plugin, dependency, `fabric-setup`, user, machine) and how it is made | accepted |
 | [0008](0008-secure-boot-with-own-keys.md) | Secure Boot with own keys (UKIs, sbctl, Microsoft keys kept) as a `fabric-security` opt-in | proposed |
 | [0009](0009-updates-from-the-fabric-repository.md) | Updates from the signed `[fabric]` pacman repository, built from every push to main | accepted |
+| [0010](0010-core-plugins-add-ons-third-party-userspace.md) | Core, core plugins, add-ons, third party, userspace; applications out of the core; plugins bring key bindings; remove, fork, new | accepted |

@@ -1,0 +1,16 @@
+{
+  "id": "browser",
+  "name": "Browser",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Firefox as the browser: web links, HTML and the web apps (the webapps plugin requires it).",
+  "thirdParty": [
+    {
+      "name": "Firefox",
+      "package": "firefox",
+      "url": "https://www.mozilla.org/firefox/"
+    }
+  ]
+}

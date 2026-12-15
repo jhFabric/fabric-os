@@ -1,0 +1,29 @@
+{
+  "id": "calculator",
+  "name": "Calculator",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Qalculate! as the calculator app on META+R and the calculator key; the launcher's own math (qalc) is core.",
+  "thirdParty": [
+    {
+      "name": "Qalculate!",
+      "package": "qalculate-qt",
+      "url": "https://qalculate.github.io/"
+    }
+  ],
+  "commands": [
+    {
+      "id": "calculator",
+      "name": "Calculator",
+      "aliases": [
+        "taschenrechner",
+        "calculator"
+      ],
+      "command": "fabric-launch-or-focus io.github.Qalculate.qalculate-qt qalculate-qt",
+      "icon": "󰃬"
+    }
+  ],
+  "hypr": "hypr.lua"
+}

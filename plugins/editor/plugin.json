@@ -1,0 +1,17 @@
+{
+  "id": "editor",
+  "name": "Editor",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "KWrite (and Kate) as the plain text editor, coloured by the Fabric theme, on META+SHIFT+W.",
+  "thirdParty": [
+    {
+      "name": "KWrite / Kate",
+      "package": "kate",
+      "url": "https://apps.kde.org/kwrite/"
+    }
+  ],
+  "hypr": "hypr.lua"
+}

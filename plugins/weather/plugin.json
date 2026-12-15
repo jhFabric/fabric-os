@@ -3,6 +3,7 @@
   "name": "Weather",
   "version": "0.1.0",
   "api": 1,
+  "tier": "core",
   "fromCore": true,
   "description": "Weather from Open-Meteo in the bar, for places in ~/.config/fabric/weather.json.",
   "widgets": {
@@ -34,5 +35,12 @@
         ]
       }
     ]
-  }
+  },
+  "thirdParty": [
+    {
+      "name": "Open-Meteo (web service)",
+      "package": "",
+      "url": "https://open-meteo.com/"
+    }
+  ]
 }

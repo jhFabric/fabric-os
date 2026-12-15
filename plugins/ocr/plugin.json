@@ -1,0 +1,39 @@
+{
+  "id": "ocr",
+  "name": "Text recognition",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Copies the text in a screen region to the clipboard (tesseract), with QR code tools (zbar, qrencode).",
+  "thirdParty": [
+    {
+      "name": "Tesseract",
+      "package": "tesseract",
+      "url": "https://github.com/tesseract-ocr/tesseract"
+    },
+    {
+      "name": "ZBar",
+      "package": "zbar",
+      "url": "https://github.com/mchehab/zbar"
+    },
+    {
+      "name": "libqrencode",
+      "package": "qrencode",
+      "url": "https://fukuchi.org/works/qrencode/"
+    }
+  ],
+  "commands": [
+    {
+      "id": "ocr",
+      "name": "Text recognition",
+      "aliases": [
+        "Texterkennung",
+        "Extract text",
+        "OCR"
+      ],
+      "command": "fabric-ocr",
+      "icon": "󱄽"
+    }
+  ]
+}

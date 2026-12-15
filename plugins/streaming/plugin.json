@@ -3,6 +3,7 @@
   "name": "Streaming",
   "version": "0.1.0",
   "api": 1,
+  "tier": "core",
   "fromCore": true,
   "description": "TIDAL, Spotify or YouTube Music without a window on a workspace: the service runs hidden and comes in as an overlay from the media panel or META+SHIFT+M.",
   "settings": {
@@ -51,7 +52,7 @@
         "Spotify",
         "YouTube Music"
       ],
-      "icon": "\udb81\udf5a",
+      "icon": "󰝚",
       "command": "fabric-streaming toggle"
     }
   ],
@@ -66,11 +67,11 @@
               {
                 "id": "streaming",
                 "label": "Streaming service",
-                "icon": "\udb81\udf5a",
+                "icon": "󰝚",
                 "provider": "list",
                 "list": "fabric-streaming choices",
                 "action": "fabric-streaming use",
-                "itemIcon": "\udb81\udf5a",
+                "itemIcon": "󰝚",
                 "description": "The service the media panel and META+SHIFT+M open"
               }
             ]
@@ -78,5 +79,18 @@
         ]
       }
     ]
-  }
+  },
+  "thirdParty": [
+    {
+      "name": "TIDAL Hi-Fi (optional)",
+      "package": "tidal-hifi (AUR)",
+      "url": "https://github.com/Mastermindzh/tidal-hifi"
+    },
+    {
+      "name": "Spotify (optional)",
+      "package": "spotify-launcher",
+      "url": "https://www.spotify.com/"
+    }
+  ],
+  "hypr": "hypr.lua"
 }

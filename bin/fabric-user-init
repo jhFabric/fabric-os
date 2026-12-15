@@ -108,6 +108,14 @@ if command -v fabric-theme >/dev/null && [[ -e $CONFIG/fabric/palette.yaml ]]; t
   fi
 fi
 
+# --- Plugins: their key bindings (ADR 0010) --------------------------------
+# A plugin package installed or removed since the last login (or an update)
+# changes which hypr files Hyprland should load; rewrite the list and reload
+# Hyprland when it changed.
+if command -v fabric-plugin >/dev/null; then
+  fabric-plugin hypr --reload 2>/dev/null || true
+fi
+
 # --- Desktop settings: once, so the user's own choices stay ----------------
 if ! done_before desktop-settings && command -v gsettings >/dev/null; then
   if [[ -d /usr/share/icons/Yaru-prussiangreen ]]; then

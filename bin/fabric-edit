@@ -29,7 +29,16 @@ if [[ ! -e $file ]]; then
   esac
 fi
 
+# The default may name an editor that was removed since (the editor plugin):
+# use it only while its desktop file is still there.
 editor=$(xdg-mime query default text/plain 2>/dev/null)
+desktop_exists() {
+  local d dirs
+  IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for d in "${dirs[@]}"; do [[ -f $d/applications/$1 ]] && return 0; done
+  return 1
+}
+[[ -n $editor ]] && ! desktop_exists "$editor" && editor=
 if [[ -n $editor ]]; then
   exec setsid uwsm app -- "$editor" "$file" >/dev/null 2>&1
 fi
