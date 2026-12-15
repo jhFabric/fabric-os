@@ -63,7 +63,10 @@ running && { pkill -KILL -f "$PATTERN"; sleep 0.2; }
 # program the bar and the menu start inherits the shell's working folder, and
 # fabric-claude opens in ~/Claude only when started from $HOME.
 cd "$HOME" || exit 1
-setsid uwsm app -- qs -c fabric >/dev/null 2>&1 </dev/null &
+# Without the caller's terminal: a restart from a terminal or a fabric-dialog
+# (an update) must not hand TERM or the dialog's marker on to every command
+# the menu starts.
+setsid env -u FABRIC_DIALOG_INNER -u TERM -u COLORTERM uwsm app -- qs -c fabric >/dev/null 2>&1 </dev/null &
 for _ in {1..50}; do running && exit 0; sleep 0.1; done
 echo "fabric-shell-restart: the shell did not start (see: qs -c fabric log)" >&2
 exit 1

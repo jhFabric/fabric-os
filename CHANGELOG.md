@@ -107,6 +107,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- The menu's installs, removals and updates opened no window after an
+  update: the shell, restarted by `fabric-update` inside a `fabric-dialog`,
+  inherited the dialog's marker, so every later `fabric-dialog` ran its
+  command without a terminal. `fabric-dialog` now drops the marker before
+  the command runs, and `fabric-shell-restart` starts the shell without the
+  caller's `FABRIC_DIALOG_INNER`, `TERM` and `COLORTERM`.
 - Without the plugin's program the core does without: the screenshot note
   has no Edit button without Satty, `fabric-browser` says that no browser
   is installed, `fabric-edit` falls back to a terminal editor when the
