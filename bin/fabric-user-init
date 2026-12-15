@@ -112,7 +112,20 @@ fi
 # A plugin package installed or removed since the last login (or an update)
 # changes which hypr files Hyprland should load; rewrite the list and reload
 # Hyprland when it changed.
+# Plugins an update cut out of the core are installed here as well: the
+# fabric-update that brought this version may still be the old script
+# (bash keeps reading the file it started with), which does not know
+# `fabric-plugin adopt`, but it runs this fabric-user-init. At login there
+# is no terminal for sudo: a notification asks for an update instead.
 if command -v fabric-plugin >/dev/null; then
+  if pending=$(fabric-plugin adopt --check 2>/dev/null); then
+    if (( quiet )); then
+      notify-send -a "Fabric OS" "Plugins to install" \
+        "Fabric OS moved apps into plugins: $pending. Run Menu › Updates › All." 2>/dev/null || true
+    else
+      fabric-plugin adopt || say "plugins: 'fabric-plugin adopt' failed; run it again"
+    fi
+  fi
   fabric-plugin hypr --reload 2>/dev/null || true
 fi
 

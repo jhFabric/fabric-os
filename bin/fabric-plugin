@@ -18,9 +18,9 @@
 #   fabric-plugin hypr [--reload]   write the Hyprland file that loads the
 #                                   plugins' key bindings (fabric-user-init
 #                                   runs it at every login)
-#   fabric-plugin adopt             install the plugins an update cut out of
+#   fabric-plugin adopt [--check]   install the plugins an update cut out of
 #                                   the core (fabric-update runs it) and name
-#                                   the new add-ons
+#                                   the new add-ons; --check only lists them
 #   fabric-plugin choices KIND      menu lists: all, available, removable,
 #                                   forkable, own
 #
@@ -280,9 +280,9 @@ EOF
 # plugin in the core's index that this system has not seen and that carries
 # fromCore is installed; new add-ons are only named. The seen ones are
 # remembered in plugins-known, the same file install.sh keeps.
-adopt() {
+adopt() {   # $1: --check only names what it would install (exit 1: nothing)
   [[ -f $INDEX ]] || die "no plugin index ($INDEX)"
-  local known_file=$STATE/plugins-known known=() want=() named=() id fromcore tier
+  local check=${1:-} known_file=$STATE/plugins-known known=() want=() named=() id fromcore tier
   [[ -f $known_file ]] && mapfile -t known <"$known_file"
   while IFS=$'\t' read -r id fromcore tier; do
     [[ " ${known[*]} " == *" $id "* ]] && continue
@@ -291,6 +291,11 @@ adopt() {
     else named+=("$id ($tier)")
     fi
   done < <(jq -r 'to_entries[] | [.key, (.value.fromCore // false | tostring), (.value.tier // "addon")] | @tsv' "$INDEX")
+  if [[ $check == --check ]]; then
+    ((${#want[@]})) || return 1
+    echo "${want[*]#fabric-plugin-}"
+    return 0
+  fi
   if ((${#want[@]})); then
     echo "  out of the core into plugins: ${want[*]#fabric-plugin-}"
     sudo pacman -S --needed --noconfirm "${want[@]}" || return 1
@@ -352,7 +357,7 @@ case ${1:-} in
   fork) [[ -n ${2:-} ]] || die "fork ID"; fork "$2" ;;
   new) [[ -n ${2:-} ]] || die "new ID"; new "$2" ;;
   hypr) if [[ ${2:-} == --reload ]]; then reload_hypr; else write_hypr >/dev/null; fi ;;
-  adopt) adopt ;;
+  adopt) adopt "${2:-}" ;;
   choices) choices "${2:-all}" ;;
   -h|--help) usage ;;
   *) usage >&2; exit 2 ;;

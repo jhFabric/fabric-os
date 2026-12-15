@@ -16,6 +16,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   a new system. Existing systems keep everything: `fabric-update` runs
   `fabric-plugin adopt`, which installs the plugins cut out of the core
   (`/usr/share/fabric/plugin-index.json`), and `install.sh` does the same.
+  The first update still runs the old `fabric-update`, so
+  `fabric-user-init` adopts them too; at login, with no terminal for sudo,
+  it asks for an update by notification.
 - Plugins bring key bindings and window rules (`"hypr"` in
   `plugin.json`): META+E (files), META+SHIFT+W (editor), META+R
   (calculator), META+SHIFT+B (screenrecord) and META+SHIFT+M (streaming)
