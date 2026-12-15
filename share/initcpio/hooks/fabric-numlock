@@ -6,17 +6,30 @@
 # write one Num Lock press into that keyboard's event device: Plymouth toggles
 # its state, and its drm renderer hands the change to every other keyboard.
 # The kernel's console sees the press too, so its flags are set again after.
+# One line per decision in the kernel log (journalctl -b -k -g fabric-numlock),
+# so a machine where the number pad stays dead shows which device got the press.
+log() { echo "fabric-numlock: $*" >/dev/kmsg 2>/dev/null; }
+
 numlock_plymouth() {
     i=0
     while [ $i -lt 150 ]; do
         pid=$(cat /run/plymouth/pid 2>/dev/null)
         if [ -n "$pid" ]; then
+            if [ -z "$seen" ]; then
+                seen=1; log "plymouthd $pid after $((i / 10)).$((i % 10)) s"
+            fi
             for fd in /proc/"$pid"/fd/*; do
                 dev=$(readlink "$fd" 2>/dev/null)
                 case $dev in /dev/input/event*) ;; *) continue ;; esac
                 led=$(cat /sys/class/input/"${dev##*/}"/device/capabilities/led 2>/dev/null)
                 [ -n "$led" ] && [ "$led" != 0 ] || continue
                 sleep 0.3
+                open=""
+                for f2 in /proc/"$pid"/fd/*; do
+                    d2=$(readlink "$f2" 2>/dev/null)
+                    case $d2 in /dev/input/event*) open="$open ${d2##*/}($(cat /sys/class/input/"${d2##*/}"/device/name 2>/dev/null))" ;; esac
+                done
+                log "plymouthd has$open open; Num Lock pressed on ${dev##*/} ($(cat /sys/class/input/"${dev##*/}"/device/name 2>/dev/null))"
                 # struct input_event (64-bit): 16 bytes time, type, code, value.
                 t='\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000'
                 printf "$t\001\000\105\000\001\000\000\000$t\000\000\000\000\000\000\000\000$t\001\000\105\000\000\000\000\000$t\000\000\000\000\000\000\000\000" >"$dev"
@@ -28,6 +41,7 @@ numlock_plymouth() {
         sleep 0.1
         i=$((i + 1))
     done
+    log "gave up after 15 s: plymouthd ${pid:-not running}, no keyboard with LEDs open"
 }
 
 run_hook() {
