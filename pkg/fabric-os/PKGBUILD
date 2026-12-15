@@ -46,12 +46,14 @@ depends=(
   inotify-tools socat inetutils starship zoxide eza
   # Hardware page (fabric-hardware)
   pciutils usbutils dmidecode
+  # Menu › Toolbox › System Manager
+  fastfetch btop gdu
 )
 optdepends=(
-  'snapper: Menu › System › Snapshots (btrfs root with @ as the default subvolume)'
+  'snapper: Menu › Toolbox › System Manager › Snapshots (btrfs root with @ as the default subvolume)'
   'btrfs-progs: snapshots and the hibernation swapfile on btrfs'
   'arch-install-scripts: rebuilding the boot files after a snapshot rollback'
-  'efibootmgr: Menu › System › Reboot to Windows'
+  'efibootmgr: Menu › On/Off › Reboot › Into Windows, Into a device'
   'chromium: a second browser'
   'wayland-pipewire-idle-inhibit: no lock screen while audio plays'
   'flatpak: Flatpak apps in Menu › Apps › Install'

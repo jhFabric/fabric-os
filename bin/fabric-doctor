@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: system check (Menu › Tools › System check). Lists what is wrong
+# Fabric OS :: system check (Menu › Toolbox › System Manager › System check). Lists what is wrong
 # on this machine right now, so "no errors" is one command:
 #
 #   failed systemd units (system and user)

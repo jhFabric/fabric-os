@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: set git's name and e-mail for commits (Menu › Setup › Git).
+# Fabric OS :: set git's name and e-mail for commits (Menu › Setup › User › Git).
 # Asks in a terminal, offers the current values, and writes them to the user's
 # own ~/.gitconfig: Fabric OS ships no personal git settings.
 #

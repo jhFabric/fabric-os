@@ -19,7 +19,7 @@ commands:
 
 Arch supports only full updates. Installing one package with `-Sy` but
 without `-u` mixes old and new libraries (a *partial upgrade*) and can
-break programs; Menu › Updates always updates everything.
+break programs; Menu › Update always updates everything.
 
 The package cache (`/var/cache/pacman/pkg/`) keeps old versions, so a
 package can be put back with `sudo pacman -U /var/cache/pacman/pkg/<file>`.
@@ -36,7 +36,7 @@ unusual, so it asks only for the sudo password.
 
 Flatpak apps run in a sandbox with their own libraries, independent of the
 system's, and come from Flathub. They appear in the launcher like any other
-app and are updated by Menu › Updates when Flatpak is installed.
+app and are updated by Menu › Update when Flatpak is installed.
 
 ## In Fabric OS
 

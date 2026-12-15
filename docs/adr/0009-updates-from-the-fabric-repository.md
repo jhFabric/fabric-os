@@ -8,7 +8,7 @@ the package on every machine from its own checkout.
 Until now every machine built `fabric-os` and its plugins from a git
 checkout (`git pull && ./install.sh --update`). A feature built and pushed on
 one machine reached another only when someone pulled and rebuilt there by
-hand; *Menu › Updates* and the update notice could not see Fabric OS at all.
+hand; *Menu › Update* and the update notice could not see Fabric OS at all.
 A desktop environment for Arch is updated like the rest of the system.
 
 ## Decision
@@ -45,7 +45,7 @@ A desktop environment for Arch is updated like the rest of the system.
 ## Consequences
 
 - Building a feature on one machine and pushing it puts it on every other
-  machine with its next *Menu › Updates › All*; no checkout is needed there.
+  machine with its next *Menu › Update › All*; no checkout is needed there.
 - `./install.sh --update` from a checkout stays the developer's way to try
   an unpushed change. A build of the pushed commit has the same version as
   the repository's, so pacman does not replace one with the other.

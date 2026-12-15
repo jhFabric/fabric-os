@@ -41,7 +41,7 @@ reboot
 
 Updates: `fabric-setup` adds Fabric OS's own signed pacman repository
 `[fabric]`, which CI rebuilds from every push to `main` (ADR 0009). From then
-on *Menu › Updates* (`fabric-update`) updates Fabric OS and its plugins with
+on *Menu › Update* (`fabric-update`) updates Fabric OS and its plugins with
 the rest of the system, and applies them to the running session. A checkout
 is needed only to try an unpushed change: `./install.sh --update` (package
 and user only; never the system setup). Other users of the machine get their
@@ -59,7 +59,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `share/` | `/usr/share/fabric` | Defaults read at run time: `hypr/hyprland.lua`, `bash/bashrc`, colour themes, the boot splash sources, greetd and mkinitcpio templates for `fabric-setup`, Quickshell's build recipe; launchers and icons go to `/usr/share` |
 | `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
 | `system/` | `/usr/lib/systemd/`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; `fabric-hardware.service` (the hardware page at boot); the two password-free sudo rules |
-| `docs/` | `/usr/share/doc/fabric-os` | The system's documentation and the architecture decisions (`docs/adr/`); `docs/wiki/` is Menu › Wiki (OS and Philosophy; the plugin pages are generated from `plugins/` by `docs/wiki/gen-plugin-pages.py`) |
+| `docs/` | `/usr/share/doc/fabric-os` | The system's documentation and the architecture decisions (`docs/adr/`); `docs/wiki/` is Menu › Knowledge (OS and Philosophy; the plugin pages are generated from `plugins/` by `docs/wiki/gen-plugin-pages.py`) |
 | `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`); core plugins and add-ons (ADR 0010) |
 | `pkg/` | — | `build.sh` builds the packages from this checkout: `fabric-os/PKGBUILD` the system, `fabric-plugin/PKGBUILD` each plugin from its `plugin.json` (own version per plugin) |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, a logiops udev rule |
@@ -113,7 +113,7 @@ screenshot). Everything else is meant for launcher commands, not keys.
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Tab in the
   region picker switches to text, QR code or barcode (ocr plugin).
 - Dictation (dictation plugin, Voxtype): hold META+D to talk, META+SHIFT+D
-  for a longer recording; Menu › Tools › Dictation sets it up.
+  for a longer recording; Menu › Toolbox › Local AI › Dictation sets it up.
 - Bar widgets: a left click opens the widget's panel, a right click runs
   its one special function: Bluetooth on/off, Wi-Fi on/off, mute, the next
   power profile, the display layout (as META+P), the WireGuard tunnel,
@@ -124,7 +124,7 @@ screenshot). Everything else is meant for launcher commands, not keys.
   Escape closes it.
 - META+SHIFT+M shows or hides the streaming service (see *Media and
   streaming*); the media keys control the player that started last.
-- META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known
+- META+SHIFT+L locks. With Menu › Setup › User › Fingerprint on, a known
   finger unlocks the lock screen as well as sudo and polkit; the password
   always works.
 - jh-desktop-kit's `bindings-fabric.lua` loads after Fabric's file and swaps
@@ -154,14 +154,15 @@ Not part of Fabric OS and not in the package; run them from the checkout.
 
 ## Launcher commands
 
-Everything without a key is reached by typing: tapping META opens the apps
-menu, and its search also finds *commands*, i.e. any bash command under one shown name
+Everything without a key is reached by typing: tapping META opens the
+launcher (separate from the menu since 2026-12-15: the menu's own search finds
+menu rows only, Escape closes the launcher), and its search also finds *commands*, i.e. any bash command under one shown name
 plus aliases that only find it ("bildschirm" shows *Screen recording*). The
 search ignores case and matches parts of words; a match at the start of the
 name or an alias ranks first, and commands come before apps.
 Fabric's own ones ship in `shell/menu/commands.json`; the user's live in
-`~/.config/fabric/commands.json` and win on the same id. *Menu › Setup ›
-Launcher › Commands* adds, edits and deletes them with one line,
+`~/.config/fabric/commands.json` and win on the same id. *Menu › Toolbox ›
+Commands* adds, edits and deletes them with one line,
 `Name, alias, alias = command` (`bin/fabric-command`); deleting a shipped one
 hides it. Typing `= 19% of 240` instead shows the result in place, and Enter
 copies it (`bin/fabric-calc`, Qalculate!'s engine).
@@ -211,7 +212,7 @@ plugin's bar widget is named in `bar.json` by its id (`"weather"`); its menu
 rows, commands and key bindings are merged in while it is on (key bindings
 through `~/.config/fabric/hypr/plugins.lua`, before `user.lua`).
 
-*Menu › Features* holds the optional parts of the desktop. Settings go to
+*Menu › Setup › Plugins › Settings* holds the optional parts of the desktop. Settings go to
 `~/.config/fabric/features.json` through `bin/fabric-feature`
 (`get`/`is`/`set`), and the shell follows the file live
 (`shell/Features.qml`); a missing entry has its default.
@@ -301,8 +302,8 @@ use (its app when installed, tidal-hifi or Spotify, else a web app made with
 the webapps plugin), parks it in the special workspace `streaming` and shows
 or hides it as an overlay to log in or pick music. Fabric keeps no
 credentials. The media panel offers it as a small button with the service's
-logo (Simple Icons, CC0); META+SHIFT+M does the same; Menu › Tools ›
-Features › Streaming service picks the service. A plugin offers services
+logo (Simple Icons, CC0); META+SHIFT+M does the same; Menu ›
+Setup › Accounts › Streaming service picks the service. A plugin offers services
 through `"media"` in its `plugin.json`: `{command, setting, services: [{id,
 name, identity, icon}]}`. For web apps the service's login and consent
 domains join `firefoxpwa.allowedDomains`, and tidal-hifi's own song note is
@@ -310,7 +311,7 @@ switched off, so a song change shows one note.
 
 ## System check
 
-`fabric-doctor` (*Menu › Tools › System check*) lists what is wrong on the
+`fabric-doctor` (*Menu › Toolbox › System Manager › System check*) lists what is wrong on the
 machine: failed system and user units, error-level journal lines since boot
 grouped by source with their most frequent messages, Hyprland config errors,
 and integrity — `.pacnew`/`.pacsave` files in `/etc`, orphaned packages, and

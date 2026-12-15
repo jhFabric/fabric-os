@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: virtual machines on libvirt (vm add-on). Menu › Tools ›
+# Fabric OS :: virtual machines on libvirt (vm add-on). Menu › Toolbox ›
 # Virtual machines. Every machine lives in libvirt's system instance
 # (qemu:///system), the same one virt-manager would show.
 #
@@ -73,8 +73,8 @@ setup() {
     die "the network did not start"
   firewall
   echo
-  if in_group; then echo "Done. Menu › Tools › Virtual machines › Create."
-  else echo "Done. Log out and in once (the group), then Menu › Tools › Virtual machines › Create."; fi
+  if in_group; then echo "Done. Menu › Toolbox › Virtual machines › Create."
+  else echo "Done. Log out and in once (the group), then Menu › Toolbox › Virtual machines › Create."; fi
 }
 
 # --- the machines ------------------------------------------------------------
@@ -175,7 +175,7 @@ keep_iso() {   # $1 name, $2 ISO
 }
 
 create() {
-  ready || die "not set up yet (Menu › Tools › Virtual machines › Set up), or log out and in once"
+  ready || die "not set up yet (Menu › Toolbox › Virtual machines › Set up), or log out and in once"
   local name iso mem cpus disk usb=() share="" ram_mb free_gb def_mem def_cpus
   echo "New virtual machine"
   echo
@@ -233,7 +233,7 @@ create() {
   keep_iso "$name" "$media"
   open "$name"
   echo
-  echo "$name runs; its window opens. Later: Menu › Tools › Virtual machines › Machines."
+  echo "$name runs; its window opens. Later: Menu › Toolbox › Virtual machines › Machines."
   [[ -n $share ]] && echo "In a Linux guest: mount -t virtiofs host /mnt"
   return 0
 }

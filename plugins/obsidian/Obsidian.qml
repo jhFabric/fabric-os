@@ -10,7 +10,7 @@ import qs.components
 // held in an overlay, the JH Notebook on SUPER+N, is moved out onto the
 // current workspace for that, since Obsidian keeps one window per vault.
 //
-// Menu › Features › Obsidian sets what the clicks do:
+// Menu › Setup › Plugins › Settings › Obsidian sets what the clicks do:
 //   picker   left click the vault picker, right click the overlay (default)
 //   overlay  left click the overlay, right click the vault picker
 // The overlay is `overlay`, a command set in bar.json
@@ -25,7 +25,7 @@ BarButton {
 
   icon: Qt.resolvedUrl("notebook.png")
   property string overlayName: "Notebook"  // what the overlay is called in the tooltip
-  // Menu › Tools › Features › Obsidian (setting "obsidian" in plugin.json)
+  // Menu › Setup › Plugins › Settings › Obsidian (setting "obsidian" in plugin.json)
   readonly property string mode: Features.values.obsidian === "overlay" ? "overlay" : "picker"
   tooltip: overlay === "" ? "Obsidian vaults"
          : mode === "overlay" ? overlayName + " — right click: vaults"

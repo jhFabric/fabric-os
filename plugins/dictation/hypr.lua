@@ -7,7 +7,7 @@
 local function voxtype()
   local f = io.open("/usr/bin/voxtype")
   if f then f:close() return true end
-  hl.dispatch(hl.dsp.exec_cmd('notify-send -a Dictation "Dictation is not set up" "Menu › Tools › Dictation › Set up"'))
+  hl.dispatch(hl.dsp.exec_cmd('notify-send -a Dictation "Dictation is not set up" "Menu › Toolbox › Local AI › Dictation › Set up"'))
   return false
 end
 local talking = false

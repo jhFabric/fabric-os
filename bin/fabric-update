@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fabric OS :: update the system (Menu › Updates).
+# Fabric OS :: update the system (Menu › Update).
 #
 #   fabric-update            everything: a snapshot of / first (the way back,
-#                            Menu › System › Snapshots › Roll back), then Arch
+#                            Menu › Toolbox › System Manager › Snapshots › Roll back), then Arch
 #                            repositories and AUR (yay), Flatpak apps if
 #                            Flatpak is installed, then Quickshell rebuilt if
 #                            it no longer matches Qt

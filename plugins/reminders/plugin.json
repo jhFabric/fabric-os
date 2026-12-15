@@ -23,7 +23,7 @@
   "menu": {
     "items": [
       {
-        "id": "tools",
+        "id": "toolbox",
         "items": [
           {
             "id": "reminder",

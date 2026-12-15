@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: the system's own wiki (Menu › Wiki).
+# Fabric OS :: the system's own wiki (Menu › Knowledge).
 #
 #   fabric-wiki list SECTION   the pages of a section as menu rows
 #                              (label<TAB>detail<TAB>path); SECTION is a folder

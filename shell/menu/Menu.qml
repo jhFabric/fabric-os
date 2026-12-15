@@ -15,16 +15,19 @@ import qs.components
 // ~/.config/fabric/menu.json, each merged on top by id. A row a plugin or the
 // user adds can carry "after" or "before" (a sibling's id) for its place.
 //
-// Keys: type to search (from the top menu, everything including the apps),
-// Up/Down or Tab to move, Enter or Right to open, Left/Escape to go back,
-// Escape on the top menu closes. A click outside the card closes it.
+// Keys: type to search (the menu's own rows only), Up/Down or Tab to move,
+// Enter or Right to open, Left/Escape to go back, Escape on the top menu
+// closes. A click outside the card closes it.
+//
+// The launcher (Apps › Launcher, tapping META) is a separate tool in the
+// same card: its search finds the apps and the launcher commands
+// (commands.json) by name or alias, "= <math>" shows a result in place, and
+// Escape closes it — it never goes back into the menu.
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
-//   qs -c fabric ipc call menu toggle root|apps.launcher|apps.install|update|system|…
-//   (a dotted path of ids; `apps` alone is the launcher, as before)
-//
-// Besides apps and rows the search finds launcher commands (commands.json)
-// by name or alias, and "= <math>" shows a result in place.
+//   qs -c fabric ipc call menu toggle root|apps|apps.install|update|onoff|…
+//   (a dotted path of ids; `apps` alone is the launcher; paths from before
+//   the regrouping of 2026-12-15 still work, see `renamed`)
 Singleton {
   id: menu
 
@@ -36,6 +39,8 @@ Singleton {
   property var whenOk: ({})        // `when` condition -> it held at the last open
 
   readonly property var current: stack.length ? stack[stack.length - 1] : tree
+  // The launcher is open (not the menu): its own search, Escape closes.
+  readonly property bool inLauncher: !!current && current.provider === "apps"
 
   // ---------------------------------------------------------------- data
 
@@ -153,7 +158,7 @@ Singleton {
   // command. commands.json beside this file and the plugins' commands
   // (plugin.json), ~/.config/fabric/commands.json merged on top by id
   // ("hidden": true removes a shipped one). They are found
-  // by typing in the apps menu (tapping META) and in the top menu's search.
+  // by typing in the launcher (tapping META), not in the menu's search.
   readonly property string commandsBasePath: Qt.resolvedUrl("commands.json").toString().replace(/^file:\/\//, "")
   readonly property string commandsUserPath: Quickshell.env("HOME") + "/.config/fabric/commands.json"
   property var commands: []
@@ -217,7 +222,7 @@ Singleton {
   // rest; null unless a space follows that word.
   function argumentCommand() {
     const m = filter.match(/^\s*(\S+)\s+([\s\S]*)$/)
-    if (!m || !(current === tree || current.provider === "apps")) return null
+    if (!m || !inLauncher) return null
     const word = m[1].toLowerCase()
     const c = liveCommands().find(k => k.argument && [k.name].concat(k.aliases || []).some(a => a.toLowerCase() === word))
     return c ? { command: c, rest: m[2].trim() } : null
@@ -251,13 +256,12 @@ Singleton {
 
   // ---------------------------------------------------------------- math
 
-  // "= 19% of 240" in the apps menu or the top menu's search: one row with
-  // the result (fabric-calc, Qalculate!'s engine); Enter copies it.
+  // "= 19% of 240" in the launcher: one row with the result (fabric-calc,
+  // Qalculate!'s engine); Enter copies it.
   property string calcText: ""
   property bool calcOk: false
   property bool calcStale: false
-  readonly property bool calcMode: /^\s*=/.test(filter)
-                                   && (!current || current === tree || current.provider === "apps")
+  readonly property bool calcMode: /^\s*=/.test(filter) && inLauncher
 
   Process {
     id: calcProc
@@ -467,7 +471,8 @@ Singleton {
     .filter(e => !e.noDisplay)
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  // Every row below a node, with where it lives as its description.
+  // Every menu row below a node, with where it lives as its description. The
+  // launcher is not part of it: the menu's search finds menu rows only.
   function flatten(node, crumb, out) {
     for (const c of node.items || []) {
       if (!shown(c)) continue
@@ -477,10 +482,6 @@ Singleton {
       if (c.action || c.edit || c.provider === "prompt")
         out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
       if (c.items) flatten(c, here, out)
-      if (c.provider === "apps") {
-        for (const k of liveCommands()) out.push(commandRow(k))
-        for (const e of apps) out.push(appRow(e))
-      }
     }
     return out
   }
@@ -508,10 +509,8 @@ Singleton {
       all = listRows(current)
       if (f === "" || all[0].kind === "info") return all
     }
-    // The launcher and the top menu search the same: every menu row, the
-    // commands and the apps (the whole tree, which holds the apps). The bare
-    // apps list shows apps only.
-    else if (current.provider === "apps") all = f !== "" ? flatten(tree, "", []) : apps.map(appRow)
+    // The launcher searches the commands and the apps; empty, it lists the apps.
+    else if (current.provider === "apps") all = f !== "" ? liveCommands().map(commandRow).concat(apps.map(appRow)) : apps.map(appRow)
     else if (current.provider === "emoji") all = emojis.map(emojiRow)
     else if (current.provider === "keybindings") all = binds.map(bindRow)
     else if (current.provider === "clipboard") all = clips.map(clipRow)
@@ -542,10 +541,37 @@ Singleton {
   // Short paths for key bindings: `apps` (tapping META) is the launcher.
   readonly property var aliases: ({ "apps": "apps.launcher" })
 
+  // Paths from before the regrouping of 2026-12-15 (key bindings and menu.json
+  // files of users): the longest old prefix is replaced by its new place.
+  readonly property var renamed: ({
+    "setup.launcher.commands": "toolbox.commands",
+    "setup.cosmetics": "setup.appearance",
+    "setup.security.fingerprint": "setup.user.fingerprint",
+    "tools.toggle": "setup.control.toggle",
+    "tools.features": "setup.plugins.settings",
+    "tools.doctor": "toolbox.system.doctor",
+    "tools.dictation": "toolbox.ai.dictation",
+    "system.about": "toolbox.system.fastfetch",
+    "system.snapshots": "toolbox.system.snapshots",
+    "system": "onoff",
+    "tools": "toolbox",
+    "wiki": "knowledge"
+  })
+
+  function newPath(path) {
+    const parts = path.split(".")
+    for (let n = parts.length; n > 0; n--) {
+      const head = parts.slice(0, n).join(".")
+      if (renamed[head] !== undefined) return [renamed[head]].concat(parts.slice(n)).join(".")
+    }
+    return path
+  }
+
   function find(path) {
     let node = tree, trail = []
     if (!path || path === "root") return trail
     if (aliases[path]) path = aliases[path]
+    path = newPath(path)
     for (const id of path.split(".")) {
       node = (node.items || []).find(c => c.id === id)
       if (!node) return null
@@ -577,8 +603,10 @@ Singleton {
   }
 
   function back() {
+    // The launcher is its own tool: leaving it closes it, never back into the menu.
+    if (inLauncher) close()
     // An edit prompt was filled by the menu, not typed: Escape leaves it.
-    if (filter !== "" && promptContext === "") filter = ""
+    else if (filter !== "" && promptContext === "") filter = ""
     else if (stack.length) {
       stack = stack.slice(0, -1); cursor = 0; promptContext = ""; filter = ""
       loadProvider(current)     // a list shows its changes after an edit
@@ -755,11 +783,13 @@ Singleton {
                   if (text === "" && menu.rows[menu.cursor] && menu.rows[menu.cursor].kind === "submenu") menu.activate(menu.cursor)
                   else return
                   break
+                // Left and Backspace on an empty line go back a level; the
+                // launcher has none (only Escape closes it).
                 case Qt.Key_Left:
-                  if (text === "") menu.back(); else return
+                  if (text === "" && !menu.inLauncher) menu.back(); else return
                   break
                 case Qt.Key_Backspace:
-                  if (text === "") menu.back(); else return
+                  if (text === "" && !menu.inLauncher) menu.back(); else if (text !== "") return
                   break
                 default: return
                 }

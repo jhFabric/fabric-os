@@ -12,7 +12,7 @@ import qs.notify
 //
 // The states that can be switched on from here stay hidden while off and
 // appear dimmed when the pointer comes to the spot left of the shown icons;
-// a click there switches the state on (reminder: opens Menu › Tools ›
+// a click there switches the state on (reminder: opens Menu › Toolbox ›
 // Reminder › Set one). Recording and the remote session only ever show
 // while on: a recording starts with META+SHIFT+B
 // (fabric-screenrecord), a remote session is not switched on from here.
@@ -89,7 +89,7 @@ Item {
 
   function switchOn(id) {
     switch (id) {
-      case "reminder":   Menu.open("tools.reminder.set"); break
+      case "reminder":   Menu.open("toolbox.reminder.set"); break
       case "dnd":        Notifications.setDnd(true); break
       case "nightlight": after("fabric-toggle nightlight on"); break
       case "stay-awake": after("fabric-toggle stay-awake on"); break

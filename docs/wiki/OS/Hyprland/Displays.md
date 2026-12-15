@@ -22,6 +22,6 @@ hl.monitor({ output = "DP-2", mode = "preferred", position = "2560x0", scale = 1
 ```
 
 `hyprctl monitors` lists the connected screens with their names and modes.
-The hardware page (Menu › Wiki › Hardware) names the model on each port.
+The hardware page (Menu › Knowledge › Hardware) names the model on each port.
 
 Reference: <https://wiki.hypr.land/configuring/core/monitors/>.

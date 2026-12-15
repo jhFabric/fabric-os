@@ -5,7 +5,7 @@ An add-on (not installed by default): virtual machines on
 (`qemu:///system`, the one virt-manager shows too). Install it with
 `fabric-plugin install vm` or from Menu › Setup › Plugins.
 
-## Menu › Tools › Virtual machines
+## Menu › Toolbox › Virtual machines
 
 | Row | What it does |
 |---|---|

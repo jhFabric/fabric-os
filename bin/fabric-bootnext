@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Fabric OS :: start once from another firmware boot entry (Menu › On/Off ›
+# Reboot › Into a device): a USB stick, a DVD, another disk. Sets the entry as
+# the firmware's one-time next boot (BootNext) and reboots; the boot after it
+# is Fabric OS again by itself.
+#
+#   fabric-bootnext list          the entries as menu rows
+#                                 (label<TAB>Boot<number><TAB>number)
+#   fabric-bootnext reboot NUM    reboot into entry NUM once (asks for sudo)
+#
+# Listed are the active entries except the ones that start this system (the
+# same EFI partition as the current boot) and Windows Boot Manager, which has
+# its own row (fabric-windows). Many boards show a generic "Removable Device"
+# entry; a stick plugged in after power-on may only appear there.
+set -uo pipefail
+
+entries() {   # number<TAB>label<TAB>partition uuid (empty for BBS entries)
+  efibootmgr 2>/dev/null | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\* \([^\t]*\)\t\(.*\)$/\1\t\2\t\3/p' |
+    while IFS=$'\t' read -r num label path; do
+      uuid=$(sed -n 's/^HD([0-9]*,GPT,\([0-9A-Fa-f-]*\),.*/\1/p' <<<"$path")
+      printf '%s\t%s\t%s\n' "$num" "$label" "${uuid,,}"
+    done
+}
+
+list() {
+  command -v efibootmgr >/dev/null || return 0
+  local current own num label uuid
+  current=$(efibootmgr 2>/dev/null | sed -n 's/^BootCurrent: //p')
+  own=$(entries | awk -F'\t' -v c="$current" '$1 == c { print $3 }')
+  entries | while IFS=$'\t' read -r num label uuid; do
+    [[ $num == "$current" || $label == "Windows Boot Manager" ]] && continue
+    [[ -n $own && $uuid == "$own" ]] && continue
+    printf '%s\tBoot%s\t%s\n' "${label#UEFI:}" "$num" "$num"
+  done
+}
+
+case ${1:-} in
+  list) list ;;
+  reboot)
+    num=${2:?usage: fabric-bootnext reboot NUM}
+    [[ $num =~ ^[0-9A-Fa-f]{4}$ ]] || { echo "Not a boot entry: $num"; exit 2; }
+    label=$(entries | awk -F'\t' -v n="$num" '$1 == n { print $2 }')
+    [[ -n $label ]] || { echo "No boot entry Boot$num."; exit 1; }
+    sudo efibootmgr --bootnext "$num" >/dev/null || { echo "Could not set the next boot."; exit 1; }
+    echo "Next boot: $label (Boot$num), once. Rebooting…"
+    sleep 1
+    systemctl reboot ;;
+  *) echo "usage: fabric-bootnext list | reboot NUM" >&2; exit 2 ;;
+esac

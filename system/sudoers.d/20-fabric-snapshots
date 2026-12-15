@@ -1,4 +1,4 @@
 # Fabric OS: the menu lists the snapshots of / without a password (Menu ›
-# System › Snapshots). Exactly this read-only command; everything else that
+# Toolbox › System Manager › Snapshots). Exactly this read-only command; everything else that
 # Snapper does still asks for the password.
 %wheel ALL=(root) NOPASSWD: /usr/bin/snapper --csvout --separator ; --no-headers -c root list --columns number\,date\,description

@@ -5,7 +5,7 @@ When `/` is on Btrfs, a file system that can freeze its state in a
 snapshots of it with Snapper.
 
 - `fabric-update` takes a snapshot of `/` before every update.
-- Menu › System › Snapshots lists them, takes one by hand and rolls back:
+- Menu › Toolbox › System Manager › Snapshots lists them, takes one by hand and rolls back:
   `/` becomes what it was in that snapshot from the next boot on.
 - Only `/` is snapshotted. `/home`, the logs and the package cache are
   separate subvolumes, so a rollback never takes your files back in time.

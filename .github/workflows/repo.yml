@@ -7,7 +7,7 @@
 # its folder (pkg/fabric-plugin/PKGBUILD): a package whose file name is
 # published already is kept as published, so machines get only what changed. Machines set up by fabric-setup have
 #   Server = https://github.com/jhFabric/fabric-os/releases/download/repo
-# and get the new version with their next pacman -Syu (Menu › Updates).
+# and get the new version with their next pacman -Syu (Menu › Update).
 name: repo
 
 on:

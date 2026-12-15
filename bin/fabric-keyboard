@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: the keyboard layout (Menu › Setup › Keyboard › Layout).
+# Fabric OS :: the keyboard layout (Menu › Setup › Control Center › Keyboard › Layout).
 #
 #   fabric-keyboard                         print the layout: "de deadacute"
 #   fabric-keyboard check "de deadacute"    describe it, or fail with the reason
@@ -52,7 +52,7 @@ set_layout() {
   read -r layouts variants _ <<<"$1"
   mkdir -p "$(dirname "$OUT")"
   cat >"$OUT" <<EOF
--- Written by Fabric OS (Menu › Setup › Keyboard › Layout); changed there.
+-- Written by Fabric OS (Menu › Setup › Control Center › Keyboard › Layout); changed there.
 hl.config({ input = { kb_layout = "$layouts", kb_variant = "${variants:-}" } })
 EOF
   hyprctl reload >/dev/null

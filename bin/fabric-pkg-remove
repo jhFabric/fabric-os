@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fabric OS :: pick installed packages and remove them.
 #
-#   fabric-pkg-remove             packages installed explicitly (repos and AUR)
+#   fabric-pkg-remove             packages installed explicitly from the repositories
+#   fabric-pkg-remove --aur       packages from the AUR (and others no repository has)
 #   fabric-pkg-remove --flatpak   Flatpak apps
 #
 # Repository and AUR packages are removed with their no longer needed
@@ -14,12 +15,17 @@ case ${1:-} in
     list() { flatpak list --app --columns=application; }
     info='flatpak info {1}'
     remove() { flatpak uninstall "$@"; } ;;
-  "")
-    title="installed packages"
-    list() { pacman -Qeq; }
+  --aur)
+    title="AUR"
+    list() { pacman -Qmq; }
     info='pacman -Qi {1}'
     remove() { sudo pacman -Rns "$@"; } ;;
-  *) echo "usage: fabric-pkg-remove [--flatpak]" >&2; exit 2 ;;
+  "")
+    title="installed packages"
+    list() { pacman -Qeqn; }
+    info='pacman -Qi {1}'
+    remove() { sudo pacman -Rns "$@"; } ;;
+  *) echo "usage: fabric-pkg-remove [--aur|--flatpak]" >&2; exit 2 ;;
 esac
 
 mapfile -t picked < <(list | fzf --multi --prompt "Remove from $title › " \

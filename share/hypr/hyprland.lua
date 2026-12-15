@@ -127,7 +127,7 @@ end)
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 -- Qt apps take their colours and icons from qt6ct, which fabric-theme and
--- Menu › Setup › Cosmetics › Icons write.
+-- Menu › Setup › Appearance › Icons write.
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 
 -- No update-news or donation window after a Hyprland update.
@@ -378,12 +378,12 @@ hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime que
 -- other app keys come with their plugins' hypr files (ADR 0010).
 
 -- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:
--- jh-desktop-kit), META+ESCAPE and the power key the system menu.
+-- jh-desktop-kit), META+ESCAPE and the power key On/Off.
 hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(menu .. " root"), { description = "Menu" })
-hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " system"), { description = "System menu" })
+hl.bind(mainMod .. " + ESCAPE", hl.dsp.exec_cmd(menu .. " onoff"), { description = "On/Off menu" })
 -- The power key opens the same menu (logind ignores the key: defaults/logind),
 -- also while the screen is locked.
-hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " system"), { locked = true, description = "Power menu" })
+hl.bind("XF86PowerOff", hl.dsp.exec_cmd(menu .. " onoff"), { locked = true, description = "Power menu" })
 
 -- Lock now (shell/lock/Lock.qml).
 hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })
@@ -391,7 +391,7 @@ hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock l
 -- META+SHIFT+SPACE hides and shows the bar.
 hl.bind(mainMod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs -c fabric ipc call bar toggleVisible"), { description = "Hide or show the bar" })
 
--- Keyboard layouts set in Menu › Setup › Keyboard: next and previous.
+-- Keyboard layouts set in Menu › Setup › Control Center › Keyboard: next and previous.
 hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })
 hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all prev"), { description = "Previous keyboard layout" })
 

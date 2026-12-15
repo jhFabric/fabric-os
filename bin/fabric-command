@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: launcher commands (Menu › Setup › Launcher › Commands). A
+# Fabric OS :: launcher commands (Menu › Toolbox › Commands). A
 # command is a name the launcher shows, aliases that only find it, and a bash
 # command. Fabric's own ones ship with the shell (menu/commands.json) and
 # with its plugins (plugin.json "commands"); the user's live in
@@ -119,7 +119,7 @@ write_user() {
     jq --argjson l "$list" '.commands = $l' "$USER_FILE" >"$tmp"
   else
     jq -n --argjson l "$list" '{
-      _doc: "Your launcher commands, merged on top of Fabric OS'"'"'s: an existing id changes that command, a new id adds one, \"hidden\": true removes a shipped one. Menu › Setup › Launcher › Commands edits this file.",
+      _doc: "Your launcher commands, merged on top of Fabric OS'"'"'s: an existing id changes that command, a new id adds one, \"hidden\": true removes a shipped one. Menu › Toolbox › Commands edits this file.",
       commands: $l }' >"$tmp"
   fi && mv "$tmp" "$USER_FILE" || { rm -f "$tmp"; return 1; }
 }

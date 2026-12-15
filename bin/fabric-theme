@@ -1,5 +1,5 @@
 #!/usr/bin/env -S python3 -I
-"""Fabric OS :: colour themes (Menu › Setup › Cosmetics).
+"""Fabric OS :: colour themes (Menu › Setup › Appearance).
 
 A theme is a folder with two Base16 schemes, dark.yaml and light.yaml, in the
 standard Base16 format (baseXX: "rrggbb" lines). Fabric OS uses base06 as
@@ -186,7 +186,7 @@ def write(path, text):
 
 def t_palette(s, mode):
     write(PALETTE, "# Fabric OS :: the current colours, written by fabric-theme from the\n"
-          "# theme chosen in Menu › Setup › Cosmetics (~/.config/fabric/theme.conf).\n"
+          "# theme chosen in Menu › Setup › Appearance (~/.config/fabric/theme.conf).\n"
           "# Edit the theme in ~/.config/fabric/themes/, not this file.\n"
           + dump(s, mode).split("\n", 1)[1])
 

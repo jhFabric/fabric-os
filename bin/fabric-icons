@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: icon themes (Menu › Setup › Cosmetics › Icons).
+# Fabric OS :: icon themes (Menu › Setup › Appearance › Icons).
 #
 #   fabric-icons list            installed themes as menu rows: own ones
 #                                (~/.local/share/icons, ~/.icons) first, then
@@ -134,7 +134,7 @@ install_pkg() {
   src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
   [[ -n $src ]] || { echo "Not in the icon catalogue: $pkg" >&2; return 2; }
   if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else fabric-yay -S --needed "$pkg"; fi || return
-  echo; echo "Installed. Choose it in Menu › Setup › Cosmetics › Icons."
+  echo; echo "Installed. Choose it in Menu › Setup › Appearance › Icons."
 }
 
 case ${1:-} in

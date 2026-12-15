@@ -4,7 +4,7 @@ Fabric OS is a desktop system on plain Arch Linux, Hyprland and Quickshell.
 It changes only when its user decides it should: nothing installs apps that
 were not asked for, and nothing removes the user's apps.
 
-This folder is the system's own documentation, the one *Menu › Wiki* opens.
+This folder is the system's own documentation, the one *Menu › Knowledge* opens.
 It describes Fabric OS itself, independent of any particular machine.
 
 > Status: v0.1. How Fabric OS is built — the three layers, the package, the

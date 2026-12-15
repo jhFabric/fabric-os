@@ -14,7 +14,7 @@ from the repo with `qs -p shell`.
 | `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
 | `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
-| `Features.qml` | The settings chosen in Menu › Features, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
+| `Features.qml` | The settings chosen in Menu › Setup › Plugins › Settings, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
@@ -53,30 +53,40 @@ the month only.
 
 ## Menu
 
-Sections: **Apps** (Install, Remove, Launcher),
-**Setup** (Control Center, Cosmetics, Defaults, Launcher, Security, Config,
-User), **Tools** (Toggle, Features, Reminder), **Updates** (All, Fabric OS —
-planned, Arch, AUR, Flatpak, Firmware), **Wiki** (the system's docs,
-`docs/`, installed to `/usr/share/doc/fabric-os`), **System** (About,
-Snapshots, then lock … shutdown).
+Sections (regrouped 2026-12-15):
+
+| Section | Rows |
+|---|---|
+| **Apps** | Launcher, Install, Remove (Package, AUR, Flatpak) |
+| **Setup** | Control Center (with Toggle), Defaults, Appearance, Plugins (with each plugin's Settings), Security, Config, Accounts, User |
+| **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, then the plugins' tools: Virtual machines, Docker, Local AI (Dictation, Ollama models), Reminder |
+| **Knowledge** | the system's docs (`docs/`, installed to `/usr/share/doc/fabric-os`) |
+| **Update** | All, Fabric OS — planned, Arch, AUR, Flatpak, Firmware |
+| **On/Off** | Session (Lock, Logout), Sleep (Suspend, Hibernate), Reboot (Into Windows, Into BIOS, Into a device, Reboot), Shutdown |
 
 `qs -c fabric ipc call menu toggle <path>` opens it (`root`, a dotted path such
-as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher, as
-before the regrouping); Hyprland binds META+SPACE to the top menu, META+ESCAPE
-and the power key to System (logind ignores the key,
-`system/logind.conf.d/`). Type to search: the top menu and the launcher (tapping
-META) search the same — every row, every launcher command and every app.
+as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher).
+Paths from before the regrouping (`system`, `tools.…`, `wiki`,
+`setup.cosmetics`, …) still open their new place (`renamed` in `Menu.qml`).
+Hyprland binds META+SPACE to the top menu, META+ESCAPE and the power key to
+On/Off (logind ignores the key, `system/logind.conf.d/`).
+
+**Menu and launcher are two tools.** Typing in the menu searches the menu's
+own rows only. The launcher (Apps › Launcher, tapping META) searches the
+apps and the launcher commands, shows `= <math>`, and Escape closes it — it
+never goes back into the menu; Left and Backspace on an empty line do
+nothing there.
 Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
 
-*System › Reboot to Windows* (only when the firmware has a "Windows Boot
+*On/Off › Reboot › Into Windows* (only when the firmware has a "Windows Boot
 Manager" entry) sets that entry as the one-time next boot and reboots
 (`fabric-windows`); Windows' own EFI partition and entry are never touched,
 and the boot after Windows is Fabric OS again. The board's boot menu at
 power-on reaches Windows when Linux does not start.
 
-*System › Snapshots* (only with Snapper's `root` config) covers `/` only:
+*Toolbox › System Manager › Snapshots* (only with Snapper's `root` config) covers `/` only:
 `/home`, `/var/log` and the package cache are separate subvolumes and stay as
 they are. *Create* is a prompt for a description; `fabric-update` takes one
 ("before update") before every upgrade. Snapper keeps the last 5. *Roll back*
@@ -92,17 +102,17 @@ Snapshots are not in the boot menu; the LTS kernel entry is the fallback when
 a new kernel does not boot (`fabric-snapshot`).
 
 Launcher commands (`menu/commands.json`, merged with
-`~/.config/fabric/commands.json`) are searchable rows in the apps menu and in
-the top menu's search, and `= <math>` shows one result row
+`~/.config/fabric/commands.json`) are searchable rows in the launcher (not in
+the menu's search), and `= <math>` shows one result row there
 (see the main README). `qs -c fabric ipc call menu search <path> <text>` opens a
 menu with a search typed in. A `list` menu can carry `stay` (back to the
 list after its action) and `edit` (Enter opens a prompt filled with the row's
-fourth field); *Setup › Launcher › Commands* is built from both.
+fourth field); *Toolbox › Commands* is built from both.
 
 ## Setup
 
 *Menu › Setup* (Control Center and the rest) holds the system settings;
-dictation is the dictation plugin's (Menu › Tools › Dictation); passwordless
+dictation is the dictation plugin's (Menu › Toolbox › Local AI › Dictation); passwordless
 sudo and login, Secure Boot, language and edition; input methods (fcitx5)
 are not part of Fabric OS. Rows:
 
@@ -223,7 +233,7 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 
 ## Not yet ported
 
-- Launcher commands (keywords for any command, Menu › Setup › Launcher ›
+- Launcher commands (keywords for any command, Menu › Toolbox ›
   Commands): the place for everything without a key under the META rule
 
 ## Function bar

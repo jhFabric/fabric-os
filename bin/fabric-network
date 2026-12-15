@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: DNS, host name and Wi-Fi sharing (Menu › Setup › Network).
+# Fabric OS :: DNS, host name and Wi-Fi sharing (Menu › Setup › Control Center › Network).
 #
 #   fabric-network dns                     print "DHCP" or "Custom: <servers>"
 #   fabric-network dns dhcp                use the servers DHCP hands out (sudo)
@@ -45,7 +45,7 @@ dns_set() {
     custom)
       dns_check "$2" >/dev/null || { dns_check "$2"; exit 1; }
       local list; list=$(echo ${2//,/ } | tr ' ' ',')
-      printf '%s\n' '# Fabric OS: Menu › Setup › Network › DNS' '[global-dns-domain-*]' "servers=$list" \
+      printf '%s\n' '# Fabric OS: Menu › Setup › Control Center › Network › DNS' '[global-dns-domain-*]' "servers=$list" \
         | sudo tee "$CONF" >/dev/null
       reload_nm ;;
   esac

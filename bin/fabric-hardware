@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fabric OS :: the machine's hardware as one Markdown page (Menu › Wiki › Hardware).
+"""Fabric OS :: the machine's hardware as one Markdown page (Menu › Knowledge › Hardware).
 
   fabric-hardware            print the page
   fabric-hardware --write    write /var/lib/fabric/hardware.md (root; the
@@ -274,7 +274,7 @@ def page() -> str:
         f"# Hardware of {host}",
         "",
         f"Written by `fabric-hardware` at {now}, kernel {os.uname().release}. "
-        "Menu › Wiki › Hardware shows a fresh copy after every boot, so a part swapped since shows up. "
+        "Menu › Knowledge › Hardware shows a fresh copy after every boot, so a part swapped since shows up. "
         "Serial numbers and network addresses are left out.",
         "", "## Machine", "", *machine(),
         "", "## Processor", "", *cpu(),

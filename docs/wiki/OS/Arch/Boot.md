@@ -9,7 +9,7 @@ From power-on to the desktop, a Fabric OS machine goes through:
    the root partition is encrypted with LUKS, unlocks it and mounts `/`.
    Plymouth draws the Fabric splash over this (`quiet splash` on the kernel
    command line). On a desktop, num lock is already on at the password
-   prompt (the `fabric-numlock` hook; Menu › Setup › Control › Keyboard ›
+   prompt (the `fabric-numlock` hook; Menu › Setup › Control Center › Keyboard ›
    Num lock decides, `fabric-setup` copies the choice into the image).
 4. **systemd** starts the services, then **greetd** signs the user in:
    the disk password is the login, so after unlocking the desktop starts

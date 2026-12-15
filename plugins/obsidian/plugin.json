@@ -41,33 +41,38 @@
   "menu": {
     "items": [
       {
-        "id": "tools",
+        "id": "setup",
         "items": [
           {
-            "id": "features",
+            "id": "plugins",
             "items": [
               {
-                "id": "obsidian",
-                "before": "translator",
-                "label": "Obsidian",
-                "icon": "",
-                "description": "What a click on the Obsidian button does",
+                "id": "settings",
                 "items": [
                   {
-                    "id": "picker",
-                    "label": "Vault picker",
+                    "id": "obsidian",
+                    "before": "translator",
+                    "label": "Obsidian",
                     "icon": "",
-                    "description": "Left click; right click the notebook overlay",
-                    "action": "fabric-feature set obsidian picker",
-                    "checked": "fabric-feature is obsidian picker"
-                  },
-                  {
-                    "id": "overlay",
-                    "label": "Notebook overlay",
-                    "icon": "󰠮",
-                    "description": "Left click; right click the vault picker",
-                    "action": "fabric-feature set obsidian overlay",
-                    "checked": "fabric-feature is obsidian overlay"
+                    "description": "What a click on the Obsidian button does",
+                    "items": [
+                      {
+                        "id": "picker",
+                        "label": "Vault picker",
+                        "icon": "",
+                        "description": "Left click; right click the notebook overlay",
+                        "action": "fabric-feature set obsidian picker",
+                        "checked": "fabric-feature is obsidian picker"
+                      },
+                      {
+                        "id": "overlay",
+                        "label": "Notebook overlay",
+                        "icon": "󰠮",
+                        "description": "Left click; right click the vault picker",
+                        "action": "fabric-feature set obsidian overlay",
+                        "checked": "fabric-feature is obsidian overlay"
+                      }
+                    ]
                   }
                 ]
               }
@@ -77,7 +82,7 @@
       },
       {
         "id": "obsidian",
-        "after": "system",
+        "after": "onoff",
         "label": "Obsidian",
         "icon": "",
         "provider": "list",

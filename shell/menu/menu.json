@@ -35,6 +35,13 @@
       "icon": "",
       "items": [
         {
+          "id": "launcher",
+          "label": "Launcher",
+          "icon": "󰀻",
+          "provider": "apps",
+          "description": "Every app, as tapping META shows them"
+        },
+        {
           "id": "install",
           "label": "Install",
           "icon": "",
@@ -76,6 +83,14 @@
               "action": "fabric-dialog fabric-pkg-remove"
             },
             {
+              "id": "aur",
+              "label": "AUR",
+              "icon": "",
+              "description": "Packages from the Arch User Repository",
+              "action": "fabric-dialog fabric-pkg-remove --aur",
+              "when": "pacman -Qmq | grep -q ."
+            },
+            {
               "id": "flatpak",
               "label": "Flatpak",
               "icon": "",
@@ -83,13 +98,6 @@
               "action": "fabric-dialog fabric-pkg-remove --flatpak"
             }
           ]
-        },
-        {
-          "id": "launcher",
-          "label": "Launcher",
-          "icon": "󰀻",
-          "provider": "apps",
-          "description": "Every app, as tapping META shows them"
         }
       ]
     },
@@ -298,12 +306,111 @@
                   "placeholder": "Formats…"
                 }
               ]
+            },
+            {
+              "id": "toggle",
+              "label": "Toggle",
+              "icon": "",
+              "items": [
+                {
+                  "id": "nightlight",
+                  "label": "Night Light",
+                  "icon": "",
+                  "description": "Warm screen colours",
+                  "action": "fabric-toggle nightlight"
+                },
+                {
+                  "id": "stay-awake",
+                  "label": "Stay Awake",
+                  "icon": "",
+                  "description": "No idle lock, no sleep",
+                  "action": "fabric-toggle stay-awake"
+                },
+                {
+                  "id": "dnd",
+                  "label": "Do Not Disturb",
+                  "icon": "",
+                  "description": "Notifications only to the history",
+                  "action": "qs -c fabric ipc call notifications toggleDnd"
+                }
+              ]
             }
           ]
         },
         {
-          "id": "cosmetics",
-          "label": "Cosmetics",
+          "id": "defaults",
+          "label": "Defaults",
+          "icon": "󰓎",
+          "items": [
+            {
+              "id": "browser",
+              "label": "Browser",
+              "icon": "󰖟",
+              "items": [
+                {
+                  "id": "firefox",
+                  "label": "Firefox",
+                  "icon": "󰈹",
+                  "action": "fabric-default browser firefox",
+                  "checked": "fabric-default is browser firefox",
+                  "when": "[[ -f /usr/share/applications/firefox.desktop || -f /usr/local/share/applications/firefox.desktop ]]"
+                },
+                {
+                  "id": "chromium",
+                  "label": "Chromium",
+                  "icon": "󰊯",
+                  "action": "fabric-default browser chromium",
+                  "checked": "fabric-default is browser chromium",
+                  "when": "[[ -f /usr/share/applications/chromium.desktop || -f /usr/local/share/applications/chromium.desktop ]]"
+                }
+              ]
+            },
+            {
+              "id": "editor",
+              "label": "Editor",
+              "icon": "󰷉",
+              "items": [
+                {
+                  "id": "kwrite",
+                  "label": "KWrite",
+                  "icon": "󰏫",
+                  "action": "fabric-default editor kwrite",
+                  "checked": "fabric-default is editor kwrite",
+                  "when": "[[ -f /usr/share/applications/org.kde.kwrite.desktop || -f /usr/local/share/applications/org.kde.kwrite.desktop ]]"
+                },
+                {
+                  "id": "code",
+                  "label": "VS Code",
+                  "icon": "󰨞",
+                  "action": "fabric-default editor code",
+                  "checked": "fabric-default is editor code",
+                  "when": "[[ -f /usr/share/applications/code.desktop || -f /usr/local/share/applications/code.desktop ]]"
+                },
+                {
+                  "id": "nvim",
+                  "label": "Neovim",
+                  "icon": "",
+                  "action": "fabric-default editor nvim",
+                  "checked": "fabric-default is editor nvim",
+                  "when": "[[ -f /usr/share/applications/nvim.desktop || -f /usr/local/share/applications/nvim.desktop ]]"
+                }
+              ]
+            },
+            {
+              "id": "filetypes",
+              "label": "Filetypes",
+              "icon": "󰈙",
+              "provider": "list",
+              "list": "fabric-mime list",
+              "action": "fabric-dialog fabric-mime pick",
+              "itemIcon": "󰈙",
+              "description": "Which app opens which file ending"
+            }
+          ]
+        },
+        {
+          "id": "appearance",
+          "label": "Appearance",
           "icon": "󰏘",
           "items": [
             {
@@ -492,77 +599,6 @@
           ]
         },
         {
-          "id": "defaults",
-          "label": "Defaults",
-          "icon": "󰓎",
-          "items": [
-            {
-              "id": "browser",
-              "label": "Browser",
-              "icon": "󰖟",
-              "items": [
-                {
-                  "id": "firefox",
-                  "label": "Firefox",
-                  "icon": "󰈹",
-                  "action": "fabric-default browser firefox",
-                  "checked": "fabric-default is browser firefox",
-                  "when": "[[ -f /usr/share/applications/firefox.desktop || -f /usr/local/share/applications/firefox.desktop ]]"
-                },
-                {
-                  "id": "chromium",
-                  "label": "Chromium",
-                  "icon": "󰊯",
-                  "action": "fabric-default browser chromium",
-                  "checked": "fabric-default is browser chromium",
-                  "when": "[[ -f /usr/share/applications/chromium.desktop || -f /usr/local/share/applications/chromium.desktop ]]"
-                }
-              ]
-            },
-            {
-              "id": "editor",
-              "label": "Editor",
-              "icon": "󰷉",
-              "items": [
-                {
-                  "id": "kwrite",
-                  "label": "KWrite",
-                  "icon": "󰏫",
-                  "action": "fabric-default editor kwrite",
-                  "checked": "fabric-default is editor kwrite",
-                  "when": "[[ -f /usr/share/applications/org.kde.kwrite.desktop || -f /usr/local/share/applications/org.kde.kwrite.desktop ]]"
-                },
-                {
-                  "id": "code",
-                  "label": "VS Code",
-                  "icon": "󰨞",
-                  "action": "fabric-default editor code",
-                  "checked": "fabric-default is editor code",
-                  "when": "[[ -f /usr/share/applications/code.desktop || -f /usr/local/share/applications/code.desktop ]]"
-                },
-                {
-                  "id": "nvim",
-                  "label": "Neovim",
-                  "icon": "",
-                  "action": "fabric-default editor nvim",
-                  "checked": "fabric-default is editor nvim",
-                  "when": "[[ -f /usr/share/applications/nvim.desktop || -f /usr/local/share/applications/nvim.desktop ]]"
-                }
-              ]
-            },
-            {
-              "id": "filetypes",
-              "label": "Filetypes",
-              "icon": "󰈙",
-              "provider": "list",
-              "list": "fabric-mime list",
-              "action": "fabric-dialog fabric-mime pick",
-              "itemIcon": "󰈙",
-              "description": "Which app opens which file ending"
-            }
-          ]
-        },
-        {
           "id": "plugins",
           "label": "Plugins",
           "icon": "󰐱",
@@ -629,67 +665,43 @@
               "icon": "󰉋",
               "action": "mkdir -p ~/.local/share/fabric/plugins && xdg-open ~/.local/share/fabric/plugins",
               "description": "~/.local/share/fabric/plugins"
-            }
-          ]
-        },
-        {
-          "id": "launcher",
-          "label": "Launcher",
-          "icon": "󰍉",
-          "description": "What tapping META finds",
-          "items": [
+            },
             {
-              "id": "commands",
-              "label": "Commands",
-              "icon": "󰆍",
-              "description": "Names and aliases for any command",
+              "id": "settings",
+              "label": "Settings",
+              "icon": "󰐱",
+              "description": "What plugins offer to set",
               "items": [
                 {
-                  "id": "add",
-                  "label": "Add",
-                  "icon": "󰐕",
-                  "description": "A new command",
-                  "provider": "prompt",
-                  "placeholder": "Name, aliases = command…",
-                  "hint": "Name first, then aliases, then = and the command: Pipette, farbwähler = fabric-pipette",
-                  "preview": "fabric-command --preview",
-                  "action": "fabric-command --save",
-                  "stay": true
-                },
-                {
-                  "id": "edit",
-                  "label": "Edit",
-                  "icon": "󰏫",
-                  "provider": "list",
-                  "list": "fabric-command list",
-                  "itemIcon": "󰆍",
-                  "empty": "No commands",
-                  "edit": {
-                    "provider": "prompt",
-                    "placeholder": "Name, aliases = command…",
-                    "hint": "Name first, then aliases, then = and the command: Pipette, farbwähler = fabric-pipette",
-                    "preview": "fabric-command --preview",
-                    "action": "fabric-command --save",
-                    "stay": true
-                  }
-                },
-                {
-                  "id": "delete",
-                  "label": "Delete",
-                  "icon": "󰆴",
-                  "provider": "list",
-                  "list": "fabric-command list",
-                  "itemIcon": "󰆴",
-                  "empty": "No commands",
-                  "action": "fabric-command --delete",
-                  "stay": true
-                },
-                {
-                  "id": "file",
-                  "label": "Open file",
-                  "icon": "󰷈",
-                  "action": "fabric-edit ~/.config/fabric/commands.json",
-                  "description": "Your commands as JSON, with icons"
+                  "id": "translator",
+                  "label": "Translator",
+                  "icon": "󰗊",
+                  "description": "Offline, words to sentences (META+SHIFT+T)",
+                  "items": [
+                    {
+                      "id": "open",
+                      "label": "Open",
+                      "icon": "󰗊",
+                      "action": "fabric-translator",
+                      "when": "fabric-feature installed translator"
+                    },
+                    {
+                      "id": "install",
+                      "label": "Install or update",
+                      "icon": "󰇚",
+                      "description": "German ⇄ English; more pairs in its From/To tabs",
+                      "action": "fabric-dialog fabric-feature install translator",
+                      "checked": "fabric-feature installed translator"
+                    },
+                    {
+                      "id": "remove",
+                      "label": "Remove",
+                      "icon": "󰆴",
+                      "description": "Downloaded languages stay",
+                      "action": "fabric-dialog fabric-feature remove translator",
+                      "when": "fabric-feature installed translator"
+                    }
+                  ]
                 }
               ]
             }
@@ -700,15 +712,6 @@
           "label": "Security",
           "icon": "󰦝",
           "items": [
-            {
-              "id": "fingerprint",
-              "label": "Fingerprint",
-              "icon": "󰈷",
-              "action": "fabric-dialog fabric-security fingerprint",
-              "description": "Unlock sudo, polkit and the lock screen with a finger",
-              "checked": "fabric-security is fingerprint",
-              "when": "fabric-security has-fingerprint"
-            },
             {
               "id": "fido2",
               "label": "FIDO2",
@@ -860,10 +863,26 @@
           ]
         },
         {
+          "id": "accounts",
+          "label": "Accounts",
+          "icon": "󰭘",
+          "description": "Third-party accounts the system uses",
+          "items": []
+        },
+        {
           "id": "user",
           "label": "User",
           "icon": "󰀄",
           "items": [
+            {
+              "id": "fingerprint",
+              "label": "Fingerprint",
+              "icon": "󰈷",
+              "action": "fabric-dialog fabric-security fingerprint",
+              "description": "Unlock sudo, polkit and the lock screen with a finger",
+              "checked": "fabric-security is fingerprint",
+              "when": "fabric-security has-fingerprint"
+            },
             {
               "id": "readme",
               "label": "README",
@@ -883,140 +902,157 @@
       ]
     },
     {
-      "id": "tools",
-      "label": "Tools",
-      "icon": "󱁤",
+      "id": "toolbox",
+      "label": "Toolbox",
+      "icon": "󰦬",
       "items": [
         {
-          "id": "toggle",
-          "label": "Toggle",
-          "icon": "",
+          "id": "system",
+          "label": "System Manager",
+          "icon": "󰨇",
           "items": [
             {
-              "id": "nightlight",
-              "label": "Night Light",
-              "icon": "",
-              "description": "Warm screen colours",
-              "action": "fabric-toggle nightlight"
+              "id": "fastfetch",
+              "label": "Fastfetch",
+              "icon": "",
+              "action": "fabric-dialog fastfetch",
+              "description": "This machine at a glance"
             },
             {
-              "id": "stay-awake",
-              "label": "Stay Awake",
-              "icon": "",
-              "description": "No idle lock, no sleep",
-              "action": "fabric-toggle stay-awake"
+              "id": "btop",
+              "label": "Btop",
+              "icon": "󰘚",
+              "description": "Processes, CPU, memory, disks, network",
+              "action": "fabric-dialog btop"
             },
             {
-              "id": "dnd",
-              "label": "Do Not Disturb",
-              "icon": "",
-              "description": "Notifications only to the history",
-              "action": "qs -c fabric ipc call notifications toggleDnd"
-            }
-          ]
-        },
-        {
-          "id": "doctor",
-          "label": "System check",
-          "icon": "󰓙",
-          "action": "fabric-dialog fabric-doctor",
-          "description": "Failed units, errors since boot, config errors, integrity"
-        },
-        {
-          "id": "features",
-          "label": "Features",
-          "icon": "󰐱",
-          "description": "Optional parts of the desktop",
-          "items": [
+              "id": "disktree",
+              "label": "Disk tree",
+              "icon": "󰋊",
+              "description": "What fills the disk, folder by folder (gdu)",
+              "action": "fabric-dialog gdu ~"
+            },
             {
-              "id": "translator",
-              "label": "Translator",
-              "icon": "󰗊",
-              "description": "Offline, words to sentences (META+SHIFT+T)",
+              "id": "snapshots",
+              "label": "Snapshots",
+              "icon": "󰁯",
+              "description": "Snapshots of /, taken before every update",
+              "when": "[[ -f /etc/snapper/configs/root ]]",
               "items": [
                 {
-                  "id": "open",
-                  "label": "Open",
-                  "icon": "󰗊",
-                  "action": "fabric-translator",
-                  "when": "fabric-feature installed translator"
+                  "id": "create",
+                  "label": "Create",
+                  "icon": "󰐕",
+                  "provider": "prompt",
+                  "preview": "fabric-snapshot check",
+                  "action": "fabric-dialog fabric-snapshot create",
+                  "hint": "What it is for, e.g. before trying X",
+                  "placeholder": "Snapshot description…"
                 },
                 {
-                  "id": "install",
-                  "label": "Install or update",
-                  "icon": "󰇚",
-                  "description": "German ⇄ English; more pairs in its From/To tabs",
-                  "action": "fabric-dialog fabric-feature install translator",
-                  "checked": "fabric-feature installed translator"
-                },
-                {
-                  "id": "remove",
-                  "label": "Remove",
-                  "icon": "󰆴",
-                  "description": "Downloaded languages stay",
-                  "action": "fabric-dialog fabric-feature remove translator",
-                  "when": "fabric-feature installed translator"
+                  "id": "rollback",
+                  "label": "Roll back",
+                  "icon": "󰦛",
+                  "description": "Make / what it was in a snapshot",
+                  "when": "fabric-snapshot can-rollback",
+                  "provider": "list",
+                  "list": "fabric-snapshot list",
+                  "action": "fabric-dialog fabric-snapshot rollback",
+                  "empty": "No snapshots yet",
+                  "itemIcon": "󰁯"
                 }
               ]
+            },
+            {
+              "id": "doctor",
+              "label": "System check",
+              "icon": "󰓙",
+              "action": "fabric-dialog fabric-doctor",
+              "description": "Failed units, errors since boot, config errors, integrity"
+            }
+          ]
+        },
+        {
+          "id": "commands",
+          "label": "Commands",
+          "icon": "󰆍",
+          "description": "Launcher commands: add, edit, delete",
+          "items": [
+            {
+              "id": "add",
+              "label": "Add",
+              "icon": "󰐕",
+              "description": "A new command",
+              "provider": "prompt",
+              "placeholder": "Name, aliases = command…",
+              "hint": "Name first, then aliases, then = and the command: Pipette, farbwähler = fabric-pipette",
+              "preview": "fabric-command --preview",
+              "action": "fabric-command --save",
+              "stay": true
+            },
+            {
+              "id": "edit",
+              "label": "Edit",
+              "icon": "󰏫",
+              "provider": "list",
+              "list": "fabric-command list",
+              "itemIcon": "󰆍",
+              "empty": "No commands",
+              "edit": {
+                "provider": "prompt",
+                "placeholder": "Name, aliases = command…",
+                "hint": "Name first, then aliases, then = and the command: Pipette, farbwähler = fabric-pipette",
+                "preview": "fabric-command --preview",
+                "action": "fabric-command --save",
+                "stay": true
+              }
+            },
+            {
+              "id": "delete",
+              "label": "Delete",
+              "icon": "󰆴",
+              "provider": "list",
+              "list": "fabric-command list",
+              "itemIcon": "󰆴",
+              "empty": "No commands",
+              "action": "fabric-command --delete",
+              "stay": true
+            },
+            {
+              "id": "file",
+              "label": "Open file",
+              "icon": "󰷈",
+              "action": "fabric-edit ~/.config/fabric/commands.json",
+              "description": "Your commands as JSON, with icons"
+            }
+          ]
+        },
+        {
+          "id": "docker",
+          "label": "Docker",
+          "icon": "󰡨",
+          "description": "Planned: a light compose manager",
+          "action": "fabric-wiki open OS/Toolbox/Docker.md"
+        },
+        {
+          "id": "ai",
+          "label": "Local AI",
+          "icon": "󰚩",
+          "items": [
+            {
+              "id": "models",
+              "label": "Ollama models",
+              "icon": "󰚩",
+              "description": "Planned: install and remove models",
+              "action": "fabric-wiki open OS/Toolbox/Local-AI.md"
             }
           ]
         }
       ]
     },
     {
-      "id": "update",
-      "label": "Updates",
-      "icon": "",
-      "items": [
-        {
-          "id": "all",
-          "label": "All",
-          "icon": "",
-          "action": "fabric-dialog fabric-update",
-          "description": "Snapshot, then Arch, AUR and Flatpak"
-        },
-        {
-          "id": "fabric",
-          "label": "Fabric OS",
-          "icon": "󰣇",
-          "action": "notify-send -a \"Fabric OS\" \"Fabric OS updates\" \"Not yet: how Fabric OS itself is updated is still to be designed.\"",
-          "description": "The system's own configuration (planned)"
-        },
-        {
-          "id": "pacman",
-          "label": "Arch (pacman)",
-          "icon": "󰣇",
-          "action": "fabric-dialog fabric-update pacman",
-          "description": "pacman -Syu, snapshot first"
-        },
-        {
-          "id": "aur",
-          "label": "AUR",
-          "icon": "",
-          "action": "fabric-dialog fabric-update aur",
-          "description": "yay -Sua"
-        },
-        {
-          "id": "flatpak",
-          "label": "Flatpak",
-          "icon": "",
-          "when": "command -v flatpak",
-          "action": "fabric-dialog fabric-update flatpak",
-          "description": "Flathub apps"
-        },
-        {
-          "id": "firmware",
-          "label": "Firmware",
-          "icon": "",
-          "when": "command -v fwupdmgr",
-          "description": "fwupd",
-          "action": "fabric-dialog fabric-firmware"
-        }
-      ]
-    },
-    {
-      "id": "wiki",
-      "label": "Wiki",
+      "id": "knowledge",
+      "label": "Knowledge",
       "icon": "󰂺",
       "items": [
         {
@@ -1084,6 +1120,17 @@
               "description": "The terminal, Fabric's bash, scripts"
             },
             {
+              "id": "toolbox",
+              "label": "Toolbox",
+              "icon": "󰦬",
+              "provider": "list",
+              "list": "fabric-wiki list OS/Toolbox",
+              "action": "fabric-wiki open",
+              "itemIcon": "󰈙",
+              "empty": "Not installed",
+              "description": "System Manager, Docker, Local AI"
+            },
+            {
               "id": "plugins",
               "label": "Fabric plugins",
               "icon": "󰐱",
@@ -1113,91 +1160,137 @@
       ]
     },
     {
-      "id": "system",
-      "label": "System",
+      "id": "update",
+      "label": "Update",
+      "icon": "",
+      "items": [
+        {
+          "id": "all",
+          "label": "All",
+          "icon": "",
+          "action": "fabric-dialog fabric-update",
+          "description": "Snapshot, then Arch, AUR and Flatpak"
+        },
+        {
+          "id": "fabric",
+          "label": "Fabric OS",
+          "icon": "󰣇",
+          "action": "notify-send -a \"Fabric OS\" \"Fabric OS updates\" \"Not yet: how Fabric OS itself is updated is still to be designed.\"",
+          "description": "The system's own configuration (planned)"
+        },
+        {
+          "id": "pacman",
+          "label": "Arch (pacman)",
+          "icon": "󰣇",
+          "action": "fabric-dialog fabric-update pacman",
+          "description": "pacman -Syu, snapshot first"
+        },
+        {
+          "id": "aur",
+          "label": "AUR",
+          "icon": "",
+          "action": "fabric-dialog fabric-update aur",
+          "description": "yay -Sua"
+        },
+        {
+          "id": "flatpak",
+          "label": "Flatpak",
+          "icon": "",
+          "when": "command -v flatpak",
+          "action": "fabric-dialog fabric-update flatpak",
+          "description": "Flathub apps"
+        },
+        {
+          "id": "firmware",
+          "label": "Firmware",
+          "icon": "",
+          "when": "command -v fwupdmgr",
+          "description": "fwupd",
+          "action": "fabric-dialog fabric-firmware"
+        }
+      ]
+    },
+    {
+      "id": "onoff",
+      "label": "On/Off",
       "icon": "",
       "items": [
         {
-          "id": "about",
-          "label": "About",
-          "icon": "",
-          "action": "fabric-dialog fastfetch"
-        },
-        {
-          "id": "snapshots",
-          "label": "Snapshots",
-          "icon": "󰁯",
-          "description": "Snapshots of /, taken before every update",
-          "when": "[[ -f /etc/snapper/configs/root ]]",
+          "id": "session",
+          "label": "Session",
+          "icon": "",
           "items": [
             {
-              "id": "create",
-              "label": "Create",
-              "icon": "󰐕",
-              "provider": "prompt",
-              "preview": "fabric-snapshot check",
-              "action": "fabric-dialog fabric-snapshot create",
-              "hint": "What it is for, e.g. before trying X",
-              "placeholder": "Snapshot description…"
+              "id": "lock",
+              "label": "Lock",
+              "icon": "",
+              "action": "qs -c fabric ipc call lock lock"
             },
             {
-              "id": "rollback",
-              "label": "Roll back",
-              "icon": "󰦛",
-              "description": "Make / what it was in a snapshot",
-              "when": "fabric-snapshot can-rollback",
-              "provider": "list",
-              "list": "fabric-snapshot list",
-              "action": "fabric-dialog fabric-snapshot rollback",
-              "empty": "No snapshots yet",
-              "itemIcon": "󰁯"
+              "id": "logout",
+              "label": "Logout",
+              "icon": "",
+              "action": "uwsm stop"
             }
           ]
         },
         {
-          "id": "lock",
-          "label": "Lock",
-          "icon": "",
-          "action": "qs -c fabric ipc call lock lock"
-        },
-        {
-          "id": "suspend",
-          "label": "Suspend",
-          "icon": "",
-          "action": "systemctl suspend"
-        },
-        {
-          "id": "hibernate",
-          "label": "Hibernate",
-          "icon": "󰒲",
-          "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
-          "action": "systemctl hibernate"
-        },
-        {
-          "id": "logout",
-          "label": "Logout",
-          "icon": "",
-          "action": "uwsm stop"
-        },
-        {
-          "id": "firmware-setup",
-          "label": "Reboot to BIOS",
-          "icon": "",
-          "action": "systemctl reboot --firmware-setup"
-        },
-        {
-          "id": "windows",
-          "label": "Reboot to Windows",
-          "icon": "󰖳",
-          "description": "Once; the next boot is Fabric OS again",
-          "when": "fabric-windows entry",
-          "action": "fabric-dialog fabric-windows reboot"
+          "id": "sleep",
+          "label": "Sleep",
+          "icon": "󰤄",
+          "items": [
+            {
+              "id": "suspend",
+              "label": "Suspend",
+              "icon": "",
+              "action": "systemctl suspend"
+            },
+            {
+              "id": "hibernate",
+              "label": "Hibernate",
+              "icon": "󰒲",
+              "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
+              "action": "systemctl hibernate"
+            }
+          ]
         },
         {
           "id": "reboot",
           "label": "Reboot",
           "icon": "",
-          "action": "systemctl reboot"
+          "items": [
+            {
+              "id": "windows",
+              "label": "Into Windows",
+              "icon": "󰖳",
+              "description": "Once; the next boot is Fabric OS again",
+              "when": "fabric-windows entry",
+              "action": "fabric-dialog fabric-windows reboot"
+            },
+            {
+              "id": "firmware-setup",
+              "label": "Into BIOS",
+              "icon": "",
+              "action": "systemctl reboot --firmware-setup"
+            },
+            {
+              "id": "device",
+              "label": "Into a device",
+              "icon": "󱊞",
+              "description": "Start once from a USB stick or another boot entry",
+              "provider": "list",
+              "list": "fabric-bootnext list",
+              "action": "fabric-dialog fabric-bootnext reboot",
+              "empty": "No other boot entry",
+              "when": "fabric-bootnext list | grep -q ."
+            },
+            {
+              "id": "now",
+              "label": "Reboot",
+              "icon": "",
+              "action": "systemctl reboot"
+            }
+          ]
         },
         {
           "id": "shutdown",

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: mouse cursor themes (Menu › Setup › Cosmetics › Cursor).
+# Fabric OS :: mouse cursor themes (Menu › Setup › Appearance › Cursor).
 #
 #   fabric-cursor list           installed cursor themes as menu rows
 #   fabric-cursor current        the theme in use
@@ -68,7 +68,7 @@ set_cursor() {
   # Hyprland: now, and for the next session (the menu's own file).
   mkdir -p "$CONF/fabric/hypr"
   cat >"$CONF/fabric/hypr/cursor.lua" <<EOF
--- Fabric OS :: the cursor theme (fabric-cursor, Menu › Setup › Cosmetics › Cursor).
+-- Fabric OS :: the cursor theme (fabric-cursor, Menu › Setup › Appearance › Cursor).
 hl.env("XCURSOR_THEME", "$n")
 hl.env("XCURSOR_SIZE", "$SIZE")
 EOF
@@ -85,7 +85,7 @@ install_pkg() {
   src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
   [[ -n $src ]] || { echo "Not in the cursor catalogue: $pkg" >&2; return 2; }
   if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else fabric-yay -S --needed "$pkg"; fi || return
-  echo; echo "Installed. Choose it in Menu › Setup › Cosmetics › Cursor."
+  echo; echo "Installed. Choose it in Menu › Setup › Appearance › Cursor."
 }
 
 case ${1:-} in

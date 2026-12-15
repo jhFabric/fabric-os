@@ -6,7 +6,7 @@ window; META+SHIFT+D starts and stops a longer recording. Voxtype runs as
 its own user service (`voxtype.service`) with the model in memory; the
 speech never leaves the machine.
 
-## Menu › Tools › Dictation
+## Menu › Toolbox › Local AI › Dictation
 
 | Row | What it does |
 |---|---|

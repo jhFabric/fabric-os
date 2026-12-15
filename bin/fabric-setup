@@ -73,7 +73,7 @@ step "System services"
 # Printing (socket-activated), mDNS for printers and .local names, DNS
 # through systemd-resolved, power profiles, weekly TRIM, Bluetooth, time
 # sync; USB printers over IPP and logiops when they are installed; the
-# hardware page of Menu › Wiki, written at every boot. A unit whose package
+# hardware page of Menu › Knowledge, written at every boot. A unit whose package
 # is missing is skipped.
 for u in cups.socket avahi-daemon.service systemd-resolved.service power-profiles-daemon.service \
          fstrim.timer bluetooth.service systemd-timesyncd.service ipp-usb.service logid.service \

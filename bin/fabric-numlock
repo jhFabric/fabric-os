@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fabric OS :: num lock at login and at the boot's password prompt
-# (Menu › Setup › Control › Keyboard › Num lock).
+# (Menu › Setup › Control Center › Keyboard › Num lock).
 #
 #   fabric-numlock                 on|off: what this machine gets
 #   fabric-numlock setting         auto|on|off (auto when never set)
@@ -53,7 +53,7 @@ case ${1:-} in
       on|off)
         mkdir -p "${FILE%/*}"
         printf '%s\n' "-- fabric-numlock: $2" \
-          "-- Written by fabric-numlock (Menu › Setup › Control › Keyboard › Num lock)." \
+          "-- Written by fabric-numlock (Menu › Setup › Control Center › Keyboard › Num lock)." \
           "hl.config({ input = { numlock_by_default = $([[ $2 == on ]] && echo true || echo false) } })" >"$FILE" ;;
       *) usage ;;
     esac

@@ -1,6 +1,6 @@
 # Updates
 
-Menu › Updates › All runs `fabric-update`: a snapshot of `/` first (see
+Menu › Update › All runs `fabric-update`: a snapshot of `/` first (see
 [Snapshots](Snapshots.md)), then the Arch repositories with Fabric's own
 `[fabric]`, the AUR and Flatpak apps. Quickshell is rebuilt when an update
 of Qt left it behind. The single rows update one source; firmware has a row
@@ -21,7 +21,7 @@ of its own (fwupd, `fabric-firmware`).
 
 ## When something breaks
 
-1. Reboot into the previous snapshot (Menu › System › Snapshots), or put the
+1. Reboot into the previous snapshot (Menu › Toolbox › System Manager › Snapshots), or put the
    old package back from the cache (`sudo pacman -U …`).
 2. Look at what changed: `/var/log/pacman.log`.
 3. Search the ArchWiki and the forums for the package name and the error.

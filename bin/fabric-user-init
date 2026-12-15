@@ -121,7 +121,7 @@ if command -v fabric-plugin >/dev/null; then
   if pending=$(fabric-plugin adopt --check 2>/dev/null); then
     if (( quiet )); then
       notify-send -a "Fabric OS" "Plugins to install" \
-        "Fabric OS moved apps into plugins: $pending. Run Menu › Updates › All." 2>/dev/null || true
+        "Fabric OS moved apps into plugins: $pending. Run Menu › Update › All." 2>/dev/null || true
     else
       fabric-plugin adopt || say "plugins: 'fabric-plugin adopt' failed; run it again"
     fi

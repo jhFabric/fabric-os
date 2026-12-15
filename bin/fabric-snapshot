@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: Snapper snapshots of / (Menu › System › Snapshots).
+# Fabric OS :: Snapper snapshots of / (Menu › Toolbox › System Manager › Snapshots).
 #
 #   fabric-snapshot list               one line per snapshot, newest first:
 #                                      "#N  description<TAB>date<TAB>N"

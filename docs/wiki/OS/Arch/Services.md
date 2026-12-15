@@ -24,7 +24,7 @@ transient timers).
 installed: printing (`cups.socket`), mDNS (`avahi-daemon`), DNS
 (`systemd-resolved`), power profiles, weekly TRIM (`fstrim.timer`),
 Bluetooth, time sync, USB printers (`ipp-usb`), `logid` for Logitech mice,
-and the hardware page of Menu › Wiki (`fabric-hardware.service`). A plugin
+and the hardware page of Menu › Knowledge (`fabric-hardware.service`). A plugin
 may name units of its own, enabled when it is installed. `fabric-doctor`
 lists failed units and errors.
 

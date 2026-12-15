@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: start Windows once (Menu › System › Reboot to Windows).
+# Fabric OS :: start Windows once (Menu › On/Off › Reboot › Into Windows).
 # Windows keeps its own firmware boot entry, "Windows Boot Manager", on its
 # own EFI partition; Fabric OS never touches either. This sets that entry as
 # the firmware's one-time next boot (BootNext) and reboots: the boot after

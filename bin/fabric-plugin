@@ -270,7 +270,7 @@ EOF
 
 Your own Fabric OS plugin, in \`$dst\`.
 
-- \`plugin.json\` — what it adds: a launcher command, a row in Menu › Tools,
+- \`plugin.json\` — what it adds: a launcher command, a row in Menu › Toolbox,
   a bar widget and key bindings. Every key is explained by
   \`fabric-plugin --help\`.
 - \`Widget.qml\` — the bar widget; add \`"$id"\` to \`~/.config/fabric/bar.json\`.

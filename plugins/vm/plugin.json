@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "api": 1,
   "tier": "addon",
-  "description": "Virtual machines on libvirt: Menu › Tools › Virtual machines creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
+  "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
   "commands": [
     {
       "id": "vm-create",
@@ -21,7 +21,7 @@
   "menu": {
     "items": [
       {
-        "id": "tools",
+        "id": "toolbox",
         "items": [
           {
             "id": "vm",
@@ -90,7 +90,8 @@
                 "when": "fabric-vm ready",
                 "description": "Removes a machine with its disks"
               }
-            ]
+            ],
+            "after": "commands"
           }
         ]
       }

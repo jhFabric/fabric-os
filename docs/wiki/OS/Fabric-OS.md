@@ -48,11 +48,11 @@ without arguments. The menu is a way to find them, not the only way in.
 | `~/.config/fabric/` | What Menu › Setup chose: theme, keyboard, bar layout, disabled plugins |
 | `~/.config/hypr/user.lua` | Your own Hyprland settings, loaded last |
 | `~/.local/share/fabric/plugins/` | Your own plugins |
-| `/var/lib/fabric/hardware.md` | This machine's hardware (Menu › Wiki › Hardware), rewritten at every boot |
+| `/var/lib/fabric/hardware.md` | This machine's hardware (Menu › Knowledge › Hardware), rewritten at every boot |
 
 ## Help
 
-- `fabric-doctor` (Menu › Tools) lists failed units, errors since boot and
+- `fabric-doctor` (Menu › Toolbox › System Manager › System check) lists failed units, errors since boot and
   config errors.
 - META+K shows every key Hyprland has loaded.
 - The source and its issues: <https://github.com/jhFabric/fabric-os>.

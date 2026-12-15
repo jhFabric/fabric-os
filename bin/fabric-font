@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: install and remove fonts (Menu › Setup › Cosmetics › Fonts).
+# Fabric OS :: install and remove fonts (Menu › Setup › Appearance › Fonts).
 # Only open-source fonts: Google Fonts (OFL, Apache, UFL), the Arch
 # repositories, and a few AUR packages (Material Symbols and Icons).
 #

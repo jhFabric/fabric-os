@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: time zone and formats (Menu › Setup › Region).
+# Fabric OS :: time zone and formats (Menu › Setup › Control Center › Region).
 #
 #   fabric-region timezone                  print the time zone
 #   fabric-region timezone check <text>     the matching zone and its time, or

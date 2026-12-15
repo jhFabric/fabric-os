@@ -7,7 +7,7 @@ leaves the choices to the user. Fabric OS is plain Arch with Fabric's
 packages on top; nothing in Arch is replaced.
 
 - [Packages](Packages.md): pacman, the repositories, the AUR and Flatpak
-- [Updates](Updates.md): what Menu › Updates does and what to watch
+- [Updates](Updates.md): what Menu › Update does and what to watch
 - [Boot](Boot.md): firmware to desktop, disk encryption, the splash
 - [Services](Services.md): systemd units, timers and the journal
 - [Snapshots](Snapshots.md): Btrfs and Snapper, going back after an update

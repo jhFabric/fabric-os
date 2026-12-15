@@ -1,4 +1,4 @@
-# Fabric OS :: write the hardware page (Menu › Wiki › Hardware) at every
+# Fabric OS :: write the hardware page (Menu › Knowledge › Hardware) at every
 # boot, so a part swapped since shows up. Enabled by fabric-setup.
 [Unit]
 Description=Fabric OS hardware page (/var/lib/fabric/hardware.md)

@@ -103,7 +103,7 @@ fingerprint() {
   pam_add pam_fprintd.so
   echo
   echo "Done: sudo, polkit and the lock screen now accept the fingerprint; the password still works."
-  echo "Menu › Setup › Security › Fingerprint again adds more fingers."
+  echo "Menu › Setup › User › Fingerprint again adds more fingers."
   fprintd-verify "$USER" || true
 }
 

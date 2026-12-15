@@ -59,10 +59,10 @@
   "menu": {
     "items": [
       {
-        "id": "tools",
+        "id": "setup",
         "items": [
           {
-            "id": "features",
+            "id": "accounts",
             "items": [
               {
                 "id": "streaming",

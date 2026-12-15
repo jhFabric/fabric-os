@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# fabric-feature — the optional parts of Fabric OS (Menu › Features).
+# fabric-feature — the optional parts of Fabric OS (Menu › Setup › Plugins › Settings).
 #
 #   fabric-feature get NAME            the feature's setting (its default if unset)
 #   fabric-feature is NAME VALUE       true while NAME is set to VALUE (menu ticks)
