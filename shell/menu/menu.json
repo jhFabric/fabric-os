@@ -1001,12 +1001,12 @@
             {
               "id": "code",
               "label": "Code hosting",
-              "icon": "",
+              "icon": "󰊤",
               "description": "GitHub (gh): log in for git over HTTPS and the gh command",
               "provider": "list",
               "list": "fabric-account list code",
               "action": "fabric-dialog fabric-account open",
-              "itemIcon": "",
+              "itemIcon": "󰊤",
               "empty": "Nothing here"
             }
           ]
@@ -1238,7 +1238,7 @@
             {
               "id": "hyprland",
               "label": "Hyprland",
-              "icon": "",
+              "icon": "",
               "provider": "list",
               "list": "fabric-wiki list OS/Hyprland",
               "action": "fabric-wiki open",
@@ -1260,7 +1260,7 @@
             {
               "id": "bash",
               "label": "Bash",
-              "icon": "",
+              "icon": "󰆍",
               "provider": "list",
               "list": "fabric-wiki list OS/Bash",
               "action": "fabric-wiki open",
