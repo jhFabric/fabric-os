@@ -121,9 +121,14 @@ Singleton {
     }
   }
 
+  // They start 50 ms after the card opens, and the launcher asks only its
+  // commands' ones: a burst of shells at the moment the card opened held it
+  // back by 40–90 ms (measured on venus, 2026-12-15).
+  Timer { id: guardTimer; interval: 50; onTriggered: menu.checkConditions() }
+
   function checkConditions() {
     if (!tree || guards.running) return
-    const conds = conditions(tree, [])
+    const conds = inLauncher ? [] : conditions(tree, [])
     for (const c of commands) if (c.when && conds.indexOf(c.when) < 0) conds.push(c.when)
     if (!conds.length) return
     guards.conds = conds
@@ -380,11 +385,14 @@ Singleton {
   }
 
   // Sorted by rank; ties by name, files in the order the search found them
-  // (folders and short paths first).
+  // (folders and short paths first). Names compare as lower-case strings:
+  // localeCompare costs about 2 ms per hundred calls in the shell's
+  // JavaScript, which made an empty launcher line take 260 ms (venus).
   function order(rows, f, words) {
-    return rows.map((r, i) => ({ r: r, i: i, k: Ranking.rank(r.key, f, f !== "" && leads(r, words[0])) }))
+    return rows.map((r, i) => ({ r: r, i: i, n: r.label.toLowerCase(),
+                                 k: Ranking.rank(r.key, f, f !== "" && leads(r, words[0])) }))
       .sort((a, b) => b.k - a.k
-                      || (a.r.kind === "file" && b.r.kind === "file" ? a.i - b.i : a.r.label.localeCompare(b.r.label)))
+                      || (a.r.kind === "file" && b.r.kind === "file" ? a.i - b.i : a.n < b.n ? -1 : a.n > b.n ? 1 : a.i - b.i))
       .map(x => x.r)
   }
 
@@ -643,6 +651,15 @@ Singleton {
     if (node && node.provider === "prompt") { promptText = ""; promptOk = false }
   }
 
+  // The first launcher of a session looked up every app's icon and took
+  // about 230 ms more (venus); they are looked up once, a few seconds after
+  // the shell starts, so the first open is as fast as the others.
+  Timer { interval: 4000; running: true; onTriggered: menu.warmIcons() }
+
+  function warmIcons() {
+    for (const e of apps) if (e.icon) Quickshell.iconPath(e.icon, true)
+  }
+
   readonly property var apps: DesktopEntries.applications.values
     .filter(e => !e.noDisplay)
     .sort((a, b) => a.name.localeCompare(b.name))
@@ -767,7 +784,7 @@ Singleton {
     category = 0
     loadProvider(trail[trail.length - 1])
     opened = true
-    checkConditions()
+    guardTimer.restart()
     if (inLauncher) pruneRanking()
   }
 
