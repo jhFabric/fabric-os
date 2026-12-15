@@ -23,6 +23,15 @@
 #                                   the new add-ons; --check only lists them
 #   fabric-plugin choices KIND      menu lists: all, available, removable,
 #                                   forkable, own
+#   fabric-plugin rows TIER         Menu › Setup › Plugins: core, extra or own
+#                                   as rows, with what Enter and Del do
+#   fabric-plugin act on|off ID     what Enter (on) and Del (off) run there:
+#                                   switch on with what it requires, install;
+#                                   switch off with what requires it, then
+#                                   uninstall; each behind the password.
+#                                   ID +new: create a plugin and an agent
+#                                   prompt for it; +fork: copy a packaged
+#                                   one into yours; +folder: open yours
 #
 # Terms (ADR 0010): a *core plugin* ("tier": "core") is installed by
 # default and may be removed; an *add-on* ("tier": "addon", or no tier) is
@@ -243,7 +252,7 @@ new() {
     widgets: {($id): "Widget.qml"},
     hypr: "hypr.lua",
     commands: [{id: $id, name: $name, aliases: [], command: "notify-send \($name) \"Hello from your plugin\"", icon: "󰐱"}],
-    menu: {items: [{id: "tools", items: [{id: $id, label: $name, icon: "󰐱",
+    menu: {items: [{id: "toolbox", items: [{id: $id, label: $name, icon: "󰐱",
       description: "From your plugin \($id)", action: "notify-send \($name) \"Hello from the menu\""}]}]}
   }' >"$dst/plugin.json"
   cat >"$dst/Widget.qml" <<EOF
@@ -336,6 +345,180 @@ choices() {
   esac
 }
 
+# Menu › Setup › Plugins: one list as menu rows — name, state, id, (no edit
+# text), what Enter does, what Del does. TIER is core (Fabric-Core), extra
+# (Fabric-Extra: the add-ons) or own (yours and your copies, after a Create
+# row). On first, then off, then not installed; each part by name.
+rows() {
+  local reg idx='{}'
+  reg=$(registry)
+  [[ -f $INDEX ]] && idx=$(jq -c 'objects' "$INDEX" 2>/dev/null || echo '{}')
+  if [[ $1 == own ]]; then
+    printf '%s\t%s\t%s\t\t%s\t\n' "Create a plugin" "a skeleton and an agent prompt" "+new" "create" \
+      "Fork a plugin" "your copy of a packaged one" "+fork" "fork" \
+      "Open the folder" "${OWN/#"$HOME"/\~}" "+folder" "open"
+  fi
+  jq -r --arg tier "$1" --argjson idx "${idx:-\{\}}" --argjson api "$API" '
+    (to_entries | map(.value + {installed: true})) as $inst
+    | ($inst | map(.id)) as $ids
+    | ($idx | to_entries
+        | map(select(.key as $k | ($ids | index($k)) == null))
+        | map({id: .key, name: (.value.name // .key), tier: (.value.tier // "addon"),
+               installed: false, own: false})) as $avail
+    | ($inst + $avail)
+    | map(select(if $tier == "own" then .own
+                 elif $tier == "core" then (.own | not) and .tier == "core"
+                 else (.own | not) and .tier != "core" end))
+    | map(. + {state: (if (.installed | not) then 2 elif .enabled then 0 else 1 end)})
+    | sort_by(.state, ((.name // .id) | ascii_downcase))
+    | .[]
+    | [ (.name // .id),
+        ((if .state == 0 then "on" elif .state == 1 then "off" else "not installed" end)
+         + (if .installed and ((.api // 0) != $api) then " · made for another plugin API" else "" end)
+         + (if .own and .forkedFrom then " · your copy" else "" end)),
+        .id, "",
+        (if .state == 0 then "details" elif .state == 1 then "switch on" else "install" end),
+        (if .state == 0 then "switch off" elif .state == 1 then (if .own then "delete" else "uninstall" end) else "" end)
+      ] | @tsv' <<<"$reg"
+}
+
+# The password guards every change made from the plugin menus.
+password() {
+  echo -e "\e[2mFabric asks for your password before a plugin changes.\e[0m"
+  sudo -v || die "no password, nothing changed"
+}
+
+details() {   # $1: id, $2: the registry
+  jq -r --arg id "$1" '
+    .[$id] as $p
+    | ([.[] | select((.requires | index($id)) != null) | .name // .id]) as $by
+    | "\u001b[1m\($p.name // $p.id)\u001b[0m  \($p.version // "")  (\(if $p.own then "yours" elif $p.tier == "core" then "core plugin" else "add-on" end), \(if $p.enabled then "on" else "off" end))",
+      "", ($p.description // ""), "",
+      "Folder:      \($p.dir)",
+      (if ($p.requires | length) > 0 then "Requires:    \($p.requires | join(", "))" else empty end),
+      (if ($by | length) > 0 then "Required by: \($by | join(", "))" else empty end),
+      (($p.thirdParty // []) | if length > 0 then "Wraps:       \(map(.name) | join(", "))" else empty end)' <<<"$2"
+  local dir
+  dir=$(jq -r --arg id "$1" '.[$id].dir' <<<"$2")
+  [[ -f $dir/README.md ]] && echo "Readme:      $dir/README.md"
+  return 0
+}
+
+# What the plugin menus run in a fabric-dialog. on (Enter): switch it on,
+# with the plugins it requires; install it when it is not; details when it
+# is on. off (Del): switch it off, with the plugins that require it; when it
+# is off already, uninstall it (yours: move it to the trash).
+act() {
+  local what=$1 id=$2 reg d req=() off=() missing=() dependents=()
+  if [[ $id == +* ]]; then
+    [[ $what == on ]] || exit 130
+    case $id in
+      +new) create ;;
+      +fork) d=$(choices forkable | fzf --delimiter '\t' --with-nth 1,2 --prompt "Fork › " --height 15 --reverse) || exit 130
+             fork "$(cut -f3 <<<"$d")" ;;
+      +folder) mkdir -p "$OWN"; setsid xdg-open "$OWN" >/dev/null 2>&1 & disown ;;
+    esac
+    return
+  fi
+  reg=$(registry)
+  if ! jq -e --arg id "$id" 'has($id)' <<<"$reg" >/dev/null; then
+    [[ $what == on ]] || exit 130
+    [[ -f $INDEX ]] && jq -r --arg id "$id" '.[$id] | "\u001b[1m\(.name // $id)\u001b[0m\n\n\(.description // "")\n"' "$INDEX"
+    install_plugin "$id"
+    return
+  fi
+  local name enabled own tier
+  name=$(jq -r --arg id "$id" '.[$id].name // $id' <<<"$reg")
+  enabled=$(jq -r --arg id "$id" '.[$id].enabled' <<<"$reg")
+  own=$(jq -r --arg id "$id" '.[$id].own' <<<"$reg")
+  tier=$(jq -r --arg id "$id" '.[$id].tier' <<<"$reg")
+  case $what in
+    on)
+      if [[ $enabled == true ]]; then details "$id" "$reg"; return; fi
+      mapfile -t req < <(jq -r --arg id "$id" '.[$id].requires[]' <<<"$reg")
+      for d in "${req[@]}"; do
+        if ! jq -e --arg d "$d" 'has($d)' <<<"$reg" >/dev/null; then missing+=("$d")
+        elif [[ $(jq -r --arg d "$d" '.[$d].enabled' <<<"$reg") != true ]]; then off+=("$d"); fi
+      done
+      echo "Switch on $name."
+      ((${#missing[@]})) && echo -e "\e[33mIt needs plugins that are not installed; they are installed first: ${missing[*]}\e[0m"
+      ((${#off[@]})) && echo -e "\e[33mIt needs plugins that are off; they are switched on too: ${off[*]}\e[0m"
+      password
+      for d in "${missing[@]}"; do install_plugin "$d" || die "could not install $d"; done
+      for d in "${off[@]}" "$id"; do save_disabled "map(select(. != \"$d\"))"; done
+      reload_hypr
+      echo "$name: on. A bar widget shows after a shell restart (fabric-shell-restart)."
+      ;;
+    off)
+      if [[ $enabled != true ]]; then remove "$id"; return; fi
+      mapfile -t dependents < <(jq -r --arg id "$id" \
+        '.[] | select(.enabled and (.requires | index($id)) != null) | .id' <<<"$reg")
+      echo "Switch off $name: it stays installed and can be switched on again."
+      [[ $tier == core && $own != true ]] &&
+        echo -e "\e[33m$name is a core plugin: Fabric OS counts on it being there.\e[0m"
+      ((${#dependents[@]})) &&
+        echo -e "\e[33mThese plugins require it and are switched off too: ${dependents[*]}\e[0m"
+      confirm "Switch it off?" || exit 130
+      password
+      for d in "$id" "${dependents[@]}"; do save_disabled "(. + [\"$d\"]) | unique"; done
+      reload_hypr
+      echo "$name: off."
+      ;;
+    *) die "act on|off ID" ;;
+  esac
+}
+
+# Create (Menu › Setup › Plugins › User plugins): a skeleton of a plugin of
+# your own and, next to it, a prompt for a coding agent that builds what you
+# describe in it; the prompt opens in your editor.
+create() {
+  local id dst
+  read -rp "Id of the new plugin (lowercase letters, digits, hyphens): " id
+  [[ -n $id ]] || exit 130
+  new "$id" || return
+  dst=$OWN/$id
+  cat >"$dst/PROMPT.md" <<EOF
+# Build the Fabric OS plugin "$id"
+
+Describe what the plugin should do below, then hand this file to a coding
+agent (Claude Code, Codex, …) started in \`$dst\`.
+
+## What it should do
+
+<!-- Write it here: what you want to reach, when you use it, which programs
+     it should drive. Examples help. -->
+
+## For the agent
+
+You build a plugin for Fabric OS, an Arch Linux desktop on Hyprland with a
+Quickshell bar and menu. Work only in this folder: \`$dst\`.
+
+- \`plugin.json\` declares everything the plugin adds: launcher commands,
+  menu rows (merged into the menu by id; put rows under \`toolbox\`), bar
+  widgets, capture modes, settings, key bindings (\`hypr.lua\`) and the
+  third-party software it wraps. \`fabric-plugin --help\` explains every key.
+- The plugins Fabric OS ships, in \`/usr/share/fabric/plugins\`, are working
+  examples of each part; read two or three that resemble the goal first.
+- The documentation is in \`/usr/share/doc/fabric-os/wiki/OS\` (Quickshell:
+  \`Own-widget.md\`, \`Fabric-shell.md\`; Hyprland: \`Configuration.md\`).
+- Scripts go into \`bin/\` here and are called by their full path
+  (\`~/.local/share/fabric/plugins/$id/bin/…\`); bash scripts start with
+  \`set -uo pipefail\` and pass \`shellcheck -S warning\`.
+- Software the plugin needs is installed with pacman (or yay for the AUR);
+  name it in \`thirdParty\` and in the README, do not install it silently.
+- Keep \`README.md\` current: what the plugin does, its rows, keys and
+  commands.
+- Try it: menu rows and commands show the next time the menu opens; a bar
+  widget needs \`fabric-shell-restart\`; key bindings come with
+  \`fabric-plugin hypr --reload\`. Menu › Setup › Plugins › User plugins
+  switches it on and off.
+EOF
+  echo
+  echo "The prompt for a coding agent: $dst/PROMPT.md — describe your plugin there."
+  fabric-edit "$dst/PROMPT.md" >/dev/null 2>&1 &
+  disown
+}
+
 usage() { awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "$0"; }
 
 case ${1:-} in
@@ -367,6 +550,8 @@ case ${1:-} in
   hypr) if [[ ${2:-} == --reload ]]; then reload_hypr; else write_hypr >/dev/null; fi ;;
   adopt) adopt "${2:-}" ;;
   choices) choices "${2:-all}" ;;
+  rows) [[ ${2:-} =~ ^(core|extra|own)$ ]] || die "rows core|extra|own"; rows "$2" ;;
+  act) [[ ${2:-} =~ ^(on|off)$ && -n ${3:-} ]] || die "act on|off ID"; act "$2" "$3" ;;
   -h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

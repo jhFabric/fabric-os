@@ -18,6 +18,7 @@
 #   fabric-vm open NAME          start it if it is off, then its window
 #   fabric-vm shutdown NAME      ask it to shut down (ACPI); again within
 #                                two minutes: force it off
+#   fabric-vm off NAME           force it off at once (pulling the plug)
 #   fabric-vm delete NAME        in a terminal: remove it with its disks
 #
 # The ufw rules (comment "fabric-vm"): DHCP and DNS from virbr0 to this
@@ -123,6 +124,12 @@ shutdown() {
   else
     notify-send -a "Virtual machines" -u critical "$name" "Could not ask it to shut down"
   fi
+}
+
+off() {
+  virsh destroy "$1" >/dev/null 2>&1 &&
+    notify-send -a "Virtual machines" "$1 is off" "Forced off, like pulling the plug." ||
+    notify-send -a "Virtual machines" -u critical "$1" "Could not force it off (is it running?)"
 }
 
 delete() {
@@ -247,6 +254,7 @@ case ${1:-} in
   list) list "${2:-}" ;;
   open) [[ -n ${2:-} ]] || die "usage: fabric-vm open NAME"; open "$2" ;;
   shutdown) [[ -n ${2:-} ]] || die "usage: fabric-vm shutdown NAME"; shutdown "$2" ;;
+  off) [[ -n ${2:-} ]] || die "usage: fabric-vm off NAME"; off "$2" ;;
   delete) [[ -n ${2:-} ]] || die "usage: fabric-vm delete NAME"; delete "$2" ;;
   *) sed -n '2,/^set -/{/^#/s/^# \{0,1\}//p}' "$0"; exit 2 ;;
 esac

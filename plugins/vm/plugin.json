@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "api": 1,
   "tier": "addon",
-  "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
+  "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
   "commands": [
     {
       "id": "vm-create",
@@ -27,7 +27,7 @@
             "id": "vm",
             "label": "Virtual machines",
             "icon": "󰍹",
-            "description": "libvirt: create, start, shut down",
+            "description": "libvirt: your machines, create one",
             "items": [
               {
                 "id": "setup",
@@ -55,7 +55,39 @@
                 "itemIcon": "󰍹",
                 "empty": "No virtual machines yet",
                 "when": "fabric-vm ready",
-                "description": "Enter starts it if it is off and opens its window"
+                "description": "Enter: a machine's menu — open, shut down, force off, delete",
+                "open": {
+                  "items": [
+                    {
+                      "id": "open",
+                      "label": "Open",
+                      "icon": "󰍹",
+                      "description": "Starts it if it is off, then its window",
+                      "action": "fabric-vm open"
+                    },
+                    {
+                      "id": "shutdown",
+                      "label": "Shut down",
+                      "icon": "󰐥",
+                      "description": "Asks it to shut down (ACPI)",
+                      "action": "fabric-vm shutdown"
+                    },
+                    {
+                      "id": "off",
+                      "label": "Force off",
+                      "icon": "󰐦",
+                      "description": "At once, like pulling the plug",
+                      "action": "fabric-vm off"
+                    },
+                    {
+                      "id": "delete",
+                      "label": "Delete",
+                      "icon": "󰆴",
+                      "description": "Removes it with its disks, after typing its name",
+                      "action": "fabric-dialog fabric-vm delete"
+                    }
+                  ]
+                }
               },
               {
                 "id": "create",
@@ -64,31 +96,6 @@
                 "action": "fabric-dialog fabric-vm create",
                 "when": "fabric-vm ready",
                 "description": "From an ISO: memory, CPUs, disk, USB devices, a shared folder"
-              },
-              {
-                "id": "shutdown",
-                "label": "Shut down",
-                "icon": "󰐥",
-                "provider": "list",
-                "list": "fabric-vm list running",
-                "action": "fabric-vm shutdown",
-                "itemIcon": "󰐥",
-                "stay": true,
-                "empty": "None is running",
-                "when": "fabric-vm ready",
-                "description": "Asks it to shut down; again within two minutes forces it off"
-              },
-              {
-                "id": "delete",
-                "label": "Delete",
-                "icon": "󰆴",
-                "provider": "list",
-                "list": "fabric-vm list",
-                "action": "fabric-dialog fabric-vm delete",
-                "itemIcon": "󰆴",
-                "empty": "No virtual machines yet",
-                "when": "fabric-vm ready",
-                "description": "Removes a machine with its disks"
               }
             ],
             "after": "commands"

@@ -1,8 +1,9 @@
 # Your own widget
 
 A widget belongs to a plugin. `fabric-plugin new myplugin` (or Menu › Setup
-› Plugins › New) creates one in `~/.local/share/fabric/plugins/myplugin/`
-with everything a plugin can have:
+› Plugins › User plugins › Create a plugin, which also writes `PROMPT.md`, a
+prompt for a coding agent) creates one in
+`~/.local/share/fabric/plugins/myplugin/` with everything a plugin can have:
 
 | File | What |
 |---|---|

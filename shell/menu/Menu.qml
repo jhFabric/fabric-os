@@ -426,8 +426,13 @@ Singleton {
   // ---------------------------------------------------------------- list
 
   // A `list` menu shows what its `list` command prints, one row per line:
-  // label <TAB> detail (shown on the right) <TAB> value. Enter runs `action`
-  // with the value as one argument. A failing command shows its message.
+  // label <TAB> detail (shown on the right) <TAB> value <TAB> edit text <TAB>
+  // what Enter does <TAB> what Del does (the last two name the keys in the
+  // hint; an empty Del field: no Del on that row). Enter runs `action` with
+  // the value as one argument, Del runs `del` the same way. With `open`
+  // ({"items": [rows]}) Enter opens a menu of its own for the row instead,
+  // whose rows run their action with the value. A failing command shows its
+  // message.
   property var listed: []
   property string listError: ""
   property bool listLoading: false
@@ -441,7 +446,8 @@ Singleton {
       menu.listError = code === 0 ? "" : (listErr.text.trim() || "Failed (exit " + code + ")")
       menu.listed = code !== 0 ? [] : listOut.text.split("\n").filter(l => l !== "").map(l => {
         const f = l.split("\t")
-        return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0], text: f[3] || "" }
+        return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0], text: f[3] || "",
+                 enterLabel: f[4] || "", delLabel: f.length > 5 ? f[5] : null }
       })
     }
   }
@@ -452,7 +458,35 @@ Singleton {
     if (listError !== "") return note(listError)
     if (!listed.length) return note(node.empty || "Nothing here")
     return listed.map(e => ({ kind: "listitem", node: node, value: e.value, label: e.label, text: e.text,
-                              icon: node.itemIcon || "", image: "", description: e.detail, keys: e.detail }))
+                              icon: node.itemIcon || "", image: "", description: e.detail, keys: e.detail,
+                              opens: !!node.open, enterLabel: e.enterLabel,
+                              delLabel: !node.del ? "" : e.delLabel !== null ? e.delLabel : (node.delLabel || "delete") }))
+  }
+
+  // A row's own menu (`open` of a list): its rows run their action with the
+  // row's value, quoted for bash.
+  function rowMenu(row) {
+    const q = "'" + String(row.value).replace(/'/g, "'\\''") + "'"
+    return { label: row.label, icon: row.icon, description: row.description,
+             items: row.node.open.items.map(it => Object.assign({}, it, it.action ? { action: it.action + " " + q } : {})) }
+  }
+
+  // Del on the row under the cursor: a list's `del` with the row's value.
+  function remove(index) {
+    const row = rows[index]
+    if (!row || row.kind !== "listitem" || !row.delLabel) return false
+    const run = ["bash", "-c", row.node.del + ' "$1"', "fabric-menu", row.value]
+    if (row.node.stay) runStaying(run)
+    else { close(); Quickshell.execDetached(run) }
+    return true
+  }
+
+  // What Enter does on a row, for the key hint.
+  function enterLabel(row) {
+    if (!row) return ""
+    if (row.kind === "listitem") return row.opens ? "open" : (row.enterLabel || row.node.enterLabel || "choose")
+    return ({ submenu: "open", action: "run", prompt: "run", app: "launch", calc: "copy", complete: "complete",
+              emoji: "insert", clip: "paste" })[row.kind] || ""
   }
 
   // Loads whatever a menu's provider lists, each time the menu is entered.
@@ -651,6 +685,12 @@ Singleton {
       if (/\s/.test(row.entry.id)) Quickshell.execDetached(["uwsm", "app", "--"].concat(row.entry.command))
       else Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
     } else if (row.kind === "listitem") {
+      if (row.node.open) {
+        stack = stack.concat([rowMenu(row)])
+        filter = ""
+        cursor = 0
+        return
+      }
       if (row.node.edit) {
         // Into the list's own prompt, filled with the row's text.
         stack = stack.concat([Object.assign({ label: row.label }, row.node.edit)])
@@ -781,8 +821,13 @@ Singleton {
                 case Qt.Key_Return: case Qt.Key_Enter: menu.activate(menu.cursor); break
                 case Qt.Key_Escape: menu.back(); break
                 case Qt.Key_Right:
-                  if (text === "" && menu.rows[menu.cursor] && menu.rows[menu.cursor].kind === "submenu") menu.activate(menu.cursor)
+                  if (text === "" && menu.rows[menu.cursor] && (menu.rows[menu.cursor].kind === "submenu" || menu.rows[menu.cursor].opens)) menu.activate(menu.cursor)
                   else return
+                  break
+                // Del: the row's second action (a plugin off); in the text
+                // it deletes as usual.
+                case Qt.Key_Delete:
+                  if (cursorPosition < text.length || !menu.remove(menu.cursor)) return
                   break
                 // Left and Backspace on an empty line go back a level; the
                 // launcher has none (only Escape closes it).
@@ -892,7 +937,7 @@ Singleton {
               Text {
                 id: chevron
                 anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
-                text: row.modelData.checked ? "\uF00C" : row.modelData.kind === "submenu" ? "" : ""
+                text: row.modelData.checked ? "\uF00C" : row.modelData.kind === "submenu" || row.modelData.opens ? "" : ""
                 color: row.modelData.checked ? Theme.base0B : Theme.muted
                 font.family: Theme.fontFamily
                 font.pixelSize: 15
@@ -907,6 +952,31 @@ Singleton {
               }
             }
           }
+        }
+      }
+
+      // The keys of the row under the cursor, bottom left, in the same frame
+      // as the capture modes' hint: Esc/← back, Enter/→ what the row does,
+      // Del a row's second action (a plugin off). Not in the launcher.
+      Rectangle {
+        visible: !menu.inLauncher && hintText.text !== ""
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: 20; bottomMargin: 20 }
+        width: hintText.implicitWidth + 24
+        height: 36
+        color: Theme.background
+        border.color: Theme.hintBorder
+        border.width: Theme.hintBorderWidth
+
+        Text {
+          id: hintText
+          anchors.centerIn: parent
+          readonly property var row: menu.rows[menu.cursor]
+          readonly property string enter: menu.enterLabel(row)
+          readonly property string del: row && row.delLabel ? row.delLabel : ""
+          text: ["Esc ← back"].concat(enter ? ["Enter → " + enter] : []).concat(del ? ["Del " + del] : []).join("     ")
+          color: Theme.muted
+          font.family: Theme.fontFamily
+          font.pixelSize: 12
         }
       }
     }

@@ -58,7 +58,7 @@ Sections (regrouped 2026-12-15):
 | Section | Rows |
 |---|---|
 | **Apps** | Launcher, Install, Remove (Package, AUR, Flatpak) |
-| **Setup** | Control Center (with Toggle), Defaults, Appearance, Plugins (with each plugin's Settings), Security, Config, Accounts, User |
+| **Setup** | Control Center (with Toggle), Defaults, Appearance, Plugins (Fabric-Core, Fabric-Extra, User plugins, Settings), Security, Config, Accounts, User |
 | **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, then the plugins' tools: Virtual machines, Docker, Local AI (Dictation, Ollama models), Reminder |
 | **Knowledge** | the system's docs (`docs/`, installed to `/usr/share/doc/fabric-os`) |
 | **Update** | All, Fabric OS — planned, Arch, AUR, Flatpak, Firmware |
@@ -107,7 +107,13 @@ the menu's search), and `= <math>` shows one result row there
 (see the main README). `qs -c fabric ipc call menu search <path> <text>` opens a
 menu with a search typed in. A `list` menu can carry `stay` (back to the
 list after its action) and `edit` (Enter opens a prompt filled with the row's
-fourth field); *Toolbox › Commands* is built from both.
+fourth field); *Toolbox › Commands* is built from both. `del` gives its rows
+a second action on Del (the row's sixth field names it, an empty one: none
+on that row; the fifth names what Enter does), and `open` (`{"items": […]}`)
+turns each row into a menu of its own whose rows run their action with the
+row's value (*Toolbox › Virtual machines › Machines*). The keys of the row
+under the cursor show at the bottom left of the screen (Esc/← back, Enter/→,
+Del), in the frame of the capture modes' hint (`Theme.hintBorder`).
 
 ## Setup
 
@@ -122,6 +128,7 @@ are not part of Fabric OS. Rows:
 | Power Profile | Power saver / Balanced / Performance, the current one ticked | `powerprofilesctl` |
 | Defaults › Browser, Editor | Firefox / Chromium; KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown). Firefox and KWrite are the defaults out of the box (`/usr/share/applications/hyprland-mimeapps.list`), until a choice here overrides them | `fabric-default` |
 | Security | Firewall (the `firewall` plugin: show, add and remove rules, switch on and off — all with the password), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule: port 22 from the local network only), Sudoless Docker (only with a docker group) — toggles, ticked while on; the row under the cursor says what it does | `fabric-firewall`, `fabric-security` |
+| Plugins | Fabric-Core, Fabric-Extra (add-ons), User plugins: on first, then off and not installed. Enter switches on (installs, with what it requires) or shows details; Del switches off (with what requires it), then uninstalls — yours go to the trash; each with warnings and the password. User plugins: Create (a skeleton and `PROMPT.md` for a coding agent, opened in the editor), Fork, Open the folder. Settings: what plugins offer to set | `fabric-plugin rows`, `act`, `fabric-feature` |
 | Accounts | third-party accounts by group — Streaming services (the streaming plugin: log in, default service), AI labs (Claude Code, Codex, Gemini CLI, Mistral Vibe), Files and sync (Nextcloud, Syncthing), Mail (Thunderbird), Code hosting (GitHub); a row shows active or not; Enter on an inactive one installs its software (repositories or AUR) and starts its login, on an active one offers open, log in again, or deactivate (removes the software, keeps settings). Fabric keeps no credentials; a user's own accounts (CalDAV, storage) come from their menu.json | `fabric-account`, `fabric-streaming` |
 | User | Password (`passwd`), Fingerprint (only with a reader: enrol, then sudo, polkit and the lock screen accept it), README (user management, planned), Git: asks for name and e-mail, writes the user's `~/.gitconfig` | `fabric-security`, `fabric-git` |
 | Config | open in the default editor: Hyprland (`hyprland.lua`, `user.lua`, the files the menu writes), Shell (menu, bar, commands, palette, weather places), Terminal (foot, `.bashrc`, `user.bash`, starship), `~/.XCompose` — a missing file is created with a starting text; System files: `/etc` files (fstab, hosts, pacman.conf, makepkg.conf, mkinitcpio.conf, environment, locale.gen, vconsole.conf, greetd, sshd_config), opened through `sudoedit` after the password | `fabric-edit`, `fabric-edit --root` |

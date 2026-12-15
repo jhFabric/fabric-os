@@ -201,10 +201,17 @@ added once, since the system had it before — by `install.sh`, and by
 (or `all`, `none`) sets the list, `--plugins +wireguard,-weather` changes
 it; a plugin brings the plugins it `requires`.
 
-*Menu › Setup › Plugins* (and `fabric-plugin`) switches plugins on and off,
-installs and removes them — a core plugin warns and names the plugins that
-go with it — forks a packaged plugin into your own folder, where your copy
-wins and survives updates, and creates a new plugin from a skeleton. A
+*Menu › Setup › Plugins* has three lists — **Fabric-Core**, **Fabric-Extra**
+(the add-ons) and **User plugins** — with the ones that are on first and the
+ones that are off or not installed at the end. Enter switches a plugin on
+(installing it, and the plugins it requires, if needed) or shows its details;
+Del switches it off, together with the plugins that require it, and on a
+plugin that is off already uninstalls it (yours: moves it to the trash). Each
+change names what goes along, warns on a core plugin and asks for the
+password; a hint at the bottom left names the keys. User plugins also
+creates a plugin — a skeleton plus `PROMPT.md`, a prompt for a coding agent
+that opens in your editor — and forks a packaged one into your own folder,
+where your copy wins and survives updates (`fabric-plugin rows`, `act`). A
 plugin's bar widget is named in `bar.json` by its id (`"weather"`); its menu
 rows, commands and key bindings are merged in while it is on (key bindings
 through `~/.config/fabric/hypr/plugins.lua`, before `user.lua`).

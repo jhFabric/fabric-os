@@ -13,7 +13,7 @@ b=$(fabric-default browser)
 # Firefox comes with the browser plugin (ADR 0010), Chromium is optional.
 command -v "$b" >/dev/null || { [[ $b == firefox ]] && b=chromium || b=firefox; }
 command -v "$b" >/dev/null || {
-  notify-send -a "Fabric OS" "No browser" "Install one: Menu › Setup › Plugins › Install › Browser." 2>/dev/null
+  notify-send -a "Fabric OS" "No browser" "Install one: Menu › Setup › Plugins › Fabric-Core › Browser." 2>/dev/null
   exit 1
 }
 case $b in

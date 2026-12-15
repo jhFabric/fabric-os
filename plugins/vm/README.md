@@ -11,10 +11,8 @@ An add-on (not installed by default): virtual machines on
 |---|---|
 | Set up | (until it is done) once, in a terminal: `libvirtd.socket` on, you into the `libvirt` group, libvirt's NAT network `default` started and set to start at boot, and the ufw rules it needs |
 | Log out to finish | (after the setup, until the next login) the `libvirt` group counts from the next login; the other rows appear then |
-| Machines | every machine with its state, memory and CPUs; Enter starts it if it is off and opens its window (virt-viewer) |
+| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu: **Open** (starts it if it is off, then its window, virt-viewer), **Shut down** (asks it, ACPI; a guest may ignore that — a live ISO without `acpid` does — choosing it again within two minutes forces it off), **Force off** (at once, like pulling the plug), **Delete** (with its disks, NVRAM and TPM state, after typing its name) |
 | Create | in a terminal: an ISO (the newest `*.iso` under your home first, or a path), name, memory, CPUs, disk, USB devices to pass through (picked from `lsusb`), a folder to share (virtiofs, with `virtiofsd` installed); then `virt-install` starts the installation and the window opens |
-| Shut down | the running machines; Enter asks one to shut down (ACPI). A guest may ignore that (a live ISO without `acpid` does): choosing it again within two minutes forces it off |
-| Delete | removes a machine with its disks, NVRAM and TPM state after typing its name |
 
 The launcher has *Virtual machine: create*.
 
