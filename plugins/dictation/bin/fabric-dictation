@@ -26,7 +26,7 @@
 # the best model for the dictation language that rates ★★ or better.
 #
 # Voxtype's config (~/.config/voxtype/config.toml) is written through the
-# link when it is one (a profile such as jh-desktop-kit may own the file).
+# link when it is one (a profile such as Fabric-Userspace-Jonas may own the file).
 set -uo pipefail
 
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/voxtype/config.toml

@@ -57,6 +57,6 @@ that needs more than half the memory is never recommended.
 ## Files
 
 - Voxtype's config: `~/.config/voxtype/config.toml`, written through the
-  link when a profile (such as jh-desktop-kit) links it.
+  link when a profile (such as Fabric-Userspace-Jonas) links it.
 - Models: `~/.local/share/voxtype/models/` (Voxtype's own; removing the
   plugin keeps them).

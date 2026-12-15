@@ -127,7 +127,7 @@ screenshot). Everything else is meant for launcher commands, not keys.
 - META+SHIFT+L locks. With Menu › Setup › User › Fingerprint on, a known
   finger unlocks the lock screen as well as sudo and polkit; the password
   always works.
-- jh-desktop-kit's `bindings-fabric.lua` loads after Fabric's file and swaps
+- Fabric-Userspace-Jonas's `bindings.lua` loads after Fabric's file and swaps
   in its own META+Q/E and the personal apps.
 
 ## Migration tools (contrib/)
@@ -258,7 +258,7 @@ through `~/.config/fabric/hypr/plugins.lua`, before `user.lua`).
   `install.sh`; such apps install per user into
   `~/.local/share/fabric-<name>/` and keep their `install.sh` there for
   `--uninstall`. The translator is an offline card (WikDict, OPUS-MT via
-  CTranslate2) on META+SHIFT+T (jh-desktop-kit).
+  CTranslate2) on META+SHIFT+T (Fabric-Userspace-Jonas).
 
 ## Your own config
 

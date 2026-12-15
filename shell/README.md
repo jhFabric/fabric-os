@@ -279,7 +279,7 @@ and Kate (`~/.local/share/org.kde.syntax-highlighting/themes/fabric.theme`,
 chosen in `kwriterc` and `katerc`; same slots as the Plateau VS Code theme).
 Then `~/.config/fabric/hooks/theme.d/*`
 run with `FABRIC_THEME`, `FABRIC_THEME_MODE` and `FABRIC_PALETTE` set
-(jh-desktop-kit themes Firefox, Thunderbird, VS Code, Claude Code and an
+(Fabric-Userspace-Jonas themes Firefox, Thunderbird, VS Code, Claude Code and an
 Obsidian snippet there). Last, the boot splash: always the dark variant,
 through `libexec/fabric-plymouth-theme`, the one root helper
 `system/sudoers.d/21-fabric-plymouth-theme` allows without a password; it
