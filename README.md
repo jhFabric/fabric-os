@@ -175,8 +175,12 @@ same score, a match at the start of the name or an alias ranks first, and
 commands come before apps. The ranking lives in
 `~/.local/state/fabric/launcher.json` (`shell/menu/Ranking.qml`); *Apps ›
 Forget the ranking* starts it over.
-Fabric's own ones ship in `shell/menu/commands.json`; the user's live in
-`~/.config/fabric/commands.json` and win on the same id. *Menu › Toolbox ›
+
+Fabric's own commands come with its plugins: the `commands` plugin holds
+those of no other plugin (Lock, Reboot, SSH, Light / Dark …), and every
+plugin brings its own while it is on (`plugin.json` `"commands"`). The
+user's live in `~/.config/fabric/commands.json`, win on the same id and
+show as *Your command* in the launcher. *Menu › Toolbox ›
 Commands* adds, edits and deletes them with one line,
 `Name, alias, alias = command` (`bin/fabric-command`); deleting a shipped one
 hides it. Typing `= 19% of 240` instead shows the result in place, and Enter
@@ -201,7 +205,8 @@ and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 (KWrite), `screenshot-edit` (Satty), `calculator` (Qalculate!),
 `screenrecord`, `ocr`, `printing` (CUPS), `dictation` (Voxtype),
 `webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
-`streaming`, `firewall` (ufw in the menu). An *add-on* is not installed
+`streaming`, `firewall` (ufw in the menu), `commands` (Fabric's launcher
+commands). An *add-on* is not installed
 by default: `wireguard`, `vm` (virtual machines on libvirt), `drives`
 (format USB sticks, flash images). The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.

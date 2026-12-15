@@ -20,8 +20,8 @@ import qs.components
 // closes. A click outside the card closes it.
 //
 // The launcher (Apps › Launcher, tapping META) is a separate tool in the
-// same card: its search finds the apps and the launcher commands
-// (commands.json) by name or alias, "= <math>" shows a result in place, and
+// same card: its search finds the apps and the launcher commands (the
+// plugins' and the user's) by name or alias, "= <math>" shows a result in place, and
 // Escape closes it — it never goes back into the menu.
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
@@ -156,29 +156,28 @@ Singleton {
   // ---------------------------------------------------------------- commands
 
   // Launcher commands: a shown name, aliases that only find it, a bash
-  // command. commands.json beside this file and the plugins' commands
-  // (plugin.json), ~/.config/fabric/commands.json merged on top by id
-  // ("hidden": true removes a shipped one). They are found
-  // by typing in the launcher (tapping META), not in the menu's search.
-  readonly property string commandsBasePath: Qt.resolvedUrl("commands.json").toString().replace(/^file:\/\//, "")
+  // command. Fabric's come from the plugins that are on (plugin.json
+  // "commands"; the commands plugin holds those of no other plugin), the
+  // user's from ~/.config/fabric/commands.json, merged on top by id
+  // ("hidden": true removes a shipped one); a new id of the user's is
+  // *theirs* in the launcher. They are found by typing in the launcher
+  // (tapping META), not in the menu's search.
   readonly property string commandsUserPath: Quickshell.env("HOME") + "/.config/fabric/commands.json"
   property var commands: []
 
-  FileView { id: cmdBase; path: menu.commandsBasePath; watchChanges: true; onFileChanged: reload(); onLoaded: menu.rebuildCommands() }
   FileView {
     id: cmdUser; path: menu.commandsUserPath; watchChanges: true; printErrors: false
     onFileChanged: reload(); onLoaded: menu.rebuildCommands(); onLoadFailed: menu.rebuildCommands()
   }
 
   function rebuildCommands() {
-    const base = parse(cmdBase)
     const user = cmdUser.loaded ? parse(cmdUser) : null
-    const list = ((base && base.commands) || []).slice()
+    const list = []
     for (const cs of pluginParts("commands")) for (const c of cs) if (!list.some(x => x.id === c.id)) list.push(c)
     for (const u of (user && user.commands) || []) {
       const i = list.findIndex(c => c.id === u.id)
       if (i >= 0) list[i] = Object.assign({}, list[i], u)
-      else list.push(u)
+      else list.push(Object.assign({ mine: true }, u))
     }
     commands = list.filter(c => !c.hidden && c.name && c.command)
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -193,7 +192,7 @@ Singleton {
   function commandRow(c) {
     return { kind: c.argument ? "complete" : "action", key: "cmd:" + (c.id || c.name), node: { action: c.command }, fill: c.name + " ",
              label: c.name, aliases: c.aliases || [], icon: c.icon || Theme.glyph(0xF018D), image: "",
-             description: c.argument ? "Command · " + c.argument : "Command" }
+             description: (c.mine ? "Your command" : "Command") + (c.argument ? " · " + c.argument : "") }
   }
 
   // ---------------------------------------------------------------- arguments

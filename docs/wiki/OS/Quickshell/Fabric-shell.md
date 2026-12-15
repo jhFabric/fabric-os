@@ -39,7 +39,8 @@ out.
 The rows come from `/usr/share/fabric/shell/menu/menu.json`, from the
 plugins, and from `~/.config/fabric/menu.json`, which is merged on top:
 your own rows, or a shipped row hidden. Launcher commands (typed into the
-menu) come from `commands.json` and the plugins.
+launcher) come from the plugins (Fabric's own from the `commands` plugin)
+and from `~/.config/fabric/commands.json`.
 
 ## Talking to it
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fabric OS :: launcher commands (Menu › Toolbox › Commands). A
 # command is a name the launcher shows, aliases that only find it, and a bash
-# command. Fabric's own ones ship with the shell (menu/commands.json) and
-# with its plugins (plugin.json "commands"); the user's live in
+# command. Fabric's own ones ship with its plugins (plugin.json "commands";
+# the commands plugin holds those of no other plugin); the user's live in
 # ~/.config/fabric/commands.json and win on the same id.
 #
 #   fabric-command list            every command: name<TAB>aliases<TAB>id<TAB>line
@@ -19,26 +19,14 @@ set -uo pipefail
 usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
 
 USER_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/commands.json
-# The shipped commands of the shell that runs: the user's own fork in
-# ~/.config/quickshell/fabric when there is one, else the packaged shell.
-base_file() {
-  local d
-  local dirs=${XDG_CONFIG_DIRS:-}
-  for d in "${XDG_CONFIG_HOME:-$HOME/.config}" ${dirs//:/ } /etc/xdg; do
-    [[ -f $d/quickshell/fabric/menu/commands.json ]] && { echo "$d/quickshell/fabric/menu/commands.json"; return; }
-  done
-  echo /usr/share/fabric/shell/menu/commands.json
-}
-BASE_FILE=${FABRIC_COMMANDS_BASE:-$(base_file)}
-
-# Shipped commands: the shell's, then those of the plugins that are on.
-shell_base() { [[ -r $BASE_FILE ]] && jq -c '.commands // []' "$BASE_FILE" 2>/dev/null || echo '[]'; }
+# Shipped commands: those of the plugins that are on (the commands plugin
+# holds Fabric's own).
 plugin_base() {
   command -v fabric-plugin >/dev/null || { echo '[]'; return; }
   fabric-plugin list --json 2>/dev/null |
     jq -c '[.[] | select(.enabled) | (.commands // [])[]]' 2>/dev/null || echo '[]'
 }
-base() { jq -cn --argjson s "$(shell_base)" --argjson p "$(plugin_base)" '$s + $p'; }
+base() { plugin_base; }
 user() { [[ -r $USER_FILE ]] && jq -c '.commands // []' "$USER_FILE" 2>/dev/null || echo '[]'; }
 
 # Shipped and user commands merged by id, hidden ones dropped, by name.

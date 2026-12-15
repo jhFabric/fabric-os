@@ -1,0 +1,47 @@
+# Commands
+
+Fabric's own launcher commands. Tapping META opens the launcher; typing a
+part of a command's name or of one of its aliases finds it (Tab › Commands
+shows only commands).
+
+| Command | Aliases | Runs |
+|---|---|---|
+| Screenshot |  | `fabric-screenshot region` |
+| Pipette | color-picker, farbwähler | `fabric-pipette` |
+| Lock | Sperren, Bildschirm sperren | `qs -c fabric ipc call lock lock` |
+| Suspend | Standby, Bereitschaft, Energie sparen, Sleep | `systemctl suspend` |
+| Hibernate | Ruhezustand | `systemctl hibernate` |
+| Logout | Abmelden, Log out, Sign out | `uwsm stop` |
+| Reboot | Neustart, Neu starten, Restart | `systemctl reboot` |
+| Shutdown | Herunterfahren, Ausschalten, Power off | `systemctl poweroff` |
+| Reboot to BIOS | BIOS, UEFI, Firmware-Einstellungen | `systemctl reboot --firmware-setup` |
+| Reboot to Windows | Windows, Windows starten | `fabric-dialog fabric-windows reboot` |
+| SSH | SSH-Verbindung | `fabric-ssh` |
+| Night Light | Nachtlicht, Nachtmodus, Blaulichtfilter | `fabric-toggle nightlight` |
+| Stay Awake | Wach bleiben, Koffein, caffeine, Nicht schlafen | `fabric-toggle stay-awake` |
+| Do Not Disturb | Nicht stören, DND, Benachrichtigungen aus | `qs -c fabric ipc call notifications toggleDnd` |
+| Light / Dark | Dark mode, Light mode, Dunkelmodus, Hellmodus, Hell, Dunkel | `fabric-theme mode toggle` |
+| Translator: install or update | Übersetzer installieren | `fabric-dialog fabric-feature install translator` |
+| Wallpaper | Hintergrundbild, Hintergrund | `qs -c fabric ipc call wallpaper pick` |
+
+## How commands work
+
+A command is a name the launcher shows, aliases that only find it, and any
+bash command (run detached through `bash -lc`, like the menu's rows). Each
+has an `id`, a `name`, `aliases` (a list), the `command`, an optional
+`icon` (a Nerd Font glyph), an optional `when` (a shell condition, as in
+menu.json: hidden while it fails) and an optional `argument` (a hint: the
+command takes the rest of the search line, `ssh user@host`) with an
+optional `suggest` (a command printing candidates as
+label<TAB>detail<TAB>value, offered while typing).
+
+**Every plugin** can bring commands the same way, in its `plugin.json`
+(`"commands": [ … ]`): they are in the launcher while the plugin is on and
+gone when it is off or removed. This plugin holds the ones that belong to
+no other plugin.
+
+**Your own commands** live in `~/.config/fabric/commands.json` (the same
+shape) and are merged on top: a command with an existing id changes it, a
+new id adds one, and `"hidden": true` removes a shipped one. Menu › Toolbox
+› Commands adds, edits and deletes them with one line,
+`Name, alias, alias = command` (`fabric-command`).

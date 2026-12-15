@@ -103,8 +103,8 @@ inside it (`arch-chroot`). The state before the rollback stays as a snapshot.
 Snapshots are not in the boot menu; the LTS kernel entry is the fallback when
 a new kernel does not boot (`fabric-snapshot`).
 
-Launcher commands (`menu/commands.json`, merged with
-`~/.config/fabric/commands.json`) are searchable rows in the launcher (not in
+Launcher commands (the plugins' `"commands"` — Fabric's own in the
+`commands` plugin — merged with `~/.config/fabric/commands.json`) are searchable rows in the launcher (not in
 the menu's search), and `= <math>` shows one result row there
 (see the main README). `qs -c fabric ipc call menu search <path> <text>` opens a
 menu with a search typed in. A `list` menu can carry `stay` (back to the

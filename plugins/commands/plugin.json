@@ -1,18 +1,11 @@
 {
-  "_doc": [
-    "Fabric OS launcher commands: a name the launcher shows, aliases that only",
-    "find it, and any bash command (run detached through bash -lc, like the",
-    "menu's rows). Typing a part of the name or of an alias finds it, in any case.",
-    "Each command: id, name, aliases (list), command, optional icon (Nerd Font glyph),",
-    "optional when (a shell condition, as in menu.json: hidden while it fails),",
-    "optional argument (a hint: the command takes the rest of the search line,",
-    "\"ssh user@host\") with optional suggest (a command printing candidates as",
-    "label<TAB>detail<TAB>value, offered while typing).",
-    "~/.config/fabric/commands.json has the same shape and is merged on top: a",
-    "command with an existing id changes it, a new id adds one, and",
-    "\"hidden\": true removes a shipped one. Menu › Toolbox › Commands",
-    "edits that file (fabric-command)."
-  ],
+  "id": "commands",
+  "name": "Commands",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "Fabric's own launcher commands — Lock, Suspend, Reboot, Shutdown, Screenshot, SSH, Night Light, Light / Dark and more — found by typing in the launcher.",
   "commands": [
     {
       "id": "screenshot",
@@ -196,5 +189,9 @@
       "command": "qs -c fabric ipc call wallpaper pick",
       "icon": "󰸉"
     }
-  ]
+  ],
+  "package": {
+    "description": "Fabric OS plugin: Fabric's own launcher commands",
+    "depends": []
+  }
 }
