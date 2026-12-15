@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: a streaming service (TIDAL, Spotify, YouTube Music) that plays
+# Fabric OS :: a streaming service (TIDAL, Spotify, YouTube Music, Apple Music) that plays
 # without a window on a workspace. The service runs as its own app or as a
 # web app (the webapps plugin), parked in the hidden special workspace
 # "streaming"; it comes in as an overlay only to log in or pick music. The
@@ -13,13 +13,13 @@
 #   fabric-streaming use SERVICE       the one META+SHIFT+M and the media
 #                                      panel open (setting "streaming")
 #
-# SERVICE is tidal, spotify or youtube-music; without it, the chosen one.
+# SERVICE is tidal, spotify, youtube-music or apple-music; without it, the chosen one.
 # The desktop app wins when installed (tidal-hifi, spotify); otherwise the
 # web app, created on first use.
 set -uo pipefail
 
 WS=streaming
-SERVICES=(tidal spotify youtube-music)
+SERVICES=(tidal spotify youtube-music apple-music)
 
 notify() { notify-send -a "Streaming" "$@" >/dev/null 2>&1 || true; }
 fail() { notify "$1"; echo "fabric-streaming: $1" >&2; exit 1; }
@@ -43,6 +43,8 @@ describe() {
              DOMAINS="*.spotify.com,accounts.google.com,appleid.apple.com,www.facebook.com" ;;
     youtube-music) NAME="YouTube Music" APP="" CLASS="" URL=https://music.youtube.com
                    DOMAINS="*.youtube.com,accounts.google.com,consent.google.com" ;;
+    apple-music) NAME="Apple Music" APP="" CLASS="" URL=https://music.apple.com
+                 DOMAINS="*.apple.com,appleid.apple.com,idmsa.apple.com" ;;
     *) fail "Unknown service: $1 (${SERVICES[*]})" ;;
   esac
   ICON="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/$1.png"

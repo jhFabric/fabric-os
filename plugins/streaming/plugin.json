@@ -5,14 +5,15 @@
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "TIDAL, Spotify or YouTube Music without a window on a workspace: the service runs hidden and comes in as an overlay from the media panel or META+SHIFT+M.",
+  "description": "TIDAL, Spotify, YouTube Music or Apple Music without a window on a workspace: the service runs hidden and comes in as an overlay from the media panel or META+SHIFT+M.",
   "settings": {
     "streaming": {
       "default": "tidal",
       "values": [
         "tidal",
         "spotify",
-        "youtube-music"
+        "youtube-music",
+        "apple-music"
       ]
     }
   },
@@ -37,6 +38,12 @@
         "name": "YouTube Music",
         "identity": "youtube music",
         "icon": "youtube-music.svg"
+      },
+      {
+        "id": "apple-music",
+        "name": "Apple Music",
+        "identity": "apple music",
+        "icon": "apple-music.svg"
       }
     ],
     "iconsFrom": "Simple Icons 16.40.0 (simpleicons.org), CC0-1.0"
@@ -50,7 +57,8 @@
         "Music",
         "TIDAL",
         "Spotify",
-        "YouTube Music"
+        "YouTube Music",
+        "Apple Music"
       ],
       "icon": "󰝚",
       "command": "fabric-streaming toggle"
@@ -66,13 +74,49 @@
             "items": [
               {
                 "id": "streaming",
-                "label": "Streaming service",
+                "label": "Streaming services",
                 "icon": "󰝚",
-                "provider": "list",
-                "list": "fabric-streaming choices",
-                "action": "fabric-streaming use",
-                "itemIcon": "󰝚",
-                "description": "The service the media panel and META+SHIFT+M open"
+                "description": "Log in to a service, choose the one META+SHIFT+M opens",
+                "items": [
+                  {
+                    "id": "tidal",
+                    "label": "TIDAL",
+                    "icon": "󰝚",
+                    "description": "Opens it to log in (its app or a web app of its own)",
+                    "action": "fabric-streaming toggle tidal"
+                  },
+                  {
+                    "id": "spotify",
+                    "label": "Spotify",
+                    "icon": "󰝚",
+                    "description": "Opens it to log in (its app or a web app of its own)",
+                    "action": "fabric-streaming toggle spotify"
+                  },
+                  {
+                    "id": "youtube-music",
+                    "label": "YouTube Music",
+                    "icon": "󰝚",
+                    "description": "Opens it to log in (its app or a web app of its own)",
+                    "action": "fabric-streaming toggle youtube-music"
+                  },
+                  {
+                    "id": "apple-music",
+                    "label": "Apple Music",
+                    "icon": "󰝚",
+                    "description": "Opens it to log in (its app or a web app of its own)",
+                    "action": "fabric-streaming toggle apple-music"
+                  },
+                  {
+                    "id": "default",
+                    "label": "Default service",
+                    "icon": "󰝚",
+                    "provider": "list",
+                    "list": "fabric-streaming choices",
+                    "action": "fabric-streaming use",
+                    "itemIcon": "󰝚",
+                    "description": "The service the media panel and META+SHIFT+M open"
+                  }
+                ]
               }
             ]
           }

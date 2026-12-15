@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Fabric OS :: third-party accounts (Menu › Setup › Accounts). An account is
+# active once the software for it is installed (and, for a few, switched on);
+# activating installs exactly that software and starts its login, which
+# happens inside the provider's own program — Fabric keeps no credentials.
+#
+#   fabric-account list GROUP   the accounts of a group as menu rows
+#                               (name<TAB>status<TAB>id); GROUP is ai, files,
+#                               mail or code
+#   fabric-account open ID      inactive: install and log in; active: choose
+#                               open, log in again, or deactivate (runs in a
+#                               terminal, fabric-dialog)
+#   fabric-account active ID    exit 0 while the account is active
+#
+# Streaming services are the streaming plugin's (fabric-streaming); calendar,
+# task and storage accounts of one person belong in their userspace (their
+# ~/.config/fabric/menu.json can add rows to Setup › Accounts).
+set -uo pipefail
+
+# id | group | shown name | package | aur or repo | command it installs | login command (empty: open it)
+ACCOUNTS=$(cat <<'EOF'
+claude|ai|Claude (Claude Code)|claude-code|aur|claude|claude
+codex|ai|Codex (OpenAI)|openai-codex|repo|codex|codex login
+gemini|ai|Gemini (Google)|gemini-cli|repo|gemini|gemini
+mistral|ai|Mistral (Vibe)|mistral-vibe|aur|vibe|vibe
+nextcloud|files|Nextcloud|nextcloud-client|repo|nextcloud|
+syncthing|files|Syncthing|syncthing|repo|syncthing|
+thunderbird|mail|Thunderbird (mail accounts)|thunderbird|repo|thunderbird|
+github|code|GitHub|github-cli|repo|gh|gh auth login
+EOF
+)
+
+die() { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
+dim() { printf '\e[2m%s\e[0m\n' "$*"; }
+
+# Sets ID NAME PKG SRC CMD LOGIN for one account.
+load() {
+  local line
+  line=$(awk -F'|' -v id="$1" '$1 == id' <<<"$ACCOUNTS")
+  [[ -n $line ]] || die "Unknown account: $1"
+  IFS='|' read -r ID _ NAME PKG SRC CMD LOGIN <<<"$line"
+}
+
+active() {
+  load "$1"
+  command -v "$CMD" >/dev/null || return 1
+  case $ID in
+    syncthing) systemctl --user is-enabled syncthing.service >/dev/null 2>&1 ;;
+    *) return 0 ;;
+  esac
+}
+
+status() {
+  active "$1" || { echo "not active"; return; }
+  case $ID in
+    github) gh auth status >/dev/null 2>&1 && echo "active · logged in" || echo "active · not logged in" ;;
+    *) echo "active" ;;
+  esac
+}
+
+list() {
+  local id
+  for id in $(awk -F'|' -v g="$1" '$2 == g { print $1 }' <<<"$ACCOUNTS"); do
+    load "$id"
+    printf '%s\t%s\t%s\n' "$NAME" "$(status "$id")" "$id"
+  done
+}
+
+install() {
+  if [[ $SRC == aur ]]; then
+    command -v yay >/dev/null || die "yay is needed for the AUR."
+    yay -S --needed "$PKG" || die "Installing $PKG failed."
+  else
+    sudo pacman -S --needed "$PKG" || die "Installing $PKG failed."
+  fi
+}
+
+# Opens the program (a window, or the login in this terminal).
+start() {
+  case $ID in
+    syncthing) xdg-open http://127.0.0.1:8384 >/dev/null 2>&1 & disown ;;
+    nextcloud|thunderbird) setsid uwsm app -- "$CMD" >/dev/null 2>&1 < /dev/null & disown ;;
+    *) dim "Starting $CMD — log in there; Ctrl+C or /exit ends it."; $LOGIN ;;
+  esac
+}
+
+login() {
+  case $ID in
+    syncthing) start ;;
+    nextcloud|thunderbird) start ;;
+    *) $LOGIN ;;
+  esac
+}
+
+activate() {
+  echo "Activating $NAME installs $PKG${SRC:+ (from the ${SRC/repo/Arch repositories})}."
+  install
+  if [[ $ID == syncthing ]]; then
+    systemctl --user enable --now syncthing.service || die "Could not start Syncthing."
+  fi
+  echo
+  login
+}
+
+deactivate() {
+  printf 'Deactivating removes %s. Your settings and data in the home folder stay.\n' "$PKG"
+  local r
+  read -rp "Remove it? [y/N] " r
+  [[ $r == [yY]* ]] || exit 130
+  [[ $ID == syncthing ]] && systemctl --user disable --now syncthing.service
+  sudo pacman -Rns "$PKG"
+}
+
+open() {
+  load "$1"
+  if ! active "$ID"; then activate; return; fi
+  local choice
+  choice=$(printf '%s\n' "Open" "Log in again" "Deactivate — remove its software" |
+    fzf --prompt "$NAME › " --height 8 --reverse --no-info) || exit 130
+  case $choice in
+    Open) start ;;
+    "Log in again") login ;;
+    Deactivate*) deactivate ;;
+  esac
+}
+
+case ${1:-} in
+  list) list "${2:?usage: fabric-account list GROUP}" ;;
+  open) open "${2:?usage: fabric-account open ID}" ;;
+  active) active "${2:?usage: fabric-account active ID}" ;;
+  *) sed -n '2,/^set /s/^# \{0,1\}//p' "$0" | sed '$d' >&2; exit 2 ;;
+esac

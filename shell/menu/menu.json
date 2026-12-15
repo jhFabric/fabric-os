@@ -963,8 +963,53 @@
           "id": "accounts",
           "label": "Accounts",
           "icon": "󰭘",
-          "description": "Third-party accounts the system uses",
-          "items": []
+          "description": "Third-party accounts: active ones have their software; Enter activates or manages",
+          "items": [
+            {
+              "id": "ai",
+              "label": "AI labs",
+              "icon": "󰚩",
+              "description": "Claude, Codex, Gemini, Mistral: activating installs the CLI and logs in",
+              "provider": "list",
+              "list": "fabric-account list ai",
+              "action": "fabric-dialog fabric-account open",
+              "itemIcon": "󰚩",
+              "empty": "Nothing here"
+            },
+            {
+              "id": "files",
+              "label": "Files and sync",
+              "icon": "󰡰",
+              "description": "Nextcloud, Syncthing",
+              "provider": "list",
+              "list": "fabric-account list files",
+              "action": "fabric-dialog fabric-account open",
+              "itemIcon": "󰡰",
+              "empty": "Nothing here"
+            },
+            {
+              "id": "mail",
+              "label": "Mail",
+              "icon": "󰇮",
+              "description": "Thunderbird holds the mail accounts",
+              "provider": "list",
+              "list": "fabric-account list mail",
+              "action": "fabric-dialog fabric-account open",
+              "itemIcon": "󰇮",
+              "empty": "Nothing here"
+            },
+            {
+              "id": "code",
+              "label": "Code hosting",
+              "icon": "",
+              "description": "GitHub (gh): log in for git over HTTPS and the gh command",
+              "provider": "list",
+              "list": "fabric-account list code",
+              "action": "fabric-dialog fabric-account open",
+              "itemIcon": "",
+              "empty": "Nothing here"
+            }
+          ]
         },
         {
           "id": "user",
