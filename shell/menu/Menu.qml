@@ -340,8 +340,8 @@ Singleton {
   }
 
   // The launcher's rows for the search F (lower case, trimmed). Rows rank by
-  // what was picked (Ranking.rank), then as before: names that start with
-  // the search first, commands before apps.
+  // what was picked (Ranking.rank), then names that start with the search,
+  // then by name (apps and commands alike).
   function launcherRows(f) {
     whenOk
     Ranking.items
@@ -379,10 +379,12 @@ Singleton {
     return order(hits, f, words).slice(0, 60)
   }
 
-  // Sorted by rank, the order of ROWS breaking ties.
+  // Sorted by rank; ties by name, files in the order the search found them
+  // (folders and short paths first).
   function order(rows, f, words) {
     return rows.map((r, i) => ({ r: r, i: i, k: Ranking.rank(r.key, f, f !== "" && leads(r, words[0])) }))
-      .sort((a, b) => b.k - a.k || a.i - b.i)
+      .sort((a, b) => b.k - a.k
+                      || (a.r.kind === "file" && b.r.kind === "file" ? a.i - b.i : a.r.label.localeCompare(b.r.label)))
       .map(x => x.r)
   }
 
@@ -702,8 +704,7 @@ Singleton {
       if (seen[r.node.action]) return false
       return (seen[r.node.action] = true)
     })
-    // Rows whose label (or a command's alias) starts with the search come
-    // first; within each part commands come before apps.
+    // Rows whose label starts with the search come first.
     return hits.filter(r => leads(r, words[0]))
       .concat(hits.filter(r => !leads(r, words[0])))
       .slice(0, 60)

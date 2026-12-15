@@ -171,8 +171,8 @@ launcher uses: a row ranked first that is passed over five times in a row
 loses 15 % on each further pass, down to 1, and one pick of it ends that;
 scores stop at 50, so a new favourite can overtake an old one. Apps,
 commands and files that are gone leave the ranking. Among rows with the
-same score, a match at the start of the name or an alias ranks first, and
-commands come before apps. The ranking lives in
+same score, a match at the start of the name or an alias ranks first, then
+the name decides — apps and commands alike. The ranking lives in
 `~/.local/state/fabric/launcher.json` (`shell/menu/Ranking.qml`); *Apps ›
 Forget the ranking* starts it over.
 
