@@ -8,7 +8,9 @@
 vt = 1
 
 [initial_session]
-command = "uwsm start -e -D Hyprland hyprland.desktop"
+# uwsm's progress output goes nowhere: on tty1 it was the text that showed
+# between the boot splash and the desktop (its log is in the journal).
+command = "sh -c 'exec uwsm start -e -D Hyprland hyprland.desktop >/dev/null 2>&1'"
 user = "@USER@"
 
 [default_session]

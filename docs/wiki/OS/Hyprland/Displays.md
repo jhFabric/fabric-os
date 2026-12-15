@@ -9,6 +9,10 @@ puts them side by side. In Fabric OS:
 - **Display mode (META+P):** extend (side by side), mirror, or only one
   screen (`fabric-display-mode`). A laptop names its modes Laptop and
   External; a projector plugged in always lights up.
+- **Names:** screens are called *Display 1*, *Display 2* … from left to
+  right on a desktop, *Laptop* and *External* on a laptop
+  (`fabric-display-mode names`); the panel and the notifications use
+  these names, the connector (`DP-1`) stays in the detail line.
 - **Own rules:** monitor rules in `~/.config/hypr/user.lua` win; the saved
   scale is still applied to them.
 

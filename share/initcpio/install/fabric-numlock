@@ -1,0 +1,21 @@
+#!/bin/bash
+# Fabric OS :: initcpio hook: num lock on at the boot's password prompt on a
+# desktop chassis (see fabric-numlock). /etc/fabric/numlock ("on" or "off")
+# overrides the chassis; it is copied in when the image is built.
+
+build() {
+    add_binary setleds
+    add_runscript
+    [[ -f /etc/fabric/numlock ]] && add_file /etc/fabric/numlock
+    return 0
+}
+
+help() {
+    cat <<'HELP'
+Turns num lock on for the consoles before the LUKS password prompt (and the
+Plymouth splash that asks for it) on a desktop chassis; /etc/fabric/numlock
+("on" or "off") overrides the detection. Place it before plymouth and
+encrypt. Busybox-based images only (base udev … encrypt); a systemd-based
+image (systemd … sd-encrypt) does not run initcpio runtime hooks.
+HELP
+}

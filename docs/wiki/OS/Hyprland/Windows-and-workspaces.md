@@ -22,7 +22,9 @@ window is on them; META+TAB opens the first empty one.
 A special workspace is hidden and slides in over the current one when it is
 called: META+S is the scratchpad, META+^ a drop-down terminal (the "Quake
 console"). Plugins use them too, such as the streaming service that plays
-in the background. The same key hides it again.
+in the background. The same key hides it again, and so does switching to a
+workspace (META+1…0, META+TAB or the bar), which then shows without
+the special workspace on top.
 
 Reference: <https://wiki.hypr.land/configuring/layouts/dwindle-layout/>,
 <https://wiki.hypr.land/configuring/basics/window-rules/>,

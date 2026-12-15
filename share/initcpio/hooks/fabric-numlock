@@ -1,0 +1,18 @@
+#!/usr/bin/ash
+# Fabric OS :: num lock for the boot's password prompt (install/fabric-numlock).
+
+run_hook() {
+    want=auto
+    [ -r /etc/fabric/numlock ] && read -r want </etc/fabric/numlock
+    if [ "$want" != on ] && [ "$want" != off ]; then
+        case $(cat /sys/class/dmi/id/chassis_type 2>/dev/null) in
+            3|4|5|6|7|13|15|16|17|23|24|35|36) want=on ;;
+            *) want=off ;;
+        esac
+    fi
+    [ "$want" = on ] || return 0
+    for tty in /dev/tty[1-6]; do
+        setleds -D +num <"$tty" 2>/dev/null
+    done
+    return 0
+}

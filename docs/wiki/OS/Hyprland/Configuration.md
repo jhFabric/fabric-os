@@ -5,8 +5,8 @@ stub with one line, and Fabric's defaults load in this order:
 
 1. `/usr/share/fabric/hypr/hyprland.lua`: Fabric's defaults. A package update
    changes this file and nothing else.
-2. `~/.config/fabric/hypr/{keyboard,theme,cursor}.lua`: what Menu › Setup
-   chose (layout, colours, cursor).
+2. `~/.config/fabric/hypr/{keyboard,numlock,theme,cursor}.lua`: what Menu ›
+   Setup chose (layout, num lock, colours, cursor).
 3. `~/.config/fabric/hypr/plugins.lua`: the keys and rules of the installed,
    enabled plugins (written by `fabric-plugin`).
 4. `~/.config/hypr/user.lua`: **your own settings.** Fabric never writes

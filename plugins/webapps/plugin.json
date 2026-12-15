@@ -21,8 +21,11 @@
                 "id": "webapp",
                 "label": "Web App",
                 "icon": "",
-                "description": "A site in its own window",
-                "action": "fabric-dialog fabric-webapp-install"
+                "description": "A site in its own window: draw.io and more, or any address",
+                "provider": "list",
+                "list": "fabric-webapp-install suggestions",
+                "action": "fabric-dialog fabric-webapp-install --suggested",
+                "itemIcon": ""
               }
             ]
           },

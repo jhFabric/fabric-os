@@ -232,6 +232,38 @@
                   "placeholder": "Keyboard layout…"
                 },
                 {
+                  "id": "numlock",
+                  "label": "Num lock",
+                  "icon": "󰎠",
+                  "description": "At login: auto is on for a desktop, off for a laptop",
+                  "items": [
+                    {
+                      "id": "auto",
+                      "label": "Auto",
+                      "icon": "󰁨",
+                      "action": "fabric-numlock set auto",
+                      "checked": "fabric-numlock is auto",
+                      "description": "On for a desktop, off for a laptop"
+                    },
+                    {
+                      "id": "on",
+                      "label": "On",
+                      "icon": "󰎠",
+                      "action": "fabric-numlock set on",
+                      "checked": "fabric-numlock is on",
+                      "description": "Every keyboard starts with num lock on"
+                    },
+                    {
+                      "id": "off",
+                      "label": "Off",
+                      "icon": "󰎡",
+                      "action": "fabric-numlock set off",
+                      "checked": "fabric-numlock is off",
+                      "description": "Every keyboard starts with num lock off"
+                    }
+                  ]
+                },
+                {
                   "id": "keybindings",
                   "label": "Keybindings",
                   "icon": "󰧹",

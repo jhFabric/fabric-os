@@ -15,6 +15,9 @@
 #   fabric-display-mode toggle external|mirror
 #                                  that mode, or back to extend when it is on
 #   fabric-display-mode choices    the choices as menu rows (label, state, value)
+#   fabric-display-mode names      "connector<TAB>name" per screen: Laptop,
+#                                  External (1, 2 …) or, on a desktop,
+#                                  Display 1, 2 … from left to right
 #
 # Mirror and only-one are saved in ~/.config/fabric/hypr/display-mode.lua,
 # which hyprland.lua applies after user.lua; only-one also hooks the removal
@@ -40,6 +43,28 @@ EXTERNAL=$(jq -r --arg re "$RE" '[.[] | select((.name | test($re) | not) and .na
 # A laptop with exactly one external screen: the pair the panel's modes are for.
 PAIR=0; [[ -n $INTERNAL && -n $EXTERNAL && ${#OUTPUTS[@]} -eq 2 ]] && PAIR=1
 
+# Names for people: a laptop's screens are "Laptop" and "External" (numbered
+# when several are plugged in), a desktop's "Display 1", "Display 2" … from
+# left to right (then top to bottom, then by connector).
+mapfile -t ORDER < <(jq -r '[.[] | select(.name != "FALLBACK")] | sort_by(.x, .y, .name) | .[].name' <<<"$all")
+label() {
+  local o=$1 n=0 count=0 x
+  if [[ -n $INTERNAL && $o == "$INTERNAL" ]]; then echo Laptop; return; fi
+  for x in "${ORDER[@]}"; do [[ $x == "$INTERNAL" ]] || count=$((count + 1)); done
+  for x in "${ORDER[@]}"; do
+    [[ $x == "$INTERNAL" ]] && continue
+    n=$((n + 1))
+    [[ $x == "$o" ]] || continue
+    if [[ -n $INTERNAL ]]; then
+      ((count > 1)) && echo "External $n" || echo External
+    else
+      echo "Display $n"
+    fi
+    return
+  done
+  echo "$o"
+}
+
 # The names go into Lua, so only plain connector names pass.
 for o in "${OUTPUTS[@]}"; do
   [[ $o =~ ^[A-Za-z0-9._-]+$ ]] || fail "Refusing the output name $o"
@@ -47,7 +72,7 @@ done
 
 has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
 several() { ((${#OUTPUTS[@]} > 1)) || fail "Only one screen connected"; }
-main_output() { if [[ -n $INTERNAL ]]; then echo "$INTERNAL"; else echo "${OUTPUTS[0]}"; fi; }
+main_output() { if [[ -n $INTERNAL ]]; then echo "$INTERNAL"; else echo "${ORDER[0]}"; fi; }   # Display 1
 
 save() {   # $1 = Lua lines, or empty to drop the file
   if [[ -z $1 ]]; then
@@ -92,7 +117,7 @@ only() {
   if m and m.name == \"$keep\" then os.execute(\"fabric-display-mode recover $keep >/dev/null 2>&1 &\") end
 end)"
   save "$lines"
-  notify "Only $keep"
+  notify "Only $(label "$keep")"
 }
 
 [[ ${1:-} == "only "* ]] && set -- only "${1#only }"   # one argument from the menu
@@ -120,7 +145,7 @@ case ${1:-} in
       [[ $o == "$main" ]] || lines+="hl.monitor({ output = \"$o\", mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$main\" })"$'\n'
     done
     save "${lines%$'\n'}"
-    notify "Mirroring $main" ;;
+    notify "Mirroring $(label "$main")" ;;
   only) only "${2:-}" ;;
   laptop) [[ -n $INTERNAL ]] || fail "No laptop screen found"; only "$INTERNAL" ;;
   external) [[ -n $EXTERNAL ]] || fail "No external screen connected"; only "$EXTERNAL" ;;
@@ -146,15 +171,17 @@ case ${1:-} in
     fi
     mark() { if [[ $now == "$1" ]]; then echo current; fi; }
     printf 'Extend\t%s\textend\n' "$(mark extend)"
-    printf 'Mirror %s\t%s\tmirror\n' "$(main_output)" "$(mark mirror)"
-    for o in "${OUTPUTS[@]}"; do
+    printf 'Mirror %s\t%s\tmirror\n' "$(label "$(main_output)")" "$(mark mirror)"
+    for o in "${ORDER[@]}"; do
       if [[ $o == "$INTERNAL" ]]; then
-        label="Only the laptop screen"
+        text="Only the laptop screen"
       else
-        desc=$(jq -r --arg n "$o" '.[] | select(.name == $n) | [.make, .model] | map(select(. != null and . != "")) | join(" ")' <<<"$all")
-        label="Only $o${desc:+ · $desc}"
+        desc=$(jq -r --arg n "$o" '.[] | select(.name == $n) | .model // ""' <<<"$all")
+        text="Only $(label "$o")${desc:+ · $desc}"
       fi
-      printf '%s\t%s\tonly %s\n' "$label" "$(mark "only $o")" "$o"
+      printf '%s\t%s\tonly %s\n' "$text" "$(mark "only $o")" "$o"
     done ;;
+  names)
+    for o in "${ORDER[@]}"; do printf '%s\t%s\n' "$o" "$(label "$o")"; done ;;
   *) sed -n '5,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

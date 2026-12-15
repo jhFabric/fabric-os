@@ -296,8 +296,26 @@ hl.config({
 ---- INPUT ----
 ---------------
 
+-- Num lock on at login on a desktop chassis, whose keyboard usually has a
+-- number pad; off on a laptop and anything else. Menu › Setup › Control ›
+-- Keyboard › Num lock overrides it (fabric-numlock writes
+-- ~/.config/fabric/hypr/numlock.lua). The boot's password prompt follows the
+-- same rule (initcpio hook fabric-numlock).
+local numlock_desktop = false
+do
+  local f = io.open("/sys/class/dmi/id/chassis_type")
+  if f then
+    local t = tonumber(f:read("l") or "")
+    f:close()
+    for _, d in ipairs({ 3, 4, 5, 6, 7, 13, 15, 16, 17, 23, 24, 35, 36 }) do
+      if t == d then numlock_desktop = true end
+    end
+  end
+end
+
 hl.config({
     input = {
+        numlock_by_default = numlock_desktop,
         kb_layout  = "de",
         kb_variant = "deadacute",
         kb_model   = "",
@@ -582,10 +600,23 @@ hl.on("monitor.removed", function()
 end)
 publish_blocks()
 for _, m in ipairs(hl.get_monitors() or {}) do home(m) end
+-- Choosing a workspace puts away a special workspace shown on its monitor
+-- (scratchpad, console, a notebook overlay), which would otherwise stay over
+-- the workspace that was asked for. META+number, META+TAB and the bar's
+-- workspace buttons (hyprctl eval 'fabric.focus_workspace(N)') go through it.
+local function focus_workspace(id)
+  hl.dispatch(hl.dsp.focus({ workspace = tostring(id) }))
+  local m = hl.get_active_monitor()
+  local s = m and m.active_special_workspace
+  if s and s.name then
+    hl.dispatch(hl.dsp.workspace.toggle_special((s.name:gsub("^special:", ""))))
+  end
+end
+fabric.focus_workspace = focus_workspace
 for i = 1, 10 do
   local key = "code:" .. (i + 9)
   hl.bind(mainMod .. " + " .. key, function()
-    hl.dispatch(hl.dsp.focus({ workspace = tostring(slot(i)) }))
+    focus_workspace(slot(i))
   end, { description = "Workspace " .. i })
   hl.bind(mainMod .. " + SHIFT + " .. key, function()
     hl.dispatch(hl.dsp.window.move({ workspace = tostring(slot(i)) }))
@@ -605,7 +636,7 @@ local function empty_slot()
 end
 hl.bind(mainMod .. " + TAB", function()
   local id = empty_slot()
-  if id then hl.dispatch(hl.dsp.focus({ workspace = tostring(id) })) end
+  if id then focus_workspace(id) end
 end, { description = "New empty workspace" })
 hl.bind(mainMod .. " + SHIFT + TAB", function()
   local id = empty_slot()
@@ -707,9 +738,9 @@ local notify = "qs -c fabric ipc call notifications "
 hl.bind(mainMod .. " + COMMA", hl.dsp.exec_cmd(notify .. "act"), { description = "Act on newest notification" })
 hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.exec_cmd(notify .. "dismissAll"), { description = "Dismiss all notifications" })
 
--- Screenshots: PRINT or META+SHIFT+S picks a region, SHIFT+PRINT takes the
--- window, META+PRINT the screen; each is copied and saved, and the
--- notification offers Edit (Satty).
+-- Screenshots: PRINT or META+SHIFT+S picks a region (drag) or a window
+-- (click), SHIFT+PRINT takes the focused window, META+PRINT the screen; each
+-- is copied and saved, and the notification offers Edit (Satty).
 hl.bind("PRINT", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("fabric-screenshot window"), { description = "Screenshot of the window" })
@@ -796,12 +827,13 @@ hl.window_rule({
 ---- SET FROM THE MENU ----
 ---------------------------
 
--- Menu › Setup writes its choices (keyboard layout, colour theme, cursor) to
+-- Menu › Setup writes its choices (keyboard layout, num lock, colour theme,
+-- cursor) to
 -- ~/.config/fabric/hypr/<name>.lua; they come after the defaults above and
 -- before user.lua, so the user's own file still has the last word.
 do
   local dir = os.getenv("HOME") .. "/.config/fabric/hypr/"
-  for _, name in ipairs({ "keyboard", "theme", "cursor" }) do
+  for _, name in ipairs({ "keyboard", "numlock", "theme", "cursor" }) do
     local f = io.open(dir .. name .. ".lua")
     if f then
       f:close()

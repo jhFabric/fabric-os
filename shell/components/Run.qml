@@ -16,4 +16,10 @@ Singleton {
   function hypr(expression) {
     Quickshell.execDetached(["hyprctl", "dispatch", expression])
   }
+
+  // Runs Lua in Hyprland, e.g. a function of Fabric's hyprland.lua:
+  // fabric.focus_workspace(3).
+  function lua(code) {
+    Quickshell.execDetached(["hyprctl", "eval", code])
+  }
 }

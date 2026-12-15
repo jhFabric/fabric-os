@@ -19,7 +19,7 @@ loaded, with its description, so the list below is only the start.
 | META+S | Scratchpad (a hidden workspace on top) |
 | META+C / V / X / A | Copy, paste, cut, select all, in terminals too |
 | META+SHIFT+V | Clipboard history |
-| PRINT / META+SHIFT+S | Screenshot of a region (copied and saved) |
+| PRINT / META+SHIFT+S | Screenshot: drag a region or click a window (copied and saved) |
 | META+P | Displays: extend, mirror, one screen |
 | META+Z / META+SHIFT+Z | Zoom around the pointer / reset |
 | META+SHIFT+L | Lock |

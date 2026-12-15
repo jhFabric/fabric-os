@@ -67,7 +67,12 @@ Row {
     return out
   }
 
-  function go(id) { Run.hypr(`hl.dsp.focus({ workspace = ${id} })`) }
+  // Through Fabric's hyprland.lua, which also puts away a special workspace
+  // shown on that monitor; a config without it (not reloaded since the
+  // update) just switches.
+  function go(id) {
+    Run.lua(`if fabric and fabric.focus_workspace then fabric.focus_workspace(${id}) else hl.dispatch(hl.dsp.focus({ workspace = ${id} })) end`)
+  }
 
   function step(steps) {
     const ids = entries.map(e => e.id)

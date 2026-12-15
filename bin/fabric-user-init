@@ -157,6 +157,12 @@ if [[ ! -e $K/default ]]; then
   say "keyring without a password"
 fi
 
+# --- No mouse pointer over the shutdown splash --------------------------------
+if ! done_before pointer-off && systemctl --user cat fabric-pointer-off.service >/dev/null 2>&1; then
+  systemctl --user enable -q fabric-pointer-off.service 2>/dev/null && say "fabric-pointer-off enabled"
+  mark pointer-off
+fi
+
 # --- No idle while audio plays ----------------------------------------------
 if ! done_before idle-inhibit && systemctl --user cat wayland-pipewire-idle-inhibit.service >/dev/null 2>&1; then
   systemctl --user enable -q wayland-pipewire-idle-inhibit.service 2>/dev/null && say "wayland-pipewire-idle-inhibit enabled"

@@ -98,6 +98,21 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   to the saved scale, kept across reloads, and "Forget" drops both.
   `fabric-scale list` now gives `{"DP-1": {"scale": …, "mode": …}}`.
 
+- **Num lock** (Menu › Setup › Control › Keyboard › Num lock, `fabric-numlock`):
+  auto turns it on for a desktop chassis and off for a laptop, at login and
+  already at the disk password (the `fabric-numlock` initcpio hook);
+  on or off overrides both.
+- **Display names:** *Display 1*, *Display 2* … from left to right, or
+  *Laptop* and *External*, in the Displays panel, the display-mode choices
+  and notifications (`fabric-display-mode names`).
+- **Screenshot by click:** the region picker (PRINT) also takes a click: on
+  a window it shoots that window, on empty space the whole screen.
+- The webapps plugin suggests web apps (`suggestions.tsv`, starting with
+  **draw.io**): Menu › Apps › Install › Web App lists those not installed,
+  plus *Other site…* for any address.
+- `fabric-pointer-off` (user service, enabled by `fabric-user-init`): no
+  mouse pointer over the shutdown splash.
+
 ### Removed
 - The Omarchy migration (`contrib/omarchy`: `fabric-migrate-omarchy`,
   `fabric-webapp-adopt`) and the compatibility bits for an Omarchy home
@@ -153,6 +168,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   /dev/i2c-N failed" in the journal).
 
 ### Changed
+- Switching workspace (META+1…0, META+TAB, the bar) also hides a special
+  workspace shown on that monitor (scratchpad, notebook …).
+- Satty (screenshot-edit) opens as a floating, pinned window over the
+  desktop instead of tiling it.
+- Boot without text: Plymouth keeps its last frame until Hyprland draws
+  (drop-in for `plymouth-quit.service`), greetd sends uwsm's output to the
+  journal and tty1's cursor is hidden. Existing systems: `sudo fabric-setup`
+  (places the drop-in and the num lock hook, rebuilds the initramfs; the
+  autologin stays).
 - `make check` fails when `shellcheck` or `qmllint` is missing instead of
   skipping the check.
 - `fabric-theme` reports a theme hook that fails (its name, exit status and

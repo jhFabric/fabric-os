@@ -4,8 +4,14 @@
 # default browser, which gets the focus.
 #
 #   fabric-webapp-install [name url [icon-url]]
+#   fabric-webapp-install suggestions    menu rows: the suggested web apps not
+#                                        installed yet, then "Other site…"
+#   fabric-webapp-install --suggested NAME   install that suggestion; "-"
+#                                        asks for name and address
 #
-# Without arguments it asks. The site's web app manifest gives icon and scope
+# Without arguments it asks. The suggestions are suggestions.tsv in the
+# plugin's folder (a fork's own list wins): name, address, icon URL,
+# description, tab-separated. The site's web app manifest gives icon and scope
 # when it has one; otherwise the page itself is installed. An icon URL (a PNG,
 # dashboardicons.com has most services) replaces the site's icon.
 #
@@ -14,9 +20,53 @@
 # PWAsForFirefox's title bar (Hyprland closes the window, SUPER+W).
 set -euo pipefail
 
+FFPWA=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa
+
+# Does a web app for this address's host exist already? (One per site.)
+installed() {
+  [[ -f $FFPWA/config.json ]] && python3 - "$FFPWA/config.json" "$1" <<'PY'
+import json, sys
+from urllib.parse import urlsplit
+host = urlsplit(sys.argv[2]).netloc.lower()
+for site in json.load(open(sys.argv[1])).get("sites", {}).values():
+    c = site.get("config", {})
+    if any(u and urlsplit(u).netloc.lower() == host
+           for u in (c.get("start_url"), c.get("document_url"), c.get("manifest_url"))):
+        sys.exit(0)
+sys.exit(1)
+PY
+}
+
+suggestions() {
+  local dir
+  dir=$(fabric-plugin path webapps 2>/dev/null) || dir=/usr/share/fabric/plugins/webapps
+  # Fields joined by \037 instead of tabs: read treats a tab as white space
+  # and would drop an empty field (no icon URL).
+  grep -v '^#' "$dir/suggestions.tsv" 2>/dev/null | awk -F'\t' -v OFS=$'\037' 'NF >= 2 { $1 = $1; print }'
+}
+
+case ${1:-} in
+  suggestions)
+    while IFS=$'\037' read -r n u _ d; do
+      installed "$u" || printf '%s\t%s\t%s\n' "$n" "${d:-$u}" "$n"
+    done < <(suggestions)
+    printf 'Other site…\tName and address\t-\n'
+    exit 0 ;;
+  --suggested)
+    shift
+    pick=${1:-}
+    if [[ -z $pick || $pick == - ]]; then
+      set --
+    else
+      row=$(suggestions | awk -F$'\037' -v n="$pick" '$1 == n { print; exit }')
+      [[ -n $row ]] || { echo "No suggested web app named $pick." >&2; exit 1; }
+      IFS=$'\037' read -r n u i _ <<<"$row"
+      set -- "$n" "$u" "$i"
+    fi ;;
+esac
+
 command -v firefoxpwa >/dev/null || { echo "firefoxpwa is missing (stage 2's core packages)." >&2; exit 1; }
 
-FFPWA=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa
 PROFILE=$FFPWA/profiles/00000000000000000000000000
 
 prepare() {
@@ -60,18 +110,7 @@ host=$(echo "$url" | sed -E 's|^[a-z]+://([^/]+).*|\1|')
 prepare
 
 # One web app per site: a second run (fabric-webapp-adopt) changes nothing.
-if [[ -f $FFPWA/config.json ]] && python3 - "$FFPWA/config.json" "$url" <<'PY'
-import json, sys
-from urllib.parse import urlsplit
-host = urlsplit(sys.argv[2]).netloc.lower()
-for site in json.load(open(sys.argv[1])).get("sites", {}).values():
-    c = site.get("config", {})
-    if any(u and urlsplit(u).netloc.lower() == host
-           for u in (c.get("start_url"), c.get("document_url"), c.get("manifest_url"))):
-        sys.exit(0)
-sys.exit(1)
-PY
-then
+if installed "$url"; then
   echo "$host already has a web app."; exit 0
 fi
 

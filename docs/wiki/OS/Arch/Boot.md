@@ -8,13 +8,22 @@ From power-on to the desktop, a Fabric OS machine goes through:
 3. **The initramfs** (built by `mkinitcpio`) asks for the disk password when
    the root partition is encrypted with LUKS, unlocks it and mounts `/`.
    Plymouth draws the Fabric splash over this (`quiet splash` on the kernel
-   command line).
+   command line). On a desktop, num lock is already on at the password
+   prompt (the `fabric-numlock` hook; Menu › Setup › Control › Keyboard ›
+   Num lock decides, `fabric-setup` copies the choice into the image).
 4. **systemd** starts the services, then **greetd** signs the user in:
    the disk password is the login, so after unlocking the desktop starts
    without a second password. After a logout greetd asks at its text
    greeter.
 5. **uwsm** starts Hyprland as a systemd user session; Hyprland starts the
    Quickshell shell.
+
+No text shows between the password and the desktop: Plymouth leaves its
+last frame when it quits (a drop-in for `plymouth-quit.service`), greetd
+sends uwsm's progress output to the journal, and tty1's text cursor is
+hidden. At shutdown the mouse pointer is hidden before the splash comes
+back (`fabric-pointer-off`, a user service). `sudo fabric-setup` places the
+drop-in and the num lock hook and rebuilds the initramfs.
 
 ## Useful commands
 

@@ -6,6 +6,7 @@
   "tier": "core",
   "fromCore": true,
   "description": "Satty behind the screenshot notification's Edit button: arrows, text, blur and crop on a fresh screenshot.",
+  "hypr": "hypr.lua",
   "thirdParty": [
     {
       "name": "Satty",

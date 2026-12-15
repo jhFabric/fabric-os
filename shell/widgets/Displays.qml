@@ -22,6 +22,7 @@ BarButton {
   property real brightness: -1     // -1: no control for the picked monitor
   property var saved: ({})          // fabric-scale list: output -> {scale, mode}
   property string mode: "single"    // fabric-display-mode status
+  property var names: ({})          // fabric-display-mode names: output -> "Display 1", "Laptop" …
   readonly property var modes: [["extend", "Extend"], ["mirror", "Mirror"], ["laptop", "Laptop"], ["external", "External"]]
 
   readonly property var presets: [1, 1.25, 1.5, 1.6, 2, 3]
@@ -68,11 +69,17 @@ BarButton {
 
   Process {
     id: read
-    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; fabric-scale list; echo '#'; fabric-display-mode status"]
+    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; fabric-scale list; echo '#'; fabric-display-mode status; echo '#'; fabric-display-mode names"]
     stdout: StdioCollector {
       onStreamFinished: {
-        const [mons, sv, md] = text.split("\n#\n")
+        const [mons, sv, md, nm] = text.split("\n#\n")
         root.mode = (md || "single").trim()
+        const names = {}
+        for (const l of (nm || "").split("\n")) {
+          const f = l.split("\t")
+          if (f.length === 2) names[f[0]] = f[1]
+        }
+        root.names = names
         try { root.monitors = JSON.parse(mons) } catch (e) {}
         try { root.saved = JSON.parse(sv) } catch (e) { root.saved = {} }
         if (!root.monitors.find(m => m.name === root.picked)) {
@@ -178,8 +185,8 @@ BarButton {
         Row2 {
           required property var modelData
           icon: Theme.glyph(0xF0379)
-          text: modelData.name + (modelData.model ? " · " + modelData.model : "")
-          detail: modelData.width + "×" + modelData.height + " @ " + Math.round(modelData.refreshRate) + " Hz"
+          text: (root.names[modelData.name] || modelData.name) + (modelData.model ? " · " + modelData.model : "")
+          detail: modelData.name + " · " + modelData.width + "×" + modelData.height + " @ " + Math.round(modelData.refreshRate) + " Hz"
           value: "×" + modelData.scale
           active: modelData.name === root.picked
           onClicked: root.picked = modelData.name

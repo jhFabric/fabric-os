@@ -3,8 +3,11 @@
 # to the clipboard and shows a notification whose "Edit" opens it in Satty
 # (screenshot-edit plugin).
 #
-#   fabric-screenshot [region|window|screen]   default: region (drag to pick;
-#                                              Escape cancels)
+#   fabric-screenshot [region|window|screen]   default: region
+#
+# region: drag to pick a region, or click a window (or the empty desktop for
+# its whole screen); Escape cancels. slurp gets the visible windows and the
+# screens as boxes and takes the smallest box under a click.
 set -uo pipefail
 
 dir=${FABRIC_SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}
@@ -17,8 +20,22 @@ hold() { qs -c fabric ipc call bar hold "$1" >/dev/null 2>&1; }
 hold true
 trap 'hold false' EXIT
 
+# Every screen, then the windows on what each screen shows: its workspace and
+# a special workspace open over it. Logical coordinates, as grim wants them.
+boxes() {
+  local mons
+  mons=$(hyprctl monitors -j)
+  jq -r '.[] | select(.disabled | not)
+    | (if (.transform % 2) == 1 then [.height, .width] else [.width, .height] end) as $s
+    | "\(.x),\(.y) \(($s[0] / .scale) | floor)x\(($s[1] / .scale) | floor)"' <<<"$mons"
+  hyprctl clients -j | jq -r --argjson mons "$mons" '
+    ([$mons[] | .activeWorkspace.name, .specialWorkspace.name] | map(select(. != null and . != ""))) as $shown
+    | .[] | select(.mapped and (.hidden | not) and (.workspace.name as $w | $shown | index([$w])))
+    | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'
+}
+
 case ${1:-region} in
-  region) geometry=$(slurp -d 2>/dev/null) || exit 0 ;;
+  region) geometry=$(boxes | slurp -d 2>/dev/null) || exit 0 ;;
   window) geometry=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') ;;
   screen) geometry=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"') ;;
   *) echo "usage: fabric-screenshot [region|window|screen]" >&2; exit 2 ;;

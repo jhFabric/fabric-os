@@ -178,12 +178,12 @@ step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"
 # logind reads its configuration again on SIGHUP; no restart, no logout.
 systemctl kill -s HUP systemd-logind 2>/dev/null && echo "  reloaded"
 
+rebuild=0
 if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
   step "Boot splash: Plymouth with the LUKS prompt"
   # The theme folder is generated, not shipped: a colour theme change
   # recolours it (fabric-theme → /usr/lib/fabric/fabric-plymouth-theme).
   # Here it gets the shipped colours the first time.
-  rebuild=0
   theme=/usr/share/plymouth/themes/fabric
   for f in fabric.plymouth fabric.script logo.png entry.png bullet.png; do
     [[ -e $theme/$f ]] || { install -Dm644 "$SHARE/plymouth/$f" "$theme/$f" && echo "  $theme/$f" && rebuild=1; }
@@ -194,6 +194,13 @@ if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
   dropin=/etc/mkinitcpio.conf.d/zz-fabric-plymouth.conf
   if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"; then
     install -Dm644 "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin" && echo "  $dropin" && rebuild=1
+  fi
+  # No text between the disk password and the desktop: Plymouth leaves its
+  # last frame when it quits, and tty1's text cursor is hidden.
+  dropin=/etc/systemd/system/plymouth-quit.service.d/fabric-retain-splash.conf
+  if ! cmp -s "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin"; then
+    install -Dm644 "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin" && echo "  $dropin"
+    systemctl daemon-reload
   fi
   # "quiet splash" on systemd-boot's Linux entries. Other boot loaders: add
   # the two words to the kernel command line by hand.
@@ -209,10 +216,19 @@ if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
   else
     echo "  not systemd-boot: add 'quiet splash' to the kernel command line yourself"
   fi
-  if (( rebuild )); then
-    echo "  rebuilding the boot images"
-    mkinitcpio -P >/dev/null
-  fi
+fi
+
+step "Num lock at the boot's password prompt (on a desktop chassis)"
+# The initcpio hook fabric-numlock, before plymouth and encrypt; it follows
+# the chassis, or /etc/fabric/numlock ("on" or "off"). Busybox images only.
+dropin=/etc/mkinitcpio.conf.d/zz-fabric-numlock.conf
+if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"; then
+  install -Dm644 "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin" && echo "  $dropin" && rebuild=1
+fi
+
+if (( rebuild )); then
+  step "Boot images"
+  mkinitcpio -P >/dev/null && echo "  rebuilt"
 fi
 
 echo
