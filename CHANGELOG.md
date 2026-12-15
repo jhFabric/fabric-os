@@ -122,6 +122,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting point.
 
 ### Fixed
+- Num lock at the disk password: Plymouth (26.134 and older) reads the
+  keyboards itself and ignored the console's num lock, so the light was on
+  but the number pad typed nothing. The `fabric-numlock` hook now presses Num
+  Lock once for Plymouth when it has a keyboard open; an image built with a
+  Plymouth that takes the console's state over itself skips that.
+  Existing systems: `sudo mkinitcpio -P` (or `sudo fabric-setup`).
 - The menu's installs, removals and updates opened no window after an
   update: the shell, restarted by `fabric-update` inside a `fabric-dialog`,
   inherited the dialog's marker, so every later `fabric-dialog` ran its

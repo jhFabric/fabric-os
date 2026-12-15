@@ -2,11 +2,26 @@
 # Fabric OS :: initcpio hook: num lock on at the boot's password prompt on a
 # desktop chassis (see fabric-numlock). /etc/fabric/numlock ("on" or "off")
 # overrides the chassis; it is copied in when the image is built.
+#
+# Plymouth reads the keyboards itself (evdev + xkb) and starts with num lock
+# off. Plymouth after 26.134 takes the console's state over at start (upstream
+# c22bedc, 2026-08-15): for an older one the hook presses Num Lock once for
+# Plymouth (the "press" marker below), decided whenever the image is built,
+# so a Plymouth update (which rebuilds the images) ends the workaround.
 
 build() {
     add_binary setleds
     add_runscript
     [[ -f /etc/fabric/numlock ]] && add_file /etc/fabric/numlock
+    local lib
+    for lib in /usr/lib/libply-splash-core.so.*; do
+        [[ -f $lib ]] || continue
+        if ! grep -qa ply_terminal_get_numlock_state "$lib"; then
+            mkdir -p "$BUILDROOT/etc/fabric"
+            echo press >"$BUILDROOT/etc/fabric/numlock-plymouth"
+        fi
+        break
+    done
     return 0
 }
 

@@ -1,6 +1,35 @@
 #!/usr/bin/ash
 # Fabric OS :: num lock for the boot's password prompt (install/fabric-numlock).
 
+# Plymouth up to 26.134 starts its own keyboard state with num lock off. Wait
+# (in the background, at most 15 s) until plymouthd has a keyboard open, then
+# write one Num Lock press into that keyboard's event device: Plymouth toggles
+# its state, and its drm renderer hands the change to every other keyboard.
+# The kernel's console sees the press too, so its flags are set again after.
+numlock_plymouth() {
+    i=0
+    while [ $i -lt 150 ]; do
+        pid=$(cat /run/plymouth/pid 2>/dev/null)
+        if [ -n "$pid" ]; then
+            for fd in /proc/"$pid"/fd/*; do
+                dev=$(readlink "$fd" 2>/dev/null)
+                case $dev in /dev/input/event*) ;; *) continue ;; esac
+                led=$(cat /sys/class/input/"${dev##*/}"/device/capabilities/led 2>/dev/null)
+                [ -n "$led" ] && [ "$led" != 0 ] || continue
+                sleep 0.3
+                # struct input_event (64-bit): 16 bytes time, type, code, value.
+                t='\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000\000'
+                printf "$t\001\000\105\000\001\000\000\000$t\000\000\000\000\000\000\000\000$t\001\000\105\000\000\000\000\000$t\000\000\000\000\000\000\000\000" >"$dev"
+                sleep 0.1
+                setleds -D +num </dev/tty1 2>/dev/null
+                return 0
+            done
+        fi
+        sleep 0.1
+        i=$((i + 1))
+    done
+}
+
 run_hook() {
     want=auto
     [ -r /etc/fabric/numlock ] && read -r want </etc/fabric/numlock
@@ -14,5 +43,6 @@ run_hook() {
     for tty in /dev/tty[1-6]; do
         setleds -D +num <"$tty" 2>/dev/null
     done
+    [ -f /etc/fabric/numlock-plymouth ] && numlock_plymouth &
     return 0
 }
