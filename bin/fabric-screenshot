@@ -13,7 +13,7 @@
 # screens as boxes and takes the smallest box under a click.
 #
 # Capture modes: while the region is picked, Tab and Shift+Tab switch what
-# happens with it, shown in a bar at the bottom of the screen. The first mode
+# happens with it, shown in a key hint at the bottom left. The first mode
 # is the screenshot; plugins that are on add theirs ("capture" in
 # plugin.json: {"id", "name", "icon", "command"}; the command gets the
 # region as its argument), such as the ocr plugin's Text, QR code and
@@ -55,7 +55,8 @@ modes() {
     | select(.id and .command) | [.id, (.name // .id), (.icon // ""), .command] | @tsv'
 }
 
-# The bar at the bottom: the modes and the current one (shell/osd/Capture.qml).
+# The key hint at the bottom left: the modes and the current one
+# (shell/osd/Capture.qml).
 # One line per mode, "icon<TAB>name": qs ipc splits its arguments at commas,
 # so there is no JSON and no comma here.
 show() {   # $1: index
@@ -96,7 +97,7 @@ case ${1:-region} in
     if (( many )); then
       submap fabric-capture
       trap 'submap reset; qs -c fabric ipc call capture hide >/dev/null 2>&1; rm -f "$STATE/slurp"; hold false' EXIT
-      # After slurp's surface, so the bar is drawn on top of its shade.
+      # After slurp's surface, so the hint is drawn on top of its shade.
       (sleep 0.15; show "$i") &
     fi
     boxes >"$STATE/boxes"

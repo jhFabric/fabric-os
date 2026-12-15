@@ -2,7 +2,7 @@
 
 The plugin adds three capture modes to the screenshot picker: press PRINT,
 then Tab (Shift+Tab back) switches from *Screenshot* to *Text*, *QR code*
-and *Barcode*; the bar at the bottom of the screen shows the mode. Drag a
+and *Barcode*; the key hint at the bottom left shows the mode. Drag a
 region or click a window as for a screenshot, and `fabric-ocr` reads it:
 
 - **Text:** Tesseract; English is always installed, `tesseract-data-deu`

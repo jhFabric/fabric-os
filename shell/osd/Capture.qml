@@ -7,9 +7,9 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 
-// The capture modes while a region is picked (bin/fabric-screenshot): a bar
-// at the bottom of the focused monitor with every mode, the current one
-// marked, and the keys. fabric-screenshot calls
+// The capture modes while a region is picked (bin/fabric-screenshot): a key
+// hint at the bottom left of the focused monitor with every mode, the
+// current one marked, and the keys; thin violet frame (Theme.hintBorder). fabric-screenshot calls
 //   qs -c fabric ipc call capture modes "<icon TAB name, one line each>" <index>
 // when the picker opens and on every Tab, and `capture hide` when it ends
 // (qs ipc splits arguments at commas, so the list is lines, not JSON).
@@ -43,7 +43,9 @@ Singleton {
         return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
       }
       anchors.bottom: true
-      margins.bottom: 80
+      anchors.left: true
+      margins.bottom: 20
+      margins.left: 20
       exclusionMode: ExclusionMode.Ignore
       implicitWidth: row.implicitWidth + 24
       implicitHeight: 48
@@ -55,8 +57,8 @@ Singleton {
       Rectangle {
         anchors.fill: parent
         color: Theme.background
-        border.color: Theme.panelBorder
-        border.width: 2
+        border.color: Theme.hintBorder
+        border.width: Theme.hintBorderWidth
 
         Row {
           id: row

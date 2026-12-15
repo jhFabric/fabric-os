@@ -42,6 +42,10 @@ Singleton {
   // What is chosen in a panel (the connected network, the current output):
   // violet text on the bar's pressed grey.
   readonly property color selected: base0E
+  // The frame of key hints at the bottom left of the screen (the capture
+  // modes; every hint of that kind looks the same): thin and violet.
+  readonly property color hintBorder: base0E
+  readonly property int hintBorderWidth: 1
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
   // Panel rows in three steps: hover (the key cursor or the pointer), pressed

@@ -114,9 +114,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   mouse pointer over the shutdown splash.
 
 - **Capture modes** (PRINT, META+SHIFT+S): while a region is picked, Tab
-  and Shift+Tab switch what happens with it, shown in a bar at the bottom
-  of the screen (`shell/osd/Capture.qml`). The screenshot is the first
-  mode; plugins add theirs with `"capture"` in `plugin.json`. The ocr
+  and Shift+Tab switch what happens with it, shown in a key hint at the
+  bottom left of the screen (thin violet frame, `Theme.hintBorder`;
+  `shell/osd/Capture.qml`). The screenshot is the first mode; plugins add
+  theirs with `"capture"` in `plugin.json`. The ocr
   plugin ("Text and codes") brings *Text*, *QR code* and *Barcode* (ZBar):
   the result goes to the clipboard, a web address gets *Open*. Launcher
   commands *Read QR code* and *Read barcode*.
