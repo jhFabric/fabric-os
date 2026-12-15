@@ -98,9 +98,10 @@ Singleton {
     function onRegistryChanged() { menu.rebuild(); menu.rebuildCommands() }
   }
 
-  // `when` and `checked` conditions run in one bash call on every open; a row
-  // with a `when` stays hidden until it has held once, a row with `checked`
-  // shows a tick while it holds.
+  // `when` and `checked` conditions run in one bash call on every open, all at
+  // once (each in the background, then wait): the slowest one sets the time,
+  // not their sum. A row with a `when` stays hidden until it has held once, a
+  // row with `checked` shows a tick while it holds.
   function conditions(node, out) {
     if (node.when && out.indexOf(node.when) < 0) out.push(node.when)
     if (node.checked && out.indexOf(node.checked) < 0) out.push(node.checked)
@@ -126,7 +127,7 @@ Singleton {
     for (const c of commands) if (c.when && conds.indexOf(c.when) < 0) conds.push(c.when)
     if (!conds.length) return
     guards.conds = conds
-    guards.command = ["bash", "-c", conds.map((c, i) => `if (${c}) >/dev/null 2>&1; then echo ${i}; fi`).join("\n")]
+    guards.command = ["bash", "-c", conds.map((c, i) => `{ if (${c}) >/dev/null 2>&1; then echo ${i}; fi; } &`).join("\n") + "\nwait"]
     guards.running = true
   }
 

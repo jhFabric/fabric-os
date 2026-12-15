@@ -1386,7 +1386,7 @@
               "list": "fabric-bootnext list",
               "action": "fabric-dialog fabric-bootnext reboot",
               "empty": "No other boot entry",
-              "when": "fabric-bootnext list | grep -q ."
+              "when": "command -v efibootmgr"
             },
             {
               "id": "now",

@@ -14,21 +14,30 @@
 # entry; a stick plugged in after power-on may only appear there.
 set -uo pipefail
 
-entries() {   # number<TAB>label<TAB>partition uuid (empty for BBS entries)
-  efibootmgr 2>/dev/null | sed -n 's/^Boot\([0-9A-Fa-f]\{4\}\)\* \([^\t]*\)\t\(.*\)$/\1\t\2\t\3/p' |
-    while IFS=$'\t' read -r num label path; do
-      uuid=$(sed -n 's/^HD([0-9]*,GPT,\([0-9A-Fa-f-]*\),.*/\1/p' <<<"$path")
-      printf '%s\t%s\t%s\n' "$num" "$label" "${uuid,,}"
-    done
+# number<TAB>label<TAB>partition uuid (empty for BBS entries), from one
+# efibootmgr call (no subprocess per entry: the menu lists them on open).
+entries() {
+  local line num label path uuid re='^Boot([0-9A-Fa-f]{4})\* ([^'$'\t'']*)'$'\t''(.*)$'
+  while IFS= read -r line; do
+    [[ $line =~ $re ]] || continue
+    num=${BASH_REMATCH[1]} label=${BASH_REMATCH[2]} path=${BASH_REMATCH[3]} uuid=
+    [[ $path =~ ^HD\([0-9]*,GPT,([0-9A-Fa-f-]*), ]] && uuid=${BASH_REMATCH[1],,}
+    printf '%s\t%s\t%s\n' "$num" "$label" "$uuid"
+  done < <(efibootmgr 2>/dev/null)
 }
 
 list() {
   command -v efibootmgr >/dev/null || return 0
-  local current own num label uuid
-  current=$(efibootmgr 2>/dev/null | sed -n 's/^BootCurrent: //p')
-  own=$(entries | awk -F'\t' -v c="$current" '$1 == c { print $3 }')
-  entries | while IFS=$'\t' read -r num label uuid; do
-    [[ $num == "$current" || $label == "Windows Boot Manager" ]] && continue
+  local all=() e num label uuid own='' BOOT_CURRENT
+  mapfile -t all < <(entries)
+  BOOT_CURRENT=$(efibootmgr 2>/dev/null | sed -n 's/^BootCurrent: //p')
+  for e in "${all[@]}"; do
+    IFS=$'\t' read -r num label uuid <<<"$e"
+    [[ $num == "$BOOT_CURRENT" ]] && own=$uuid
+  done
+  for e in "${all[@]}"; do
+    IFS=$'\t' read -r num label uuid <<<"$e"
+    [[ $num == "$BOOT_CURRENT" || $label == "Windows Boot Manager" ]] && continue
     [[ -n $own && $uuid == "$own" ]] && continue
     printf '%s\tBoot%s\t%s\n' "${label#UEFI:}" "$num" "$num"
   done
