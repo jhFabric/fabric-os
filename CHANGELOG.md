@@ -7,6 +7,17 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- **Virtual machines add-on** (`vm`, not installed by default:
+  `fabric-plugin install vm`): libvirt and QEMU, in libvirt's system instance.
+  Menu › Tools › Virtual machines: *Set up* (once: `libvirtd.socket`, the
+  `libvirt` group, the NAT network `default` at every boot, and ufw rules
+  for `virbr0`, since ufw drops forwarded traffic; then *Log out to
+  finish*), *Machines* (Enter starts one and opens its window), *Create*
+  (an ISO, name, memory, CPUs, disk, USB devices and a shared folder over
+  virtiofs; UEFI, the OS detected from the ISO, a TPM for Windows),
+  *Shut down* (asks the guest; again within two minutes forces it off),
+  *Delete* (with its disks). `fabric-vm`. One submenu per machine comes
+  with the menu work in Fabric OS Next.
 - **Dictation plugin** (core tier): Voxtype as a Fabric plugin. META+D held
   talks, META+SHIFT+D records longer (before the setup a press says where to
   set it up). Menu › Tools › Dictation: *Set up* installs `voxtype-bin`

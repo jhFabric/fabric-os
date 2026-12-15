@@ -1,0 +1,133 @@
+{
+  "id": "vm",
+  "name": "Virtual machines",
+  "version": "0.2.0",
+  "api": 1,
+  "tier": "addon",
+  "description": "Virtual machines on libvirt: Menu › Tools › Virtual machines creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
+  "commands": [
+    {
+      "id": "vm-create",
+      "name": "Virtual machine: create",
+      "aliases": [
+        "VM erstellen",
+        "Virtuelle Maschine",
+        "Virtual machine"
+      ],
+      "command": "fabric-dialog fabric-vm create",
+      "icon": "󰍹"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "tools",
+        "items": [
+          {
+            "id": "vm",
+            "label": "Virtual machines",
+            "icon": "󰍹",
+            "description": "libvirt: create, start, shut down",
+            "items": [
+              {
+                "id": "setup",
+                "label": "Set up",
+                "icon": "󰏗",
+                "action": "fabric-dialog fabric-vm setup",
+                "when": "! fabric-vm configured",
+                "description": "libvirt on, you in its group, network and firewall; then log out and in once"
+              },
+              {
+                "id": "relogin",
+                "label": "Log out to finish",
+                "icon": "󰍃",
+                "action": "uwsm stop",
+                "when": "fabric-vm pending",
+                "description": "The libvirt group counts from the next login"
+              },
+              {
+                "id": "machines",
+                "label": "Machines",
+                "icon": "󰍹",
+                "provider": "list",
+                "list": "fabric-vm list",
+                "action": "fabric-vm open",
+                "itemIcon": "󰍹",
+                "empty": "No virtual machines yet",
+                "when": "fabric-vm ready",
+                "description": "Enter starts it if it is off and opens its window"
+              },
+              {
+                "id": "create",
+                "label": "Create",
+                "icon": "󰐕",
+                "action": "fabric-dialog fabric-vm create",
+                "when": "fabric-vm ready",
+                "description": "From an ISO: memory, CPUs, disk, USB devices, a shared folder"
+              },
+              {
+                "id": "shutdown",
+                "label": "Shut down",
+                "icon": "󰐥",
+                "provider": "list",
+                "list": "fabric-vm list running",
+                "action": "fabric-vm shutdown",
+                "itemIcon": "󰐥",
+                "stay": true,
+                "empty": "None is running",
+                "when": "fabric-vm ready",
+                "description": "Asks it to shut down; again within two minutes forces it off"
+              },
+              {
+                "id": "delete",
+                "label": "Delete",
+                "icon": "󰆴",
+                "provider": "list",
+                "list": "fabric-vm list",
+                "action": "fabric-dialog fabric-vm delete",
+                "itemIcon": "󰆴",
+                "empty": "No virtual machines yet",
+                "when": "fabric-vm ready",
+                "description": "Removes a machine with its disks"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "libvirt",
+      "package": "libvirt",
+      "url": "https://libvirt.org/"
+    },
+    {
+      "name": "QEMU",
+      "package": "qemu-desktop",
+      "url": "https://www.qemu.org/"
+    },
+    {
+      "name": "virt-install and virt-viewer",
+      "package": "virt-install, virt-viewer",
+      "url": "https://virt-manager.org/"
+    }
+  ],
+  "package": {
+    "description": "Fabric OS plugin: virtual machines on libvirt, created from an ISO and opened from the menu",
+    "depends": [
+      "libvirt",
+      "qemu-desktop",
+      "virt-install",
+      "virt-viewer",
+      "dnsmasq",
+      "edk2-ovmf",
+      "swtpm",
+      "usbutils",
+      "fzf"
+    ],
+    "optdepends": [
+      "virtiofsd: share a folder with a machine"
+    ]
+  }
+}

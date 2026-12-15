@@ -1,0 +1,252 @@
+#!/usr/bin/env bash
+# Fabric OS :: virtual machines on libvirt (vm add-on). Menu › Tools ›
+# Virtual machines. Every machine lives in libvirt's system instance
+# (qemu:///system), the same one virt-manager would show.
+#
+#   fabric-vm setup              once, in a terminal: libvirt's socket on,
+#                                you into the libvirt group, its NAT network
+#                                "default" on and started at boot, ufw rules
+#                                for it; then log out and in once
+#   fabric-vm configured         true once the setup ran
+#   fabric-vm ready              true when machines can be listed without a
+#                                password (set up, and the group is live)
+#   fabric-vm pending            set up, but the group needs a new login
+#   fabric-vm create             in a terminal: name, ISO, memory, CPUs,
+#                                disk, USB devices and a shared folder to
+#                                pass through; then it starts the install
+#   fabric-vm list [running]     menu list: "name<TAB>state · memory · CPUs<TAB>name"
+#   fabric-vm open NAME          start it if it is off, then its window
+#   fabric-vm shutdown NAME      ask it to shut down (ACPI); again within
+#                                two minutes: force it off
+#   fabric-vm delete NAME        in a terminal: remove it with its disks
+#
+# The ufw rules (comment "fabric-vm"): DHCP and DNS from virbr0 to this
+# machine, and forwarding out of virbr0 (ufw drops forwarded traffic by
+# default; the answers come back through its connection tracking).
+set -uo pipefail
+
+export LIBVIRT_DEFAULT_URI=qemu:///system
+NET=default BRIDGE=virbr0
+
+die() { printf '\e[31mfabric-vm: %s\e[0m\n' "$*" >&2; exit 1; }
+ask() {   # $1 prompt, $2 default: prints the answer
+  local a
+  read -rp "$1 [$2]: " a
+  printf '%s\n' "${a:-$2}"
+}
+
+in_group() { [[ " $(id -nG) " == *" libvirt "* ]]; }              # this session
+member() { [[ " $(id -nG "$USER") " == *" libvirt "* ]]; }          # /etc/group
+configured() {
+  command -v virsh >/dev/null && systemctl is-enabled --quiet libvirtd.socket 2>/dev/null && member
+}
+ready() { configured && in_group; }
+
+# --- setup -----------------------------------------------------------------
+firewall() {
+  command -v ufw >/dev/null || return 0
+  grep -q '^Status: active' <<<"$(sudo ufw status 2>/dev/null)" || { echo "ufw is off: no rules needed."; return 0; }
+  echo "ufw: DHCP and DNS from the machines, and their traffic out"
+  sudo ufw allow in on "$BRIDGE" to any port 67 proto udp comment 'fabric-vm: DHCP' >/dev/null
+  sudo ufw allow in on "$BRIDGE" to any port 53 comment 'fabric-vm: DNS' >/dev/null
+  sudo ufw route allow in on "$BRIDGE" comment 'fabric-vm: machines out' >/dev/null
+}
+
+setup() {
+  echo "Virtual machines (libvirt)"
+  echo
+  command -v virsh >/dev/null || die "libvirt is missing (the vm plugin's package brings it)"
+  sudo -v || die "sudo is needed for the setup"
+  echo "libvirt: socket on (libvirtd starts when it is used)"
+  sudo systemctl enable --now libvirtd.socket || die "could not enable libvirtd.socket"
+  if ! member; then
+    echo "You join the libvirt group (machines without a password prompt)"
+    sudo usermod -aG libvirt "$USER" || die "could not add $USER to libvirt"
+  fi
+  echo "Network \"$NET\" (NAT): on, and at every boot"
+  if ! sudo virsh net-info "$NET" >/dev/null 2>&1; then
+    sudo virsh net-define /etc/libvirt/qemu/networks/default.xml >/dev/null 2>&1 ||
+      die "libvirt's default network is missing"
+  fi
+  sudo virsh net-autostart "$NET" >/dev/null
+  grep -q '^Active: *yes' <<<"$(sudo virsh net-info "$NET" 2>/dev/null)" || sudo virsh net-start "$NET" >/dev/null ||
+    die "the network did not start"
+  firewall
+  echo
+  if in_group; then echo "Done. Menu › Tools › Virtual machines › Create."
+  else echo "Done. Log out and in once (the group), then Menu › Tools › Virtual machines › Create."; fi
+}
+
+# --- the machines ------------------------------------------------------------
+list() {
+  local only=${1:-} name state mem cpus
+  ready || return 0
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    state=$(virsh domstate "$name" 2>/dev/null)
+    [[ $only == running && $state != running ]] && continue
+    mem=$(virsh dominfo "$name" 2>/dev/null | awk '/^Max memory/ { g = sprintf("%.1f", $3 / 1048576); sub(/\.0$/, "", g); print g " GB" }')
+    cpus=$(virsh dominfo "$name" 2>/dev/null | awk '/^CPU\(s\)/ { print $2 }')
+    case $state in "shut off") state=off ;; esac
+    printf '%s\t%s · %s · %s CPU%s\t%s\n' "$name" "$state" "$mem" "$cpus" "$([[ $cpus == 1 ]] || echo s)" "$name"
+  done < <(virsh list --all --name 2>/dev/null)
+}
+
+exists() { virsh dominfo "$1" >/dev/null 2>&1; }
+
+open() {
+  local name=$1
+  exists "$name" || die "no machine named $name"
+  if [[ $(virsh domstate "$name") != running ]]; then
+    virsh start "$name" >/dev/null || { notify-send -a "Virtual machines" -u critical "$name did not start" "virsh start $name"; exit 1; }
+  fi
+  # A unit of its own, started before this returns: a dialog closed at once
+  # (keys typed ahead) would otherwise hang up a viewer still starting.
+  uwsm app -t service -- virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --wait "$name" </dev/null >/dev/null 2>&1 ||
+    notify-send -a "Virtual machines" -u critical "$name" "Its window did not open (virt-viewer)"
+}
+
+# The first time asks the guest (ACPI), which it may ignore (a live ISO
+# without acpid does); choosing it again within two minutes forces it off.
+shutdown() {
+  local name=$1 mark=${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-shutdown-$1
+  if [[ -n $(find "$mark" -mmin -2 2>/dev/null) ]]; then
+    rm -f "$mark"
+    virsh destroy "$name" >/dev/null 2>&1 &&
+      notify-send -a "Virtual machines" "$name is off" "Forced off, like pulling the plug." ||
+      notify-send -a "Virtual machines" -u critical "$name" "Could not force it off"
+    return
+  fi
+  if virsh shutdown "$name" >/dev/null 2>&1; then
+    touch "$mark"
+    notify-send -a "Virtual machines" "$name shuts down" "Asked it to; if it does not, choose it again within two minutes to force it off."
+  else
+    notify-send -a "Virtual machines" -u critical "$name" "Could not ask it to shut down"
+  fi
+}
+
+delete() {
+  local name=$1 typed
+  exists "$name" || die "no machine named $name"
+  echo "Delete $name with its disks:"
+  virsh domblklist "$name" --details 2>/dev/null | awk '$2 == "disk" || ($2 == "cdrom" && $4 ~ /^\/var\/lib\/libvirt\//) { print "  " $4 }'
+  read -rp "Type the name ($name) to go on: " typed
+  [[ $typed == "$name" ]] || { echo "Not deleted."; exit 130; }
+  [[ $(virsh domstate "$name") == running ]] && virsh destroy "$name" >/dev/null
+  virsh undefine "$name" --nvram --tpm --remove-all-storage >/dev/null 2>&1 ||
+    virsh undefine "$name" --nvram --remove-all-storage >/dev/null || die "could not delete $name"
+  echo "Deleted."
+}
+
+# --- create --------------------------------------------------------------------
+pick_iso() {
+  local found
+  found=$(find "$HOME" -maxdepth 4 -type f -iname '*.iso' -not -path '*/.*' -printf '%T@\t%p\n' 2>/dev/null |
+          sort -rn | cut -f2)
+  if [[ -n $found ]]; then
+    printf '%s\n' "$found" | fzf --prompt "ISO › " --header "Enter: install from it · Esc: type a path" \
+      --preview 'ls -lh {} | awk "{ print \$5, \$6, \$7, \$8 }"' --preview-window down,1 || true
+  fi
+}
+
+# libvirt's QEMU runs as libvirt-qemu, which cannot read a home folder (and
+# should not). The ISO goes to libvirt's images folder as <name>.iso; on
+# btrfs the copy shares the original's blocks (cp --reflink: instant, no
+# space). It is a volume of the default pool, so Delete removes it.
+stage_iso() {   # $1 ISO, $2 machine name: prints the path to use
+  local src=$1 dst=/var/lib/libvirt/images/$2.iso
+  [[ $src == /var/lib/libvirt/* ]] && { echo "$src"; return 0; }
+  echo "The ISO goes to $dst (on btrfs at once, sharing its blocks)." >&2
+  sudo cp --reflink=auto "$src" "$dst" && sudo chmod 644 "$dst" || die "could not copy the ISO"
+  sudo virsh pool-refresh default >/dev/null 2>&1 || true
+  echo "$dst"
+}
+
+# virt-install takes the ISO out of the stored machine once the install
+# runs, so an install cut short leaves a machine that boots nothing. The ISO
+# goes back in, behind the disk: an empty disk falls through to the ISO, an
+# installed one boots first. (Take it out: virsh change-media NAME sda --eject --config)
+keep_iso() {   # $1 name, $2 ISO
+  local target
+  target=$(virsh domblklist "$1" --details 2>/dev/null | awk '$2 == "cdrom" { print $3; exit }')
+  [[ -n $target ]] || return 0
+  virsh change-media "$1" "$target" "$2" --insert --config >/dev/null 2>&1 &&
+    virt-xml "$1" --edit --boot hd,cdrom >/dev/null 2>&1 || echo "(The ISO stays out of $1; it boots from its disk.)"
+}
+
+create() {
+  ready || die "not set up yet (Menu › Tools › Virtual machines › Set up), or log out and in once"
+  local name iso mem cpus disk usb=() share="" ram_mb free_gb def_mem def_cpus
+  echo "New virtual machine"
+  echo
+  iso=$(pick_iso)
+  [[ -n $iso ]] || read -rp "ISO file: " iso
+  iso=${iso/#\~/$HOME}
+  [[ -f $iso ]] || die "no such file: $iso"
+  echo "ISO      $iso"
+  name=$(basename "$iso" .iso | tr -c 'A-Za-z0-9._\n-' '-' | cut -c1-40)
+  name=$(ask "Name" "$name")
+  [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || die "a name of letters, digits, . _ -"
+  exists "$name" && die "$name exists already"
+  ram_mb=$(awk '/^MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
+  def_mem=$(( ram_mb / 4 > 4096 ? 4096 : ram_mb / 4 / 512 * 512 ))
+  mem=$(ask "Memory in MB (this machine has $ram_mb)" "$def_mem")
+  [[ $mem =~ ^[0-9]+$ ]] && ((mem >= 256 && mem < ram_mb)) || die "memory between 256 MB and less than $ram_mb MB"
+  def_cpus=$(( $(nproc) >= 4 ? 2 : 1 ))
+  cpus=$(ask "CPUs (this machine has $(nproc))" "$def_cpus")
+  [[ $cpus =~ ^[0-9]+$ ]] && ((cpus >= 1 && cpus <= $(nproc))) || die "CPUs between 1 and $(nproc)"
+  free_gb=$(df -BG --output=avail /var/lib/libvirt/images 2>/dev/null | tail -1 | tr -dc 0-9)
+  disk=$(ask "Disk in GB (${free_gb:-?} GB free; grows as it fills)" 40)
+  [[ $disk =~ ^[0-9]+$ ]] && ((disk >= 1)) || die "a disk size in GB"
+  echo
+  echo "Pass through USB devices? (Tab marks, Enter takes them, Esc: none)"
+  local line
+  while IFS= read -r line; do
+    [[ $line =~ ID\ ([0-9a-f]{4}):([0-9a-f]{4}) ]] && usb+=("0x${BASH_REMATCH[1]}:0x${BASH_REMATCH[2]}")
+  done < <(lsusb 2>/dev/null | grep -v 'root hub' | fzf --multi --prompt "USB › " --header "Tab: mark · Enter: take the marked · Esc: none" || true)
+  ((${#usb[@]})) && echo "USB      ${usb[*]}"
+  if command -v virtiofsd >/dev/null 2>&1 || [[ -x /usr/lib/virtiofsd ]]; then
+    read -rp "Share a folder with it (path, Enter: none): " share
+    share=${share/#\~/$HOME}
+    [[ -z $share || -d $share ]] || die "no such folder: $share"
+  fi
+  local args=(--name "$name" --memory "$mem" --vcpus "$cpus"
+              --disk "size=$disk,format=qcow2" --osinfo 'detect=on,require=off'
+              --boot uefi --network network="$NET" --graphics spice --noautoconsole)
+  local u
+  for u in "${usb[@]}"; do args+=(--hostdev "$u"); done
+  if [[ -n $share ]]; then
+    args+=(--filesystem "source.dir=$share,target.dir=host,driver.type=virtiofs"
+           --memorybacking "source.type=memfd,access.mode=shared")
+  fi
+  # Windows 11 wants a TPM; swtpm gives one (osinfo adds it for known ISOs).
+  [[ ${iso,,} == *win* ]] && args+=(--tpm emulator)
+  echo
+  printf 'Create %s: %s MB, %s CPU(s), %s GB disk%s%s\n' "$name" "$mem" "$cpus" "$disk" \
+    "$( ((${#usb[@]})) && echo ", ${#usb[@]} USB device(s)")" "${share:+, folder $share as \"host\"}"
+  read -rp "Go on? [Y/n] " a
+  [[ ${a:-y} =~ ^[Yy]$ ]] || exit 130
+  local media
+  media=$(stage_iso "$iso" "$name") || exit 1
+  args+=(--cdrom "$media")
+  virt-install "${args[@]}" || die "virt-install failed"
+  keep_iso "$name" "$media"
+  open "$name"
+  echo
+  echo "$name runs; its window opens. Later: Menu › Tools › Virtual machines › Machines."
+  [[ -n $share ]] && echo "In a Linux guest: mount -t virtiofs host /mnt"
+  return 0
+}
+
+case ${1:-} in
+  setup) setup ;;
+  configured) configured ;;
+  ready) ready ;;
+  pending) configured && ! in_group ;;
+  create) create ;;
+  list) list "${2:-}" ;;
+  open) [[ -n ${2:-} ]] || die "usage: fabric-vm open NAME"; open "$2" ;;
+  shutdown) [[ -n ${2:-} ]] || die "usage: fabric-vm shutdown NAME"; shutdown "$2" ;;
+  delete) [[ -n ${2:-} ]] || die "usage: fabric-vm delete NAME"; delete "$2" ;;
+  *) sed -n '2,/^set -/{/^#/s/^# \{0,1\}//p}' "$0"; exit 2 ;;
+esac

@@ -188,7 +188,7 @@ and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 `screenrecord`, `ocr`, `printing` (CUPS), `dictation` (Voxtype),
 `webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
 `streaming`. An *add-on* is not installed
-by default: `wireguard`. The outside programs a plugin wraps are its *third
+by default: `wireguard`, `vm` (virtual machines on libvirt). The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.
 
 A plugin is a folder with a `plugin.json` (id, version, plugin `api`,
