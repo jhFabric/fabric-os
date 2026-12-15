@@ -262,7 +262,11 @@ Singleton {
   property string calcText: ""
   property bool calcOk: false
   property bool calcStale: false
-  readonly property bool calcMode: /^\s*=/.test(filter) && inLauncher
+  readonly property bool calcMode: isCalc(filter)
+  // runCalc asks this itself: in onFilterChanged the binding above still
+  // holds the value for the old filter (a pasted or IPC-typed "= 1+2" never
+  // computed, and the next change computed an empty line).
+  function isCalc(text) { return /^\s*=/.test(text) && !!current && current.provider === "apps" }
 
   Process {
     id: calcProc
@@ -276,7 +280,7 @@ Singleton {
   }
 
   function runCalc() {
-    if (!calcMode) { calcText = ""; calcOk = false; return }
+    if (!isCalc(filter)) { calcText = ""; calcOk = false; return }
     if (calcProc.running) { calcStale = true; return }
     calcStale = false
     calcProc.command = ["fabric-calc", filter]

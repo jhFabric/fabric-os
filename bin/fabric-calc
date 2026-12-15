@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fabric OS :: math in the launcher. Typing "= 19% of 240" in the launcher
 # shows the result in place; Enter copies it. Qalculate!'s engine (qalc)
-# does the work, so units, currencies and functions work too.
+# does the work, so units, currencies and functions work too, and an
+# equation is solved ("= 2x+3=7" → "x = 2").
 #
 #   fabric-calc "<expression>"   the result on stdout, or why not on stderr
 #

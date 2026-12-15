@@ -165,7 +165,9 @@ Fabric's own ones ship in `shell/menu/commands.json`; the user's live in
 Commands* adds, edits and deletes them with one line,
 `Name, alias, alias = command` (`bin/fabric-command`); deleting a shipped one
 hides it. Typing `= 19% of 240` instead shows the result in place, and Enter
-copies it (`bin/fabric-calc`, Qalculate!'s engine).
+copies it (`bin/fabric-calc`, Qalculate!'s engine): functions and powers
+(`= sqrt(2)^2`), units (`= 5 km to mi`) and equations, which it solves
+(`= x^2-5x+6=0` → `x = 3 or x = 2`).
 
 Shipped commands beyond the capture tools: the system actions (Lock,
 Suspend, Hibernate, Logout, Reboot, Shutdown, Reboot to BIOS/Windows) with
