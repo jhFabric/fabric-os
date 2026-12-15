@@ -3,12 +3,25 @@
 # to the clipboard and shows a notification whose "Edit" opens it in Satty
 # (screenshot-edit plugin).
 #
-#   fabric-screenshot [region|window|screen]   default: region
+#   fabric-screenshot [region [MODE]|window|screen]   default: region
+#   fabric-screenshot mode next|prev|cancel           Tab, Shift+Tab, Escape
+#                                                     while a region is picked
+#   fabric-screenshot modes                           the capture modes
 #
 # region: drag to pick a region, or click a window (or the empty desktop for
 # its whole screen); Escape cancels. slurp gets the visible windows and the
 # screens as boxes and takes the smallest box under a click.
+#
+# Capture modes: while the region is picked, Tab and Shift+Tab switch what
+# happens with it, shown in a bar at the bottom of the screen. The first mode
+# is the screenshot; plugins that are on add theirs ("capture" in
+# plugin.json: {"id", "name", "icon", "command"}; the command gets the
+# region as its argument), such as the ocr plugin's Text, QR code and
+# Barcode. MODE starts in that mode. Hyprland's submap "fabric-capture"
+# (hyprland.lua) holds Tab, Shift+Tab and Escape while slurp runs.
 set -uo pipefail
+
+STATE=${XDG_RUNTIME_DIR:-/tmp}/fabric-capture
 
 dir=${FABRIC_SCREENSHOT_DIR:-$HOME/Pictures/Screenshots}
 mkdir -p "$dir"
@@ -34,8 +47,77 @@ boxes() {
     | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'
 }
 
+# The modes: "id<TAB>name<TAB>icon<TAB>command", the screenshot first.
+modes() {
+  printf 'screenshot\tScreenshot\t\U000F0E51\t\n'
+  fabric-plugin list --json 2>/dev/null | jq -r '
+    [.[] | select(.enabled)] | sort_by(.id) | .[] | (.capture // [])[]
+    | select(.id and .command) | [.id, (.name // .id), (.icon // ""), .command] | @tsv'
+}
+
+# The bar at the bottom: the modes and the current one (shell/osd/Capture.qml).
+# One line per mode, "icon<TAB>name": qs ipc splits its arguments at commas,
+# so there is no JSON and no comma here.
+show() {   # $1: index
+  qs -c fabric ipc call capture modes "$(awk -F'\t' '{ print $3 "\t" $2 }' "$STATE/modes" | tr ',' ' ')" "$1" >/dev/null 2>&1
+}
+submap() { hyprctl dispatch "hl.dsp.submap(\"$1\")" >/dev/null 2>&1; }
+
 case ${1:-region} in
-  region) geometry=$(boxes | slurp -d 2>/dev/null) || exit 0 ;;
+  modes) modes; exit 0 ;;
+  mode)
+    [[ -f $STATE/modes ]] || exit 0
+    n=$(wc -l <"$STATE/modes") i=$(cat "$STATE/index" 2>/dev/null || echo 0)
+    case ${2:-} in
+      next) i=$(( (i + 1) % n )) ;;
+      prev) i=$(( (i + n - 1) % n )) ;;
+      cancel)
+        # Escape: end the picker; this also gets Hyprland out of the submap
+        # if the script that started it is gone.
+        submap reset
+        [[ -f $STATE/slurp ]] && kill "$(cat "$STATE/slurp")" 2>/dev/null
+        qs -c fabric ipc call capture hide >/dev/null 2>&1
+        exit 0 ;;
+      *) echo "usage: fabric-screenshot mode next|prev|cancel" >&2; exit 2 ;;
+    esac
+    echo "$i" >"$STATE/index"
+    show "$i"
+    exit 0 ;;
+  region)
+    mkdir -p "$STATE"
+    modes >"$STATE/modes"
+    i=0
+    if [[ -n ${2:-} ]]; then
+      i=$(awk -F'\t' -v m="$2" '$1 == m { print NR - 1; exit }' "$STATE/modes")
+      [[ -n $i ]] || { echo "fabric-screenshot: no capture mode '$2' (fabric-screenshot modes)" >&2; exit 2; }
+    fi
+    echo "$i" >"$STATE/index"
+    many=$(( $(wc -l <"$STATE/modes") > 1 ))
+    if (( many )); then
+      submap fabric-capture
+      trap 'submap reset; qs -c fabric ipc call capture hide >/dev/null 2>&1; rm -f "$STATE/slurp"; hold false' EXIT
+      # After slurp's surface, so the bar is drawn on top of its shade.
+      (sleep 0.15; show "$i") &
+    fi
+    boxes >"$STATE/boxes"
+    slurp -d <"$STATE/boxes" >"$STATE/region" 2>/dev/null &
+    echo $! >"$STATE/slurp"
+    wait $! || exit 0
+    geometry=$(cat "$STATE/region")
+    [[ -n $geometry ]] || exit 0
+    if (( many )); then
+      submap reset
+      qs -c fabric ipc call capture hide >/dev/null 2>&1
+      i=$(cat "$STATE/index")
+      command=$(sed -n "$((i + 1))p" "$STATE/modes" | cut -f4)
+      if [[ -n $command ]]; then
+        hold false
+        # A plugin's mode: its command takes the region (word-split command
+        # line from plugin.json, the region as one argument).
+        read -ra cmd <<<"$command"
+        exec "${cmd[@]}" "$geometry"
+      fi
+    fi ;;
   window) geometry=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') ;;
   screen) geometry=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"') ;;
   *) echo "usage: fabric-screenshot [region|window|screen]" >&2; exit 2 ;;

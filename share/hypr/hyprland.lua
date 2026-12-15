@@ -740,7 +740,16 @@ hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.exec_cmd(notify .. "dismissAll"), 
 
 -- Screenshots: PRINT or META+SHIFT+S picks a region (drag) or a window
 -- (click), SHIFT+PRINT takes the focused window, META+PRINT the screen; each
--- is copied and saved, and the notification offers Edit (Satty).
+-- is copied and saved, and the notification offers Edit (Satty). While a
+-- region is picked, Tab and Shift+Tab switch the capture mode (screenshot,
+-- and what plugins add: text, QR code, barcode); fabric-screenshot enters
+-- the submap below and leaves it when the pick ends. Escape is bound in it,
+-- so no key can be lost in the submap: it ends the pick and the submap.
+hl.define_submap("fabric-capture", function()
+  hl.bind("TAB", hl.dsp.exec_cmd("fabric-screenshot mode next"), { description = "Next capture mode" })
+  hl.bind("SHIFT + TAB", hl.dsp.exec_cmd("fabric-screenshot mode prev"), { description = "Previous capture mode" })
+  hl.bind("ESCAPE", hl.dsp.exec_cmd("fabric-screenshot mode cancel"), { description = "Cancel the capture" })
+end)
 hl.bind("PRINT", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd("fabric-screenshot window"), { description = "Screenshot of the window" })

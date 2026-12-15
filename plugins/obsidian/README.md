@@ -8,4 +8,7 @@ special workspace; Menu › Tools › Features › Obsidian decides which click
 does what. `fabric-obsidian pick` shows the picker; Fabric OS binds no key
 to it, a profile can.
 
-Obsidian itself is installed by the user (`obsidian`).
+The plugin brings Obsidian itself (the `obsidian` package): its widget,
+vault picker and notebook overlay need it; the core never does. Removing the
+plugin removes Obsidian with it, unless Obsidian was installed on its own
+or another package needs it.

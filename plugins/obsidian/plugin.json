@@ -99,10 +99,9 @@
   "package": {
     "description": "Fabric OS plugin: Obsidian vault picker and notebook overlay in the bar",
     "depends": [
-      "jq"
+      "jq",
+      "obsidian"
     ],
-    "optdepends": [
-      "obsidian: the app whose vaults it lists"
-    ]
+    "optdepends": []
   }
 }

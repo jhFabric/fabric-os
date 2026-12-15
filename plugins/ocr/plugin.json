@@ -1,11 +1,11 @@
 {
   "id": "ocr",
-  "name": "Text recognition",
+  "name": "Text and codes",
   "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "Copies the text in a screen region to the clipboard (tesseract), with QR code tools (zbar, qrencode).",
+  "description": "Reads text, QR codes and barcodes from a screen region and copies them to the clipboard (tesseract, zbar): capture modes of the screenshot picker (Tab) and launcher commands.",
   "thirdParty": [
     {
       "name": "Tesseract",
@@ -16,11 +16,6 @@
       "name": "ZBar",
       "package": "zbar",
       "url": "https://github.com/mchehab/zbar"
-    },
-    {
-      "name": "libqrencode",
-      "package": "qrencode",
-      "url": "https://fukuchi.org/works/qrencode/"
     }
   ],
   "commands": [
@@ -32,17 +27,58 @@
         "Extract text",
         "OCR"
       ],
-      "command": "fabric-ocr",
+      "command": "fabric-screenshot region text",
       "icon": "󱄽"
+    },
+    {
+      "id": "qr",
+      "name": "Read QR code",
+      "aliases": [
+        "QR-Code lesen",
+        "QR code",
+        "Scan QR"
+      ],
+      "command": "fabric-screenshot region qr",
+      "icon": "󰐲"
+    },
+    {
+      "id": "barcode",
+      "name": "Read barcode",
+      "aliases": [
+        "Barcode lesen",
+        "Strichcode",
+        "EAN"
+      ],
+      "command": "fabric-screenshot region barcode",
+      "icon": "󰁱"
+    }
+  ],
+  "capture": [
+    {
+      "id": "text",
+      "name": "Text",
+      "icon": "󱄽",
+      "command": "fabric-ocr text"
+    },
+    {
+      "id": "qr",
+      "name": "QR code",
+      "icon": "󰐲",
+      "command": "fabric-ocr qr"
+    },
+    {
+      "id": "barcode",
+      "name": "Barcode",
+      "icon": "󰁱",
+      "command": "fabric-ocr barcode"
     }
   ],
   "package": {
-    "description": "Fabric OS plugin: text recognition of a screen region, QR code tools",
+    "description": "Fabric OS plugin: text, QR codes and barcodes from a screen region",
     "depends": [
       "tesseract",
       "tesseract-data-eng",
-      "zbar",
-      "qrencode"
+      "zbar"
     ],
     "optdepends": [
       "tesseract-data-deu: German text recognition"

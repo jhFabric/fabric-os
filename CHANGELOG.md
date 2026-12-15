@@ -113,6 +113,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - `fabric-pointer-off` (user service, enabled by `fabric-user-init`): no
   mouse pointer over the shutdown splash.
 
+- **Capture modes** (PRINT, META+SHIFT+S): while a region is picked, Tab
+  and Shift+Tab switch what happens with it, shown in a bar at the bottom
+  of the screen (`shell/osd/Capture.qml`). The screenshot is the first
+  mode; plugins add theirs with `"capture"` in `plugin.json`. The ocr
+  plugin ("Text and codes") brings *Text*, *QR code* and *Barcode* (ZBar):
+  the result goes to the clipboard, a web address gets *Open*. Launcher
+  commands *Read QR code* and *Read barcode*.
+
 ### Removed
 - The Omarchy migration (`contrib/omarchy`: `fabric-migrate-omarchy`,
   `fabric-webapp-adopt`) and the compatibility bits for an Omarchy home
@@ -174,6 +182,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   /dev/i2c-N failed" in the journal).
 
 ### Changed
+- The obsidian plugin depends on `obsidian`: its widget, picker and
+  overlay showed without the app. The core still does not need it.
+- The ocr plugin no longer installs `qrencode` (nothing called it).
 - An update brings only what changed. Every plugin is a package of its own
   with its own version (`version` in `plugin.json` plus the commits in its
   folder: `0.2.0.r8.gadfd259`); its package description and dependencies

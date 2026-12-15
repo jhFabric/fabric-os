@@ -1,32 +1,69 @@
 #!/usr/bin/env bash
-# Fabric OS :: text from the screen. Drag a region (Escape cancels); the text
-# in it is read with Tesseract (German and English) and copied to the
-# clipboard. A launcher command ("Texterkennung" / "Extract Text"), no key.
+# Fabric OS :: text and codes from the screen (ocr plugin). The capture modes
+# Text, QR code and Barcode of the screenshot picker (PRINT, then Tab) call
+# this with the region; the launcher commands open the picker in that mode.
 #
-#   fabric-ocr [region]      region: a grim geometry instead of the picker
+#   fabric-ocr [text|qr|barcode] [REGION]   REGION: a grim geometry
+#                                           ("X,Y WxH"); without it the
+#                                           picker opens in that mode
+#   fabric-ocr REGION                       text, as before
+#
+# text: Tesseract (the installed languages of deu+eng, or FABRIC_OCR_LANGS).
+# qr, barcode: ZBar; several codes in the region give one line each.
+# The result goes to the clipboard and into a notification; a web address
+# gets an Open button.
 set -uo pipefail
 
-langs=${FABRIC_OCR_LANGS:-deu+eng}
-# Use only the languages whose data is installed (tesseract-data-*).
-have=$(tesseract --list-langs 2>/dev/null | tail -n +2)
-langs=$(tr '+' '\n' <<<"$langs" | grep -Fxf <(echo "$have") | paste -sd+)
-[[ -n $langs ]] || { notify-send -a "Text recognition" -u critical "No OCR language installed" "Install tesseract-data-deu or tesseract-data-eng."; exit 1; }
+mode=text
+case ${1:-} in
+  text|qr|barcode) mode=$1; shift ;;
+esac
+geometry=${1:-}
+[[ -n $geometry ]] || exec fabric-screenshot region "$mode"
 
-hold() { qs -c fabric ipc call bar hold "$1" >/dev/null 2>&1; }
-hold true
-trap 'hold false' EXIT
-geometry=${1:-$(slurp -d 2>/dev/null)} || exit 0
-[[ -n $geometry ]] || exit 0
-hold false
+# Small screen text and codes read better at twice the size.
+shot() { grim -g "$geometry" -s 2 -; }
 
-# Tesseract reads small screen text better at twice the size.
-text=$(grim -g "$geometry" -s 2 - | tesseract - - -l "$langs" --psm 6 2>/dev/null \
-  | sed -e 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+result() {   # $1: app name, $2: title, $3: text
+  printf '%s' "$3" | wl-copy >/dev/null 2>&1
+  local preview url=
+  preview=$(head -c 200 <<<"$3")
+  [[ $3 =~ ^https?://[^[:space:]]+$ ]] && url=$3
+  if [[ -n $url ]]; then
+    (
+      action=$(notify-send -a "$1" -A open=Open "$2" "$preview")
+      [[ $action == open ]] && exec xdg-open "$url"
+    ) </dev/null >/dev/null 2>&1 &
+    disown
+  else
+    notify-send -a "$1" "$2" "$preview"
+  fi
+}
 
-if [[ -z ${text//[[:space:]]/} ]]; then
-  notify-send -a "Text recognition" "No text found" "Nothing readable in the region."
-  exit 0
-fi
-printf '%s' "$text" | wl-copy >/dev/null 2>&1
-preview=$(head -c 200 <<<"$text")
-notify-send -a "Text recognition" "Text copied" "$preview"
+case $mode in
+  text)
+    langs=${FABRIC_OCR_LANGS:-deu+eng}
+    # Use only the languages whose data is installed (tesseract-data-*).
+    have=$(tesseract --list-langs 2>/dev/null | tail -n +2)
+    langs=$(tr '+' '\n' <<<"$langs" | grep -Fxf <(echo "$have") | paste -sd+)
+    [[ -n $langs ]] || { notify-send -a "Text recognition" -u critical "No OCR language installed" "Install tesseract-data-deu or tesseract-data-eng."; exit 1; }
+    text=$(shot | tesseract - - -l "$langs" --psm 6 2>/dev/null \
+      | sed -e 's/[[:space:]]*$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}')
+    if [[ -z ${text//[[:space:]]/} ]]; then
+      notify-send -a "Text recognition" "No text found" "Nothing readable in the region."
+      exit 0
+    fi
+    result "Text recognition" "Text copied" "$text" ;;
+  qr|barcode)
+    if [[ $mode == qr ]]; then
+      name="QR code" args=(-Sdisable -Sqrcode.enable)
+    else
+      name="Barcode" args=(-Sqrcode.disable -Ssqcode.disable)
+    fi
+    code=$(shot | zbarimg -q --raw "${args[@]}" - 2>/dev/null | sed -e 's/[[:space:]]*$//')
+    if [[ -z $code ]]; then
+      notify-send -a "$name" "No ${name,,} found" "Pick the code with a little margin around it."
+      exit 0
+    fi
+    result "$name" "$name copied" "$code" ;;
+esac

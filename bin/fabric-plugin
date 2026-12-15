@@ -40,6 +40,9 @@
 #     "widgets": { "button": "Button.qml" },    bar widgets, as "example.button" in bar.json
 #                                               (a widget named like the plugin: "example")
 #     "commands": [ {"id", "name", "aliases", "command", "icon"} ]   launcher commands
+#     "capture": [ {"id", "name", "icon", "command"} ]   capture modes of the
+#                                  screenshot picker (PRINT, then Tab); the
+#                                  command gets the region ("X,Y WxH")
 #     "menu": { "items": [ … ] }   menu rows, merged into the menu by id like
 #                                  ~/.config/fabric/menu.json ("after"/"before"
 #                                  place a new row next to a sibling)
