@@ -1,0 +1,121 @@
+{
+  "id": "dictation",
+  "name": "Dictation",
+  "version": "0.2.0",
+  "api": 1,
+  "tier": "core",
+  "description": "Dictation with Voxtype: hold META+D to talk, META+SHIFT+D for a longer recording; Menu › Tools › Dictation sets it up and picks the model, rated for this machine's GPU, memory and processor.",
+  "commands": [
+    {
+      "id": "dictation-setup",
+      "name": "Dictation: set up",
+      "aliases": [
+        "Diktieren einrichten",
+        "Spracheingabe",
+        "Voxtype"
+      ],
+      "command": "fabric-dialog fabric-dictation setup",
+      "icon": "󰍬"
+    },
+    {
+      "id": "dictation-models",
+      "name": "Dictation: models",
+      "aliases": [
+        "Diktiermodelle",
+        "Voxtype Modelle"
+      ],
+      "command": "fabric-dialog fabric-dictation table",
+      "icon": "󰍬"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "tools",
+        "items": [
+          {
+            "id": "dictation",
+            "label": "Dictation",
+            "icon": "󰍬",
+            "description": "Voxtype: hold META+D to talk",
+            "items": [
+              {
+                "id": "setup",
+                "label": "Set up",
+                "icon": "󰏗",
+                "action": "fabric-dialog fabric-dictation setup",
+                "when": "! fabric-dictation installed",
+                "description": "Installs Voxtype (AUR) and picks a model for this machine"
+              },
+              {
+                "id": "model",
+                "label": "Model",
+                "icon": "󰍬",
+                "provider": "list",
+                "list": "fabric-dictation models",
+                "action": "fabric-dialog fabric-dictation use",
+                "itemIcon": "󰍬",
+                "when": "fabric-dictation installed",
+                "description": "Rated for this machine: seconds for 10 s of speech"
+              },
+              {
+                "id": "language",
+                "label": "Language",
+                "icon": "󰗊",
+                "provider": "list",
+                "list": "fabric-dictation languages",
+                "action": "fabric-dictation language",
+                "itemIcon": "󰗊",
+                "stay": true,
+                "when": "fabric-dictation installed",
+                "description": "The language you dictate in"
+              },
+              {
+                "id": "gpu",
+                "label": "GPU acceleration",
+                "icon": "󰢮",
+                "action": "fabric-dialog fabric-dictation gpu $(fabric-dictation gpu && echo off || echo on)",
+                "checked": "fabric-dictation gpu",
+                "when": "fabric-dictation installed && fabric-dictation has-gpu",
+                "description": "Voxtype on the GPU (Vulkan) instead of the processor"
+              },
+              {
+                "id": "table",
+                "label": "Models and hardware",
+                "icon": "󰘚",
+                "action": "fabric-dialog fabric-dictation table",
+                "description": "The rating of every model on this machine, and why"
+              },
+              {
+                "id": "check",
+                "label": "Check",
+                "icon": "󰓙",
+                "action": "fabric-dialog voxtype doctor",
+                "when": "fabric-dictation installed",
+                "description": "Voxtype's own check of audio, typing and the model"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "Voxtype",
+      "package": "voxtype-bin (AUR; Set up installs it)",
+      "url": "https://voxtype.io"
+    }
+  ],
+  "hypr": "hypr.lua",
+  "package": {
+    "description": "Fabric OS plugin: dictation with Voxtype, models rated for the machine",
+    "depends": [
+      "jq",
+      "pciutils"
+    ],
+    "optdepends": [
+      "voxtype-bin: Voxtype itself (AUR; Menu › Tools › Dictation › Set up installs it)"
+    ]
+  }
+}

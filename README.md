@@ -110,9 +110,10 @@ screenshot). Everything else is meant for launcher commands, not keys.
 - Capture: PRINT / META+SHIFT+S a region, SHIFT+PRINT the window, META+PRINT
   the screen (`fabric-screenshot`); META+SHIFT+B starts and stops a screen
   recording (`fabric-screenrecord`, a red dot in the bar while it runs);
-  META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Text
-  recognition (`fabric-ocr`) has no key; the launcher finds it as
-  *Text recognition* (see *Launcher commands*).
+  META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Tab in the
+  region picker switches to text, QR code or barcode (ocr plugin).
+- Dictation (dictation plugin, Voxtype): hold META+D to talk, META+SHIFT+D
+  for a longer recording; Menu › Tools › Dictation sets it up.
 - Bar widgets: a left click opens the widget's panel, a right click runs
   its one special function: Bluetooth on/off, Wi-Fi on/off, mute, the next
   power profile, the display layout (as META+P), the WireGuard tunnel,
@@ -184,8 +185,9 @@ its own; applications are *plugins*, one package each, built with
 `fabric-os` from this repository. A *core plugin* is installed by default
 and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 (KWrite), `screenshot-edit` (Satty), `calculator` (Qalculate!),
-`screenrecord`, `ocr`, `printing` (CUPS), `webapps`, `todo`, `reminders`,
-`weather`, `claude`, `obsidian`, `streaming`. An *add-on* is not installed
+`screenrecord`, `ocr`, `printing` (CUPS), `dictation` (Voxtype),
+`webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
+`streaming`. An *add-on* is not installed
 by default: `wireguard`. The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.
 

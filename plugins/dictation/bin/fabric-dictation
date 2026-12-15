@@ -1,0 +1,335 @@
+#!/usr/bin/env bash
+# Fabric OS :: dictation with Voxtype (dictation plugin). Hold META+D to
+# talk, META+SHIFT+D for a longer recording; Menu › Tools › Dictation.
+#
+#   fabric-dictation setup           in a terminal: install Voxtype (AUR) if
+#                                    missing, GPU on when there is one, pick a
+#                                    model, start the voxtype user service
+#   fabric-dictation models          menu list: the models, rated for this
+#                                    machine ("label<TAB>detail<TAB>id")
+#   fabric-dictation table           the same as a table, with the reasons
+#   fabric-dictation use MODEL       download if needed, make it Voxtype's
+#                                    model, restart the service
+#   fabric-dictation languages       menu list of dictation languages
+#   fabric-dictation language CODE   set it (auto, de, en, …)
+#   fabric-dictation gpu             true while Voxtype runs on the GPU
+#   fabric-dictation gpu on|off      switch (sudo; Voxtype's own variants)
+#   fabric-dictation has-gpu         true when the machine has a GPU to use
+#   fabric-dictation hardware        what the rating sees
+#   fabric-dictation installed       true while Voxtype is installed
+#
+# The rating: seconds Voxtype needs for 10 s of speech, from measurements on
+# two reference machines (the plugin README has the table), scaled to this
+# machine: a separate GPU by its memory, a GPU in the processor as measured
+# on a Radeon 840M, the processor alone by cores, AVX level and whether it is
+# a laptop. Up to 1 s ★★★, 3 s ★★, 8 s ★, more is too slow. Recommended is
+# the best model for the dictation language that rates ★★ or better.
+#
+# Voxtype's config (~/.config/voxtype/config.toml) is written through the
+# link when it is one (a profile such as jh-desktop-kit may own the file).
+set -uo pipefail
+
+CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/voxtype/config.toml
+
+die() { printf 'fabric-dictation: %s\n' "$*" >&2; exit 1; }
+have() { command -v voxtype >/dev/null 2>&1; }
+
+# id, engine, label, quality (1–4), download MB, memory GB, seconds for 10 s
+# of German speech on: separate GPU (RTX 4070 SUPER), GPU in the processor
+# (Radeon 840M), processor (Ryzen 7 7700X, score 8). Measured 2026-12-15
+# with model loading included; large-v3 is estimated, not measured.
+MODELS='base	whisper	Whisper base	1	142	0.3	0.26	0.49	0.72
+small	whisper	Whisper small	2	466	0.8	0.36	1.04	2.40
+medium	whisper	Whisper medium	3	1533	2.0	0.60	2.59	7.35
+large-v3-turbo	whisper	Whisper large-v3-turbo	4	1624	2.0	0.48	2.70	11.4
+large-v3	whisper	Whisper large-v3	4	3095	3.6	1.20	6.00	25
+parakeet-tdt-0.6b-v3-Q8_0.gguf	parakeet	Parakeet v3	3	740	1.0	1.60	1.07	0.40'
+# Parakeet v3's languages (it finds the language itself).
+PARAKEET_LANGS=" bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro sk sl es sv ru uk "
+
+# --- what the machine has -------------------------------------------------
+GPU=cpu GPU_NAME="" VRAM=0 CPU_SCORE=8 CPU_NAME="" RAM=0 LAPTOP=0
+hardware() {
+  local d vendor vram
+  if command -v nvidia-smi >/dev/null 2>&1 &&
+     IFS=, read -r GPU_NAME vram < <(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1) &&
+     [[ -n $vram ]]; then
+    GPU=dgpu VRAM=$(awk -v m="$vram" 'BEGIN { printf "%.1f", m / 1024 }')
+  else
+    for d in /sys/class/drm/card[0-9]*/device; do
+      [[ -e $d/vendor ]] || continue
+      vendor=$(<"$d/vendor")
+      case $vendor in
+        0x1002)
+          vram=$(cat "$d/mem_info_vram_total" 2>/dev/null || echo 0)
+          if ((vram > 4 * 1024 ** 3)); then
+            GPU=dgpu VRAM=$(awk -v b="$vram" 'BEGIN { printf "%.1f", b / 1024 ^ 3 }')
+          elif [[ $GPU == cpu ]]; then GPU=igpu
+          fi ;;
+        0x8086) [[ $GPU == cpu ]] && GPU=igpu ;;
+      esac
+      [[ $GPU == dgpu ]] && break
+    done
+    [[ $GPU != cpu ]] && GPU_NAME=$(lspci 2>/dev/null | grep -E 'VGA|Display|3D' | sed 's/^[^ ]* [^:]*: //' | tail -1)
+  fi
+  local cores sockets avx=0.4
+  cores=$(lscpu | awk -F: '/^Core\(s\) per socket/ { gsub(/ /, "", $2); print $2 }')
+  sockets=$(lscpu | awk -F: '/^Socket\(s\)/ { gsub(/ /, "", $2); print $2 }')
+  CPU_NAME=$(lscpu | sed -n 's/^Model name: *//p' | head -1)
+  grep -qw avx2 /proc/cpuinfo && avx=0.8
+  grep -qw avx512f /proc/cpuinfo && avx=1
+  compgen -G "/sys/class/power_supply/BAT*" >/dev/null && LAPTOP=1
+  CPU_SCORE=$(awk -v c="${cores:-4}" -v s="${sockets:-1}" -v a="$avx" -v l="$LAPTOP" \
+    'BEGIN { printf "%.2f", c * s * a * (l ? 0.5 : 1) }')
+  RAM=$(awk '/^MemTotal/ { printf "%.0f", $2 / 1024 / 1024 }' /proc/meminfo)
+}
+
+# The backend Voxtype uses (or would, before it is installed: the GPU when
+# there is one, as setup switches it on).
+gpu_active() {
+  have || return 1
+  [[ $(readlink -f "$(command -v voxtype)") == *vulkan* ]]
+}
+on_gpu() {   # true when ratings count with the GPU
+  [[ $GPU != cpu ]] || return 1
+  if have; then gpu_active; else true; fi
+}
+
+# The dictation language: Voxtype's, when its config names one; else the
+# system's (LANG), which setup writes into a new config.
+lang() {
+  local l="" cfg
+  cfg=$(config_file)
+  have && grep -Eqs '^[[:space:]]*language[[:space:]]*=' "$cfg" &&
+    l=$(voxtype -c "$cfg" config get whisper.language 2>/dev/null)
+  [[ -z $l || $l == null ]] && l=${LANG:-en}
+  l=${l%%_*}; l=${l%%.*}
+  [[ $l == C || $l == POSIX ]] && l=en
+  echo "$l"
+}
+
+current() {
+  have || return 0
+  local engine cfg
+  cfg=$(config_file)
+  engine=$(voxtype -c "$cfg" config get engine 2>/dev/null)
+  case $engine in
+    whisper) voxtype -c "$cfg" config get whisper.model 2>/dev/null ;;
+    parakeet) voxtype -c "$cfg" config get parakeet.model 2>/dev/null ;;
+    *) echo "$engine" ;;
+  esac
+}
+
+installed_models() {
+  have || return 0
+  voxtype info models --json 2>/dev/null |
+    jq -r '.engines[] | .models[] | select(.installed) | .name' 2>/dev/null
+}
+
+config_file() {
+  if [[ -L $CONFIG ]]; then readlink -f "$CONFIG"; else echo "$CONFIG"; fi
+}
+
+# Voxtype's setup --activate writes a Whisper model only into a config that
+# exists (Voxtype 1.3.2), so a missing one is created first, with the
+# system's language.
+ensure_config() {
+  local cfg l
+  cfg=$(config_file)
+  [[ -e $cfg ]] && return 0
+  mkdir -p "$(dirname "$cfg")"
+  printf '# Voxtype configuration, started by fabric-dictation (Fabric OS).\n# Every key: voxtype config schema\n' >"$cfg"
+  l=$(lang)
+  voxtype -c "$cfg" config set whisper.language "$l" >/dev/null 2>&1 || true
+}
+
+# One line per model, fields split by US (\x1f: tabs would fold empty
+# fields): id, label, quality, MB, seconds, stars, note, flags, where
+US=$'\x1f'
+rate() {
+  hardware
+  local l use_gpu=0 vram_ok cur inst
+  l=$(lang); on_gpu && use_gpu=1
+  cur=$(current); inst=" $(installed_models | tr '\n' ' ') "
+  local factor
+  factor=$(awk -v v="$VRAM" 'BEGIN { f = v / 12; if (f > 1) f = 1; if (f < 0.25) f = 0.25; print f }')
+  while IFS=$'\t' read -r id engine label q mb mem tg ti tc; do
+    local secs where note="" flags=""
+    vram_ok=1
+    [[ $GPU == dgpu ]] && awk -v m="$mem" -v v="$VRAM" 'BEGIN { exit !(m > v) }' && vram_ok=0
+    if ((use_gpu && vram_ok)) && [[ $GPU == dgpu ]]; then
+      secs=$(awk -v t="$tg" -v f="$factor" 'BEGIN { printf "%.2f", t / f }'); where=gpu
+    elif ((use_gpu)) && [[ $GPU == igpu ]]; then
+      secs=$ti; where=gpu
+    else
+      secs=$(awk -v t="$tc" -v s="$CPU_SCORE" 'BEGIN { printf "%.2f", t * 8 / s }'); where=cpu
+    fi
+    if [[ $engine == parakeet && $l != auto && $PARAKEET_LANGS != *" $l "* ]]; then
+      q=0; note="not for $l"
+    elif [[ $id == base && $l != en ]]; then
+      note="weak for $l"
+    fi
+    awk -v m="$mem" -v r="$RAM" 'BEGIN { exit !(m > r / 2) }' && { q=0; note="too big for the memory"; }
+    local stars
+    stars=$(awk -v s="$secs" 'BEGIN { print (s <= 1 ? "★★★" : s <= 3 ? "★★" : s <= 8 ? "★" : "✗") }')
+    [[ $inst == *" $id "* ]] && flags+=" installed"
+    [[ $id == "$cur" ]] && flags+=" current"
+    printf '%s\n' "$id$US$label$US$q$US$mb$US$secs$US$stars$US$note$US${flags# }$US$where"
+  done <<<"$MODELS"
+}
+
+# The id of the recommended model in rate's output on stdin.
+recommend() {
+  awk -F"$US" '$6 ~ /★★/ && $3 > 0 { if ($3 > q || ($3 == q && $5 < s)) { q = $3; s = $5; id = $1 } } END { print id }'
+}
+
+size() { awk -v m="$1" 'BEGIN { if (m >= 1000) printf "%.1f GB", m / 1000; else printf "%d MB", m }'; }
+
+list_models() {
+  local rated rec
+  rated=$(rate); rec=$(recommend <<<"$rated")
+  while IFS=$US read -r id label q mb secs stars note flags where; do
+    local detail
+    detail="$stars $(printf '%.1f' "$secs") s · $(size "$mb")"
+    [[ -n $note ]] && detail+=" · $note"
+    [[ $id == "$rec" ]] && detail+=" · recommended"
+    [[ $flags == *current* ]] && detail+=" · current"
+    printf '%s\t%s\t%s\n' "$label" "$detail" "$id"
+  done <<<"$rated"
+}
+
+show_hardware() {
+  hardware
+  local g
+  case $GPU in
+    dgpu) g="separate GPU, $VRAM GB: $GPU_NAME" ;;
+    igpu) g="GPU in the processor: $GPU_NAME" ;;
+    *) g="none Voxtype can use" ;;
+  esac
+  printf 'Processor  %s (score %s of the reference 8%s)\n' "$CPU_NAME" "$CPU_SCORE" "$( ((LAPTOP)) && echo ', laptop')"
+  printf 'GPU        %s\n' "$g"
+  printf 'Memory     %s GB\n' "$RAM"
+  printf 'Language   %s\n' "$(lang)"
+  if have; then printf 'Voxtype    %s, %s\n' "$(voxtype --version | awk '{ print $2 }')" "$(gpu_active && echo 'on the GPU (Vulkan)' || echo 'on the processor')"
+  else echo "Voxtype    not installed"; fi
+}
+
+table() {
+  show_hardware
+  echo
+  local rated rec
+  rated=$(rate); rec=$(recommend <<<"$rated")
+  printf '  %-24s %-4s %8s %9s\n' "Model" "" "10 s in" "Download"
+  while IFS=$US read -r id label q mb secs stars note flags where; do
+    local tags=$note
+    [[ $id == "$rec" ]] && tags="recommended${tags:+, $tags}"
+    [[ -n $flags ]] && tags="${tags:+$tags, }${flags// /, }"
+    local pad   # by hand: the width of ★ in bytes depends on the locale
+    case $stars in ★★★) pad=" " ;; ★★) pad="  " ;; *) pad="   " ;; esac
+    printf '  %-24s %s%s %6.1f s %9s  %s\n' "$label" "$stars" "$pad" "$secs" "$(size "$mb")" "$tags"
+  done <<<"$rated"
+  echo
+  echo "  Seconds Voxtype needs for 10 s of speech on this machine (estimated from"
+  echo "  measurements; ★★★ up to 1 s, ★★ up to 3 s, ★ up to 8 s, ✗ slower)."
+}
+
+restart() {
+  systemctl --user is-active --quiet voxtype.service && systemctl --user restart voxtype.service
+  return 0
+}
+
+use() {
+  local id=$1 line
+  have || die "Voxtype is not installed (fabric-dictation setup)"
+  line=$(grep -P "^\Q$id\E\t" <<<"$MODELS") || die "unknown model: $id"
+  echo "Model: $(cut -f3 <<<"$line")"
+  ensure_config
+  voxtype -c "$(config_file)" setup --download --model "$id" --activate --no-post-install || die "download failed"
+  restart
+  notify-send -a Dictation "Dictation model" "$(cut -f3 <<<"$line") is used from now on." 2>/dev/null || true
+}
+
+languages() {
+  local cur l name
+  cur=$(lang)
+  while IFS=: read -r l name; do
+    printf '%s\t%s\t%s\n' "$name" "$([[ $l == "$cur" ]] && echo current)" "$l"
+  done <<'EOF'
+auto:Automatic (detects the language)
+de:Deutsch
+en:English
+fr:Français
+es:Español
+it:Italiano
+nl:Nederlands
+pl:Polski
+pt:Português
+EOF
+}
+
+set_language() {
+  have || die "Voxtype is not installed"
+  [[ $1 =~ ^[a-z]{2,3}$|^auto$ ]] || die "not a language code: $1"
+  ensure_config
+  voxtype -c "$(config_file)" config set whisper.language "$1" >/dev/null || die "could not set the language"
+  restart
+  notify-send -a Dictation "Dictation language" "$1" 2>/dev/null || true
+}
+
+gpu() {
+  case ${1:-} in
+    "") gpu_active ;;
+    on|off)
+      have || die "Voxtype is not installed"
+      sudo voxtype setup gpu "--$([[ $1 == on ]] && echo enable || echo disable)" || die "switching failed"
+      restart ;;
+    *) die "usage: fabric-dictation gpu [on|off]" ;;
+  esac
+}
+
+setup() {
+  echo "Dictation with Voxtype"
+  echo
+  if ! have; then
+    echo "Voxtype is installed from the AUR (voxtype-bin)."
+    fabric-yay -S --needed voxtype-bin || die "Voxtype was not installed"
+    hash -r; have || die "Voxtype was not installed"
+  fi
+  hardware
+  if [[ $GPU != cpu ]] && ! gpu_active && [[ -e /usr/lib/voxtype/voxtype-vulkan ]]; then
+    echo "Switching Voxtype to the GPU (Vulkan) …"
+    sudo voxtype setup gpu --enable || echo "(stays on the processor)"
+  fi
+  echo
+  table
+  local rated rec pick
+  rated=$(rate); rec=$(recommend <<<"$rated")
+  echo
+  mapfile -t ids < <(cut -d"$US" -f1 <<<"$rated")
+  local i=1
+  for id in "${ids[@]}"; do printf '  %d  %s\n' "$i" "$(grep -P "^\Q$id\E\t" <<<"$MODELS" | cut -f3)"; ((i++)); done
+  read -rp "Model number (Enter: the recommended ${rec:-one}): " pick
+  if [[ -z $pick ]]; then pick=$rec
+  elif [[ $pick =~ ^[0-9]+$ ]] && ((pick >= 1 && pick <= ${#ids[@]})); then pick=${ids[pick - 1]}
+  else die "no such number: $pick"; fi
+  [[ -n $pick ]] || die "no model fits this machine; choose one by number"
+  use "$pick"
+  systemctl --user enable --now voxtype.service
+  echo
+  echo "Done: hold META+D and talk, let go to type the text; META+SHIFT+D starts"
+  echo "and stops a longer recording. Menu › Tools › Dictation changes the model."
+}
+
+case ${1:-} in
+  setup) setup ;;
+  models) list_models ;;
+  table) table ;;
+  use) [[ -n ${2:-} ]] || die "usage: fabric-dictation use MODEL"; use "$2" ;;
+  languages) languages ;;
+  language) [[ -n ${2:-} ]] || die "usage: fabric-dictation language CODE"; set_language "$2" ;;
+  gpu) gpu "${2:-}" ;;
+  has-gpu) hardware; [[ $GPU != cpu ]] ;;
+  hardware) show_hardware ;;
+  installed) have ;;
+  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac

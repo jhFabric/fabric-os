@@ -7,6 +7,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- **Dictation plugin** (core tier): Voxtype as a Fabric plugin. META+D held
+  talks, META+SHIFT+D records longer (before the setup a press says where to
+  set it up). Menu › Tools › Dictation: *Set up* installs `voxtype-bin`
+  (AUR, through `fabric-yay`), switches it to the GPU when there is one,
+  picks a model and enables `voxtype.service`; *Model* lists the models
+  rated for this machine (seconds for 10 s of speech, estimated from
+  measurements on an RTX 4070 SUPER, a Radeon 840M and two processors; the
+  best ★★ model for the dictation language is recommended); *Language*,
+  *GPU acceleration*, *Models and hardware*, *Check*. `fabric-dictation`.
 - *Menu › Wiki* has fixed entries: **Hardware** (`fabric-hardware`: the
   machine's parts as one page, without serial numbers or MAC addresses;
   `fabric-hardware.service`, enabled by `fabric-setup`, rewrites

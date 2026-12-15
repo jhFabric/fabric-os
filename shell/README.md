@@ -101,9 +101,10 @@ fourth field); *Setup › Launcher › Commands* is built from both.
 
 ## Setup
 
-*Menu › Setup* (Control Center and the rest) holds the system settings; the terminal
-and dictation defaults, passwordless sudo and login, Secure Boot, language and
-edition; input methods (fcitx5) are not part of Fabric OS. Rows:
+*Menu › Setup* (Control Center and the rest) holds the system settings;
+dictation is the dictation plugin's (Menu › Tools › Dictation); passwordless
+sudo and login, Secure Boot, language and edition; input methods (fcitx5)
+are not part of Fabric OS. Rows:
 
 | Row | What it does | Command |
 |---|---|---|

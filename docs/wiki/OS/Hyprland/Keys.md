@@ -26,7 +26,7 @@ loaded, with its description, so the list below is only the start.
 | META+I | Next keyboard layout |
 
 Plugins add their own keys (META+E files, META+SHIFT+W editor, META+R
-calculator …); each plugin's page names them.
+calculator, META+D dictation …); each plugin's page names them.
 
 ## Changing a key
 
