@@ -38,9 +38,14 @@
   },
   "thirdParty": [
     {
-      "name": "Open-Meteo (web service)",
-      "package": "",
+      "name": "Open-Meteo",
+      "package": "— (web service)",
       "url": "https://open-meteo.com/"
+    },
+    {
+      "name": "Nominatim",
+      "package": "— (OpenStreetMap web service)",
+      "url": "https://nominatim.org/"
     }
   ]
 }

@@ -44,12 +44,18 @@ install:
 	install -Dm644 share/applications/hyprland-mimeapps.list $(USR)/share/applications/hyprland-mimeapps.list
 	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
 	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
+	install -Dm644 -t $(USR)/lib/systemd/system system/systemd/*.service
 	install -dm750 $(DESTDIR)/etc/sudoers.d
 	install -m440 -t $(DESTDIR)/etc/sudoers.d system/sudoers.d/*
 	install -Dm644 -t $(DESTDIR)/etc/profile.d system/profile.d/*.sh
 	install -Dm644 skel/.config/hypr/hyprland.lua $(DESTDIR)/etc/skel/.config/hypr/hyprland.lua
 	install -Dm644 -t $(USR)/share/doc/fabric-os docs/*.md CHANGELOG.md
 	install -Dm644 -t $(USR)/share/doc/fabric-os/adr docs/adr/*.md
+	install -d $(USR)/share/doc/fabric-os/wiki
+	cp -r --no-preserve=ownership docs/wiki/OS docs/wiki/Philosophy $(USR)/share/doc/fabric-os/wiki/
+	python3 docs/wiki/gen-plugin-pages.py . $(USR)/share/doc/fabric-os/wiki/OS/Fabric-Plugins
+	find $(USR)/share/doc/fabric-os -type d -exec chmod 755 {} +
+	find $(USR)/share/doc/fabric-os -type f -exec chmod 644 {} +
 	install -Dm644 LICENSE $(USR)/share/licenses/fabric-os/LICENSE
 
 PLUGIN = plugins/$(P)

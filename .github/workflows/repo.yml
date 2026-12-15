@@ -26,7 +26,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed base-devel git make jq shellcheck qt6-declarative quickshell github-cli
+        run: pacman -Syu --noconfirm --needed base-devel git make jq python shellcheck qt6-declarative quickshell github-cli
 
       - uses: actions/checkout@v4
         with:

@@ -19,11 +19,10 @@ It describes Fabric OS itself, independent of any particular machine.
 | Setup | Control Center (audio, Bluetooth, power, network, displays, keyboard, region), Cosmetics (light/dark, colour theme, icons, wallpaper, fonts, cursor), Defaults, Launcher, Security, Config, User |
 | Tools | Toggles, optional features, reminders |
 | Updates | Everything at once, or one source: Arch repositories, AUR, Flatpak, firmware |
-| Wiki | This documentation |
+| Wiki | Hardware (this machine's parts), OS (Fabric OS, Arch, Hyprland, Quickshell, Bash, the plugins), Philosophy |
 | System | About and snapshots, then lock, suspend, log out, reboot, shut down |
 
-Typing in the menu or in the launcher (tapping META) searches the same
-things: apps, commands and every menu entry.
+Typing in the menu searches apps, commands and every menu entry.
 
 ## Colour themes
 

@@ -7,6 +7,18 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- *Menu › Wiki* has fixed entries: **Hardware** (`fabric-hardware`: the
+  machine's parts as one page, without serial numbers or MAC addresses;
+  `fabric-hardware.service`, enabled by `fabric-setup`, rewrites
+  `/var/lib/fabric/hardware.md` at every boot, with the RAM modules; without
+  it the menu writes a fresh copy to `~/.cache`), **OS** (Fabric OS, Arch,
+  Hyprland, Quickshell, Bash: how each works here, in Fabric's own words
+  with links to the sources; the plugin pages *Core*, *Add-ons* and *Third
+  party*, generated at build time from `plugin.json`, the PKGBUILD and each
+  plugin's new `README.md`) and **Philosophy**. `fabric-wiki` lists and
+  opens the pages; the wiki is installed to `/usr/share/doc/fabric-os/wiki`.
+  Existing systems: `sudo systemctl enable --now fabric-hardware.service`
+  for the boot-time page with RAM modules (an update enables nothing).
 - Core, core plugins, add-ons, third party and userspace (ADR 0010).
   Applications left the core into core plugins, installed by default and
   removable: `browser` (Firefox), `files` (Nautilus, MTP, SMB,

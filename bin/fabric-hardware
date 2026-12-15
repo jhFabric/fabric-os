@@ -1,0 +1,311 @@
+#!/usr/bin/env python3
+"""Fabric OS :: the machine's hardware as one Markdown page (Menu › Wiki › Hardware).
+
+  fabric-hardware            print the page
+  fabric-hardware --write    write /var/lib/fabric/hardware.md (root; the
+                             fabric-hardware service runs it at every boot,
+                             so a part swapped since shows up)
+
+It lists what the machine is built from and leaves out what identifies one
+particular machine or person: no serial numbers, no MAC addresses, no UUIDs.
+Everything comes from /sys, /proc and the pciutils, usbutils and util-linux
+tools; RAM modules need dmidecode and root.
+"""
+import datetime as dt
+import glob
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+OUT = Path("/var/lib/fabric/hardware.md")
+
+
+def run(*cmd: str) -> str:
+    if not shutil.which(cmd[0]):
+        return ""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def read(path: str) -> str:
+    try:
+        return Path(path).read_text(errors="replace").strip()
+    except OSError:
+        return ""
+
+
+def gib(n_bytes: float) -> str:
+    for unit in ("B", "KiB", "MiB", "GiB", "TiB"):
+        if n_bytes < 1024 or unit == "TiB":
+            return f"{n_bytes:.0f} {unit}" if unit in ("B", "KiB") else f"{n_bytes:.1f} {unit}"
+        n_bytes /= 1024
+    return ""
+
+
+CHASSIS = {"3": "desktop", "4": "desktop", "5": "desktop", "6": "desktop", "7": "desktop",
+           "13": "all-in-one", "35": "mini PC", "36": "stick PC",
+           "8": "laptop", "9": "laptop", "10": "laptop", "14": "laptop", "31": "convertible",
+           "32": "detachable", "30": "tablet", "17": "server", "23": "server", "1": "virtual machine"}
+
+
+def machine() -> list[str]:
+    d = "/sys/class/dmi/id/"
+    vendor, product, version = read(d + "sys_vendor"), read(d + "product_name"), read(d + "product_version")
+    board = " ".join(x for x in (read(d + "board_vendor"), read(d + "board_name")) if x)
+    kind = CHASSIS.get(read(d + "chassis_type"), "unknown")
+    if read("/sys/class/dmi/id/sys_vendor") in ("QEMU", "innotek GmbH") or "virtual" in product.lower():
+        kind = "virtual machine"
+    bios = " ".join(x for x in (read(d + "bios_vendor"), read(d + "bios_version"), read(d + "bios_date")) if x)
+    model = " ".join(x for x in (vendor, product) if x and x.lower() not in ("default string", "to be filled by o.e.m."))
+    if version and version.lower() not in ("default string", "none", "to be filled by o.e.m.") and version not in model:
+        model += f" ({version})"
+    firmware = "UEFI" if os.path.isdir("/sys/firmware/efi") else "BIOS"
+    sb = ""
+    for f in glob.glob("/sys/firmware/efi/efivars/SecureBoot-*"):
+        try:
+            sb = "on" if Path(f).read_bytes()[-1] == 1 else "off"
+        except OSError:
+            pass
+    rows = [("Type", kind), ("Model", model or board or "—")]
+    if board and board not in (model or ""):
+        rows.append(("Mainboard", board))
+    rows.append(("Firmware", f"{firmware}, {bios}" if bios else firmware))
+    if sb:
+        rows.append(("Secure Boot", sb))
+    return table(rows)
+
+
+def cpu() -> list[str]:
+    info = {}
+    for line in run("lscpu").splitlines():
+        k, _, v = line.partition(":")
+        info[k.strip()] = v.strip()
+    name = info.get("Model name", "—")
+    cores = info.get("Core(s) per socket", "?")
+    sockets = info.get("Socket(s)", "1")
+    threads = info.get("CPU(s)", "?")
+    # amd-pstate reports the boost clock separately; cpuinfo_max_freq can be
+    # the base clock (2.0 GHz on a Ryzen AI 340 that boosts to 4.9 GHz).
+    khz = max((int(x) for x in (read("/sys/devices/system/cpu/cpu0/cpufreq/amd_pstate_max_freq"),
+                                 read("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")) if x.isdigit()),
+              default=0)
+    mhz = str(khz / 1000) if khz else info.get("CPU max MHz", "")
+    rows = [("Processor", name), ("Cores / threads", f"{int(cores) * int(sockets) if cores.isdigit() and sockets.isdigit() else cores} / {threads}")]
+    if mhz:
+        rows.append(("Max clock", f"{float(mhz) / 1000:.2f} GHz"))
+    if info.get("Virtualization"):
+        rows.append(("Virtualisation", info["Virtualization"]))
+    return table(rows)
+
+
+def memory() -> list[str]:
+    total = 0
+    for line in read("/proc/meminfo").splitlines():
+        if line.startswith("MemTotal:"):
+            total = int(line.split()[1]) * 1024
+    out = table([("Usable", gib(total))])
+    modules = []
+    if os.geteuid() == 0:
+        block = {}
+        for line in run("dmidecode", "-t", "17").splitlines() + [""]:
+            line = line.strip()
+            if not line:
+                if block.get("Size", "").lower().startswith(("no module", "not installed")) or not block.get("Size"):
+                    block = {}
+                    continue
+                modules.append(block)
+                block = {}
+                continue
+            k, _, v = line.partition(":")
+            if v:
+                block[k.strip()] = v.strip()
+    if modules:
+        out += ["", "| Slot | Size | Type | Speed | Maker | Part |", "|---|---|---|---|---|---|"]
+        for m in modules:
+            out.append("| {} | {} | {} | {} | {} | {} |".format(
+                m.get("Locator", "?"), m.get("Size", "?"), m.get("Type", "?"),
+                m.get("Configured Memory Speed", m.get("Speed", "?")),
+                m.get("Manufacturer", "?"), m.get("Part Number", "?").strip()))
+    elif os.geteuid() != 0:
+        out += ["", "RAM modules are listed when the page is written at boot (root)."]
+    return out
+
+
+def pci(classes: tuple[str, ...]) -> list[tuple[str, str]]:
+    found = []
+    text = run("lspci", "-vmm", "-k")
+    for block in text.split("\n\n"):
+        f = {}
+        for line in block.splitlines():
+            k, _, v = line.partition(":")
+            f[k.strip()] = v.strip()
+        cls = f.get("Class", "")
+        if any(c.lower() in cls.lower() for c in classes):
+            name = f"{f.get('Vendor', '')} {f.get('Device', '')}".strip()
+            found.append((name, f.get("Driver", "—")))
+    return found
+
+
+def gpus() -> list[str]:
+    rows = pci(("VGA compatible", "3D controller", "Display controller"))
+    if not rows:
+        return ["—"]
+    return ["| Graphics | Driver |", "|---|---|"] + [f"| {n} | {d} |" for n, d in rows]
+
+
+def edid_name(raw: bytes) -> str:
+    """The monitor name (descriptor 0xFC) and maker from an EDID block."""
+    if len(raw) < 128:
+        return ""
+    m = ((raw[8] << 8) | raw[9])
+    maker = "".join(chr(((m >> s) & 0x1F) + 64) for s in (10, 5, 0))
+    name = ""
+    for i in range(54, 126, 18):
+        d = raw[i:i + 18]
+        if d[0:3] == b"\x00\x00\x00" and d[3] == 0xFC:
+            name = d[5:18].split(b"\x0a")[0].decode("ascii", "replace").strip()
+    w, h = raw[21], raw[22]
+    size = f", {round(((w ** 2 + h ** 2) ** 0.5) / 2.54)}\"" if w and h else ""
+    return f"{name or 'unnamed'} ({maker}{size})"
+
+
+def displays() -> list[str]:
+    rows = []
+    for edid in sorted(glob.glob("/sys/class/drm/card*-*/edid")):
+        conn = Path(edid).parent.name.split("-", 1)[1]
+        try:
+            raw = Path(edid).read_bytes()
+        except OSError:
+            continue
+        if read(str(Path(edid).parent / "status")) != "connected" or not raw:
+            continue
+        rows.append((conn, edid_name(raw)))
+    if not rows:
+        return ["No display connected while the page was written."]
+    return ["| Connector | Monitor |", "|---|---|"] + [f"| {c} | {n} |" for c, n in rows]
+
+
+def storage() -> list[str]:
+    try:
+        data = json.loads(run("lsblk", "-J", "-d", "-b", "-o", "NAME,MODEL,SIZE,ROTA,TRAN,TYPE") or "{}")
+    except ValueError:
+        data = {}
+    rows = []
+    for d in data.get("blockdevices", []):
+        if d.get("type") != "disk" or d["name"].startswith(("zram", "loop")):
+            continue
+        kind = "HDD" if d.get("rota") else ("NVMe SSD" if d["name"].startswith("nvme") else "SSD")
+        if d.get("tran") == "usb":
+            kind += " (USB)"
+        rows.append(f"| {d['name']} | {(d.get('model') or '—').strip()} | {gib(int(d.get('size') or 0))} | {kind} |")
+    return ["| Disk | Model | Size | Kind |", "|---|---|---|---|"] + rows if rows else ["—"]
+
+
+def network() -> list[str]:
+    rows = pci(("Ethernet", "Network controller"))
+    out = ["| Adapter | Driver |", "|---|---|"] + [f"| {n} | {d} |" for n, d in rows]
+    usbnet = [l for l in run("lsusb").splitlines() if re.search(r"802\.11|wi-?fi|wlan|ethernet|bluetooth|wireless_device|wireless (lan|network|adapter)", l, re.I)]
+    for l in usbnet:
+        out.append(f"| {l.split(': ', 1)[-1].split(' ', 2)[-1]} (USB) | — |")
+    return out if len(out) > 2 else ["—"]
+
+
+def audio() -> list[str]:
+    cards = []
+    for line in read("/proc/asound/cards").splitlines():
+        m = re.match(r"\s*\d+ \[\S+\s*\]: (.+)", line)
+        if m:
+            cards.append(m.group(1).strip())
+    return [f"- {c}" for c in cards] or ["—"]
+
+
+def usb() -> list[str]:
+    out = []
+    for line in run("lsusb").splitlines():
+        desc = line.split("ID ", 1)[-1][10:].strip()
+        if not desc or re.search(r"root hub|Linux Foundation", desc):
+            continue
+        out.append(f"- {desc}")
+    return sorted(set(out)) or ["—"]
+
+
+def power() -> list[str]:
+    rows = []
+    for bat in sorted(glob.glob("/sys/class/power_supply/BAT*")):
+        full = read(bat + "/energy_full") or read(bat + "/charge_full")
+        design = read(bat + "/energy_full_design") or read(bat + "/charge_full_design")
+        health = f"{int(full) / int(design) * 100:.0f} % of design" if full.isdigit() and design.isdigit() and int(design) else "—"
+        model = " ".join(x for x in (read(bat + "/manufacturer"), read(bat + "/model_name")) if x) or Path(bat).name
+        rows.append(f"| {Path(bat).name} | {model} | {health} | {read(bat + '/cycle_count') or '—'} |")
+    if not rows:
+        return ["No battery: mains power."]
+    return ["| Battery | Model | Capacity | Cycles |", "|---|---|---|---|"] + rows
+
+
+def input_devices() -> list[str]:
+    names = []
+    for block in read("/proc/bus/input/devices").split("\n\n"):
+        name = re.search(r'N: Name="(.*)"', block)
+        handlers = re.search(r"H: Handlers=(.*)", block)
+        if not name or not handlers:
+            continue
+        h = handlers.group(1)
+        if "kbd" in h and "leds" in block.lower() or re.search(r"\bmouse\d", h):
+            n = name.group(1)
+            if not re.search(r"Power Button|Sleep Button|Video Bus|PC Speaker|HDA|hdmi|Consumer Control|System Control", n, re.I):
+                names.append(n)
+    return [f"- {n}" for n in sorted(set(names))] or ["—"]
+
+
+def table(rows: list[tuple[str, str]]) -> list[str]:
+    return ["| | |", "|---|---|"] + [f"| {k} | {v} |" for k, v in rows]
+
+
+def page() -> str:
+    host = read("/etc/hostname") or os.uname().nodename
+    now = dt.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+    parts = [
+        f"# Hardware of {host}",
+        "",
+        f"Written by `fabric-hardware` at {now}, kernel {os.uname().release}. "
+        "Menu › Wiki › Hardware shows a fresh copy after every boot, so a part swapped since shows up. "
+        "Serial numbers and network addresses are left out.",
+        "", "## Machine", "", *machine(),
+        "", "## Processor", "", *cpu(),
+        "", "## Memory", "", *memory(),
+        "", "## Graphics", "", *gpus(),
+        "", "## Displays", "", *displays(),
+        "", "## Storage", "", *storage(),
+        "", "## Network", "", *network(),
+        "", "## Audio", "", *audio(),
+        "", "## Keyboards and pointers", "", *input_devices(),
+        "", "## USB devices", "", *usb(),
+        "", "## Power", "", *power(),
+        "",
+    ]
+    return "\n".join(parts)
+
+
+def main() -> None:
+    if sys.argv[1:] == ["--write"]:
+        text = page()
+        OUT.parent.mkdir(parents=True, exist_ok=True)
+        tmp = OUT.with_suffix(".tmp")
+        tmp.write_text(text)
+        tmp.chmod(0o644)
+        tmp.replace(OUT)
+    elif sys.argv[1:]:
+        print(__doc__.split("\n\n")[1], file=sys.stderr)
+        sys.exit(2)
+    else:
+        print(page())
+
+
+if __name__ == "__main__":
+    main()

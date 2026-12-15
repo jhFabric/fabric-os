@@ -82,13 +82,13 @@
   },
   "thirdParty": [
     {
-      "name": "TIDAL Hi-Fi (optional)",
-      "package": "tidal-hifi (AUR)",
+      "name": "TIDAL Hi-Fi",
+      "package": "tidal-hifi (AUR, optional)",
       "url": "https://github.com/Mastermindzh/tidal-hifi"
     },
     {
-      "name": "Spotify (optional)",
-      "package": "spotify-launcher",
+      "name": "Spotify",
+      "package": "spotify-launcher (optional)",
       "url": "https://www.spotify.com/"
     }
   ],

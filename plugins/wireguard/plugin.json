@@ -11,8 +11,8 @@
   },
   "thirdParty": [
     {
-      "name": "WireGuard via NetworkManager",
-      "package": "networkmanager, wireguard-tools",
+      "name": "WireGuard",
+      "package": "networkmanager, wireguard-tools (optional)",
       "url": "https://www.wireguard.com/"
     }
   ]

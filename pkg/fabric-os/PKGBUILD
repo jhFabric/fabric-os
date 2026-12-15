@@ -23,6 +23,8 @@ pkgdesc='A desktop on Arch Linux, Hyprland and Quickshell that changes only when
 arch=(any)
 url='https://github.com/jhFabric/fabric-os'
 license=(MIT)
+# make install generates plugin-index.json (jq) and the wiki's plugin pages (python)
+makedepends=(jq python)
 depends=(
   # Compositor, shell, session, login
   hyprland hyprland-guiutils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
@@ -48,6 +50,8 @@ depends=(
   # Command line the scripts and the bash defaults use
   bash bash-completion python python-gobject jq fzf ripgrep fd bat less man-db
   inotify-tools socat inetutils starship zoxide eza
+  # Hardware page (fabric-hardware)
+  pciutils usbutils dmidecode
 )
 optdepends=(
   'snapper: Menu › System › Snapshots (btrfs root with @ as the default subvolume)'

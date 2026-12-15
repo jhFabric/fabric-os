@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Fabric OS :: the system's own wiki (Menu › Wiki).
+#
+#   fabric-wiki list SECTION   the pages of a section as menu rows
+#                              (label<TAB>detail<TAB>path); SECTION is a folder
+#                              under the wiki, e.g. OS/Arch or OS/Fabric-Plugins
+#   fabric-wiki open PAGE      open a page in the default editor: a path from
+#                              `list`, a path under the wiki, or "hardware"
+#   fabric-wiki path           the wiki's folder
+#
+# The wiki is /usr/share/doc/fabric-os/wiki (FABRIC_WIKI for tests): OS/ (how
+# Fabric OS and the projects it is built from work, the plugin pages
+# generated from the plugins) and Philosophy/. The hardware page is written
+# at every boot by fabric-hardware.service to /var/lib/fabric/hardware.md
+# (as root, so with the RAM modules). Without that unit, or when the file is
+# older than this boot, `open hardware` writes a fresh one to ~/.cache.
+set -euo pipefail
+
+WIKI=${FABRIC_WIKI:-/usr/share/doc/fabric-os/wiki}
+
+usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
+
+title() {  # a page's first "# " heading, else its file name
+  local t
+  t=$(grep -m1 '^# ' "$1" 2>/dev/null | sed 's/^# //') || true
+  [[ -n $t ]] && echo "$t" || basename "$1" .md | tr '-' ' '
+}
+
+case ${1:-} in
+  list)
+    dir=$WIKI/${2:?section}
+    [[ -d $dir ]] || exit 0
+    # The section's README first, then its pages, then the pages of its
+    # subfolders as "Folder › Page". No detail: a long one pushes the label
+    # out of the menu's row.
+    [[ -f $dir/README.md ]] && printf '%s\t%s\t%s\n' "Overview" "$(title "$dir/README.md")" "$dir/README.md"
+    find "$dir" -mindepth 1 -maxdepth 1 -name '*.md' ! -name README.md -printf '%f\n' | sort \
+      | while read -r f; do printf '%s\t\t%s\n' "$(title "$dir/$f")" "$dir/$f"; done
+    # Subfolders in name order, but Core first (Fabric-Plugins: Core, Add-Ons, Third-Party).
+    find "$dir" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | awk '$0 == "Core" { print; next } { rest[++n] = $0 } END { for (i = 1; i <= n; i++) print rest[i] }' \
+      | while read -r sub; do
+      find "$dir/$sub" -name '*.md' -printf '%P\n' | sort | while read -r f; do
+        printf '%s › %s\t\t%s\n' "${sub//-/ }" "$(title "$dir/$sub/$f")" "$dir/$sub/$f"
+      done
+    done ;;
+  open)
+    page=${2:?page}
+    if [[ $page == hardware ]]; then
+      page=/var/lib/fabric/hardware.md
+      boot=$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))
+      if [[ ! -s $page ]] || (( $(stat -c %Y "$page") < boot )); then
+        page=${XDG_CACHE_HOME:-$HOME/.cache}/fabric/hardware.md
+        mkdir -p "${page%/*}"
+        fabric-hardware >"$page"
+      fi
+    elif [[ $page != /* ]]; then
+      page=$WIKI/$page
+    fi
+    [[ -f $page ]] || { notify-send -a "Fabric OS" "Wiki" "No page $page"; exit 1; }
+    exec fabric-edit "$page" ;;
+  path) echo "$WIKI" ;;
+  *) usage ;;
+esac

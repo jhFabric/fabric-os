@@ -988,11 +988,95 @@
       "icon": "󰂺",
       "items": [
         {
-          "id": "readme",
-          "label": "README",
-          "icon": "󰈙",
-          "action": "fabric-edit /usr/share/doc/fabric-os/README.md",
-          "description": "What Fabric OS is and how it is built"
+          "id": "hardware",
+          "label": "Hardware",
+          "icon": "󰍛",
+          "action": "fabric-wiki open hardware",
+          "description": "What this machine is built from, written at every boot"
+        },
+        {
+          "id": "os",
+          "label": "OS",
+          "icon": "󰣇",
+          "description": "Fabric OS and the projects it is built from",
+          "items": [
+            {
+              "id": "fabric-os",
+              "label": "Fabric OS",
+              "icon": "󰈙",
+              "action": "fabric-wiki open OS/Fabric-OS.md",
+              "description": "The stack and the idea behind it"
+            },
+            {
+              "id": "arch",
+              "label": "Arch",
+              "icon": "󰣇",
+              "provider": "list",
+              "list": "fabric-wiki list OS/Arch",
+              "action": "fabric-wiki open",
+              "itemIcon": "󰈙",
+              "empty": "Not installed",
+              "description": "Packages, updates, boot, services, snapshots"
+            },
+            {
+              "id": "hyprland",
+              "label": "Hyprland",
+              "icon": "",
+              "provider": "list",
+              "list": "fabric-wiki list OS/Hyprland",
+              "action": "fabric-wiki open",
+              "itemIcon": "󰈙",
+              "empty": "Not installed",
+              "description": "Configuration, keys, windows, displays"
+            },
+            {
+              "id": "quickshell",
+              "label": "Quickshell",
+              "icon": "󰕮",
+              "provider": "list",
+              "list": "fabric-wiki list OS/Quickshell",
+              "action": "fabric-wiki open",
+              "itemIcon": "󰈙",
+              "empty": "Not installed",
+              "description": "The shell: bar, menu, your own widget"
+            },
+            {
+              "id": "bash",
+              "label": "Bash",
+              "icon": "",
+              "provider": "list",
+              "list": "fabric-wiki list OS/Bash",
+              "action": "fabric-wiki open",
+              "itemIcon": "󰈙",
+              "empty": "Not installed",
+              "description": "The terminal, Fabric's bash, scripts"
+            },
+            {
+              "id": "plugins",
+              "label": "Fabric plugins",
+              "icon": "󰐱",
+              "provider": "list",
+              "list": "fabric-wiki list OS/Fabric-Plugins",
+              "action": "fabric-wiki open",
+              "itemIcon": "󰈙",
+              "empty": "Not installed",
+              "description": "Core plugins, add-ons and the third-party software they bring"
+            },
+            {
+              "id": "readme",
+              "label": "README",
+              "icon": "󰈙",
+              "action": "fabric-edit /usr/share/doc/fabric-os/README.md",
+              "description": "The menu, colour themes and commands in brief"
+            }
+          ]
+        },
+        {
+          "id": "philosophy",
+          "label": "Philosophy",
+          "icon": "󰠗",
+          "action": "fabric-wiki open Philosophy/README.md",
+          "description": "Why Fabric OS is the way it is"
         }
       ]
     },

@@ -16,8 +16,8 @@
       "url": "https://github.com/pimutils/todoman"
     },
     {
-      "name": "vdirsyncer (optional)",
-      "package": "vdirsyncer",
+      "name": "vdirsyncer",
+      "package": "vdirsyncer (optional)",
       "url": "https://github.com/pimutils/vdirsyncer"
     }
   ]

@@ -1,0 +1,18 @@
+# Fabric OS :: write the hardware page (Menu › Wiki › Hardware) at every
+# boot, so a part swapped since shows up. Enabled by fabric-setup.
+[Unit]
+Description=Fabric OS hardware page (/var/lib/fabric/hardware.md)
+After=local-fs.target systemd-udev-settle.service
+ConditionPathExists=/usr/bin/fabric-hardware
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/fabric-hardware --write
+Nice=10
+StateDirectory=fabric
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target
