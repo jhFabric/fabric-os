@@ -14,9 +14,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   like a fall to the console. The boot's autologin is unchanged. It runs in
   a Hyprland of its own as greetd's user `greeter`
   (`/usr/lib/fabric/fabric-greeter`, `shell/greeter.qml`); if it cannot
-  start, the text greeter asks as before. A system that already runs
-  Fabric OS gets it with `sudo fabric-setup` after the update (it writes
-  `/etc/greetd/config.toml`).
+  start, the text greeter asks as before; why it failed is in
+  `journalctl -t fabric-greeter`. A system that already runs Fabric OS
+  gets it with `sudo fabric-setup` after the update (it writes
+  `/etc/greetd/config.toml`) and a reboot: greetd reads its configuration
+  only when it starts.
 
 ### Fixed (2026-12-16, META+Q closed the window too)
 - META+Q on an open menu, bar panel (the vault picker) or plugin card (the

@@ -64,7 +64,13 @@ else
   # Without autologin only the greeter: drop the [initial_session] block.
   sed '/^\[initial_session\]/,/^$/d' "$SHARE/greetd/config.toml" >"$tmp"
 fi
-put "$tmp" /etc/greetd/config.toml
+# greetd reads its configuration once, when it starts; restarting it would end
+# the running session, so a change waits for the next boot.
+changed=$(put "$tmp" /etc/greetd/config.toml)
+if [[ -n $changed ]]; then
+  echo "$changed"
+  systemctl is-active -q greetd.service && echo "  greetd reads it at the next boot (the running greetd keeps the old one)"
+fi
 systemctl enable -q greetd.service
 systemctl set-default -q graphical.target 2>/dev/null || systemctl set-default graphical.target >/dev/null
 echo "  greetd enabled${autologin:+, autologin: $autologin}"
