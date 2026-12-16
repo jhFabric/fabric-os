@@ -141,14 +141,22 @@ The legend is **one component**, never drawn anew:
   of entries, or one string) and, where it has them, items placed before the
   keys (the capture modes): `LegendBox { keys: ["Tab Cycle", "Esc Close"] }`.
   The menu and the capture modes use it inside their own windows.
+- `position` says where it sits: `"free"` (the default) floats in the
+  bottom left corner, over the content, for widgets — the menu, panels,
+  pickers, the capture modes, the bar's popups, the translator; the caller
+  places it `Theme.legendMargin` from the corner. `"window"` docks it as a
+  bar along the bottom edge of a screen-filling app, the content above it
+  and never covered (Pad). Only the bottom edge so far.
 - `osd/Legend.qml` is a `LegendBox` at the bottom left of the focused
   screen for panels and pickers: `Legend.show(owner, keys)` while open,
   `Legend.hide(owner)` when closed.
 - GTK apps (plugins written in Python, such as Pad) use
   `fabric_legend.Legend` from `share/python/` (installed to
   `/usr/share/fabric/python`), a `Gtk.Box` that reads the same
-  `legend.json`: `set_keys([...])`, `fit(width)`, and `Legend.css(palette)`
-  for the app's style sheet.
+  `legend.json`: `Legend(position="free" | "window")`, `set_keys([...])`,
+  `fit(width)`, and `Legend.css(palette)` for the app's style sheet. A
+  `window` legend goes below the content in a vertical box, a `free` one
+  into an overlay corner.
 
 A plugin may set its own keys and place the legend; it does not restyle it.
 

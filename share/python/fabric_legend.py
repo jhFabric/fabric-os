@@ -3,16 +3,24 @@
 The same legend as the shell's components/LegendBox.qml: key hints at the
 bottom left, one key and one word each ("Ctrl+S Save"). Its look is
 legend.json next to the shell (/usr/share/fabric/shell/legend.json), the one
-source for both, read here at import. An app sets only the keys:
+source for both, read here at import. An app sets only the keys and the
+position:
 
     sys.path.insert(0, "/usr/share/fabric/python")
     from fabric_legend import Legend
 
-    legend = Legend()                       # a Gtk.Box for an overlay corner
+    legend = Legend(position="window")      # a Gtk.Box
     legend.set_keys(["Ctrl+N New", "Ctrl+S Save"])
     legend.fit(width)                       # the room it has; it breaks
                                             # between entries, never inside one
     css = Legend.css(palette)               # palette["base00"] -> "#rrggbb"
+
+position "free" (the default): a box for the bottom left corner of an
+overlay, floating over the content, for small windows and widgets; the app
+puts it in a Gtk.Overlay with Legend.margin from the corner. "window": a bar
+docked along the bottom edge of a screen-filling app; the app appends it
+below its content (a vertical Gtk.Box), so it never covers the text. Only
+the bottom edge so far.
 
 Legend.margin is the distance from the window's corner the shell uses,
 Legend.padding_x the inner space left and right (for a bar beside it).
@@ -50,11 +58,18 @@ class Legend(Gtk.Box):
     margin = SPEC["margin"]
     padding_x = SPEC["paddingX"]
 
-    def __init__(self, **props):
-        props.setdefault("halign", Gtk.Align.START)
+    POSITIONS = ("free", "window")
+
+    def __init__(self, position="free", **props):
+        if position not in self.POSITIONS:
+            raise ValueError(f"position {position!r}: one of {', '.join(self.POSITIONS)}")
+        self.position = position
+        docked = position == "window"
+        props.setdefault("halign", Gtk.Align.FILL if docked else Gtk.Align.START)
+        props.setdefault("hexpand", docked)
         props.setdefault("valign", Gtk.Align.END)
         props.setdefault("visible", False)     # shown once it has keys
-        super().__init__(css_classes=["fabric-legend"], can_target=False, **props)
+        super().__init__(css_classes=["fabric-legend", position], can_target=False, **props)
         self.label = Gtk.Label(xalign=0)
         self.append(self.label)
         self.keys = []

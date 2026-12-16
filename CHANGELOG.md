@@ -6,6 +6,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, legend position, Pad window)
+- **Legend position**: `LegendBox` and `fabric_legend.Legend` take
+  `position`: `free` (default) floats in the bottom left corner for widgets
+  (menu, panels, pickers, capture modes); `window` docks it as a bar along
+  the bottom edge of a screen-filling app, below its content.
+- **Pad** docks its legend as a bar along the bottom edge and opens
+  floating in the middle of the screen, 900 px wide and 85 % of the screen
+  high (window rule in the editor plugin's `hypr.lua`), instead of tiling
+  with wide empty sides.
+
 ### Changed (2026-12-16, legend)
 - **The legend is one component**: `shell/legend.json` holds its look,
   `components/LegendBox.qml` draws it for the shell (the menu, the capture

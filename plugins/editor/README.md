@@ -3,12 +3,15 @@
 The plugin brings **Pad** (`fabric-pad`), Fabric's own plain text editor,
 and binds META+SHIFT+W to an empty page. Pad is the default editor for
 plain text and Markdown (`hyprland-mimeapps.list`) until Menu › Setup ›
-Defaults › Editor chooses another.
+Defaults › Editor chooses another. A window rule (`hypr.lua`) opens Pad
+floating in the middle of the screen, 900 px wide and 85 % of the screen
+high, instead of tiling with wide empty sides.
 
 - `fabric-pad FILE` opens the file as **text to edit**; Markdown has its
   syntax marked (headings, emphasis, code, links). A file the user may not
   write opens as text that cannot be changed.
-- The **legend** at the bottom left names the keys in this order; it is
+- The **legend**, a bar docked along the window's bottom edge (position
+  `window`; the text ends above it), names the keys in this order; it is
   the shell's legend for GTK apps (`fabric_legend.Legend`, see the shell
   README, *Legend*):
 

@@ -5,7 +5,7 @@
   fabric-pad --view FILE…     show info files: Markdown rendered, read only
 
 Without --view a file opens as text to edit, Markdown with its syntax
-marked. The legend at the bottom left names the keys:
+marked. The legend, a bar along the window's bottom edge, names the keys:
 
   Ctrl+N        New: a new page in a new window
   Ctrl+O        Open: a file in a new window
@@ -717,10 +717,12 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(self.page_scroll, "page")
         self.stack.add_named(self.edit_scroll, "edit")
 
-        # The legend: the window's keys, bottom left (fabric_legend.Legend,
-        # the shell's legend for GTK apps). A --view window has no keys and
-        # no legend. It breaks between entries when the window is narrow.
-        self.legend = Legend()
+        # The legend: the window's keys (fabric_legend.Legend, the shell's
+        # legend for GTK apps), docked as a bar along the window's bottom
+        # edge, below the text: Pad fills its window (position "window").
+        # A --view window has no keys and no legend. It breaks between
+        # entries when the window is narrow.
+        self.legend = Legend(position="window")
         self.connect("notify::default-width", lambda *_: self.fit_legend())
 
         # Find and replace: a bar like the legend, just above it.
@@ -746,10 +748,12 @@ class Window(Adw.ApplicationWindow):
                          margin_start=Legend.margin, margin_end=Legend.margin,
                          margin_bottom=Legend.margin)
         corner.append(self.findbar)
-        corner.append(self.legend)
-        overlay = Gtk.Overlay(child=self.stack)
+        overlay = Gtk.Overlay(child=self.stack, vexpand=True)
         overlay.add_overlay(corner)
-        self.set_content(overlay)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        content.append(overlay)
+        content.append(self.legend)
+        self.set_content(content)
 
         self.zoom = ZOOM_NORMAL
         self.set_zoom(ZOOM_NORMAL)
@@ -868,7 +872,7 @@ class Window(Adw.ApplicationWindow):
         self.fit_legend()
 
     def fit_legend(self):
-        self.legend.fit((self.get_width() or self.get_default_size()[0]) - 2 * Legend.margin)
+        self.legend.fit(self.get_width() or self.get_default_size()[0])
 
     # find and replace
     def find(self, replace):
