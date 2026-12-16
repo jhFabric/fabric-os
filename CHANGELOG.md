@@ -6,6 +6,22 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-16)
+- **Favourites in pickers**: in a panel that offers a choice without a
+  search field, `f` marks the row under the key cursor as the favourite;
+  the panel starts on it next time (`shell/Favourites.qml`,
+  `~/.local/state/fabric/favourites.json`). The Obsidian vault picker and
+  the WireGuard tunnels use it.
+- **Launcher**: Del hides a row from its tab (*Apps › Hidden in the
+  launcher* shows it again, `fabric-launcher`); Ctrl+I explains each row's
+  rank; recently used files start with a score below one pick.
+- **Ollama models add-on** (`ollama`): Toolbox › Local AI › Ollama models —
+  Set up for this machine's GPU, a choice of models rated by download size
+  against GPU memory or RAM, any model by name, chat, remove.
+- **Docker add-on** (`docker`): Toolbox › Docker — compose projects,
+  containers, images and cleanup, on this machine or a host over SSH
+  (Docker contexts).
+
 ### Changed (2026-12-16)
 - **Launcher: two tabs, Runner and Files**, each its own search pool with
   its own ranking (`launcher-runner.json`, `launcher-files.json`; the old
