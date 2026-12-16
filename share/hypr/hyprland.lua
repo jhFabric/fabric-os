@@ -383,8 +383,21 @@ end
 --   3. a special workspace (scratchpad, console, an overlay) shown over the
 --      workspace while the focused window is not on it, such as an empty one.
 -- A profile that binds its own META+Q calls fabric.dismiss() first.
+--
+-- Hyprland (0.57) calls a bind's Lua function a second time when the key is
+-- released, if the press moved the keyboard focus, as closing a layer that
+-- held it does. That second call would find nothing on top any more and close
+-- the window under it. A real press always comes right after the key's press
+-- event, the echo right after a release event (input.keyboard.key comes
+-- before the binds), so dismiss() takes a call after a release as handled
+-- and does nothing; that guards whatever the binding does after it too
+-- (verified on helios 2026-12-16 with a uinput keyboard). dismiss() is meant
+-- for key bindings: from `hyprctl eval` the last key event is a release.
 local pickers = { selection = true, hyprpicker = true }   -- slurp, hyprpicker
+local key_down = false
+hl.on("input.keyboard.key", function(_, _, state) key_down = state ~= 0 end)
 local function dismiss()
+  if not key_down then return true end   -- the release echo, see above
   local shell = false
   for _, l in ipairs(hl.get_layers() or {}) do
     if l.mapped then

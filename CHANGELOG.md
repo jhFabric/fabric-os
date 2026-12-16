@@ -6,6 +6,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-16, META+Q closed the window too)
+- META+Q on an open menu, bar panel (the vault picker) or plugin card (the
+  translator) closed it and then the window under it as well: Hyprland calls
+  a key binding's Lua function a second time on release when the press moved
+  the keyboard focus. `fabric.dismiss()` now takes a call that follows a
+  key's release as handled, so one press closes one thing; a profile's own
+  META+Q that calls it first is covered too.
+
 ### Added (2026-12-16, crash notices)
 - The core plugin `crash` (0.1.0): a notification when one of your
   programs crashes (a core dump) or the kernel ends it for lack of
