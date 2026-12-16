@@ -1,11 +1,15 @@
 {
   "id": "translator",
   "name": "Translator",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
   "description": "The offline translator (words to sentences, German ⇄ English and more): a card of Fabric's shell on META+SHIFT+T and the launcher command Translator; Translator: set up prepares it per user.",
+  "setup": {
+    "ready": "fabric-translator installed",
+    "run": "fabric-translator setup"
+  },
   "overlays": {
     "translator": "Translator.qml"
   },
@@ -21,16 +25,6 @@
       "command": "fabric-translator",
       "icon": "󰗊",
       "when": "fabric-translator installed"
-    },
-    {
-      "id": "translator-setup",
-      "name": "Translator: set up",
-      "aliases": [
-        "Übersetzer einrichten"
-      ],
-      "command": "fabric-dialog fabric-translator setup",
-      "icon": "󰗊",
-      "when": "! fabric-translator installed"
     }
   ],
   "thirdParty": [

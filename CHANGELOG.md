@@ -6,6 +6,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, one setup contract for plugins)
+- `plugin.json` `"setup"` (`ready`, `run`, optional `pending`, `menu`,
+  `name`, `description`): the menu makes the rows *Set up* and *Log out to
+  finish* and the launcher command *<name>: set up* from it; rows marked
+  `"needsSetup": true` show only once the plugin is ready. Dictation,
+  Ollama, Docker, Virtual machines and the translator use it instead of
+  their own rows and conditions (same rows as before). New: the launcher
+  commands *Docker: set up*, *Ollama: set up* and *Virtual machines: set
+  up*. `make check` validates the key.
+
 ### Removed (2026-12-16, streaming)
 - Streaming (0.3.0) offers TIDAL and Spotify only: YouTube Music and Apple
   Music were placeholders that worked only with the webapps plugin. A

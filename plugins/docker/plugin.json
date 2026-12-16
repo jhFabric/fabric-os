@@ -1,10 +1,16 @@
 {
   "id": "docker",
   "name": "Docker",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "addon",
   "description": "A light Docker and compose manager in Menu › Toolbox › Docker: compose projects (up, down, restart, pull, logs, edit), containers (logs, shell, start, stop, remove), images and cleanup — on this machine or another host over SSH (Docker contexts).",
+  "setup": {
+    "ready": "systemctl is-enabled --quiet docker.socket 2>/dev/null",
+    "run": "fabric-docker setup",
+    "menu": "toolbox.docker",
+    "description": "Docker and compose installed, docker.socket on, then sudoless Docker if wanted"
+  },
   "commands": [
     {
       "id": "docker-stacks",
@@ -30,14 +36,6 @@
             "icon": "󰡨",
             "description": "Compose projects and containers, here or on a host over SSH",
             "items": [
-              {
-                "id": "setup",
-                "label": "Set up",
-                "icon": "󰏗",
-                "action": "fabric-dialog fabric-docker setup",
-                "description": "Docker and compose installed, docker.socket on, then sudoless Docker if wanted",
-                "when": "! systemctl is-enabled --quiet docker.socket 2>/dev/null"
-              },
               {
                 "id": "stacks",
                 "label": "Compose projects",

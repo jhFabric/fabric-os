@@ -58,6 +58,16 @@
 #     "menu": { "items": [ … ] }   menu rows, merged into the menu by id like
 #                                  ~/.config/fabric/menu.json ("after"/"before"
 #                                  place a new row next to a sibling)
+#     "setup": {"ready", "run", "pending", "menu", "name", "description"}
+#                                  set up once per user: "ready" (a shell
+#                                  check, fast) holds once it is, "run" sets
+#                                  it up (in fabric-dialog), "pending" holds
+#                                  while it waits for the next login. The
+#                                  menu makes the rows "Set up" (first in the
+#                                  menu at the path "menu", while not ready)
+#                                  and "Log out to finish", and the launcher
+#                                  command "<name>: set up"; a row with
+#                                  "needsSetup": true shows only once ready.
 #     "settings": { "key": {"default", "values": [ … ]} }   choices for
 #                                  fabric-feature (features.json), read live
 #                                  by the plugin through Features.values

@@ -85,10 +85,64 @@ Singleton {
     return Object.keys(reg).sort().filter(id => reg[id].enabled && reg[id][key]).map(id => reg[id][key])
   }
 
+  // ---------------------------------------------------------------- setup
+
+  // A plugin that is set up per user declares it once (plugin.json "setup",
+  // fabric-plugin --help): `ready` holds once it is set up, `run` sets it up
+  // (in fabric-dialog), `pending` holds while it waits for the next login,
+  // `menu` is the path of its menu. From that come, here and nowhere else:
+  // the row "Set up" first in that menu while it is not ready, "Log out to
+  // finish" while it is pending, the launcher command "<name>: set up", and
+  // the gate of every row of the plugin marked "needsSetup": shown only once
+  // it is ready (and not pending).
+  function setups() {
+    const reg = Plugins.registry
+    return Object.keys(reg).sort().filter(id => reg[id].enabled && reg[id].setup && reg[id].setup.ready && reg[id].setup.run)
+      .map(id => Object.assign({ id: id, name: reg[id].setup.name || reg[id].name || id }, reg[id].setup))
+  }
+  function readyCondition(s) { return s.pending ? `(${s.ready}) && ! (${s.pending})` : s.ready }
+
+  function gate(node, cond) {
+    const out = Object.assign({}, node)
+    if (node.needsSetup) out.when = node.when ? `(${cond}) && (${node.when})` : cond
+    if (node.items) out.items = node.items.map(c => gate(c, cond))
+    return out
+  }
+
+  // The generated rows, first in the menu at `path`.
+  function addSetupRows(tree, path, s) {
+    const rows = [{ id: "setup", label: "Set up", icon: "󰏗", action: "fabric-dialog " + s.run,
+                    when: `! (${s.ready})`, description: s.description || "" }]
+    if (s.pending) rows.push({ id: "relogin", label: "Log out to finish", icon: "󰍃", action: "uwsm stop",
+                               when: s.pending, description: "The setup counts from the next login" })
+    const ids = path.split(".")
+    const walk = (node, depth) => {
+      const out = Object.assign({}, node)
+      if (depth === ids.length) {
+        const rest = (node.items || []).filter(c => !rows.some(r => r.id === c.id))
+        out.items = rows.concat(rest)
+        return out
+      }
+      const items = (node.items || []).slice()
+      const i = items.findIndex(c => c.id === ids[depth])
+      if (i < 0) return node
+      items[i] = walk(items[i], depth + 1)
+      out.items = items
+      return out
+    }
+    return walk(tree, 0)
+  }
+
   function rebuild() {
     let t = parse(baseFile)
     if (!t) return
-    for (const m of pluginParts("menu")) t = merge(t, m)
+    const reg = Plugins.registry
+    for (const id of Object.keys(reg).sort()) {
+      const p = reg[id]
+      if (!p.enabled || !p.menu) continue
+      t = merge(t, p.setup && p.setup.ready ? gate(p.menu, readyCondition(p.setup)) : p.menu)
+    }
+    for (const s of setups()) if (s.menu) t = addSetupRows(t, s.menu, s)
     const user = userFile.loaded ? parse(userFile) : null
     tree = user ? merge(t, user) : t
     stack = []
@@ -182,6 +236,9 @@ Singleton {
     const user = cmdUser.loaded ? parse(cmdUser) : null
     const list = []
     for (const cs of pluginParts("commands")) for (const c of cs) if (!list.some(x => x.id === c.id)) list.push(c)
+    for (const st of setups()) if (!list.some(x => x.id === st.id + "-setup"))
+      list.push({ id: st.id + "-setup", name: st.name + ": set up", icon: "󰏗",
+                  command: "fabric-dialog " + st.run, when: `! (${st.ready})` })
     for (const u of (user && user.commands) || []) {
       const i = list.findIndex(c => c.id === u.id)
       if (i >= 0) list[i] = Object.assign({}, list[i], u)

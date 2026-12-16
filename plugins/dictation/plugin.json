@@ -1,22 +1,17 @@
 {
   "id": "dictation",
   "name": "Dictation",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "description": "Dictation with Voxtype: hold META+D to talk, META+SHIFT+D for a longer recording; Menu › Toolbox › Local AI › Dictation sets it up and picks the model, rated for this machine's GPU, memory and processor.",
+  "setup": {
+    "ready": "fabric-dictation installed",
+    "run": "fabric-dictation setup",
+    "menu": "toolbox.ai.dictation",
+    "description": "Installs Voxtype (AUR) and picks a model for this machine"
+  },
   "commands": [
-    {
-      "id": "dictation-setup",
-      "name": "Dictation: set up",
-      "aliases": [
-        "Diktieren einrichten",
-        "Spracheingabe",
-        "Voxtype"
-      ],
-      "command": "fabric-dialog fabric-dictation setup",
-      "icon": "󰍬"
-    },
     {
       "id": "dictation-models",
       "name": "Dictation: models",
@@ -43,14 +38,6 @@
                 "description": "Voxtype: hold META+D to talk",
                 "items": [
                   {
-                    "id": "setup",
-                    "label": "Set up",
-                    "icon": "󰏗",
-                    "action": "fabric-dialog fabric-dictation setup",
-                    "when": "! fabric-dictation installed",
-                    "description": "Installs Voxtype (AUR) and picks a model for this machine"
-                  },
-                  {
                     "id": "model",
                     "label": "Model",
                     "icon": "󰍬",
@@ -58,8 +45,8 @@
                     "list": "fabric-dictation models",
                     "action": "fabric-dialog fabric-dictation use",
                     "itemIcon": "󰍬",
-                    "when": "fabric-dictation installed",
-                    "description": "Rated for this machine: seconds for 10 s of speech"
+                    "description": "Rated for this machine: seconds for 10 s of speech",
+                    "needsSetup": true
                   },
                   {
                     "id": "language",
@@ -70,8 +57,8 @@
                     "action": "fabric-dictation language",
                     "itemIcon": "󰗊",
                     "stay": true,
-                    "when": "fabric-dictation installed",
-                    "description": "The language you dictate in"
+                    "description": "The language you dictate in",
+                    "needsSetup": true
                   },
                   {
                     "id": "gpu",
@@ -79,8 +66,9 @@
                     "icon": "󰢮",
                     "action": "fabric-dialog fabric-dictation gpu $(fabric-dictation gpu && echo off || echo on)",
                     "checked": "fabric-dictation gpu",
-                    "when": "fabric-dictation installed && fabric-dictation has-gpu",
-                    "description": "Voxtype on the GPU (Vulkan) instead of the processor"
+                    "when": "fabric-dictation has-gpu",
+                    "description": "Voxtype on the GPU (Vulkan) instead of the processor",
+                    "needsSetup": true
                   },
                   {
                     "id": "table",
@@ -94,8 +82,8 @@
                     "label": "Check",
                     "icon": "󰓙",
                     "action": "fabric-dialog voxtype doctor",
-                    "when": "fabric-dictation installed",
-                    "description": "Voxtype's own check of audio, typing and the model"
+                    "description": "Voxtype's own check of audio, typing and the model",
+                    "needsSetup": true
                   }
                 ]
               }

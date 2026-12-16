@@ -85,7 +85,8 @@ check:
 	@for f in plugins/*/plugin.json; do jq -e '(.tier // "addon") | IN("core", "addon")' $$f >/dev/null || { echo "$$f: tier is core or addon (ADR 0010)"; exit 1; }; \
 	  for r in $$(jq -r '.requires // [] | .[]' $$f); do [ -f plugins/$$r/plugin.json ] || { echo "$$f: requires unknown plugin $$r"; exit 1; }; done; \
 	  h=$$(jq -r '.hypr // empty' $$f); [ -z "$$h" ] || [ -f "$$(dirname $$f)/$$h" ] || { echo "$$f: hypr file $$h missing"; exit 1; }; \
-	  jq -e '(.capture // []) | all(.id and .name and .command)' $$f >/dev/null || { echo "$$f: every capture mode needs id, name and command"; exit 1; }; done
+	  jq -e '(.capture // []) | all(.id and .name and .command)' $$f >/dev/null || { echo "$$f: every capture mode needs id, name and command"; exit 1; }; \
+	  jq -e '(.setup == null or ((.setup.ready | type == "string") and (.setup.run | type == "string"))) and ((.setup != null) or ([.. | objects | select(.needsSetup)] | length == 0))' $$f >/dev/null || { echo "$$f: setup needs ready and run; needsSetup needs a setup"; exit 1; }; done
 	@for d in plugins/*/; do id=$$(basename $$d); \
 	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \
 	  jq -e '(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$$")) and (.package.description | type == "string") and (.package.depends | type == "array")' $$d/plugin.json >/dev/null || \
