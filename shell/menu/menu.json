@@ -1158,11 +1158,20 @@
           "icon": "󰚩",
           "items": [
             {
-              "id": "models",
+              "id": "ollama",
               "label": "Ollama models",
               "icon": "󰚩",
-              "description": "Planned: install and remove models",
-              "action": "fabric-wiki open OS/Toolbox/Local-AI.md"
+              "description": "Local language models: install, chat, remove",
+              "items": [
+                {
+                  "id": "install",
+                  "label": "Install",
+                  "icon": "󰇚",
+                  "description": "The Ollama models plugin, or switch it on; then Set up",
+                  "action": "fabric-dialog fabric-plugin act on ollama",
+                  "when": "! fabric-plugin on ollama"
+                }
+              ]
             }
           ]
         }

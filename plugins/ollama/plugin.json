@@ -1,0 +1,131 @@
+{
+  "id": "ollama",
+  "name": "Ollama models",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "addon",
+  "description": "Local language models with Ollama: Menu › Toolbox › Local AI › Ollama models sets Ollama up in the build for this machine's GPU, installs models from a choice rated for the machine (or any by name), lists, chats with and removes them.",
+  "commands": [
+    {
+      "id": "ollama-chat",
+      "name": "Ollama: chat",
+      "aliases": [
+        "KI",
+        "LLM",
+        "local AI",
+        "lokale KI"
+      ],
+      "command": "f() { fabric-ollama run \"$*\"; }; f",
+      "argument": "a model: qwen3:8b",
+      "suggest": "fabric-ollama installed",
+      "icon": "󰚩",
+      "when": "fabric-ollama ready"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "toolbox",
+        "items": [
+          {
+            "id": "ai",
+            "items": [
+              {
+                "id": "ollama",
+                "label": "Ollama models",
+                "icon": "󰚩",
+                "description": "Local language models: install, chat, remove",
+                "items": [
+                  {
+                    "id": "setup",
+                    "label": "Set up",
+                    "icon": "󰏗",
+                    "action": "fabric-dialog fabric-ollama setup",
+                    "when": "! fabric-ollama ready",
+                    "description": "Installs Ollama for this machine's GPU (CUDA, ROCm or the processor) and starts it"
+                  },
+                  {
+                    "id": "installed",
+                    "label": "Installed",
+                    "icon": "󰚩",
+                    "provider": "list",
+                    "list": "fabric-ollama installed",
+                    "itemIcon": "󰚩",
+                    "empty": "No models yet: Install a model",
+                    "when": "fabric-ollama ready",
+                    "description": "Enter: chat or remove",
+                    "open": {
+                      "items": [
+                        {
+                          "id": "chat",
+                          "label": "Chat",
+                          "icon": "󰭹",
+                          "description": "In a terminal (ollama run)",
+                          "action": "fabric-ollama run"
+                        },
+                        {
+                          "id": "remove",
+                          "label": "Remove",
+                          "icon": "󰆴",
+                          "description": "Deletes the model from the disk",
+                          "action": "fabric-ollama remove"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "catalog",
+                    "label": "Install a model",
+                    "icon": "󰇚",
+                    "provider": "list",
+                    "list": "fabric-ollama catalog",
+                    "action": "fabric-dialog fabric-ollama pull",
+                    "itemIcon": "󰇚",
+                    "when": "fabric-ollama ready",
+                    "empty": "The Ollama library is not reachable",
+                    "description": "A choice with its download size and how it fits this machine"
+                  },
+                  {
+                    "id": "other",
+                    "label": "Another model",
+                    "icon": "󰍉",
+                    "provider": "prompt",
+                    "when": "fabric-ollama ready",
+                    "placeholder": "A model from ollama.com/library: qwen3:14b…",
+                    "hint": "name:tag, e.g. qwen3:14b",
+                    "preview": "fabric-ollama check",
+                    "action": "fabric-dialog fabric-ollama pull",
+                    "description": "Any model of the Ollama library, by name"
+                  },
+                  {
+                    "id": "hardware",
+                    "label": "What the rating sees",
+                    "icon": "󰍛",
+                    "action": "fabric-dialog fabric-ollama hardware"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "Ollama",
+      "package": "ollama / ollama-cuda / ollama-rocm (installed by Set up)",
+      "url": "https://ollama.com"
+    }
+  ],
+  "package": {
+    "description": "Fabric OS plugin: local language models with Ollama",
+    "depends": [
+      "curl",
+      "jq"
+    ],
+    "optdepends": [
+      "ollama: the model runtime (Set up installs the build for the GPU)"
+    ]
+  }
+}

@@ -768,6 +768,7 @@ Singleton {
     "setup.plugins.settings": "setup.plugins",
     "tools.doctor": "toolbox.system.doctor",
     "tools.dictation": "toolbox.ai.dictation",
+    "toolbox.ai.models": "toolbox.ai.ollama",
     "system.about": "toolbox.system.fastfetch",
     "system.snapshots": "toolbox.system.snapshots",
     "system": "onoff",

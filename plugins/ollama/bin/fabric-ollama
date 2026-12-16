@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Fabric OS :: local language models with Ollama (ollama plugin).
+# Menu › Toolbox › Local AI › Ollama models.
+#
+#   fabric-ollama setup          in a terminal: install Ollama in the build
+#                                for this machine's GPU (CUDA, ROCm or the
+#                                processor alone) and start its service
+#   fabric-ollama ready          true while the ollama service answers
+#   fabric-ollama installed      menu list: the models here
+#                                ("name<TAB>size · since<TAB>name")
+#   fabric-ollama catalog        menu list: a choice of models, each with its
+#                                download size and how it fits this machine
+#   fabric-ollama check NAME     prompt preview: does NAME exist, how big,
+#                                how it fits (fails with the reason)
+#   fabric-ollama pull NAME      in a terminal: download it (checks the free
+#                                disk first)
+#   fabric-ollama run NAME       a terminal with a chat with it
+#   fabric-ollama remove NAME    delete it
+#   fabric-ollama hardware       what the rating sees
+#
+# The rating: a model needs about its download size plus a fifth in memory.
+# It fits the GPU when that is within the GPU's own memory (a separate
+# NVIDIA or AMD card), else the processor when it is within 70 % of the
+# RAM; bigger is too big. A GPU in the processor shares the RAM, so there
+# the RAM counts. Sizes come from the Ollama registry and are cached for a
+# week in ~/.cache/fabric/ollama-sizes.
+set -uo pipefail
+
+API=${OLLAMA_HOST:-http://127.0.0.1:11434}
+[[ $API == http* ]] || API=http://$API
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/fabric/ollama-sizes
+REGISTRY=https://registry.ollama.ai/v2
+
+die() { printf 'fabric-ollama: %s\n' "$*" >&2; exit 1; }
+
+# A choice for a start: name, what it is for.
+CATALOG='llama3.2:3b	small all-rounder (Meta)
+qwen3:4b	small, reasons step by step (Alibaba)
+qwen3:8b	all-rounder, good German
+gemma3:4b	small, reads images too (Google)
+gemma3:12b	all-rounder, reads images too
+mistral:7b	all-rounder (Mistral)
+deepseek-r1:8b	reasons step by step
+phi4:14b	reasoning and maths (Microsoft)
+qwen2.5-coder:7b	code
+gpt-oss:20b	open model by OpenAI
+qwen3:30b	large all-rounder
+gemma3:27b	large, reads images too
+nomic-embed-text	embeddings for search
+bge-m3	embeddings, many languages'
+
+# --- the machine ------------------------------------------------------------
+GPU=cpu VRAM=0 RAM=0
+hardware() {
+  local d vram
+  RAM=$(awk '/^MemTotal/ { printf "%.1f", $2 / 1024 / 1024 }' /proc/meminfo)
+  if command -v nvidia-smi >/dev/null 2>&1 &&
+     vram=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1) && [[ -n $vram ]]; then
+    GPU=cuda VRAM=$(awk -v m="$vram" 'BEGIN { printf "%.1f", m / 1024 }')
+    return
+  fi
+  for d in /sys/class/drm/card[0-9]*/device; do
+    [[ $(cat "$d/vendor" 2>/dev/null) == 0x1002 ]] || continue
+    vram=$(cat "$d/mem_info_vram_total" 2>/dev/null || echo 0)
+    if ((vram > 4 * 1024 ** 3)); then
+      GPU=rocm VRAM=$(awk -v b="$vram" 'BEGIN { printf "%.1f", b / 1024 ^ 3 }')
+      return
+    fi
+  done
+}
+
+# fit SIZE_GB: "GPU", "processor" or "too big"
+fit() {
+  awk -v s="$1" -v v="$VRAM" -v r="$RAM" 'BEGIN {
+    need = s * 1.2
+    if (v > 0 && need <= v) print "GPU"
+    else if (need <= r * 0.7) print "processor"
+    else print "too big" }'
+}
+
+package() { case $GPU in cuda) echo ollama-cuda ;; rocm) echo ollama-rocm ;; *) echo ollama ;; esac; }
+
+# fetch NAME: "name<TAB>GB" from the registry, nothing if unknown
+fetch() {
+  local name=$1 repo tag gb
+  repo=${name%%:*} tag=${name#*:}
+  [[ $repo == */* ]] || repo=library/$repo
+  gb=$(curl -sf -m 8 -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \
+    "$REGISTRY/$repo/manifests/$tag" | jq -r '(.layers | map(.size) | add) / 1e9 * 10 | round / 10' 2>/dev/null) || return 0
+  [[ -n $gb && $gb != null ]] && printf '%s\t%s\n' "$name" "$gb"
+}
+
+full() { [[ $1 == *:* ]] && echo "$1" || echo "$1:latest"; }
+
+# warm NAME…: the sizes not cached (or older than a week) are fetched at
+# once, in parallel, and written to the cache in one go.
+warm() {
+  local now want=() n line got
+  now=$(date +%s)
+  for n in "$@"; do
+    n=$(full "$n")
+    line=$(grep -m1 "^$n	" "$CACHE" 2>/dev/null) && (( now - $(cut -f3 <<<"$line") < 7 * 86400 )) && continue
+    want+=("$n")
+  done
+  ((${#want[@]})) || return 0
+  got=$(for n in "${want[@]}"; do fetch "$n" & done; wait)
+  [[ -n $got ]] || return 0
+  mkdir -p "$(dirname "$CACHE")"
+  { grep -v -F -f <(printf '%s\t\n' "${want[@]}") "$CACHE" 2>/dev/null
+    awk -v t="$now" -F'\t' '{ print $1 "\t" $2 "\t" t }' <<<"$got"; } >"$CACHE.tmp" && mv "$CACHE.tmp" "$CACHE"
+}
+
+# size NAME: download size in GB, empty if unknown
+size() {
+  local n; n=$(full "$1")
+  warm "$n"
+  grep -m1 "^$n	" "$CACHE" 2>/dev/null | cut -f2
+}
+
+ready() { curl -sf -m 2 "$API/api/version" >/dev/null; }
+
+installed_names() { ready && curl -sf -m 5 "$API/api/tags" | jq -r '.models[].name'; }
+
+# --- commands ----------------------------------------------------------------
+setup() {
+  hardware
+  local pkg; pkg=$(package)
+  echo "Ollama for this machine: $pkg ($([[ $GPU == cpu ]] && echo "processor, ${RAM} GB RAM" || echo "GPU, ${VRAM} GB"))"
+  sudo -v || die "sudo is needed for the setup"
+  if ! pacman -Q "$pkg" >/dev/null 2>&1; then
+    sudo pacman -S --needed "$pkg" || die "installing $pkg failed"
+  fi
+  sudo systemctl enable --now ollama.service || die "ollama.service did not start"
+  for _ in $(seq 20); do ready && break; sleep 0.5; done
+  ready || die "Ollama does not answer on $API"
+  echo "Ollama runs. Menu › Toolbox › Local AI › Ollama models › Install a model."
+}
+
+installed() {
+  ready || { echo "Ollama is not running: Set up first" >&2; exit 1; }
+  curl -sf -m 5 "$API/api/tags" | jq -r '.models | sort_by(.name)[]
+    | [.name, ("\((.size / 1e9 * 10 | round) / 10) GB · \(.modified_at[0:10])"), .name] | @tsv'
+}
+
+catalog() {
+  hardware
+  local have name what gb f mark
+  have=$(installed_names 2>/dev/null || true)
+  local names; mapfile -t names < <(cut -f1 <<<"$CATALOG")
+  warm "${names[@]}"
+  while IFS=$'\t' read -r name what; do
+    gb=$(size "$name")
+    if [[ -z $gb ]]; then f="size unknown" ; mark=""
+    else
+      f=$(fit "$gb")
+      case $f in GPU) mark="★★★ GPU" ;; processor) mark="★ processor" ;; *) mark="too big" ;; esac
+      f="$gb GB · $mark"
+    fi
+    grep -qx "$name" <<<"$have" && f="installed · $f"
+    printf '%s\t%s\t%s\n' "$name — $what" "$f" "$name"
+  done <<<"$CATALOG"
+}
+
+check() {
+  local name=${1:-} gb
+  name=$(xargs <<<"$name")
+  [[ $name =~ ^[a-z0-9._/-]+(:[a-zA-Z0-9._-]+)?$ ]] || { echo "A model name: qwen3:8b, llama3.2:3b (see ollama.com/library)" >&2; exit 1; }
+  hardware
+  gb=$(size "$name")
+  [[ -n $gb ]] || { echo "$name: not in the Ollama library (or offline)" >&2; exit 1; }
+  echo "$name · $gb GB · $(fit "$gb" | sed 's/^GPU$/fits the GPU/; s/^processor$/runs on the processor (slow)/; s/^too big$/too big for this machine/')"
+}
+
+pull() {
+  local name=$1 gb free dir
+  ready || die "Ollama is not running: Menu › Toolbox › Local AI › Ollama models › Set up"
+  gb=$(size "$name")
+  dir=/var/lib/ollama
+  [[ -d $dir ]] || dir=$HOME
+  free=$(df -BG --output=avail "$dir" 2>/dev/null | tail -1 | tr -dc 0-9)
+  if [[ -n $gb && -n $free ]] && awk -v s="$gb" -v f="$free" 'BEGIN { exit !(s + 2 > f) }'; then
+    die "$name needs $gb GB, only $free GB are free on $dir"
+  fi
+  echo "Downloading $name${gb:+ ($gb GB)}…"
+  ollama pull "$name" || die "the download failed"
+  echo; echo "Done: Menu › Toolbox › Local AI › Ollama models › Installed, or 'ollama run $name'."
+}
+
+case ${1:-} in
+  setup) setup ;;
+  ready) ready ;;
+  installed) installed ;;
+  catalog) catalog ;;
+  check) check "${2:-}" ;;
+  pull) [[ -n ${2:-} ]] || die "usage: fabric-ollama pull NAME"; pull "$2" ;;
+  run) [[ -n ${2:-} ]] || die "usage: fabric-ollama run NAME"; exec fabric-dialog ollama run "$2" ;;
+  remove) [[ -n ${2:-} ]] || die "usage: fabric-ollama remove NAME"
+          ollama rm "$2" >/dev/null && notify-send -a "Fabric OS" "Ollama" "Removed $2" ;;
+  hardware) hardware; echo "GPU: $([[ $GPU == cpu ]] && echo "none of its own" || echo "$GPU, $VRAM GB") · RAM: $RAM GB · package: $(package)" ;;
+  *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
