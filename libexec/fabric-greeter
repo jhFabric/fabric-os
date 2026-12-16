@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Fabric OS :: the login screen after a logout. greetd runs it as its user
+# "greeter" (default_session in /etc/greetd/config.toml, which fabric-setup
+# writes); the boot's autologin does not pass through here.
+#
+#   fabric-greeter            the login screen: Hyprland with
+#                             /usr/share/fabric/greetd/hyprland.lua, which
+#                             starts the next line
+#   fabric-greeter --shell    the greeter itself (shell/greeter.qml), then
+#                             ends that Hyprland
+#
+# The greeter asks for the password through greetd and names the session to
+# start: uwsm into Hyprland, as the autologin does. When it cannot run (no
+# GPU, a broken update), the plain text greeter agreety asks instead, as
+# before Fabric OS had its own. The greeter user has no home: Hyprland's and
+# Quickshell's files go to $XDG_RUNTIME_DIR/fabric-greeter, which goes with
+# the greeter's session. FABRIC_SHARE points at a checkout's share/ with
+# shell/ beside it, for tests (a fake greetd in GREETD_SOCK).
+set -uo pipefail
+
+SHARE=${FABRIC_SHARE:-/usr/share/fabric}
+SHELL_QML=${FABRIC_SHARE:+$FABRIC_SHARE/../shell/greeter.qml}
+SHELL_QML=${SHELL_QML:-$SHARE/shell/greeter.qml}
+SESSION="uwsm start -e -D Hyprland hyprland.desktop"
+RUN=${XDG_RUNTIME_DIR:-/run/user/$UID}/fabric-greeter
+
+# The users who may log in, space-separated: the autologin user first, then
+# every user with a UID from 1000 and a login shell.
+users() {
+  local auto=""
+  [[ -r /etc/greetd/config.toml ]] &&
+    auto=$(awk '/^\[/ { s = ($0 == "[initial_session]") }
+                s && /^user[[:space:]]*=/ { gsub(/^[^"]*"|".*$/, ""); print; exit }' /etc/greetd/config.toml)
+  { [[ -n $auto ]] && echo "$auto"
+    getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }'
+  } | awk 'NF && !seen[$0]++' | paste -sd ' '
+}
+
+case ${1:-} in
+  --shell)
+    # Quickshell ends with 0 only after greetd took the session
+    # (Greetd.launch); a crash or a broken config ends otherwise.
+    if qs -p "$SHELL_QML" >"$RUN/greeter.log" 2>&1; then : >"$RUN/launched"; fi
+    hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 ;;
+  "")
+    rm -rf "$RUN"
+    mkdir -p "$RUN"/{cache,config,data,state}
+    export HOME=$RUN XDG_CACHE_HOME=$RUN/cache XDG_CONFIG_HOME=$RUN/config \
+           XDG_DATA_HOME=$RUN/data XDG_STATE_HOME=$RUN/state
+    FABRIC_GREETER_USERS=$(users)
+    export FABRIC_GREETER_USERS FABRIC_GREETER_SESSION=$SESSION
+    export FABRIC_GREETER=${BASH_SOURCE[0]}
+    start-hyprland -- --config "$SHARE/greetd/hyprland.lua" >"$RUN/hyprland.log" 2>&1
+    [[ -f $RUN/launched ]] && exit 0
+    exec agreety --cmd "$SESSION" ;;
+  -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//p}' "$0" ;;
+  *) echo "usage: fabric-greeter [--shell]" >&2; exit 2 ;;
+esac

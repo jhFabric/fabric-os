@@ -13,8 +13,11 @@ From power-on to the desktop, a Fabric OS machine goes through:
    Num lock decides, `fabric-setup` copies the choice into the image).
 4. **systemd** starts the services, then **greetd** signs the user in:
    the disk password is the login, so after unlocking the desktop starts
-   without a second password. After a logout greetd asks at its text
-   greeter.
+   without a second password. After a logout greetd shows Fabric's login
+   screen: the splash's logo and field in a Hyprland of its own, the user
+   below the field (Up and Down choose another), Reboot and Shut down at
+   the bottom right (`fabric-greeter`, `shell/greeter.qml`). If it cannot
+   start, greetd's text greeter asks instead.
 5. **uwsm** starts Hyprland as a systemd user session; Hyprland starts the
    Quickshell shell.
 

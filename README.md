@@ -54,7 +54,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | Path | Installed to | What it holds |
 |---|---|---|
 | `bin/` | `/usr/bin` | The `fabric-*` commands: every menu action, `fabric-setup` (switches a system over, root), `fabric-user-init` (a user's defaults) |
-| `libexec/` | `/usr/lib/fabric` | Helpers that are not commands (`fabric-plymouth-theme`, the one root helper sudo allows without a password) |
+| `libexec/` | `/usr/lib/fabric` | Helpers that are not commands (`fabric-greeter`, greetd's login screen after a logout; `fabric-plymouth-theme`, the one root helper sudo allows without a password) |
 | `shell/` | `/usr/share/fabric/shell` | The Quickshell shell: bar, menu, notifications, OSD, lock, polkit (see `shell/README.md`); `/etc/xdg/quickshell/fabric` links to it |
 | `share/` | `/usr/share/fabric` | Defaults read at run time: `hypr/hyprland.lua`, `bash/bashrc`, colour themes, the boot splash sources, greetd and mkinitcpio templates for `fabric-setup`, Quickshell's build recipe; launchers and icons go to `/usr/share` |
 | `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
