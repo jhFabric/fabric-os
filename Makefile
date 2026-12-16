@@ -54,7 +54,7 @@ install:
 	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
 	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
 	install -Dm644 -t $(USR)/lib/systemd/system system/systemd/*.service
-	install -Dm644 -t $(USR)/lib/systemd/user system/systemd-user/*.service
+	install -Dm644 -t $(USR)/lib/systemd/user system/systemd-user/*.service system/systemd-user/*.timer
 	install -Dm644 -t $(USR)/share/libalpm/hooks system/libalpm-hooks/*.hook
 	install -dm750 $(DESTDIR)/etc/sudoers.d
 	install -m440 -t $(DESTDIR)/etc/sudoers.d system/sudoers.d/*

@@ -28,8 +28,6 @@ BarButton {
 
   property string calendarCommand: ""
 
-  SystemClock { id: clock; precision: SystemClock.Minutes }
-
   // ISO 8601 week number, which Qt's date formats do not offer.
   function isoWeek(d) {
     const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()))
@@ -42,7 +40,7 @@ BarButton {
   function iso(d) { return Qt.formatDate(d, "yyyy-MM-dd") }
 
   text: {
-    const d = clock.date
+    const d = Time.date
     const f = (alt ? formatAlt : format).replace(/ww/g, String(isoWeek(d)).padStart(2, "0"))
     return Qt.formatDateTime(d, f)
   }
@@ -55,8 +53,8 @@ BarButton {
 
   // ------------------------------------------------------------ calendar data
 
-  property date month: new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
-  property string picked: iso(clock.date)
+  property date month: new Date(Time.date.getFullYear(), Time.date.getMonth(), 1)
+  property string picked: iso(Time.date)
   property var days: ({})          // "YYYY-MM-DD" -> [event]
   property string calError: ""
 
@@ -167,8 +165,8 @@ BarButton {
     contentWidth: 340
     onAboutToOpen: {
       root.cancelNew()
-      root.month = new Date(clock.date.getFullYear(), clock.date.getMonth(), 1)
-      root.picked = root.iso(clock.date)
+      root.month = new Date(Time.date.getFullYear(), Time.date.getMonth(), 1)
+      root.picked = root.iso(Time.date)
       root.load()
     }
 
@@ -224,7 +222,7 @@ BarButton {
             }
             readonly property string key: root.iso(day)
             readonly property bool inMonth: day.getMonth() === root.month.getMonth()
-            readonly property bool today: key === root.iso(clock.date)
+            readonly property bool today: key === root.iso(Time.date)
             readonly property bool hasEvents: !weekCol && (root.days[key] || []).length > 0
 
             width: grid.cell; height: 30

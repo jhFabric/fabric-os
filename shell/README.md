@@ -14,6 +14,7 @@ from the repo with `qs -p shell`.
 | `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
 | `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font; the legend's look from `legend.json` |
+| `Time.qml` | The shell's one clock (`Time.date`, to the minute) for the bar and the lock screen; `ipc call clock resync` starts it afresh, which `fabric-clock-resync.timer` does after a wake, an NTP step or a new time zone |
 | `Features.qml` | The plugin settings chosen in a plugin's menu under Menu › Setup › Plugins, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below), `LegendBox` (the legend, see *Legend*) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |

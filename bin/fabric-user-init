@@ -186,6 +186,13 @@ if ! done_before pointer-off && systemctl --user cat fabric-pointer-off.service 
   mark pointer-off
 fi
 
+# --- The shell's clock right after a wake or a clock jump ---------------------
+# --now: an existing session gets it at once, not only from the next login.
+if ! done_before clock-resync && systemctl --user cat fabric-clock-resync.timer >/dev/null 2>&1; then
+  systemctl --user enable -q --now fabric-clock-resync.timer 2>/dev/null && say "fabric-clock-resync enabled"
+  mark clock-resync
+fi
+
 # --- No idle while audio plays ----------------------------------------------
 if ! done_before idle-inhibit && systemctl --user cat wayland-pipewire-idle-inhibit.service >/dev/null 2>&1; then
   systemctl --user enable -q wayland-pipewire-idle-inhibit.service 2>/dev/null && say "wayland-pipewire-idle-inhibit enabled"

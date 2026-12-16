@@ -23,8 +23,9 @@ ShellRoot {
   // ~/.config/quickshell/fabric (development) still reloads on every change.
   settings.watchFiles: Quickshell.shellDir.startsWith(Quickshell.env("HOME") + "/")
   // Singletons load on first use; these must exist from the start so their
-  // IPC handlers answer the key bindings and the notification server runs.
-  readonly property var services: [Menu, Notifications, Osd, Capture, Legend, Wallpapers]
+  // IPC handlers answer the key bindings, the notification server runs and
+  // the clock answers fabric-clock-resync.
+  readonly property var services: [Menu, Notifications, Osd, Capture, Legend, Wallpapers, Time]
 
   // META+Q closes from the top down (fabric.dismiss in hyprland.lua): while
   // the shell shows something that has the keyboard, Hyprland sends

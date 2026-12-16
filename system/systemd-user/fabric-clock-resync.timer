@@ -1,0 +1,17 @@
+# Fabric OS :: start the shell's clock afresh whenever the wall clock jumps:
+# a wake from sleep, an NTP step, the time set by hand, a new time zone.
+# Without it the bar and the lock screen show the old time for up to a
+# minute (shell/Time.qml). Nothing counts down: OnClockChange= waits on a
+# timerfd the user manager holds anyway, which the kernel cancels when the
+# wall clock moves against the monotonic one, so the timer costs no process
+# and no wakeups. Enabled by fabric-user-init.
+[Unit]
+Description=Fabric OS: watch for the system clock jumping
+PartOf=graphical-session.target
+
+[Timer]
+OnClockChange=yes
+OnTimezoneChange=yes
+
+[Install]
+WantedBy=graphical-session.target

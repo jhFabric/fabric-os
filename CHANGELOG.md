@@ -6,6 +6,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-16, clock after a wake)
+- The bar's clock and the lock screen show the right time at once after a
+  wake from sleep, an NTP step or a new time zone; before, they kept the
+  old time for up to a minute. The shell has one clock (`shell/Time.qml`),
+  and the user timer `fabric-clock-resync.timer`, enabled by
+  `fabric-user-init`, starts it afresh on every clock jump.
+
 ### Changed (2026-12-16, META+Q from the top down)
 - META+Q closes what lies on top before any window, one press each: a
   region or colour picker (slurp, hyprpicker; in the screenshot picker as

@@ -1,0 +1,9 @@
+# Fabric OS :: started by fabric-clock-resync.timer when the wall clock
+# jumped: the shell reads the time now (shell/Time.qml). A shell that is
+# not running (yet) is not an error.
+[Unit]
+Description=Fabric OS: the shell's clock after the system clock jumped
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/qs -c fabric ipc call clock resync

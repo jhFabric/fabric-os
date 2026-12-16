@@ -138,8 +138,6 @@ Scope {
       }
       Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.55) }
 
-      SystemClock { id: clock; precision: SystemClock.Minutes }
-
       Column {
         anchors.centerIn: parent
         spacing: 14
@@ -147,13 +145,13 @@ Scope {
 
         Label {
           anchors.horizontalCenter: parent.horizontalCenter
-          text: Qt.formatTime(clock.date, "HH:mm")
+          text: Qt.formatTime(Time.date, "HH:mm")
           font.pixelSize: 72
           font.bold: true
         }
         Label {
           anchors.horizontalCenter: parent.horizontalCenter
-          text: Qt.formatDate(clock.date, "dddd, d MMMM")
+          text: Qt.formatDate(Time.date, "dddd, d MMMM")
           color: Theme.muted
           font.pixelSize: 16
         }
