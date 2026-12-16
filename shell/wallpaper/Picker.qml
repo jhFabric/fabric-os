@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 import qs.components
+import qs.osd
 
 // The wallpaper picker (Menu › Wallpaper): the
 // pictures in ~/Pictures/Wallpaper as a carousel over the dimmed desktop, the
@@ -52,7 +53,11 @@ PanelWindow {
   function close() { Wallpapers.pickerOpen = false }
 
   // Start on the current picture; a filter starts on its first match.
-  onVisibleChanged: if (visible) { filter = ""; index = Math.max(0, Wallpapers.images.indexOf(Wallpapers.current)); keys.forceActiveFocus() }
+  onVisibleChanged: {
+    if (!visible) { Legend.hide(win); return }
+    Legend.show(win, "Tab Cycle     ⏎ Use     Esc Close")
+    filter = ""; index = Math.max(0, Wallpapers.images.indexOf(Wallpapers.current)); keys.forceActiveFocus()
+  }
   onShownChanged: index = filter === "" ? Math.max(0, shown.indexOf(Wallpapers.current)) : 0
 
   MouseArea {
@@ -182,9 +187,9 @@ PanelWindow {
     }
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
+      visible: text !== ""
       text: (win.filter !== "" ? "filter: " + win.filter + "   ·   " : "")
-            + (win.shown.length ? (win.index + 1) + " / " + win.shown.length + "   ·   " : "")
-            + "← → choose   ·   type to filter   ·   Enter use   ·   Esc close"
+            + (win.shown.length ? (win.index + 1) + " / " + win.shown.length : "")
       color: Qt.rgba(1, 1, 1, 0.75)
       font.family: Theme.fontFamily
       font.pixelSize: 12

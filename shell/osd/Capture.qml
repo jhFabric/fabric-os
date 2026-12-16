@@ -91,7 +91,7 @@ Singleton {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: 10
-            text: "Tab ⇄   Esc ✕"
+            text: "Tab Cycle     Esc Close"
             color: Theme.muted
             font.family: Theme.fontFamily
             font.pixelSize: 12

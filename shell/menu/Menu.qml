@@ -148,7 +148,7 @@ Singleton {
     return {
       kind: node.items || node.provider ? "submenu" : "action",
       node: node, label: node.label, icon: node.icon || "", image: "",
-      description: crumb !== undefined ? crumb : (node.description || ""),
+      description: crumb !== undefined ? crumb : "",
       checked: !!node.checked && whenOk[node.checked] === true
     }
   }
@@ -278,9 +278,6 @@ Singleton {
   // The ranking of the tab that is open.
   readonly property var ranking: categoryName === "Files" ? filesRank : runnerRank
 
-  // Ctrl+I: each row's second line says why it ranks where it does.
-  property bool explainRanks: false
-
   // Recently used files (GTK's list) start with a score below one pick, the
   // newest highest, so they come before files found by name alone.
   property var recentStart: ({})     // path -> start score
@@ -379,14 +376,14 @@ Singleton {
   // that start with the search, then by name (apps and commands alike).
   function launcherRows(f) {
     whenOk
-    runnerRank.items; runnerRank.typed; runnerRank.hidden
-    filesRank.items; filesRank.typed; filesRank.hidden
-    recentStart; explainRanks
+    runnerRank.items; runnerRank.typed
+    filesRank.items; filesRank.typed
+    recentStart
     if (categoryName === "Files") {
       const fetched = filesFor === filter.trim() ? files : []
       const seen = {}
       const pool = filesRank.scoredFiles().map(scoredFileRow).concat(fetched.map(fileRow))
-        .filter(r => !seen[r.key] && (seen[r.key] = true) && !filesRank.isHidden(r.key))
+        .filter(r => !seen[r.key] && (seen[r.key] = true))
       if (!pool.length)
         return [{ kind: "info", label: filesLoading ? "…" : f === "" ? "No recent files" : "Nothing found",
                   icon: Theme.glyph(0xF0214), image: "", description: "", muted: true }]
@@ -396,7 +393,7 @@ Singleton {
       return order(pool.filter(r => fetched.some(x => "file:" + x.path === r.key) || matches(r, words)), f, words, filesRank).slice(0, 60)
     }
     // Runner: the commands and the apps; a formula's result on top.
-    const pool = liveCommands().map(commandRow).concat(apps.map(appRow)).filter(r => !runnerRank.isHidden(r.key))
+    const pool = liveCommands().map(commandRow).concat(apps.map(appRow))
     if (f === "") return order(pool, "", [""], runnerRank).slice(0, 400)
     const words = f.split(/\s+/)
     const seen = {}
@@ -417,7 +414,7 @@ Singleton {
   function order(rows, f, words, rank) {
     return rows.map((r, i) => {
         const lead = f !== "" && leads(r, words[0])
-        return { r: explainRanks ? Object.assign({}, r, { description: rank.explain(r.key, f, lead, start(r)) }) : r,
+        return { r: r,
                  i: i, n: r.label.toLowerCase(), k: rank.rank(r.key, f, lead, start(r)) }
       })
       .sort((a, b) => b.k - a.k
@@ -428,11 +425,11 @@ Singleton {
   // ---------------------------------------------------------------- math
 
   // A formula typed in the Runner ("2+3*4", "19% of 240", Calc.js) shows its
-  // one result as the first row; Enter copies it. Nothing else changes:
+  // one result as the first row; Enter copies it (the legend says so).
+  // Nothing else changes:
   // the apps and commands that match follow below it.
   function calcRow(result) {
-    return { kind: "calc", result: result, label: "= " + result, icon: Theme.glyph(0xF00EC), image: "",
-             description: filter.trim().replace(/^=+\s*/, "") + " · Enter copies the result" }
+    return { kind: "calc", result: result, label: "= " + result, icon: Theme.glyph(0xF00EC), image: "", description: "" }
   }
 
   // ---------------------------------------------------------------- clipboard
@@ -630,19 +627,12 @@ Singleton {
     if (!p || !p.enabled || !p.setupMenu || !(p.setupMenu.items || []).length) return null
     return { id: id, label: p.name || id, icon: node.itemIcon || "", description: p.description || "",
              items: p.setupMenu.items.concat([{ id: "details", label: "Details", icon: Theme.glyph(0xF02FD),
-                                                description: "Version, folder, what it requires and wraps",
                                                 action: "fabric-dialog fabric-plugin act on " + quote(id) }]) }
   }
 
-  // Del on the row under the cursor: a list's `del` with the row's value;
-  // in the launcher it hides the row from its tab.
+  // Del on the row under the cursor: a list's `del` with the row's value.
   function remove(index) {
     const row = rows[index]
-    if (inLauncher) {
-      if (!row || !row.key) return false
-      ranking.hide(row.key, row.label + (row.kind === "file" ? "  (" + row.description + ")" : ""))
-      return true
-    }
     if (!row || row.kind !== "listitem" || !row.delLabel) return false
     const run = ["bash", "-c", row.node.del + ' "$1"', "fabric-menu", row.value]
     if (row.node.stay) runStaying(run)
@@ -693,7 +683,7 @@ Singleton {
       // A prompt menu has an action too (run on Enter), but is entered like a
       // submenu: one row either way.
       if (c.action || c.edit || c.provider === "prompt")
-        out.push(itemRow(c, crumb + (c.description ? (crumb ? " · " : "") + c.description : "")))
+        out.push(itemRow(c, crumb))
       if (c.items) flatten(c, here, out)
     }
     return out
@@ -702,7 +692,7 @@ Singleton {
   function matches(row, words) {
     // A file is found by its name, not by the folders on its way.
     const hay = row.kind === "file" ? row.label.toLowerCase() :
-                (row.label + " " + row.description + " " + (row.aliases || []).join(" ") + " " +
+                (row.label + " " + row.description + " " + (row.node && row.node.description || "") + " " + (row.aliases || []).join(" ") + " " +
                  (row.entry ? (row.entry.genericName || "") + " " + (row.entry.keywords || []).join(" ") : "")).toLowerCase()
     return words.every(w => hay.indexOf(w) >= 0)
   }
@@ -809,7 +799,6 @@ Singleton {
     cursor = 0
     suggested = { id: "", items: [] }    // fresh candidates (ssh hosts) each time
     category = 0
-    explainRanks = false
     loadProvider(trail[trail.length - 1])
     opened = true
     guardTimer.restart()
@@ -1055,10 +1044,6 @@ Singleton {
 
               Keys.onPressed: (event) => {
                 switch (event.key) {
-                case Qt.Key_I:
-                  if (!(event.modifiers & Qt.ControlModifier) || !menu.inLauncher) return
-                  menu.explainRanks = !menu.explainRanks
-                  break
                 case Qt.Key_Down: menu.move(1); break
                 case Qt.Key_Up: menu.move(-1); break
                 // Tab switches the launcher's category, elsewhere it moves.
@@ -1181,7 +1166,7 @@ Singleton {
                 // under the cursor does (two lines at most).
                 Text {
                   width: parent.width
-                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file" || menu.explainRanks) && !row.modelData.keys
+                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file") && !row.modelData.keys
                   text: row.modelData.description
                   color: Theme.muted
                   elide: Text.ElideRight
@@ -1224,10 +1209,10 @@ Singleton {
         }
       }
 
-      // The keys of the row under the cursor, bottom left, in the same frame
-      // as the capture modes' hint: Esc/← back, Enter/→ what the row does,
-      // Del a row's second action (a plugin off). In the launcher: Esc
-      // closes, Tab goes to the other tab.
+      // The legend: the keys of the row under the cursor, bottom left, in
+      // the frame of the capture modes' legend. One key, one word:
+      // Esc Back / Esc Close, ⏎ what the row does, Del a row's second
+      // action, Tab Cycle between the launcher's tabs.
       Rectangle {
         visible: hintText.text !== ""
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: 20; bottomMargin: 20 }
@@ -1242,12 +1227,10 @@ Singleton {
           anchors.centerIn: parent
           readonly property var row: menu.rows[menu.cursor]
           readonly property string enter: menu.enterLabel(row)
-          readonly property string del: row && row.delLabel ? row.delLabel : menu.inLauncher && row && row.key ? "hide" : ""
-          readonly property string first: menu.inLauncher
-            ? "Esc close     Tab → " + menu.categories[(menu.category + 1) % menu.categories.length]
-              + "     Ctrl+I " + (menu.explainRanks ? "why off" : "why")
-            : "Esc ← back"
-          text: [first].concat(enter ? ["Enter → " + enter] : []).concat(del ? ["Del " + del] : []).join("     ")
+          readonly property string del: row && row.delLabel ? row.delLabel : ""
+          function word(w) { return w.charAt(0).toUpperCase() + w.slice(1) }
+          text: (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
+                  .concat(enter ? ["⏎ " + word(enter)] : []).concat(del ? ["Del " + word(del)] : []).join("     ")
           color: Theme.muted
           font.family: Theme.fontFamily
           font.pixelSize: 12

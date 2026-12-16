@@ -510,6 +510,10 @@ Quickshell bar and menu. Work only in this folder: \`$dst\`.
   Fabric's favourites rule: \`favourites: "<picker>"\` on its Popup and
   \`favKey\` on its rows, so \`f\` marks a favourite that is preselected
   next time (\`Favourites.qml\` in the Fabric shell).
+- Key hints go only into the legend at the bottom left (\`Legend.show\`
+  from \`qs.osd\`), one key and one word each (\`F Favourite\`,
+  \`Tab Cycle\`), never into a row or a panel; rows carry no subtitles
+  that explain them.
 - Keep \`README.md\` current: what the plugin does, its rows, keys and
   commands.
 - Try it: menu rows and commands show the next time the menu opens; a bar

@@ -12,9 +12,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   the panel starts on it next time (`shell/Favourites.qml`,
   `~/.local/state/fabric/favourites.json`). The Obsidian vault picker and
   the WireGuard tunnels use it.
-- **Launcher**: Del hides a row from its tab (*Apps › Hidden in the
-  launcher* shows it again, `fabric-launcher`); Ctrl+I explains each row's
-  rank; recently used files start with a score below one pick.
+- **Launcher**: recently used files start with a score below one pick.
+- **Legend**: the key hints at the bottom left are the legend everywhere, one
+  key and one word each (`Esc Close`, `Tab Cycle`, `⏎ Copy`); pickers show
+  `F Favourite` there instead of a line in the panel; the calculator row shows
+  only its result; menu rows lose their subtitles.
 - **Ollama models add-on** (`ollama`): Toolbox › Local AI › Ollama models —
   Set up for this machine's GPU, a choice of models rated by download size
   against GPU memory or RAM, any model by name, chat, remove.

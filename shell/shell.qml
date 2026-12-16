@@ -21,7 +21,7 @@ ShellRoot {
   settings.watchFiles: Quickshell.shellDir.startsWith(Quickshell.env("HOME") + "/")
   // Singletons load on first use; these must exist from the start so their
   // IPC handlers answer the key bindings and the notification server runs.
-  readonly property var services: [Menu, Notifications, Osd, Capture, Wallpapers]
+  readonly property var services: [Menu, Notifications, Osd, Capture, Legend, Wallpapers]
 
   Toasts {}
   History {}

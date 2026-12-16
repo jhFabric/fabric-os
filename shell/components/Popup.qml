@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import qs
+import qs.osd
 
 // A panel that drops down under a bar button, in the menu's look (square card,
 // teal border, Theme.panelBorder). A click outside it, Escape (handled by the bar, which holds
@@ -15,8 +16,11 @@ PopupWindow {
   property string name: ""          // for `qs ipc call bar toggle <name>`
   // A picker (a choice without a search field) names itself here: `f` on
   // a row with `favKey` makes it the favourite, and the key cursor starts
-  // on the favourite when the panel opens (Favourites.qml).
+  // on the favourite when the panel opens (Favourites.qml); the legend
+  // says "F Favourite" while it is open.
   property string favourites: ""
+  readonly property bool legendOn: opened && favourites !== ""
+  onLegendOnChanged: if (legendOn) Legend.show(popup, "F Favourite"); else Legend.hide(popup)
   readonly property string screenName: owner.QsWindow.window && owner.QsWindow.window.screen
     ? owner.QsWindow.window.screen.name : ""
   property int contentWidth: 320

@@ -83,10 +83,8 @@ each its own search pool with its own ranking (`menu/Ranking.qml`,
 `~/.local/state/fabric/launcher-runner.json` and `launcher-files.json`):
 **Runner** — the apps, the launcher commands and the calculator, whose
 result of a simple formula is the first row (`menu/Calc.js`, Enter copies)
-— and **Files**. Del hides a row from its tab (Apps › Hidden in the
-launcher shows it again), Ctrl+I explains each row's rank, recently used
-files start with a small score. Tab switches them; the key hint at the bottom left names
-Esc, Tab and Enter like the menu's. Escape closes it — it never goes back
+— and **Files**. Recently used files start with a small score. Tab
+switches them; the legend at the bottom left names the keys. Escape closes it — it never goes back
 into the menu; Left and Backspace on an empty line do nothing there.
 Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
@@ -124,8 +122,15 @@ a second action on Del (the row's sixth field names it, an empty one: none
 on that row; the fifth names what Enter does), and `open` (`{"items": […]}`)
 turns each row into a menu of its own whose rows run their action with the
 row's value (*Toolbox › Virtual machines › Machines*). The keys of the row
-under the cursor show at the bottom left of the screen (Esc/← back, Enter/→,
-Del), in the frame of the capture modes' hint (`Theme.hintBorder`).
+under the cursor show in the **legend**, bottom left of the screen, in the
+frame of the capture modes' (`Theme.hintBorder`).
+
+**Legend** is the name of that box everywhere: the menu, the launcher, the
+capture modes, panels and pickers (`osd/Legend.qml` for panels). Each entry
+is one key and one word — `Esc Close`, `Esc Back`, `⏎ Open`, `Del Off`,
+`F Favourite` — and cycling through options is always `Tab Cycle`. Hints
+about keys go only there, never into a row or a panel. Menu rows carry no
+subtitle; a row's `description` only helps the search find it.
 
 ## Setup
 

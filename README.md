@@ -159,7 +159,7 @@ launcher (separate from the menu since 2026-12-15: the menu's own search finds
 menu rows only, Escape closes the launcher), and its search also finds *commands*, i.e. any bash command under one shown name
 plus aliases that only find it ("bildschirm" shows *Screen recording*). The
 search ignores case and matches parts of words. The launcher has two tabs,
-each a search pool of its own; Tab switches them, and the key hint at the
+each a search pool of its own; Tab switches them, and the legend at the
 bottom left (the menu's violet frame) names the keys. **Runner** holds the
 apps, the launcher commands and the calculator; **Files** finds folders and
 files in the home folder by name (`bin/fabric-files`: `fd`, without hidden
@@ -176,11 +176,7 @@ commands and files that are gone leave the ranking. Among rows with the
 same score, a match at the start of the name or an alias ranks first, then
 the name decides — apps and commands alike. The rankings live in
 `~/.local/state/fabric/launcher-runner.json` and `launcher-files.json`
-(`shell/menu/Ranking.qml`); deleting a file starts that tab over. Del on a
-launcher row hides it from its tab (*Apps › Hidden in the launcher* shows
-it again, `bin/fabric-launcher`); Ctrl+I shows under each row why it ranks
-where it does (picks, picks for this text, a name that starts with it, a
-recent file's start). Recently used files start with a score below one
+(`shell/menu/Ranking.qml`); deleting a file starts that tab over. Recently used files start with a score below one
 pick, the newest highest, so they come before files found by name alone.
 
 Fabric's own commands come with its plugins: the `commands` plugin holds
@@ -246,7 +242,7 @@ on it opens the plugin's own menu — its settings (`setupMenu` in
 Del switches it off, together with the plugins that require it, and on a
 plugin that is off already uninstalls it (yours: moves it to the trash). Each
 change names what goes along, warns on a core plugin and asks for the
-password; a hint at the bottom left names the keys. User plugins also
+password; the legend at the bottom left names the keys. User plugins also
 creates a plugin — a skeleton plus `PROMPT.md`, a prompt for a coding agent
 that opens in your editor — and forks a packaged one into your own folder,
 where your copy wins and survives updates (`fabric-plugin rows`, `act`). A

@@ -81,12 +81,6 @@ BarButton {
 
       Heading { text: "Obsidian" }
       Label {
-        visible: root.vaults.length > 1
-        text: "f on a vault: your favourite, chosen first"
-        color: Theme.muted
-        font.pixelSize: 11
-      }
-      Label {
         visible: root.vaults.length === 0
         text: "No vaults yet — open one in Obsidian first"
         color: Theme.muted

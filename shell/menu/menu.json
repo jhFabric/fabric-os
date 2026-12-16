@@ -101,18 +101,6 @@
               "action": "fabric-dialog fabric-pkg-remove --flatpak"
             }
           ]
-        },
-        {
-          "id": "hidden",
-          "label": "Hidden in the launcher",
-          "icon": "󰈉",
-          "description": "Rows hidden with Del in the launcher; Enter shows one again",
-          "provider": "list",
-          "list": "fabric-launcher hidden",
-          "action": "fabric-launcher show",
-          "stay": true,
-          "itemIcon": "󰈈",
-          "empty": "Nothing hidden"
         }
       ]
     },
