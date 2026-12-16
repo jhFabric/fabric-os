@@ -77,6 +77,15 @@ the key instead of about 55, measured on venus). A key bound on release
 Hyprland binds META+SPACE to the top menu, META+ESCAPE and the power key to
 On/Off (logind ignores the key, `system/logind.conf.d/`).
 
+**META+Q closes from the top down.** `fabric.dismiss()` (Lua) looks at
+Hyprland's layers: a `fabric-*` layer that holds the keyboard means the
+shell shows something over the windows, and Hyprland sends the global
+shortcut `fabric:dismiss` instead of closing a window. `shell.qml` then
+closes the topmost, one per press, as Escape would: the password prompt,
+the pipette, a plugin overlay, the menu (whole, not one level back), the
+wallpaper picker, the notifications, the open bar panel. Something new that
+covers the windows and takes the keyboard joins that list.
+
 **Menu and launcher are two tools.** Typing in the menu searches the menu's
 own rows only. The launcher (Apps › Launcher, tapping META) has two tabs,
 each its own search pool with its own ranking (`menu/Ranking.qml`,
@@ -320,6 +329,9 @@ overlay is usually a `Scope` with an `IpcHandler` and a hidden
 `PanelWindow` that the plugin's command opens (`qs -c fabric ipc call
 <target> toggle`; an IPC function cannot be called `show`, which the qs
 command line takes as its own subcommand). The translator is the first.
+An overlay that has the keyboard gives its root a `dismiss()` that closes
+it when it is open and returns `true` (false when it was not): META+Q
+closes it before any window (see *Menu*).
 
 Plugin QML uses the shell's own parts and never a copy of them: `Theme`
 (colours, font, sizes such as `textSize` and `panelBorderWidth`),

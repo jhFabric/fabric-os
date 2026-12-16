@@ -1,6 +1,8 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
+import qs.components
 import qs.menu
 import qs.notify
 import qs.osd
@@ -24,17 +26,51 @@ ShellRoot {
   // IPC handlers answer the key bindings and the notification server runs.
   readonly property var services: [Menu, Notifications, Osd, Capture, Legend, Wallpapers]
 
+  // META+Q closes from the top down (fabric.dismiss in hyprland.lua): while
+  // the shell shows something that has the keyboard, Hyprland sends
+  // fabric:dismiss instead of closing the window, and the topmost of these
+  // closes, one per press, as on Escape. A plugin overlay takes part with a
+  // dismiss() on its root that closes it when it is open and returns true.
+  function dismiss() {
+    if (polkit.shown) { polkit.cancel(); return }
+    if (pipette.open) { pipette.close(); return }
+    for (const l of overlays.instances) {
+      const o = l.item
+      if (o && typeof o.dismiss === "function" && o.dismiss()) return
+    }
+    if (Menu.opened) Menu.close()
+    else if (Wallpapers.pickerOpen) Wallpapers.pickerOpen = false
+    else if (Notifications.historyOpen) Notifications.historyOpen = false
+    else if (Popups.current) Popups.close()
+  }
+  // A key may send pressed and released: the first of the two counts.
+  property double dismissedAt: 0
+  function dismissKey() {
+    const now = Date.now()
+    if (now - dismissedAt < 250) return
+    dismissedAt = now
+    dismiss()
+  }
+  GlobalShortcut {
+    appid: "fabric"
+    name: "dismiss"
+    description: "Fabric OS: close the topmost overlay (META+Q)"
+    onPressed: dismissKey()
+    onReleased: dismissKey()
+  }
+
   Toasts {}
   History {}
   Picker {}
-  Polkit {}
+  Polkit { id: polkit }
   Lock {}
-  Pipette {}
+  Pipette { id: pipette }
   UpdateNotice {}
 
   // Plugin overlays ("overlays" in plugin.json): made once while the
   // plugin is on, gone when it is switched off or removed.
   Variants {
+    id: overlays
     model: Plugins.overlays
     LazyLoader {
       required property string modelData

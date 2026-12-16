@@ -6,6 +6,19 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, META+Q from the top down)
+- META+Q closes what lies on top before any window, one press each: a
+  region or colour picker (slurp, hyprpicker; in the screenshot picker as
+  Escape), then what the shell shows with the keyboard (a password prompt,
+  the pipette, a plugin's card such as the translator, the menu, the
+  wallpaper picker, the notifications, a bar panel), then a special
+  workspace shown with nothing focused on it (an empty scratchpad). Only
+  when none is left does it close the focused window. Before, it closed the
+  window under an open menu or panel. `fabric.dismiss()` in Lua does this
+  for a profile's own META+Q; the shell's part is the global shortcut
+  `fabric:dismiss`, and a plugin overlay takes part with a `dismiss()`
+  (the translator plugin, 0.5.0, has one).
+
 ### Changed (2026-12-16, Obsidian key)
 - The obsidian plugin (0.3.0) binds META+SHIFT+O to the vault picker in its
   own `hypr.lua`; the key was documented but bound only in a userspace.

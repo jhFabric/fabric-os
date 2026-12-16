@@ -10,7 +10,7 @@ loaded, with its description, so the list below is only the start.
 | META+RETURN | Terminal |
 | META+SHIFT+RETURN | Browser |
 | META+SHIFT+N | Default editor |
-| META+Q | Close the window |
+| META+Q | Close what is on top: a picker, the menu, a bar panel, the notifications, an empty scratchpad; then the window |
 | META+1 … 0 | Workspace 1 … 10 on this screen; with SHIFT the window moves there |
 | META+TAB | A new, empty workspace; with SHIFT the window comes along |
 | META+arrows | Focus the window in that direction |

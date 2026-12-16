@@ -122,6 +122,10 @@ screenshot). Everything else is meant for launcher commands, not keys.
 - In an open bar panel the arrows and Enter work its controls, Tab opens
   the next widget's panel to the right and Shift+Tab the one to the left,
   Escape closes it.
+- META+Q closes from the top down: first a picker, the menu, a bar panel,
+  the notifications, a plugin's card or an empty scratchpad, one per
+  press, and only then the window (`fabric.dismiss()` in
+  `share/hypr/hyprland.lua`; a profile's own META+Q calls it first).
 - META+SHIFT+M shows or hides the streaming service (see *Media and
   streaming*); the media keys control the player that started last.
 - META+SHIFT+L locks. With Menu › Setup › User › Fingerprint on, a known

@@ -30,6 +30,12 @@ Scope {
     function open(): void { root.shown = true }
     function hide(): void { root.shown = false }
   }
+  // META+Q closes the card first (shell.qml's dismiss).
+  function dismiss() {
+    if (!shown) return false
+    shown = false
+    return true
+  }
 
   PanelWindow {
     id: win

@@ -372,8 +372,48 @@ local function with(opts, description)
   return t
 end
 
--- META+Q closes the window (a profile may bind its own). META+W is left free.
-hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close window" })
+-- META+Q closes from the top down: first what lies over the windows, one
+-- press each, and only then the focused window. META+W is left free.
+-- fabric.dismiss() puts away the topmost of these and says whether it did:
+--   1. a region or colour picker (slurp, hyprpicker): it ends as on Escape;
+--   2. what the shell shows over the windows and gives the keyboard to (the
+--      menu, a bar panel, a plugin's card, the notifications, the wallpaper
+--      picker, the pipette, a password prompt): the shell closes its topmost
+--      one (global shortcut fabric:dismiss, shell/shell.qml);
+--   3. a special workspace (scratchpad, console, an overlay) shown over the
+--      workspace while the focused window is not on it, such as an empty one.
+-- A profile that binds its own META+Q calls fabric.dismiss() first.
+local pickers = { selection = true, hyprpicker = true }   -- slurp, hyprpicker
+local function dismiss()
+  local shell = false
+  for _, l in ipairs(hl.get_layers() or {}) do
+    if l.mapped then
+      if pickers[l.namespace] and (l.pid or 0) > 0 then
+        hl.dispatch(hl.dsp.exec_cmd("kill " .. l.pid))
+        return true
+      end
+      if l.namespace:find("^fabric%-") and (l.keyboard_interactivity or 0) ~= 0 then shell = true end
+    end
+  end
+  if shell then
+    hl.dispatch(hl.dsp.global("fabric:dismiss"))
+    return true
+  end
+  local m = hl.get_active_monitor()
+  local s = m and m.active_special_workspace
+  if s and s.name then
+    local w = hl.get_active_window()
+    if not (w and w.workspace and w.workspace.name == s.name) then
+      hl.dispatch(hl.dsp.workspace.toggle_special((s.name:gsub("^special:", ""))))
+      return true
+    end
+  end
+  return false
+end
+fabric.dismiss = dismiss
+hl.bind(mainMod .. " + Q", function()
+  if not dismiss() then hl.dispatch(hl.dsp.window.close()) end
+end, { description = "Close: what lies on top, else the window" })
 
 -- Apps
 hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal), { description = "Terminal" })
@@ -750,11 +790,13 @@ hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.exec_cmd(notify .. "dismissAll"), 
 -- region is picked, Tab and Shift+Tab switch the capture mode (screenshot,
 -- and what plugins add: text, QR code, barcode); fabric-screenshot enters
 -- the submap below and leaves it when the pick ends. Escape is bound in it,
--- so no key can be lost in the submap: it ends the pick and the submap.
+-- so no key can be lost in the submap: it ends the pick and the submap;
+-- META+Q does the same, as it ends any picker (fabric.dismiss).
 hl.define_submap("fabric-capture", function()
   hl.bind("TAB", hl.dsp.exec_cmd("fabric-screenshot mode next"), { description = "Next capture mode" })
   hl.bind("SHIFT + TAB", hl.dsp.exec_cmd("fabric-screenshot mode prev"), { description = "Previous capture mode" })
   hl.bind("ESCAPE", hl.dsp.exec_cmd("fabric-screenshot mode cancel"), { description = "Cancel the capture" })
+  hl.bind(mainMod .. " + Q", hl.dsp.exec_cmd("fabric-screenshot mode cancel"), { description = "Cancel the capture" })
 end)
 hl.bind("PRINT", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
 hl.bind(mainMod .. " + SHIFT + S", hl.dsp.exec_cmd("fabric-screenshot region"), { description = "Screenshot of a region" })
