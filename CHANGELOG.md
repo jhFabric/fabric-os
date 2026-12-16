@@ -6,6 +6,22 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, virtual machines 0.4.0)
+- Closing a machine's window shuts the machine down (ACPI, pressed again
+  every 15 seconds; after two minutes a notice points to Force off). The
+  window runs in a user unit of its own, `fabric-vm-<name>.service`; Open on
+  a machine whose window is open brings that window up instead of a second
+  one, and virt-viewer's "Do you want to close the session?" is off.
+- Create opens the window on the installer and, when the installer
+  reboots (the install run of the machine ends there), starts the machine
+  once more from its disk in the same window.
+- No "Log out to finish" after Set up: libvirt asks polkit, which reads the
+  groups from `/etc/group`, so the rows appear right away. The logout led to
+  greetd's text greeter on tty1 and looked like a crash.
+- Create needs no sudo: the ISO goes into libvirt's pool `default` through
+  libvirt (`virsh vol-upload`), and Create defines that pool when it is
+  missing.
+
 ### Added (2026-12-16, login screen)
 - A login screen after a logout: the boot splash's teal logo and field on
   its near-black, one dot per character, the user below the field (Up and

@@ -6,16 +6,18 @@
 #   fabric-vm setup              once, in a terminal: libvirt's socket on,
 #                                you into the libvirt group, its NAT network
 #                                "default" on and started at boot, ufw rules
-#                                for it; then log out and in once
+#                                for it. No new login: libvirt asks polkit,
+#                                which reads the groups from /etc/group, not
+#                                from the session
 #   fabric-vm configured         true once the setup ran
-#   fabric-vm ready              true when machines can be listed without a
-#                                password (set up, and the group is live)
-#   fabric-vm pending            set up, but the group needs a new login
+#   fabric-vm ready              the same (machines without a password)
 #   fabric-vm create             in a terminal: name, ISO, memory, CPUs,
 #                                disk, USB devices and a shared folder to
 #                                pass through; then it starts the install
 #   fabric-vm list [running]     menu list: "name<TAB>state · memory · CPUs<TAB>name"
-#   fabric-vm open NAME          start it if it is off, then its window
+#   fabric-vm open NAME          start it if it is off, then its window;
+#                                closing the window shuts it down (ACPI)
+#   fabric-vm window NAME        (open's unit) the window, then the shutdown
 #   fabric-vm shutdown NAME      ask it to shut down (ACPI); again within
 #                                two minutes: force it off
 #   fabric-vm off NAME           force it off at once (pulling the plug)
@@ -36,12 +38,11 @@ ask() {   # $1 prompt, $2 default: prints the answer
   printf '%s\n' "${a:-$2}"
 }
 
-in_group() { [[ " $(id -nG) " == *" libvirt "* ]]; }              # this session
 member() { [[ " $(id -nG "$USER") " == *" libvirt "* ]]; }          # /etc/group
 configured() {
   command -v virsh >/dev/null && systemctl is-enabled --quiet libvirtd.socket 2>/dev/null && member
 }
-ready() { configured && in_group; }
+ready() { configured; }
 
 # --- setup -----------------------------------------------------------------
 firewall() {
@@ -74,8 +75,7 @@ setup() {
     fab_die "the network did not start"
   firewall
   echo
-  if in_group; then echo "Done. Menu › Toolbox › Virtual machines › Create."
-  else echo "Done. Log out and in once (the group), then Menu › Toolbox › Virtual machines › Create."; fi
+  echo "Done. Menu › Toolbox › Virtual machines › Create."
 }
 
 # --- the machines ------------------------------------------------------------
@@ -98,13 +98,68 @@ exists() { virsh dominfo "$1" >/dev/null 2>&1; }
 open() {
   local name=$1
   exists "$name" || fab_die "no machine named $name"
+  # Its window is open already: bring it up instead of a second one.
+  if systemctl --user is-active --quiet "$(unit "$name")"; then
+    local addr
+    addr=$(hyprctl clients -j 2>/dev/null | jq -r --arg n "$name" '.[] | select(.class == "virt-viewer" or .class == "remote-viewer")
+           | select(.title == $n or (.title | startswith($n + " "))) | .address' | head -1)
+    [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
+    return 0
+  fi
   if [[ $(virsh domstate "$name") != running ]]; then
     virsh start "$name" >/dev/null || { notify-send -a "Virtual machines" -u critical "$name did not start" "virsh start $name"; exit 1; }
   fi
   # A unit of its own, started before this returns: a dialog closed at once
   # (keys typed ahead) would otherwise hang up a viewer still starting.
-  uwsm app -t service -- virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --wait "$name" </dev/null >/dev/null 2>&1 ||
+  uwsm app -t service -u "$(unit "$name")" -- "$(readlink -f "$0")" window "$name" </dev/null >/dev/null 2>&1 ||
     notify-send -a "Virtual machines" -u critical "$name" "Its window did not open (virt-viewer)"
+}
+
+unit() { printf 'fabric-vm-%s.service' "$(systemd-escape -- "$1")"; }
+
+# Closing the window shuts the machine down, so virt-viewer's own "Do you
+# want to close the session?" only gets in the way: off, unless set already.
+quiet_close() {
+  local conf=${XDG_CONFIG_HOME:-$HOME/.config}/virt-viewer/settings
+  grep -q '^ask-quit=' "$conf" 2>/dev/null && return 0
+  mkdir -p "${conf%/*}"
+  if grep -q '^\[virt-viewer\]' "$conf" 2>/dev/null; then
+    sed -i '/^\[virt-viewer\]/a ask-quit=false' "$conf"
+  else
+    printf '[virt-viewer]\nask-quit=false\n' >>"$conf"
+  fi
+}
+
+# The window, and what follows it: closed while the machine runs, the
+# machine is asked to shut down (ACPI) and goes down in the background. A
+# guest that ignores it (a live ISO without acpid) gets a notice after two
+# minutes, not the plug pulled: Force off is in its menu. The first boot
+# after Create is the installer: when it reboots, the machine stops (the
+# install run ends there), and it starts again here once, from its disk.
+window() {
+  local name=$1 mark=${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$1 i
+  quiet_close
+  while :; do
+    virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --wait "$name" >/dev/null 2>&1
+    if [[ $(virsh domstate "$name" 2>/dev/null) != running && -e $mark ]]; then
+      rm -f "$mark"
+      sleep 1
+      virsh start "$name" >/dev/null 2>&1 && continue
+    fi
+    break
+  done
+  rm -f "$mark"
+  [[ $(virsh domstate "$name" 2>/dev/null) == running ]] || return 0
+  virsh shutdown "$name" >/dev/null 2>&1 || return 0
+  # One ACPI press can get lost (a guest still starting its logind), so it
+  # is pressed again every 15 seconds.
+  for ((i = 1; i <= 120; i++)); do
+    sleep 1
+    [[ $(virsh domstate "$name" 2>/dev/null) == running ]] || return 0
+    ((i % 15)) || virsh shutdown "$name" >/dev/null 2>&1
+  done
+  notify-send -a "Virtual machines" "$name is still running" \
+    "It did not shut down when asked. Menu › Toolbox › Virtual machines › $name › Force off."
 }
 
 # The first time asks the guest (ACPI), which it may ignore (a live ISO
@@ -157,16 +212,25 @@ pick_iso() {
 }
 
 # libvirt's QEMU runs as libvirt-qemu, which cannot read a home folder (and
-# should not). The ISO goes to libvirt's images folder as <name>.iso; on
-# btrfs the copy shares the original's blocks (cp --reflink: instant, no
-# space). It is a volume of the default pool, so Delete removes it.
+# should not). The ISO goes into libvirt's pool "default" as <name>.iso,
+# streamed by libvirt itself (virsh vol-upload: no sudo, a few seconds even
+# for a large ISO), so Delete removes it with the machine.
+pool() {   # the pool "default" in /var/lib/libvirt/images, on and at boot
+  virsh pool-info default >/dev/null 2>&1 ||
+    virsh pool-define-as default dir --target /var/lib/libvirt/images >/dev/null || return 1
+  virsh pool-autostart default >/dev/null 2>&1
+  grep -q '^State: *running' <<<"$(virsh pool-info default 2>/dev/null)" || virsh pool-start default >/dev/null
+}
+
 stage_iso() {   # $1 ISO, $2 machine name: prints the path to use
-  local src=$1 dst=/var/lib/libvirt/images/$2.iso
+  local src=$1 vol=$2.iso
   [[ $src == /var/lib/libvirt/* ]] && { echo "$src"; return 0; }
-  echo "The ISO goes to $dst (on btrfs at once, sharing its blocks)." >&2
-  sudo cp --reflink=auto "$src" "$dst" && sudo chmod 644 "$dst" || fab_die "could not copy the ISO"
-  sudo virsh pool-refresh default >/dev/null 2>&1 || true
-  echo "$dst"
+  echo "The ISO goes into libvirt's images as $vol." >&2
+  pool || fab_die "libvirt's pool \"default\" did not start"
+  virsh vol-info --pool default "$vol" >/dev/null 2>&1 && virsh vol-delete --pool default "$vol" >/dev/null
+  virsh vol-create-as default "$vol" "$(stat -c %s "$src")" --format raw >/dev/null &&
+    virsh vol-upload --pool default "$vol" "$src" >/dev/null || fab_die "could not copy the ISO"
+  virsh -q vol-path --pool default "$vol" | sed "/^$/d"
 }
 
 # virt-install takes the ISO out of the stored machine once the install
@@ -238,9 +302,11 @@ create() {
   args+=(--cdrom "$media")
   virt-install "${args[@]}" || fab_die "virt-install failed"
   keep_iso "$name" "$media"
+  touch "${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$name"
   open "$name"
   echo
-  echo "$name runs; its window opens. Later: Menu › Toolbox › Virtual machines › Machines."
+  echo "$name runs in its window. Closing the window shuts it down;"
+  echo "later: Menu › Toolbox › Virtual machines › Machines › $name."
   [[ -n $share ]] && echo "In a Linux guest: mount -t virtiofs host /mnt"
   return 0
 }
@@ -249,10 +315,10 @@ case ${1:-} in
   setup) setup ;;
   configured) configured ;;
   ready) ready ;;
-  pending) configured && ! in_group ;;
   create) create ;;
   list) list "${2:-}" ;;
   open) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm open NAME"; open "$2" ;;
+  window) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm window NAME"; window "$2" ;;
   shutdown) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm shutdown NAME"; shutdown "$2" ;;
   off) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm off NAME"; off "$2" ;;
   delete) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm delete NAME"; delete "$2" ;;

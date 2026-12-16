@@ -1,16 +1,15 @@
 {
   "id": "vm",
   "name": "Virtual machines",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "api": 1,
   "tier": "core",
-  "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
+  "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down when the window closes.",
   "setup": {
     "ready": "fabric-vm configured",
-    "pending": "fabric-vm pending",
     "run": "fabric-vm setup",
     "menu": "toolbox.vm",
-    "description": "libvirt on, you in its group, network and firewall; then log out and in once"
+    "description": "libvirt on, you in its group, network and firewall"
   },
   "commands": [
     {
@@ -52,7 +51,7 @@
                       "id": "open",
                       "label": "Open",
                       "icon": "󰍹",
-                      "description": "Starts it if it is off, then its window",
+                      "description": "Starts it if it is off, then its window; closing the window shuts it down",
                       "action": "fabric-vm open"
                     },
                     {
@@ -122,7 +121,8 @@
       "edk2-ovmf",
       "swtpm",
       "usbutils",
-      "fzf"
+      "fzf",
+      "jq"
     ],
     "optdepends": [
       "virtiofsd: share a folder with a machine"
