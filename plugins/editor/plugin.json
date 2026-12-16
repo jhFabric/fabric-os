@@ -1,7 +1,7 @@
 {
   "id": "editor",
   "name": "Pad",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,

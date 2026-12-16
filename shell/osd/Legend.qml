@@ -5,22 +5,24 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
+import qs.components
 
 // The legend of a panel or picker: its keys, bottom left of the focused
-// monitor, in the frame of the menu's and the capture modes' legend. One
-// key, one word ("F Favourite", "Tab Cycle"). A panel shows its keys with
-// show(owner, text) while it is open and takes them away with hide(owner).
+// monitor, drawn by components/LegendBox.qml like every legend. One key, one
+// word ("F Favourite", "Tab Cycle"). A panel shows its keys with
+// show(owner, keys) while it is open (a list of entries, or one string) and
+// takes them away with hide(owner).
 Singleton {
   id: legend
 
   property var owner: null
-  property string text: ""
+  property var keys: []
 
-  function show(o, t) { owner = o; text = t }
-  function hide(o) { if (owner === o) { owner = null; text = "" } }
+  function show(o, k) { owner = o; keys = k }
+  function hide(o) { if (owner === o) { owner = null; keys = [] } }
 
   LazyLoader {
-    active: legend.text !== ""
+    active: Array.isArray(legend.keys) ? legend.keys.length > 0 : !!legend.keys
 
     PanelWindow {
       screen: {
@@ -29,30 +31,20 @@ Singleton {
       }
       anchors.bottom: true
       anchors.left: true
-      margins.bottom: 20
-      margins.left: 20
+      margins.bottom: Theme.legendMargin
+      margins.left: Theme.legendMargin
       exclusionMode: ExclusionMode.Ignore
-      implicitWidth: label.implicitWidth + 24
-      implicitHeight: 36
+      implicitWidth: box.implicitWidth
+      implicitHeight: box.implicitHeight
       color: "transparent"
       WlrLayershell.layer: WlrLayer.Overlay
       WlrLayershell.namespace: "fabric-legend"
       mask: Region {}
 
-      Rectangle {
+      LegendBox {
+        id: box
         anchors.fill: parent
-        color: Theme.background
-        border.color: Theme.hintBorder
-        border.width: Theme.hintBorderWidth
-
-        Text {
-          id: label
-          anchors.centerIn: parent
-          text: legend.text
-          color: Theme.muted
-          font.family: Theme.fontFamily
-          font.pixelSize: 12
-        }
+        keys: legend.keys
       }
     }
   }

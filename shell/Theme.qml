@@ -42,10 +42,20 @@ Singleton {
   // What is chosen in a panel (the connected network, the current output):
   // violet text on the bar's pressed grey.
   readonly property color selected: base0E
-  // The frame of key hints at the bottom left of the screen (the capture
-  // modes; every hint of that kind looks the same): thin and violet.
-  readonly property color hintBorder: base0E
-  readonly property int hintBorderWidth: 1
+  // The legend (components/LegendBox.qml): its look is legend.json, the
+  // one source for the shell and for GTK apps (share/python/fabric_legend.py).
+  // The values after ?? apply only while legend.json cannot be read.
+  property var legendSpec: ({})
+  readonly property string legendFontFamily: legendSpec.fontFamily ?? fontFamily
+  readonly property int legendFontSize: legendSpec.fontSize ?? 9
+  readonly property int legendPaddingX: legendSpec.paddingX ?? 12
+  readonly property int legendPaddingY: legendSpec.paddingY ?? 8
+  readonly property int legendMargin: legendSpec.margin ?? 20
+  readonly property int legendGap: legendSpec.gap ?? 5
+  readonly property int legendBorderWidth: legendSpec.borderWidth ?? 0
+  readonly property color legendBackground: slot(legendSpec.colors?.background, base00)
+  readonly property color legendText: slot(legendSpec.colors?.text, base04)
+  readonly property color legendBorder: slot(legendSpec.colors?.border, base0E)
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
   // Panel rows in three steps: hover (the key cursor or the pointer), pressed
@@ -63,6 +73,18 @@ Singleton {
   // Nerd Font glyph by code point. Material Design glyphs sit above U+FFFF,
   // which a "\uXXXX" escape cannot reach.
   function glyph(cp) { return String.fromCodePoint(cp) }
+
+  // A palette slot by name ("base0E"), or the fallback.
+  function slot(name, fallback) { return name && (name in theme) ? theme[name] : fallback }
+
+  FileView {
+    path: Quickshell.shellDir + "/legend.json"
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      try { theme.legendSpec = JSON.parse(text()) } catch (e) { theme.legendSpec = ({}) }
+    }
+  }
 
   FileView {
     path: Quickshell.env("HOME") + "/.config/fabric/palette.yaml"

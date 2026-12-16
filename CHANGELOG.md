@@ -6,6 +6,18 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, legend)
+- **The legend is one component**: `shell/legend.json` holds its look,
+  `components/LegendBox.qml` draws it for the shell (the menu, the capture
+  modes and `osd/Legend.qml` use it; no frame of their own any more), and
+  `share/python/fabric_legend.py` (`/usr/share/fabric/python`) is the same
+  legend for GTK apps. `Theme.hintBorder`/`hintBorderWidth` are replaced by
+  `Theme.legend*`. `Legend.show(owner, keys)` takes a list or a string.
+- **Smaller and without a frame**: the legend's text is 9 px instead of
+  12 px, border width 0.
+- **Pad's legend** reads New, Open, Save, Save As, Find, Replace, Lines,
+  Read/Edit.
+
 ### Changed (2026-12-16, editor)
 - **Pad replaces KWrite** as the editor plugin's editor and the default
   for plain text and Markdown: `fabric-pad`, Fabric's own editor (GTK 4,

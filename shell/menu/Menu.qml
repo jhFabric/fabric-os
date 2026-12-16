@@ -1209,32 +1209,18 @@ Singleton {
         }
       }
 
-      // The legend: the keys of the row under the cursor, bottom left, in
-      // the frame of the capture modes' legend. One key, one word:
-      // Esc Back / Esc Close, ⏎ what the row does, Del a row's second
-      // action, Tab Cycle between the launcher's tabs.
-      Rectangle {
-        visible: hintText.text !== ""
-        anchors { left: parent.left; bottom: parent.bottom; leftMargin: 20; bottomMargin: 20 }
-        width: hintText.implicitWidth + 24
-        height: 36
-        color: Theme.background
-        border.color: Theme.hintBorder
-        border.width: Theme.hintBorderWidth
-
-        Text {
-          id: hintText
-          anchors.centerIn: parent
-          readonly property var row: menu.rows[menu.cursor]
-          readonly property string enter: menu.enterLabel(row)
-          readonly property string del: row && row.delLabel ? row.delLabel : ""
-          function word(w) { return w.charAt(0).toUpperCase() + w.slice(1) }
-          text: (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
-                  .concat(enter ? ["⏎ " + word(enter)] : []).concat(del ? ["Del " + word(del)] : []).join("     ")
-          color: Theme.muted
-          font.family: Theme.fontFamily
-          font.pixelSize: 12
-        }
+      // The legend: the keys of the row under the cursor, bottom left
+      // (components/LegendBox.qml). One key, one word: Esc Back / Esc Close,
+      // ⏎ what the row does, Del a row's second action, Tab Cycle between
+      // the launcher's tabs.
+      LegendBox {
+        anchors { left: parent.left; bottom: parent.bottom; leftMargin: Theme.legendMargin; bottomMargin: Theme.legendMargin }
+        readonly property var row: menu.rows[menu.cursor]
+        readonly property string enter: menu.enterLabel(row)
+        readonly property string del: row && row.delLabel ? row.delLabel : ""
+        function word(w) { return w.charAt(0).toUpperCase() + w.slice(1) }
+        keys: (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
+                .concat(enter ? ["⏎ " + word(enter)] : []).concat(del ? ["Del " + word(del)] : [])
       }
     }
   }

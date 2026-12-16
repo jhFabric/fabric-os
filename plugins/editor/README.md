@@ -8,19 +8,20 @@ Defaults › Editor chooses another.
 - `fabric-pad FILE` opens the file as **text to edit**; Markdown has its
   syntax marked (headings, emphasis, code, links). A file the user may not
   write opens as text that cannot be changed.
-- The **legend** at the bottom left names the keys, one key and one word,
-  in the frame of the shell's legend:
+- The **legend** at the bottom left names the keys in this order; it is
+  the shell's legend for GTK apps (`fabric_legend.Legend`, see the shell
+  README, *Legend*):
 
   | Key | Legend | What it does |
   |---|---|---|
-  | Ctrl+E | Render / Edit | a Markdown file: its rendered page as the text is now, and back |
+  | Ctrl+N | New | an empty page in a new window |
+  | Ctrl+O | Open | a file in a new window (an empty new page gives way to it) |
   | Ctrl+S | Save | saves; a new page asks for a name |
-  | Ctrl+Shift+S | Copy | saves the text as a copy under another name; the window stays on its file |
+  | Ctrl+Shift+S | Save As | saves the text under another name as a copy; the window stays on its file |
   | Ctrl+F | Find | a find bar above the legend: Enter next, Shift+Enter back, Esc close (the legend shows these keys while the bar has the focus) |
   | Ctrl+H | Replace | the find bar with a replace field: Enter replaces one, Ctrl+Enter all |
   | Ctrl+L | Lines | line numbers on and off |
-  | Ctrl+N | New | an empty page in a new window |
-  | Ctrl+O | Open | a file in a new window (an empty new page gives way to it) |
+  | Ctrl+E | Read / Edit | a Markdown file: its rendered page as the text is now, and back |
   | Ctrl+P | — | prints the text, black on white |
   | Ctrl+Plus, Ctrl+Minus | — | zoom, in `--view` windows too |
 

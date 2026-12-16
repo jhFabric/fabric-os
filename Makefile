@@ -9,6 +9,8 @@
 #   libexec/  -> /usr/lib/fabric        helpers that are not commands (root helper)
 #   shell/    -> /usr/share/fabric/shell; /etc/xdg/quickshell/fabric links to it
 #   share/    -> /usr/share/fabric      defaults the system reads at run time
+#                    (share/python: modules for plugins written in Python,
+#                    such as fabric_legend, the legend for GTK apps)
 #   share/{applications,icons} -> /usr/share/{applications,icons/hicolor/scalable/apps}
 #                    (applications/ also holds hyprland-mimeapps.list, the default apps)
 #   skel/     -> /etc/skel              stubs a new user's home starts with
@@ -30,7 +32,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys
+DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys python
 
 .PHONY: install install-plugin check
 

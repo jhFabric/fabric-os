@@ -1,0 +1,96 @@
+"""Fabric OS :: the legend for GTK apps (Pad, plugins written in Python).
+
+The same legend as the shell's components/LegendBox.qml: key hints at the
+bottom left, one key and one word each ("Ctrl+S Save"). Its look is
+legend.json next to the shell (/usr/share/fabric/shell/legend.json), the one
+source for both, read here at import. An app sets only the keys:
+
+    sys.path.insert(0, "/usr/share/fabric/python")
+    from fabric_legend import Legend
+
+    legend = Legend()                       # a Gtk.Box for an overlay corner
+    legend.set_keys(["Ctrl+N New", "Ctrl+S Save"])
+    legend.fit(width)                       # the room it has; it breaks
+                                            # between entries, never inside one
+    css = Legend.css(palette)               # palette["base00"] -> "#rrggbb"
+
+Legend.margin is the distance from the window's corner the shell uses,
+Legend.padding_x the inner space left and right (for a bar beside it).
+"""
+import json
+import os
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk  # noqa: E402
+
+_HERE = os.path.dirname(os.path.realpath(__file__))
+_SPEC_PATHS = [
+    os.environ.get("FABRIC_LEGEND_SPEC", ""),
+    os.path.join(_HERE, "..", "shell", "legend.json"),          # /usr/share/fabric
+    os.path.join(_HERE, "..", "..", "shell", "legend.json"),    # the repository
+]
+
+
+def _load_spec():
+    for path in _SPEC_PATHS:
+        if path and os.path.isfile(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+    raise FileNotFoundError("legend.json not found: " + ", ".join(p for p in _SPEC_PATHS if p))
+
+
+SPEC = _load_spec()
+
+
+class Legend(Gtk.Box):
+    """The legend as a Gtk.Box (CSS node `.fabric-legend`)."""
+
+    margin = SPEC["margin"]
+    padding_x = SPEC["paddingX"]
+
+    def __init__(self, **props):
+        props.setdefault("halign", Gtk.Align.START)
+        props.setdefault("valign", Gtk.Align.END)
+        props.setdefault("visible", False)     # shown once it has keys
+        super().__init__(css_classes=["fabric-legend"], can_target=False, **props)
+        self.label = Gtk.Label(xalign=0)
+        self.append(self.label)
+        self.keys = []
+        self.width = 0
+
+    def set_keys(self, keys):
+        self.keys = list(keys)
+        self._layout()
+
+    def fit(self, width):
+        """The width the legend may take, its padding included."""
+        self.width = width
+        self._layout()
+
+    def _layout(self):
+        gap = " " * SPEC["gap"]
+        room = self.width - 2 * (SPEC["paddingX"] + SPEC["borderWidth"])
+        lines, line = [], ""
+        for key in self.keys:
+            candidate = key if not line else line + gap + key
+            if line and room > 0 and self.label.create_pango_layout(candidate).get_pixel_size()[0] > room:
+                lines.append(line)
+                candidate = key
+            line = candidate
+        if line:
+            lines.append(line)
+        self.label.set_text("\n".join(lines))
+        self.set_visible(bool(lines))
+
+    @staticmethod
+    def css(palette):
+        """The legend's CSS from the app's palette (slot name -> colour)."""
+        c = SPEC["colors"]
+        border = (f"border: {SPEC['borderWidth']}px solid {palette[c['border']]};"
+                  if SPEC["borderWidth"] else "border: none;")
+        return (f".fabric-legend {{ background-color: {palette[c['background']]}; {border}"
+                f" padding: {SPEC['paddingY']}px {SPEC['paddingX']}px; }}\n"
+                f".fabric-legend label {{ color: {palette[c['text']]};"
+                f" font-family: \"{SPEC['fontFamily']}\", monospace; font-size: {SPEC['fontSize']}px; }}\n")

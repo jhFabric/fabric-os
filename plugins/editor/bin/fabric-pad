@@ -7,14 +7,17 @@
 Without --view a file opens as text to edit, Markdown with its syntax
 marked. The legend at the bottom left names the keys:
 
-  Ctrl+E        Markdown: the rendered page and back to the text
-  Ctrl+S        save; a changed file is also saved when the window closes
-  Ctrl+Shift+S  save a copy under another name (the window stays on the file)
-  Ctrl+F        find (Enter next, Shift+Enter back, Esc close)
-  Ctrl+H        replace (Enter replace, Ctrl+Enter all, Esc close)
-  Ctrl+L        line numbers on and off
-  Ctrl+N        a new page in a new window
-  Ctrl+O        open a file in a new window
+  Ctrl+N        New: a new page in a new window
+  Ctrl+O        Open: a file in a new window
+  Ctrl+S        Save; a changed file is also saved when the window closes
+  Ctrl+Shift+S  Save As: a copy under another name (the window stays on the file)
+  Ctrl+F        Find (Enter next, Shift+Enter back, Esc close)
+  Ctrl+H        Replace (Enter replace, Ctrl+Enter all, Esc close)
+  Ctrl+L        Lines: line numbers on and off
+  Ctrl+E        Read / Edit: a Markdown file's rendered page and back to the text
+
+The legend is fabric_legend.Legend (share/python), the shell's legend for
+GTK apps; its look is the shell's legend.json.
 
 Not in the legend: Ctrl+P prints the text, Ctrl+Plus and Ctrl+Minus zoom
 (a --view window zooms too, and has no other keys).
@@ -46,6 +49,15 @@ gi.require_version("Adw", "1")
 gi.require_version("GtkSource", "5")
 gi.require_version("Gsk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk, GtkSource, Pango  # noqa: E402
+
+# Fabric's Python modules: installed in /usr/share/fabric/python, in the
+# repository in share/python (plugins/editor/bin -> ../../../share/python).
+for _dir in ("/usr/share/fabric/python",
+             os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "..", "share", "python")):
+    if os.path.isfile(os.path.join(_dir, "fabric_legend.py")):
+        sys.path.insert(0, _dir)
+        break
+from fabric_legend import Legend  # noqa: E402
 
 try:
     from markdown_it import MarkdownIt
@@ -183,9 +195,7 @@ def write_scheme(p):
 
 def window_css(p):
     return f"""
-.fabric-pad .legend {{ background-color: {p['base00']}; border: 1px solid {p['base0E']};
-  padding: 0 12px; min-height: 36px; }}
-.fabric-pad .legend label {{ color: {p['base04']}; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; }}
+.fabric-pad .findbar {{ background-color: {p['base00']}; padding: 0 {Legend.padding_x}px; }}
 .fabric-pad .findbar entry {{ background: none; border: none; box-shadow: none; outline: none; min-height: 34px;
   color: {p.fg}; caret-color: {p.fg}; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; }}
 .fabric-pad .findbar entry + entry {{ border-left: 1px solid {p['base02']}; border-radius: 0; padding-left: 10px; }}
@@ -707,23 +717,17 @@ class Window(Adw.ApplicationWindow):
         self.stack.add_named(self.page_scroll, "page")
         self.stack.add_named(self.edit_scroll, "edit")
 
-        # The legend: the window's keys, bottom left, in the frame of the
-        # shell's legend (shell/osd/Legend.qml). One key, one word. A --view
-        # window has no keys and no legend.
-        # As wide as its text; broken between entries only when the window
-        # is narrower (layout_legend).
-        self.legend = Gtk.Label(xalign=0)
-        self.legend_keys = []
-        self.connect("notify::default-width", lambda *_: self.layout_legend())
-        legend_box = Gtk.Box(css_classes=["legend"], can_target=False, visible=not self.view_only,
-                             halign=Gtk.Align.START)
-        legend_box.append(self.legend)
+        # The legend: the window's keys, bottom left (fabric_legend.Legend,
+        # the shell's legend for GTK apps). A --view window has no keys and
+        # no legend. It breaks between entries when the window is narrow.
+        self.legend = Legend()
+        self.connect("notify::default-width", lambda *_: self.fit_legend())
 
-        # Find and replace: a bar in the legend's frame, just above it.
+        # Find and replace: a bar like the legend, just above it.
         self.finding = None                 # None, "find" or "replace"
         self.find_entry = Gtk.Entry(placeholder_text="Find", width_chars=26)
         self.replace_entry = Gtk.Entry(placeholder_text="Replace", width_chars=26)
-        self.findbar = Gtk.Box(css_classes=["legend", "findbar"], visible=False, halign=Gtk.Align.START)
+        self.findbar = Gtk.Box(css_classes=["findbar"], visible=False, halign=Gtk.Align.START)
         for entry, kind in ((self.find_entry, "find"), (self.replace_entry, "replace")):
             self.findbar.append(entry)
             keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
@@ -739,9 +743,10 @@ class Window(Adw.ApplicationWindow):
 
         corner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
                          halign=Gtk.Align.START, valign=Gtk.Align.END,
-                         margin_start=20, margin_end=20, margin_bottom=20)
+                         margin_start=Legend.margin, margin_end=Legend.margin,
+                         margin_bottom=Legend.margin)
         corner.append(self.findbar)
-        corner.append(legend_box)
+        corner.append(self.legend)
         overlay = Gtk.Overlay(child=self.stack)
         overlay.add_overlay(corner)
         self.set_content(overlay)
@@ -804,7 +809,7 @@ class Window(Adw.ApplicationWindow):
     def apply_theme(self):
         self.palette = Palette()
         app = self.get_application()
-        app.set_css(window_css(self.palette))
+        app.set_css(Legend.css(self.palette) + window_css(self.palette))
         self.scheme = write_scheme(self.palette)
         self.source.set_style_scheme(self.scheme)
         if self.get_realized() and self.stack.get_visible_child_name() == "page":
@@ -837,42 +842,33 @@ class Window(Adw.ApplicationWindow):
         self.update_legend()
 
     def update_legend(self):
-        """One key, one word; while the find bar has the focus, its keys."""
+        """One key, one word (Jonas's order: New, Open, Save, Save As,
+        Find, Replace, Lines, Read/Edit); while the find bar has the focus,
+        its keys."""
+        if self.view_only:
+            return
         edit = self.stack.get_visible_child_name() == "edit"
         if self.finding == "find":
             keys = ["⏎ Next", "Shift+⏎ Back", "Esc Close"]
         elif self.finding == "replace":
             keys = ["⏎ Replace", "Ctrl+⏎ All", "Esc Close"]
         else:
-            keys = []
-            if self.markdown:
-                keys.append("Ctrl+E " + ("Render" if edit else "Edit"))
+            keys = ["Ctrl+N New", "Ctrl+O Open"]
             if not self.readonly:
                 keys.append("Ctrl+S Save")
-            keys.append("Ctrl+Shift+S Copy")
+            keys.append("Ctrl+Shift+S Save As")
             if edit:
                 keys.append("Ctrl+F Find")
                 if not self.readonly:
                     keys.append("Ctrl+H Replace")
                 keys.append("Ctrl+L Lines")
-            keys += ["Ctrl+N New", "Ctrl+O Open"]
-        self.legend_keys = keys
-        self.layout_legend()
+            if self.markdown:
+                keys.append("Ctrl+E " + ("Read" if edit else "Edit"))
+        self.legend.set_keys(keys)
+        self.fit_legend()
 
-    def layout_legend(self):
-        """The entries in lines no wider than the window: a narrow window
-        breaks the legend between entries, never inside one."""
-        gap = "     "
-        width = (self.get_width() or self.get_default_size()[0]) - 2 * 20 - 2 * 13
-        lines, line = [], ""
-        for key in self.legend_keys:
-            candidate = key if not line else line + gap + key
-            if line and self.legend.create_pango_layout(candidate).get_pixel_size()[0] > width:
-                lines.append(line)
-                candidate = key
-            line = candidate
-        lines.append(line)
-        self.legend.set_text("\n".join(lines))
+    def fit_legend(self):
+        self.legend.fit((self.get_width() or self.get_default_size()[0]) - 2 * Legend.margin)
 
     # find and replace
     def find(self, replace):

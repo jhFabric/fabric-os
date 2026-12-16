@@ -13,9 +13,9 @@ from the repo with `qs -p shell`.
 | `shell.qml` | Entry: one `Bar` per screen, loads the menu |
 | `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
 | `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
-| `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
+| `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font; the legend's look from `legend.json` |
 | `Features.qml` | The plugin settings chosen in a plugin's menu under Menu › Setup › Plugins, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
-| `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below) |
+| `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below), `LegendBox` (the legend, see *Legend*) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
@@ -122,8 +122,7 @@ a second action on Del (the row's sixth field names it, an empty one: none
 on that row; the fifth names what Enter does), and `open` (`{"items": […]}`)
 turns each row into a menu of its own whose rows run their action with the
 row's value (*Toolbox › Virtual machines › Machines*). The keys of the row
-under the cursor show in the **legend**, bottom left of the screen, in the
-frame of the capture modes' (`Theme.hintBorder`).
+under the cursor show in the **legend**, bottom left of the screen.
 
 **Legend** is the name of that box everywhere: the menu, the launcher, the
 capture modes, panels and pickers (`osd/Legend.qml` for panels). Each entry
@@ -131,6 +130,27 @@ is one key and one word — `Esc Close`, `Esc Back`, `⏎ Open`, `Del Off`,
 `F Favourite` — and cycling through options is always `Tab Cycle`. Hints
 about keys go only there, never into a row or a panel. Menu rows carry no
 subtitle; a row's `description` only helps the search find it.
+
+The legend is **one component**, never drawn anew:
+
+- `legend.json` (next to `shell.qml`) is its look and the only place to
+  change it: font and size, padding, the margin from the corner, the gap
+  between entries, the border width (0: none) and the palette slots of
+  background, text and border. `Theme.qml` reads it as `Theme.legend*`.
+- `components/LegendBox.qml` draws it. A caller gives only `keys` (a list
+  of entries, or one string) and, where it has them, items placed before the
+  keys (the capture modes): `LegendBox { keys: ["Tab Cycle", "Esc Close"] }`.
+  The menu and the capture modes use it inside their own windows.
+- `osd/Legend.qml` is a `LegendBox` at the bottom left of the focused
+  screen for panels and pickers: `Legend.show(owner, keys)` while open,
+  `Legend.hide(owner)` when closed.
+- GTK apps (plugins written in Python, such as Pad) use
+  `fabric_legend.Legend` from `share/python/` (installed to
+  `/usr/share/fabric/python`), a `Gtk.Box` that reads the same
+  `legend.json`: `set_keys([...])`, `fit(width)`, and `Legend.css(palette)`
+  for the app's style sheet.
+
+A plugin may set its own keys and place the legend; it does not restyle it.
 
 ## Setup
 
