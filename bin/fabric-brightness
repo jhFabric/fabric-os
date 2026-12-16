@@ -10,6 +10,7 @@
 # Never goes below 1 %. The I2C bus of each connector comes from
 # `ddcutil detect` once per session ($XDG_RUNTIME_DIR/fabric-ddc-buses).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 mon="" quiet=0
 while [[ ${1:-} == --* ]]; do
@@ -84,5 +85,5 @@ case $cmd in
     flock -n 9 || exit 0
     cur=$(get) || exit 1
     if [[ $cmd == up ]]; then set_to $(( cur + step )); else set_to $(( cur - step )); fi ;;
-  *) sed -n '6,8s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

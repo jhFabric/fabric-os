@@ -17,12 +17,13 @@
 # The desktop app wins when installed (tidal-hifi, spotify); otherwise the
 # web app, created on first use.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+# shellcheck disable=SC2034  # read by fabric.sh
+FABRIC_APP=Streaming
 
 WS=streaming
 SERVICES=(tidal spotify youtube-music apple-music)
 
-notify() { notify-send -a "Streaming" "$@" >/dev/null 2>&1 || true; }
-fail() { notify "$1"; echo "fabric-streaming: $1" >&2; exit 1; }
 
 chosen() {
   local s
@@ -45,7 +46,7 @@ describe() {
                    DOMAINS="*.youtube.com,accounts.google.com,consent.google.com" ;;
     apple-music) NAME="Apple Music" APP="" CLASS="" URL=https://music.apple.com
                  DOMAINS="*.apple.com,appleid.apple.com,idmsa.apple.com" ;;
-    *) fail "Unknown service: $1 (${SERVICES[*]})" ;;
+    *) fab_fail "Unknown service: $1 (${SERVICES[*]})" ;;
   esac
   ICON="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/$1.png"
   if [[ -z $APP ]] || ! command -v "$APP" >/dev/null; then APP=""; fi
@@ -80,12 +81,12 @@ allow_domains() {
   printf '%s\n%s\n' "// Fabric OS: login and consent pages of streaming services stay in their web app." \
     "user_pref(\"firefoxpwa.allowedDomains\", \"$merged\");" >> "$js"
   if pgrep -f "firefoxpwa/profiles/00000000000000000000000000" >/dev/null; then
-    notify "Close all web apps once" "$NAME's login stays in its window only after the web apps start again."
+    fab_notify "Close all web apps once" "$NAME's login stays in its window only after the web apps start again."
   fi
 }
 
 # tidal-hifi sends a note of its own on every song change; Fabric's media
-# widget sends one already (bar.json {"id": "media", "notify": false} turns
+# widget sends one already (bar.json {"id": "media", "fab_notify": false} turns
 # that off), so the app's is switched off before it starts. Its settings
 # live in config.json, which it reads on every access.
 quiet_app_notes() {
@@ -103,10 +104,10 @@ start() {
     return
   fi
   command -v fabric-webapp-launch >/dev/null \
-    || fail "$NAME needs its app or the Web apps plugin (fabric-plugin-webapps)"
+    || fab_fail "$NAME needs its app or the Web apps plugin (fabric-plugin-webapps)"
   if ! fabric-webapp-launch --id "$URL" >/dev/null; then
-    notify "Setting up $NAME" "A web app of its own; this takes a moment the first time."
-    fabric-webapp-install "$NAME" "$URL" "$ICON" >/dev/null 2>&1 || fail "Could not set up $NAME as a web app"
+    fab_notify "Setting up $NAME" "A web app of its own; this takes a moment the first time."
+    fabric-webapp-install "$NAME" "$URL" "$ICON" >/dev/null 2>&1 || fab_fail "Could not set up $NAME as a web app"
   fi
   allow_domains
   fabric-webapp-launch "$URL" >/dev/null 2>&1 &
@@ -132,7 +133,7 @@ toggle() {
       addr=$(window)
       [[ -n $addr ]] && break
     done
-    [[ -n $addr ]] || fail "$NAME did not open a window within 15 s"
+    [[ -n $addr ]] || fab_fail "$NAME did not open a window within 15 s"
     sleep 0.3
     park "$addr"
     reveal
@@ -158,6 +159,6 @@ case ${1:-} in
     done ;;
   use)
     describe "${2:-}"
-    fabric-feature set streaming "$2" && notify "$NAME is the streaming service" "META+SHIFT+M or the media panel opens it." ;;
-  *) sed -n '9,16s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    fabric-feature set streaming "$2" && fab_notify "$NAME is the streaming service" "META+SHIFT+M or the media panel opens it." ;;
+  *) fab_usage 2 ;;
 esac

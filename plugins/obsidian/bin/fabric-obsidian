@@ -18,14 +18,12 @@
 # "<note> - <vault> - Obsidian <version>" (or "<vault> - Obsidian <version>").
 
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+# shellcheck disable=SC2034  # read by fabric.sh
+FABRIC_TITLE=Obsidian
 
 REGISTRY="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian/obsidian.json"
 
-fail() {
-  printf 'fabric-obsidian: %s\n' "$1" >&2
-  command -v notify-send >/dev/null && notify-send "Obsidian" "$1"
-  exit 1
-}
 
 # name<TAB>path, newest first.
 registry() {
@@ -82,9 +80,9 @@ case "$cmd" in
 
   open)
     name="${2:-}"
-    [[ -n $name ]] || fail "open: which vault?"
+    [[ -n $name ]] || fab_fail "open: which vault?"
     name="${name##*/}"
-    grep -qxF -- "$name" < <(registry | cut -f1) || fail "No vault named \"$name\" in Obsidian."
+    grep -qxF -- "$name" < <(registry | cut -f1) || fab_fail "No vault named \"$name\" in Obsidian."
 
     if win="$(window_of "$name")" && [[ -n $win ]]; then
       bring "${win%%$'\t'*}" "${win#*$'\t'}"
@@ -100,7 +98,7 @@ case "$cmd" in
     for _ in $(seq 1 150); do
       sleep 0.1
       if grep -qi "command line interface is not enabled" "$out" 2>/dev/null; then
-        fail "Enable Settings › General › Advanced › Command line interface in Obsidian, so a running Obsidian can open another vault."
+        fab_fail "Enable Settings › General › Advanced › Command line interface in Obsidian, so a running Obsidian can open another vault."
       fi
       win="$(window_of "$name")"
       [[ -n $win ]] && break
@@ -118,7 +116,6 @@ case "$cmd" in
     ;;
 
   *)
-    sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2
-    exit 2
+    fab_usage 2
     ;;
 esac

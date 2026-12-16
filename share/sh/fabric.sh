@@ -1,0 +1,175 @@
+# shellcheck shell=bash
+#
+# Fabric OS :: the shared functions of Fabric's bash commands and of the
+# plugins' scripts. Installed as /usr/share/fabric/sh/fabric.sh; a script
+# sources it right after its `set` line:
+#
+#   . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+#
+# FABRIC_SH points at a checkout's share/sh for tests. This is an API: the
+# plugins in ~/.local/share/fabric/plugins use it too, so a function changes
+# its meaning only with an entry in the CHANGELOG. Names: fab_* for
+# functions, FABRIC_* for variables.
+#
+# Paths (the XDG variables get their defaults here as well):
+#   FABRIC_CONFIG  ~/.config/fabric        FABRIC_STATE  ~/.local/state/fabric
+#   FABRIC_CACHE   ~/.cache/fabric         FABRIC_RUNTIME $XDG_RUNTIME_DIR
+#
+# Messages:
+#   fab_die MSG…            "<command>: MSG" on stderr (red on a terminal), exit 1
+#   fab_fail MSG…           a notification (title FABRIC_TITLE, else the app
+#                           name), then fab_die: for commands started from the
+#                           menu or a key, which have no terminal
+#   fab_warn MSG…           "<command>: MSG" on stderr, no exit
+#   fab_step MSG…           a step header: "==> MSG"
+#   fab_dim MSG…            a dimmed line on a terminal
+#   fab_notify [notify-send options] TITLE [BODY]
+#                           a notification from "Fabric OS" (FABRIC_APP, or an
+#                           -a of the caller's, names another); never fails
+#   fab_say TITLE BODY      on a terminal: printed; else a notification
+#   fab_usage [CODE]        the script's header comment as its help; with
+#                           CODE, exits with it (CODE ≠ 0: on stderr)
+#   fab_confirm QUESTION    [y/N]; true on y
+#
+# Files:
+#   fab_write FILE          stdin to FILE atomically (a temp file in the same
+#                           folder, then mv; the folder is made)
+#   fab_json_set FILE FILTER [jq arguments…]
+#                           FILTER over FILE's object ({} when the file is
+#                           missing or not a JSON object), written atomically
+#
+# Packages and privileges:
+#   fab_installed PKG…      true when every package is installed
+#   fab_pkg_install [--aur] [--noconfirm] PKG…
+#                           the missing ones: pacman, or fabric-yay for the AUR
+#   fab_need_sudo [MSG]     ask for sudo now (sudo -v), else fab_die MSG
+#
+# Desktop:
+#   fab_launch CMD…         detached, as its own app unit (uwsm app), quiet
+#   fab_ipc TARGET FN [ARG…]  call Fabric's shell (qs -c fabric ipc call); the
+#                           answer's last line on stdout
+#   fab_hypr_reload         hyprctl reload, quiet, never fails
+#   fab_focused_monitor     the focused monitor's name
+
+[[ -n ${FABRIC_SH_LOADED:-} ]] && return 0
+FABRIC_SH_LOADED=1
+
+FABRIC_NAME=${FABRIC_NAME:-${0##*/}}
+: "${XDG_CONFIG_HOME:=$HOME/.config}" "${XDG_STATE_HOME:=$HOME/.local/state}"
+: "${XDG_CACHE_HOME:=$HOME/.cache}" "${XDG_DATA_HOME:=$HOME/.local/share}"
+: "${XDG_RUNTIME_DIR:=/run/user/$UID}"
+# shellcheck disable=SC2034  # used by the scripts that source this file
+FABRIC_CONFIG=$XDG_CONFIG_HOME/fabric
+# shellcheck disable=SC2034
+FABRIC_STATE=$XDG_STATE_HOME/fabric
+# shellcheck disable=SC2034
+FABRIC_CACHE=$XDG_CACHE_HOME/fabric
+# shellcheck disable=SC2034
+FABRIC_RUNTIME=$XDG_RUNTIME_DIR
+
+# --- messages ---------------------------------------------------------------
+
+fab_warn() { printf '%s: %s\n' "$FABRIC_NAME" "$*" >&2; }
+
+fab_die() {
+  if [[ -t 2 ]]; then printf '\e[31m%s: %s\e[0m\n' "$FABRIC_NAME" "$*" >&2
+  else fab_warn "$*"; fi
+  exit 1
+}
+
+fab_notify() {
+  command -v notify-send >/dev/null || return 0
+  notify-send -a "${FABRIC_APP:-Fabric OS}" "$@" >/dev/null 2>&1 || true
+}
+
+fab_fail() {
+  fab_notify "${FABRIC_TITLE:-${FABRIC_APP:-Fabric OS}}" "$*"
+  fab_die "$*"
+}
+
+fab_step() { printf '\n==> %s\n' "$*"; }
+
+fab_dim() {
+  if [[ -t 1 ]]; then printf '\e[2m%s\e[0m\n' "$*"; else printf '%s\n' "$*"; fi
+}
+
+fab_say() {
+  if [[ -t 2 ]]; then printf '%s: %s\n' "$1" "${2:-}" >&2
+  else fab_notify "$1" "${2:-}"; fi
+}
+
+# The comment block after the shebang, without shellcheck directives and
+# the blank comment lines around it.
+fab_usage() {
+  local text
+  text=$(awk 'NR == 1 { next } /^#/ { if ($0 ~ /^# *shellcheck /) next
+                                       sub(/^# ?/, ""); print; next } { exit }' "$0" |
+         sed -e '/./,$!d' | sed -e ':a' -e '/^\n*$/{$d;N;ba' -e '}')
+  if [[ -n ${1:-} && $1 != 0 ]]; then printf '%s\n' "$text" >&2; exit "$1"; fi
+  printf '%s\n' "$text"
+  [[ -z ${1:-} ]] || exit 0
+}
+
+fab_confirm() {
+  local answer
+  read -rp "$1 [y/N] " answer
+  [[ $answer == [yY]* ]]
+}
+
+# --- files ------------------------------------------------------------------
+
+fab_write() {
+  local file=$1 tmp
+  mkdir -p "$(dirname "$file")" || return 1
+  tmp=$(mktemp "$file.XXXXXX") || return 1
+  if cat >"$tmp" && mv -f "$tmp" "$file"; then return 0; fi
+  rm -f "$tmp"
+  return 1
+}
+
+fab_json_set() {
+  local file=$1 filter=$2 old='{}'
+  shift 2
+  [[ -s $file ]] && old=$(jq -ce 'objects' "$file" 2>/dev/null) || old='{}'
+  jq "$@" "$filter" <<<"$old" | fab_write "$file"
+}
+
+# --- packages and privileges ------------------------------------------------
+
+fab_installed() { pacman -Qq "$@" >/dev/null 2>&1; }
+
+fab_pkg_install() {
+  local aur=0 confirm=() p missing=()
+  while [[ ${1:-} == --* ]]; do
+    case $1 in
+      --aur) aur=1 ;;
+      --noconfirm) confirm=(--noconfirm) ;;
+      *) fab_die "fab_pkg_install: unknown option $1" ;;
+    esac
+    shift
+  done
+  for p in "$@"; do fab_installed "$p" || missing+=("$p"); done
+  (( ${#missing[@]} )) || return 0
+  if (( aur )); then fabric-yay -S --needed "${confirm[@]}" "${missing[@]}"
+  else sudo pacman -S --needed "${confirm[@]}" "${missing[@]}"; fi
+}
+
+fab_need_sudo() { sudo -v || fab_die "${1:-sudo is needed for this}"; }
+
+# --- desktop ----------------------------------------------------------------
+
+fab_launch() {
+  if command -v uwsm >/dev/null; then
+    setsid uwsm app -- "$@" </dev/null >/dev/null 2>&1 &
+  else
+    setsid "$@" </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+# qs prints a locale warning first under some locales: the answer is the
+# last line.
+fab_ipc() { LANG=C.UTF-8 qs -c fabric ipc call "$@" 2>/dev/null | tail -n 1; }
+
+fab_hypr_reload() { hyprctl reload >/dev/null 2>&1 || true; }
+
+fab_focused_monitor() { hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name'; }

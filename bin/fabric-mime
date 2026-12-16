@@ -11,6 +11,7 @@
 # Written to ~/.config/mimeapps.list through xdg-mime. Endings that share a
 # type (.jpg/.jpeg) share the choice.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 # ending<TAB>MIME type (the common ones; others: xdg-mime by hand)
 TYPES=".pdf	application/pdf
@@ -105,5 +106,5 @@ case ${1:-} in
   list) list ;;
   pick) pick "${2:-}" ;;
   set) set_default "${2:?MIME}" "${3:?APP.desktop}" ;;
-  *) sed -n '2,13p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

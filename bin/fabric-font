@@ -13,6 +13,7 @@
 #                                   this machine downloaded, font packages
 #   fabric-font remove VALUE        remove one (google:<dir> or pkg:<name>)
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 FONTS="${XDG_DATA_HOME:-$HOME/.local/share}/fonts/google"
 CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/fabric"
 RAW=https://raw.githubusercontent.com/google/fonts/main
@@ -22,7 +23,6 @@ AUR_FONTS="ttf-material-symbols-variable-git	Material Symbols (Google's icon fon
 ttf-material-icons-git	Material Icons (Google's classic icon font)
 ttf-material-design-icons-git	Material Design Icons (the community set)"
 
-die() { echo "$*" >&2; exit 1; }
 
 # google/fonts keeps a family in <licence>/<name without spaces, lowercase>.
 gdir() { tr -cd '[:alnum:]' <<<"$1" | tr '[:upper:]' '[:lower:]'; }
@@ -33,7 +33,7 @@ google_list() {
   if [[ ! -s $c || -n $(find "$c" -mtime +7 2>/dev/null) ]]; then
     curl -fsS --max-time 30 "$META" |
       jq -r '.familyMetadataList[] | [.family, .category] | @tsv' >"$c.tmp" && mv "$c.tmp" "$c" ||
-      { rm -f "$c.tmp"; [[ -s $c ]] || die "Google Fonts not reachable"; }
+      { rm -f "$c.tmp"; [[ -s $c ]] || fab_die "Google Fonts not reachable"; }
   fi
   while IFS=$'\t' read -r fam cat; do
     local detail=${cat,,}
@@ -45,19 +45,19 @@ google_list() {
 google_install() {
   local fam=$1 d lic meta files f
   d=$(gdir "$fam")
-  [[ -n $d ]] || die "No family given"
+  [[ -n $d ]] || fab_die "No family given"
   for lic in ofl apache ufl; do
     meta=$(curl -fsS --max-time 20 "$RAW/$lic/$d/METADATA.pb" 2>/dev/null) && break
     meta=""
   done
-  [[ -n $meta ]] || die "$fam: not found in google/fonts"
+  [[ -n $meta ]] || fab_die "$fam: not found in google/fonts"
   files=$(sed -n 's/^ *filename: *"\(.*\)"/\1/p' <<<"$meta")
-  [[ -n $files ]] || die "$fam: no font files listed"
-  grep -qvE '^[A-Za-z0-9][]A-Za-z0-9._,[-]*$' <<<"$files" && die "$fam: unexpected file name in its metadata"
+  [[ -n $files ]] || fab_die "$fam: no font files listed"
+  grep -qvE '^[A-Za-z0-9][]A-Za-z0-9._,[-]*$' <<<"$files" && fab_die "$fam: unexpected file name in its metadata"
   mkdir -p "$FONTS/$d.part"
   while IFS= read -r f; do
     curl -fsS --max-time 60 -o "$FONTS/$d.part/$f" "$RAW/$lic/$d/$(sed 's/\[/%5B/g; s/\]/%5D/g' <<<"$f")" ||
-      { rm -rf "$FONTS/$d.part"; die "$fam: download of $f failed"; }
+      { rm -rf "$FONTS/$d.part"; fab_die "$fam: download of $f failed"; }
   done <<<"$files"
   curl -fsS --max-time 20 -o "$FONTS/$d.part/LICENSE.txt" "$RAW/$lic/$d/$( [[ $lic == ofl ]] && echo OFL.txt || echo LICENSE.txt)" 2>/dev/null || true
   rm -rf "${FONTS:?}/$d"; mv "$FONTS/$d.part" "$FONTS/$d"
@@ -67,7 +67,7 @@ google_install() {
 }
 
 arch_pick() {
-  command -v fzf >/dev/null || die "fzf is missing"
+  command -v fzf >/dev/null || fab_die "fzf is missing"
   local picks
   picks=$({
     pacman -Sl extra core 2>/dev/null |
@@ -106,13 +106,13 @@ remove() {
   case $1 in
     google:*)
       local d=${1#google:}
-      [[ $d =~ ^[a-z0-9]+$ && -d $FONTS/$d ]] || die "Not a downloaded family: $d"
+      [[ $d =~ ^[a-z0-9]+$ && -d $FONTS/$d ]] || fab_die "Not a downloaded family: $d"
       rm -rf "${FONTS:?}/$d"; fc-cache -f "$FONTS" >/dev/null 2>&1
       notify-send -a "Fabric OS" "Font removed" "$d" 2>/dev/null || true ;;
     pkg:*)
       # Packages: removal asks for the password in a terminal.
       exec fabric-dialog sudo pacman -Rns "${1#pkg:}" ;;
-    *) die "usage: fabric-font remove google:<dir>|pkg:<package>" ;;
+    *) fab_die "usage: fabric-font remove google:<dir>|pkg:<package>" ;;
   esac
 }
 
@@ -122,5 +122,5 @@ case ${1:-} in
   arch) arch_pick ;;
   installed) installed ;;
   remove) remove "${2:-}" ;;
-  *) sed -n '2,15p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

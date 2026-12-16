@@ -15,8 +15,9 @@
 #   fabric-command --save "<line>" [id]      save it, with a notification
 #   fabric-command --delete <id>             remove it (a shipped one is hidden)
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { fab_usage; }
 
 USER_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/commands.json
 # Shipped commands: those of the plugins that are on (the commands plugin

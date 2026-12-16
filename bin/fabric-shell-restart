@@ -19,6 +19,7 @@
 # never leave two shells. From outside the session (a TTY, SSH, a timer) the
 # session's variables come from the systemd user manager, where uwsm keeps them.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 PENDING=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/shell-restart
 PATTERN='^(/usr/bin/)?qs -c fabric$'
@@ -28,7 +29,7 @@ case ${1:-} in
   "") ;;
   --if-running) mode=if-running ;;
   --pending) mode=pending ;;
-  *) sed -n '3,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac
 
 if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
@@ -45,9 +46,7 @@ case $mode in
   if-running) running || exit 0 ;;
 esac
 
-# The answer is the last line: under a non-UTF-8 locale (SSH, timers) qs
-# prints a locale warning on stdout first.
-locked() { [[ $(LANG=C.UTF-8 qs -c fabric ipc call lock isLocked 2>/dev/null | tail -1) == true ]]; }
+locked() { [[ $(fab_ipc lock isLocked) == true ]]; }
 
 if running && locked; then
   mkdir -p "${PENDING%/*}" && touch "$PENDING"

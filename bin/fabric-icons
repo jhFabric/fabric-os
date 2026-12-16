@@ -16,6 +16,7 @@
 #
 # Themes are never overwritten: a new theme is a new folder or package.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 # Installable icon themes: package<TAB>source<TAB>what it looks like.
 # The most used icon themes on Linux (Arch's own packages, AUR votes).
@@ -73,9 +74,9 @@ ini_set() {    # file group key value (keeps the rest of the file)
   mkdir -p "$(dirname "$f")"; [[ -f $f ]] || : >"$f"
   if ! grep -q "^\[$g\]" "$f"; then printf '\n[%s]\n%s=%s\n' "$g" "$k" "$v" >>"$f"; return; fi
   if awk -v g="[$g]" -v k="$k" '$0==g{s=1;next} /^\[/{s=0} s && index($0,k"=")==1{f=1} END{exit !f}' "$f"; then
-    awk -v g="[$g]" -v k="$k" -v v="$v" '$0==g{s=1;print;next} /^\[/{s=0} s && index($0,k"=")==1{print k"="v;next} {print}' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+    awk -v g="[$g]" -v k="$k" -v v="$v" '$0==g{s=1;print;next} /^\[/{s=0} s && index($0,k"=")==1{print k"="v;next} {print}' "$f" | fab_write "$f"
   else
-    awk -v g="[$g]" -v k="$k" -v v="$v" '{print} $0==g{print k"="v}' "$f" >"$f.tmp" && mv "$f.tmp" "$f"
+    awk -v g="[$g]" -v k="$k" -v v="$v" '{print} $0==g{print k"="v}' "$f" | fab_write "$f"
   fi
 }
 
@@ -133,7 +134,7 @@ install_pkg() {
   local pkg=$1 src
   src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
   [[ -n $src ]] || { echo "Not in the icon catalogue: $pkg" >&2; return 2; }
-  if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else fabric-yay -S --needed "$pkg"; fi || return
+  if [[ $src == Arch ]]; then fab_pkg_install "$pkg"; else fab_pkg_install --aur "$pkg"; fi || return
   echo; echo "Installed. Choose it in Menu › Setup › Appearance › Icons."
 }
 
@@ -150,5 +151,5 @@ case ${1:-} in
       printf '%s\t%s\t%s\n' "$pkg — $what" "$src" "$pkg"
     done <<<"$CATALOG" ;;
   install) install_pkg "${2:?usage: fabric-icons install PACKAGE}" ;;
-  *) sed -n '2,17p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

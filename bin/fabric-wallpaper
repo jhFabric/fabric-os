@@ -13,6 +13,7 @@
 # it). A picture outside the folder works too; it just is not in the list.
 # FABRIC_WALLPAPER_DIR changes the folder.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 conf=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/wallpaper
 dir=${FABRIC_WALLPAPER_DIR:-$HOME/Pictures/Wallpaper}
 
@@ -59,5 +60,5 @@ case ${1:-} in
   prev) step -1 ;;
   show) current ;;
   clear) rm -f -- "$conf" && echo "wallpaper: palette colour" ;;
-  *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

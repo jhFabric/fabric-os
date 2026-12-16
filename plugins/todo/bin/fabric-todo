@@ -10,6 +10,7 @@
 #   fabric-todo pad                all open todos in a terminal (the widget's
 #                                  right click when bar.json names no pad)
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 case ${1:-} in
   lists)
@@ -37,5 +38,5 @@ PY
   pad)
     setsid uwsm app -- foot -a fabric-todo -T Todos sh -c 'todo list; printf "\n(any key closes)"; read -rsn1' \
       >/dev/null 2>&1 </dev/null & ;;
-  *) sed -n '5,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

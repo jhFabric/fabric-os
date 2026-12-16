@@ -15,8 +15,8 @@
 # The history is filled by `wl-paste --watch cliphist store`, started with the
 # Hyprland session (defaults/hypr/hyprland.lua).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-notify() { notify-send -a "Fabric OS" "$@"; }
 
 # Send a key to the focused window as Hyprland's META+V does: synthetic, with
 # its own modifiers, so a META still held down does not reach the window.
@@ -39,7 +39,7 @@ find_ssh() {  # <pid> [depth]
 
 ssh_paste() {  # <ssh-pid> <window-pid>
   local sshpid=$1 winpid=$2 argv=() opts=() dest='' i=1 a type ext remote saved
-  mapfile -d '' -t argv < "/proc/$sshpid/cmdline" || { notify "Image paste" "The ssh session is gone."; return 1; }
+  mapfile -d '' -t argv < "/proc/$sshpid/cmdline" || { fab_notify "Image paste" "The ssh session is gone."; return 1; }
   # Keep what reaches the same host as the same user (port, user, key, jump
   # host, config, -o); drop forwards, which would collide with the open session.
   while (( i < ${#argv[@]} )); do
@@ -54,10 +54,10 @@ ssh_paste() {  # <ssh-pid> <window-pid>
     esac
     i=$((i+1))
   done
-  [[ -n $dest ]] || { notify "Image paste" "No host found in: ${argv[*]}"; return 1; }
+  [[ -n $dest ]] || { fab_notify "Image paste" "No host found in: ${argv[*]}"; return 1; }
 
   type=$(wl-paste --list-types 2>/dev/null | grep -m1 '^image/')
-  [[ -n $type ]] || { notify "Image paste" "The clipboard holds no image."; return 1; }
+  [[ -n $type ]] || { fab_notify "Image paste" "The clipboard holds no image."; return 1; }
   ext=${type#image/}; ext=${ext%%[;+]*}; [[ $ext == jpeg ]] && ext=jpg
   saved=$(mktemp --suffix=".$ext")
   wl-paste --type "$type" >"$saved"
@@ -65,14 +65,14 @@ ssh_paste() {  # <ssh-pid> <window-pid>
   remote=$(ssh -T -o BatchMode=yes -o ConnectTimeout=5 "${opts[@]}" "$dest" \
     "umask 077; f=/tmp/clip-\$(date +%Y%m%d-%H%M%S)-\$\$.$ext; cat >\"\$f\" && echo \"\$f\"" <"$saved" 2>/dev/null)
   if [[ -z $remote ]]; then
-    notify "Image paste" "Upload to $dest failed."
+    fab_notify "Image paste" "Upload to $dest failed."
     rm -f "$saved"; return 1
   fi
 
   # Paste the path through the clipboard, then give the image back to it.
   wl-copy -- "$remote " >/dev/null 2>&1
   if [[ $(hyprctl activewindow -j | jq -r '.pid // 0') != "$winpid" ]]; then
-    notify "Image paste" "Uploaded to $dest:$remote — the path is on the clipboard."
+    fab_notify "Image paste" "Uploaded to $dest:$remote — the path is on the clipboard."
     rm -f "$saved"; return 0
   fi
   send_key "CTRL SHIFT" "V"

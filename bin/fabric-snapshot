@@ -20,10 +20,10 @@
 # any snapshot, so the rollback also puts the snapshot's own kernels there and
 # rebuilds their initramfs, inside the snapshot (arch-chroot).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 LIST=(/usr/bin/snapper --csvout --separator ';' --no-headers -c root list --columns 'number,date,description')
 
-ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
 
 list() {
   local out
@@ -97,7 +97,7 @@ installed packages. Your home folder, logs and the package cache stay as they
 are. The current state is kept as a snapshot too, so this can be undone.
 
 EOF
-  ask "Roll back to #$n?" || { echo "Nothing changed."; exit 130; }
+  fab_confirm "Roll back to #$n?" || { echo "Nothing changed."; exit 130; }
   sudo snapper --ambit classic rollback "$n" || exit 1
   id=$(sudo btrfs subvolume get-default / | awk '{print $2}')
   dev=$(findmnt -no SOURCE / | sed 's/\[.*//')
@@ -109,7 +109,7 @@ EOF
   rmdir "$tmp"
   echo
   echo "Done: the next boot starts the rolled-back system."
-  if ask "Reboot now?"; then systemctl reboot; fi
+  if fab_confirm "Reboot now?"; then systemctl reboot; fi
 }
 
 case ${1:-} in

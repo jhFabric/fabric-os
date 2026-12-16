@@ -32,7 +32,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys python
+DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys python sh
 
 .PHONY: install install-plugin check
 
@@ -93,8 +93,9 @@ check:
 	@for f in bin/* libexec/* install.sh pkg/build.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
-	  shellcheck -S warning $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh pkg/build.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
+	  shellcheck -S warning share/sh/fabric.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
+	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \
 	    $(QMLLINT) -I shell $$f >/dev/null 2>&1 || { $(QMLLINT) -I shell $$f 2>&1 | grep -E '^Error' ; echo "qmllint: $$f"; exit 1; }; done; \

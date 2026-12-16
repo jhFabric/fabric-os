@@ -11,6 +11,7 @@
 # and only then releases the inhibitor. After the wake it takes a new one
 # and tells the lock (`lock woke`), which starts the fingerprint afresh.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 INHIBITOR=""
 log() { logger -t fabric-lock-on-sleep -- "$*" 2>/dev/null || echo "$*"; }
@@ -27,11 +28,11 @@ lock_now() {
   log "locking ($1)"
   qs -c fabric ipc call lock lock >/dev/null 2>&1
   for _ in $(seq 30); do
-    [[ $(qs -c fabric ipc call lock isLocked 2>/dev/null) == true ]] && break
+    [[ $(fab_ipc lock isLocked) == true ]] && break
     sleep 0.1
   done
   sleep 0.3   # one frame of the lock surface on every screen
-  log "locked: $(qs -c fabric ipc call lock isLocked 2>/dev/null)"
+  log "locked: $(fab_ipc lock isLocked)"
 }
 trap 'release; pkill -P $$' EXIT   # also the gdbus monitor below
 trap 'exit 0' INT TERM

@@ -16,8 +16,9 @@
 #   fabric-reminder --preview "<when> [message]"   what would be set, or why not
 #   fabric-reminder --set "<when> [message]"       set it, with a notification
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { fab_usage; }
 
 # <when> -> seconds from now, on stdout. Fails with a reason on stderr.
 seconds_until() {

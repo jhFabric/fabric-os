@@ -16,10 +16,11 @@
 # (as root, so with the RAM modules). Without that unit, or when the file is
 # older than this boot, `open hardware` writes a fresh one to ~/.cache.
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 WIKI=${FABRIC_WIKI:-/usr/share/doc/fabric-os/wiki}
 
-usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
+usage() { fab_usage 2; }
 
 title() {  # a page's first "# " heading, else its file name
   local t

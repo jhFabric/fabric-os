@@ -21,6 +21,9 @@
 # next to the downloaded languages.
 
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+# shellcheck disable=SC2034  # read by fabric.sh
+FABRIC_TITLE=Translator
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
 CHECKOUT="$(dirname "$(dirname "$SELF")")/translator.py"
@@ -30,7 +33,6 @@ DATA="${XDG_DATA_HOME:-$HOME/.local/share}/fabric-translator"
 PY="$DATA/venv/bin/python"
 DEFAULT_PAIRS=(de-en en-de)
 
-die() { printf 'fabric-translator: %s\n' "$1" >&2; command -v notify-send >/dev/null && notify-send "Translator" "$1"; exit 1; }
 
 installed() { [[ -x $PY ]] && "$PY" -c 'import ctranslate2, sentencepiece' 2>/dev/null; }
 
@@ -44,7 +46,7 @@ setup() {
     uv pip install -q --python "$PY" -U ctranslate2 sentencepiece
   else
     "$PY" -m pip install -q -U ctranslate2 sentencepiece
-  fi || die "Installing CTranslate2 failed."
+  fi || fab_fail "Installing CTranslate2 failed."
   # The first time only: later pairs come from the card's From/To tabs.
   if ! compgen -G "$DATA/models/*_*" >/dev/null; then
     for p in "${DEFAULT_PAIRS[@]}"; do
@@ -59,12 +61,12 @@ cmd="${1:-toggle}"
 case "$cmd" in
   toggle | show | hide)
     if [[ $cmd != hide ]] && ! installed; then
-      die "Not set up yet: the launcher command Translator: set up."
+      fab_fail "Not set up yet: the launcher command Translator: set up."
     fi
     # "show" is a subcommand of qs itself; the card's IPC calls it "open".
     qs -c fabric ipc call translator "${cmd/#show/open}" >/dev/null 2>&1 \
       || [[ $cmd == hide ]] \
-      || die "Fabric's shell does not answer, or the translator plugin is off."
+      || fab_fail "Fabric's shell does not answer, or the translator plugin is off."
     ;;
   setup)
     setup
@@ -78,13 +80,13 @@ case "$cmd" in
     echo "Translator environment removed; downloaded languages stay in $DATA."
     ;;
   serve | translate | install | remove | langs)
-    installed || die "Not set up yet: the launcher command Translator: set up."
+    installed || fab_fail "Not set up yet: the launcher command Translator: set up."
     exec "$PY" -I "$BACKEND" "$@"
     ;;
   -h | --help | help)
-    sed -n '3,20p' "$SELF" | sed 's/^# \{0,1\}//'
+    fab_usage
     ;;
   *)
-    die "unknown command '$cmd' (try --help)"
+    fab_fail "unknown command '$cmd' (try --help)"
     ;;
 esac

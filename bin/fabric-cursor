@@ -11,6 +11,7 @@
 #
 # The default is Adwaita, GNOME's cursor.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 SIZE=24
 CONF=${XDG_CONFIG_HOME:-$HOME/.config}
 
@@ -84,7 +85,7 @@ install_pkg() {
   local pkg=$1 src
   src=$(awk -F'\t' -v p="$pkg" '$1==p{print $2}' <<<"$CATALOG")
   [[ -n $src ]] || { echo "Not in the cursor catalogue: $pkg" >&2; return 2; }
-  if [[ $src == Arch ]]; then sudo pacman -S --needed "$pkg"; else fabric-yay -S --needed "$pkg"; fi || return
+  if [[ $src == Arch ]]; then fab_pkg_install "$pkg"; else fab_pkg_install --aur "$pkg"; fi || return
   echo; echo "Installed. Choose it in Menu › Setup › Appearance › Cursor."
 }
 
@@ -99,5 +100,5 @@ case ${1:-} in
       printf '%s\t%s\t%s\n' "$pkg — $what" "$src" "$pkg"
     done <<<"$CATALOG" ;;
   install) install_pkg "${2:?usage: fabric-cursor install PACKAGE}" ;;
-  *) sed -n '2,11p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

@@ -21,13 +21,14 @@
 # user's file, user units and Hyprland session are used. Reading the system
 # journal needs the wheel or systemd-journal group (the setup user has wheel).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 deep=0 all=0
 for a in "$@"; do
   case $a in
     --deep) deep=1 ;;
     --all) all=1 ;;
-    *) sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    *) fab_usage 2 ;;
   esac
 done
 

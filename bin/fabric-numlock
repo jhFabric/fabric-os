@@ -18,10 +18,11 @@
 # or /etc/fabric/numlock ("on" or "off") when it exists; that file is read when
 # the boot image is built, so after changing it: sudo mkinitcpio -P.
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/numlock.lua
 
-usage() { awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0" >&2; exit 2; }
+usage() { fab_usage 2; }
 
 chassis() {
   # SMBIOS chassis types: 3-7 desktop/tower, 13 all-in-one, 15 space-saving,

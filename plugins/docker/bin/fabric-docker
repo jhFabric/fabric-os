@@ -29,8 +29,8 @@
 # commands run there over SSH (`ssh HOST docker compose …`). Plain docker
 # commands go through the context itself.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-die() { printf 'fabric-docker: %s\n' "$*" >&2; exit 1; }
 q() { printf '%q' "$1"; }
 
 # The current context's SSH host, empty for this machine.
@@ -80,9 +80,9 @@ ls_json() { local h; h=$(host); if [[ -n $h ]]; then compose ls -a --format json
 # --- setup and contexts --------------------------------------------------------
 setup() {
   echo "Docker for this machine"
-  sudo true || die "sudo is needed for the setup"
-  sudo pacman -S --needed docker docker-compose docker-buildx || die "installing Docker failed"
-  sudo systemctl enable --now docker.socket || die "docker.socket did not start"
+  sudo true || fab_die "sudo is needed for the setup"
+  sudo pacman -S --needed docker docker-compose docker-buildx || fab_die "installing Docker failed"
+  sudo systemctl enable --now docker.socket || fab_die "docker.socket did not start"
   echo
   if [[ " $(id -nG "$USER") " != *" docker "* ]]; then
     echo "Docker without sudo needs the docker group, which is as good as root."
@@ -107,7 +107,7 @@ check_host() {
 
 add_host() {
   local h; h=$(xargs <<<"$1")
-  docker context create "$h" --docker "host=ssh://$h" >/dev/null || die "could not add $h"
+  docker context create "$h" --docker "host=ssh://$h" >/dev/null || fab_die "could not add $h"
   docker context use "$h" >/dev/null
   notify-send -a "Fabric OS" "Docker" "Now on $h" 2>/dev/null || true
 }
@@ -133,7 +133,7 @@ stack() {
   local act=$1 name=$2 f=() dir h
   h=$(host)
   mapfile -t f < <(fargs "$name")
-  ((${#f[@]})) || die "no compose files known for $name"
+  ((${#f[@]})) || fab_die "no compose files known for $name"
   dir=$(dirname "${f[1]}")
   case $act in
     up) compose -p "$name" "${f[@]}" up -d ;;
@@ -144,7 +144,7 @@ stack() {
     ps) compose -p "$name" "${f[@]}" ps ;;
     edit) if [[ -n $h ]]; then fabric-dialog ssh -t "$h" "\${EDITOR:-nano} $(q "${f[1]}")"; else fabric-edit "${f[1]}"; fi ;;
     folder) if [[ -n $h ]]; then fabric-dialog ssh -t "$h" "cd $(q "$dir") && exec \$SHELL -l"; else setsid xdg-open "$dir" >/dev/null 2>&1 & fi ;;
-    *) die "stack up|down|restart|pull|logs|ps|edit|folder NAME" ;;
+    *) fab_die "stack up|down|restart|pull|logs|ps|edit|folder NAME" ;;
   esac
 }
 
@@ -155,14 +155,14 @@ container() {
     restart|start|stop) docker "$act" "$name" >/dev/null && notify-send -a "Fabric OS" "Docker" "$name: $act" 2>/dev/null ;;
     shell) docker exec -it "$name" sh -c 'command -v bash >/dev/null && exec bash || exec sh' ;;
     remove) read -rp "Remove the container $name? [y/N] " a; [[ $a == [yY]* ]] || exit 130; docker rm -f "$name" ;;
-    *) die "container logs|restart|start|stop|shell|remove NAME" ;;
+    *) fab_die "container logs|restart|start|stop|shell|remove NAME" ;;
   esac
 }
 
 open_file() {
   local f
   f=$(zenity --file-selection --title "A compose file" --file-filter "Compose | *compose*.y*ml" 2>/dev/null) || exit 130
-  [[ -n $(host) ]] && die "the current context is remote; switch to this machine first"
+  [[ -n $(host) ]] && fab_die "the current context is remote; switch to this machine first"
   docker compose -f "$f" up -d
 }
 
@@ -181,14 +181,14 @@ case ${1:-} in
   use) docker context use "${2:?}" >/dev/null && notify-send -a "Fabric OS" "Docker" "Now on ${2}" 2>/dev/null ;;
   check-host) check_host "${2:-}" ;;
   add-host) add_host "${2:?}" ;;
-  drop) [[ ${2:-} != default ]] || die "the default context stays"; docker context rm -f "${2:?}" >/dev/null ;;
+  drop) [[ ${2:-} != default ]] || fab_die "the default context stays"; docker context rm -f "${2:?}" >/dev/null ;;
   stacks) stacks ;;
-  stack) [[ -n ${3:-} ]] || die "usage: fabric-docker stack ACTION NAME"; stack "$2" "$3" ;;
+  stack) [[ -n ${3:-} ]] || fab_die "usage: fabric-docker stack ACTION NAME"; stack "$2" "$3" ;;
   open-file) open_file ;;
   containers) containers ;;
-  container) [[ -n ${3:-} ]] || die "usage: fabric-docker container ACTION NAME"; container "$2" "$3" ;;
+  container) [[ -n ${3:-} ]] || fab_die "usage: fabric-docker container ACTION NAME"; container "$2" "$3" ;;
   images) images ;;
   image-remove) docker rmi "${2:?}" ;;
   prune) prune ;;
-  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+  *) fab_usage 2 ;;
 esac

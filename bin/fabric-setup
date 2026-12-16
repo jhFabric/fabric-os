@@ -5,7 +5,7 @@
 #   sudo fabric-setup [--autologin USER | --no-autologin] [--no-firewall] [--no-splash]
 #
 # The package only puts files in place; it enables nothing (Arch's rule).
-# This command is the one deliberate step that does: ./install.sh runs it
+# This command is the one deliberate fab_step that does: ./install.sh runs it
 # once, a package update never does. Running it again changes nothing that
 # is already set up. Every file it replaces is kept as <file>.pre-fabric.
 #
@@ -20,6 +20,7 @@
 #   --no-repo          leave pacman without the [fabric] repository (Fabric OS
 #                      is then updated only from a checkout: ./install.sh --update)
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 SHARE=/usr/share/fabric
 autologin="" autologin_given=0 firewall=1 splash=1 repo=1
@@ -30,14 +31,13 @@ while (( $# )); do
     --no-firewall) firewall=0 ;;
     --no-splash) splash=0 ;;
     --no-repo) repo=0 ;;
-    -h|--help) sed -n '3,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) fab_usage 0 ;;
     *) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;
   esac
   shift
 done
 (( EUID == 0 )) || { echo "fabric-setup: run as root (sudo fabric-setup)" >&2; exit 1; }
 [[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
-step() { printf '\n==> %s\n' "$*"; }
 
 # put SRC DEST: copy, keeping a differing existing file as DEST.pre-fabric.
 put() {
@@ -45,7 +45,7 @@ put() {
   if ! cmp -s "$1" "$2"; then install -Dm644 "$1" "$2" && echo "  $2"; fi
 }
 
-step "Login: greetd into Hyprland (through uwsm)"
+fab_step "Login: greetd into Hyprland (through uwsm)"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 if (( ! autologin_given )) && [[ -f /etc/greetd/config.toml ]]; then
@@ -69,7 +69,7 @@ systemctl enable -q greetd.service
 systemctl set-default -q graphical.target 2>/dev/null || systemctl set-default graphical.target >/dev/null
 echo "  greetd enabled${autologin:+, autologin: $autologin}"
 
-step "System services"
+fab_step "System services"
 # Printing (socket-activated), mDNS for printers and .local names, DNS
 # through systemd-resolved, power profiles, weekly TRIM, Bluetooth, time
 # sync; USB printers over IPP and logiops when they are installed; the
@@ -83,7 +83,7 @@ done
 [[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
   { ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && echo "  /etc/resolv.conf → systemd-resolved"; }
 
-step "Name resolution: one mDNS stack (Avahi), no LLMNR"
+fab_step "Name resolution: one mDNS stack (Avahi), no LLMNR"
 # Avahi and systemd-resolved both answered mDNS: Avahi warned about "another
 # mDNS stack" and the host appeared on the network as <host>-2. Avahi stays
 # (CUPS finds printers through it) and nss-mdns resolves .local names;
@@ -107,7 +107,7 @@ fi
 (( changed )) && systemctl try-restart systemd-resolved.service && echo "  systemd-resolved restarted"
 
 if (( firewall )) && command -v ufw >/dev/null; then
-  step "Firewall (ufw): incoming denied, outgoing allowed"
+  fab_step "Firewall (ufw): incoming denied, outgoing allowed"
   # SSH stays reachable from the local network only while sshd is enabled
   # (fabric-ssh-firewall; Menu › Setup › Security › SSHD adds and removes
   # that rule later).
@@ -136,7 +136,7 @@ if (( firewall )) && command -v ufw >/dev/null; then
   ufw status | sed 's/^/  /'
 fi
 
-step "pacman: colour and the Pac-Man progress bar"
+fab_step "pacman: colour and the Pac-Man progress bar"
 # pacman.conf has no drop-in folder for [options], so the two lines go into
 # /etc/pacman.conf itself: Color uncommented, ILoveCandy added after it.
 conf=/etc/pacman.conf
@@ -154,7 +154,7 @@ if [[ -f $conf ]] && ! { grep -qE '^Color([[:space:]]|$)' "$conf" && grep -qE '^
 fi
 
 if (( repo )); then
-  step "pacman: the Fabric OS repository [fabric]"
+  fab_step "pacman: the Fabric OS repository [fabric]"
   # Fabric OS and its plugins are updated like every other package: CI builds
   # them from main and publishes a signed repository as the GitHub release
   # "repo" (ADR 0009). The signing key ships in this package; it is added to
@@ -173,14 +173,14 @@ if (( repo )); then
   fi
 fi
 
-step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"
+fab_step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"
 # Power key → system menu; closing the lid on mains power does not suspend.
 # logind reads its configuration again on SIGHUP; no restart, no logout.
 systemctl kill -s HUP systemd-logind 2>/dev/null && echo "  reloaded"
 
 rebuild=0
 if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
-  step "Boot splash: Plymouth with the LUKS prompt"
+  fab_step "Boot splash: Plymouth with the LUKS prompt"
   # The theme folder is generated, not shipped: a colour theme change
   # recolours it (fabric-theme → /usr/lib/fabric/fabric-plymouth-theme).
   # Here it gets the shipped colours the first time.
@@ -218,7 +218,7 @@ if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
   fi
 fi
 
-step "Num lock at the boot's password prompt (on a desktop chassis)"
+fab_step "Num lock at the boot's password prompt (on a desktop chassis)"
 # The initcpio hook fabric-numlock, before plymouth and encrypt; it follows
 # the chassis, or /etc/fabric/numlock ("on" or "off"). Busybox images only.
 placed=$(/usr/lib/fabric/fabric-initcpio-sync fabric-numlock)
@@ -229,7 +229,7 @@ if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"; then
 fi
 
 if (( rebuild )); then
-  step "Boot images"
+  fab_step "Boot images"
   mkinitcpio -P >/dev/null && echo "  rebuilt"
 fi
 

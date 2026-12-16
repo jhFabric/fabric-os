@@ -16,6 +16,7 @@
 # task and storage accounts of one person belong in their userspace (their
 # ~/.config/fabric/menu.json can add rows to Setup › Accounts).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 # id | group | shown name | package | aur or repo | command it installs | login command (empty: open it)
 ACCOUNTS=$(cat <<'EOF'
@@ -30,14 +31,12 @@ github|code|GitHub|github-cli|repo|gh|gh auth login
 EOF
 )
 
-die() { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
-dim() { printf '\e[2m%s\e[0m\n' "$*"; }
 
 # Sets ID NAME PKG SRC CMD LOGIN for one account.
 load() {
   local line
   line=$(awk -F'|' -v id="$1" '$1 == id' <<<"$ACCOUNTS")
-  [[ -n $line ]] || die "Unknown account: $1"
+  [[ -n $line ]] || fab_die "Unknown account: $1"
   IFS='|' read -r ID _ NAME PKG SRC CMD LOGIN <<<"$line"
 }
 
@@ -67,12 +66,9 @@ list() {
 }
 
 install() {
-  if [[ $SRC == aur ]]; then
-    command -v yay >/dev/null || die "yay is needed for the AUR."
-    yay -S --needed "$PKG" || die "Installing $PKG failed."
-  else
-    sudo pacman -S --needed "$PKG" || die "Installing $PKG failed."
-  fi
+  local aur=()
+  [[ $SRC == aur ]] && aur=(--aur)
+  fab_pkg_install "${aur[@]}" "$PKG" || fab_die "Installing $PKG failed."
 }
 
 # Opens the program (a window, or the login in this terminal).
@@ -80,7 +76,7 @@ start() {
   case $ID in
     syncthing) xdg-open http://127.0.0.1:8384 >/dev/null 2>&1 & disown ;;
     nextcloud|thunderbird) setsid uwsm app -- "$CMD" >/dev/null 2>&1 < /dev/null & disown ;;
-    *) dim "Starting $CMD — log in there; Ctrl+C or /exit ends it."; $LOGIN ;;
+    *) fab_dim "Starting $CMD — log in there; Ctrl+C or /exit ends it."; $LOGIN ;;
   esac
 }
 
@@ -96,7 +92,7 @@ activate() {
   echo "Activating $NAME installs $PKG${SRC:+ (from the ${SRC/repo/Arch repositories})}."
   install
   if [[ $ID == syncthing ]]; then
-    systemctl --user enable --now syncthing.service || die "Could not start Syncthing."
+    systemctl --user enable --now syncthing.service || fab_die "Could not start Syncthing."
   fi
   echo
   login
@@ -128,5 +124,5 @@ case ${1:-} in
   list) list "${2:?usage: fabric-account list GROUP}" ;;
   open) open "${2:?usage: fabric-account open ID}" ;;
   active) active "${2:?usage: fabric-account active ID}" ;;
-  *) sed -n '2,/^set /s/^# \{0,1\}//p' "$0" | sed '$d' >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

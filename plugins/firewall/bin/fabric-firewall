@@ -17,12 +17,11 @@
 # The rules for SSH belong to Setup › Security › SSHD (fabric-ssh-firewall);
 # removing them here closes SSH until SSHD is switched off and on again.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 CONF=/etc/ufw/ufw.conf
 
 red() { printf '\e[31m%s\e[0m\n' "$*"; }
-dim() { printf '\e[2m%s\e[0m\n' "$*"; }
-ask() { local r; read -rp "$1 [y/N] " r; [[ $r == [yY]* ]]; }
 
 active() { grep -qs '^ENABLED=yes' "$CONF"; }
 
@@ -39,7 +38,7 @@ show() {
   sudo ufw status verbose | sed -n '1,/^$/p'
   echo
   # The numbered list without its "Status:" line; a header only when rules exist.
-  sudo ufw status numbered | sed '1,/^$/d' | grep . || dim "No rules: everything incoming is denied."
+  sudo ufw status numbered | sed '1,/^$/d' | grep . || fab_dim "No rules: everything incoming is denied."
 }
 
 add() {
@@ -82,7 +81,7 @@ add() {
   if [[ $action == allow && $from == any ]]; then
     red "  This opens port $port to every address, the internet included."
   fi
-  ask "Add this rule?" || exit 130
+  fab_confirm "Add this rule?" || exit 130
   sudo ufw "${rule[@]}"
 }
 
@@ -90,7 +89,7 @@ remove() {
   need_ufw
   local lines picked nums n
   mapfile -t lines < <(sudo ufw status numbered | sed -n 's/^\[ *\([0-9]\+\)\] /\1\t/p')
-  ((${#lines[@]})) || { dim "No rules to remove."; return 0; }
+  ((${#lines[@]})) || { fab_dim "No rules to remove."; return 0; }
   mapfile -t picked < <(printf '%s\n' "${lines[@]}" | fzf --multi --with-nth 2.. --delimiter '\t' \
     --prompt "Remove › " --header "Tab: mark several · Enter: remove · Esc: cancel" --height 16 --reverse)
   ((${#picked[@]})) || exit 130
@@ -98,7 +97,7 @@ remove() {
   if grep -qE '(^|[^0-9])22(/tcp)?([^0-9]|$)' < <(printf '%s\n' "${picked[@]#*$'\t'}"); then
     red "  A rule for port 22 is SSH's (Setup › Security › SSHD)."
   fi
-  ask "Remove ${#picked[@]} rule(s)?" || exit 130
+  fab_confirm "Remove ${#picked[@]} rule(s)?" || exit 130
   # Highest number first: deleting one renumbers the ones after it.
   mapfile -t nums < <(printf '%s\n' "${picked[@]%%$'\t'*}" | sort -rn)
   for n in "${nums[@]}"; do sudo ufw --force delete "$n" || exit 1; done
@@ -111,7 +110,7 @@ case ${1:-} in
   remove) remove ;;
   enable)
     need_ufw
-    sudo ufw --force enable && dim "Incoming connections are denied again, except what the rules allow." ;;
+    sudo ufw --force enable && fab_dim "Incoming connections are denied again, except what the rules allow." ;;
   disable)
     need_ufw
     red "Without the firewall every service on this machine can be reached from"
@@ -119,5 +118,5 @@ case ${1:-} in
     read -rp "Type 'off' to switch the firewall off: " r
     [[ $r == off ]] || exit 130
     sudo ufw disable ;;
-  *) sed -n '2,/^set /s/^# \{0,1\}//p' "$0" | sed '$d' >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

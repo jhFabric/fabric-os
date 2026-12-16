@@ -17,13 +17,13 @@
 # clears the first 16 MiB first, so no old partition table or file system
 # signature survives; "zero everything" overwrites the whole device with dd.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 DRY=0
 run() {
   if ((DRY)); then printf '  would run: %s\n' "$*"; else "$@"; fi
 }
 
-die() { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
 
 # Every disk the running system lives on.
 system_disks() {
@@ -64,7 +64,7 @@ devices() {
 pick_device() {
   local list
   list=$(devices)
-  [[ -n $list ]] || die "No USB stick or SD card found. Plug one in and start again."
+  [[ -n $list ]] || fab_die "No USB stick or SD card found. Plug one in and start again."
   fzf --delimiter=$'\t' --with-nth=2 --no-sort --layout=reverse --height=~60% \
       --header=$'Which device? (arrows, Enter; Esc cancels)\nEverything on it will be erased.' \
       <<<"$list" | cut -f1
@@ -88,7 +88,7 @@ pick_fs() {
   done <<<"$FILESYSTEMS"
   fs=$(printf '%s' "$shown" | fzf --delimiter=$'\t' --with-nth=2 --no-sort --layout=reverse --height=~40% \
         --header="Which file system? (Enter; Esc cancels)" | cut -f1) || return 130
-  [[ $fs != - ]] || die "That file system's tools are not installed."
+  [[ $fs != - ]] || fab_die "That file system's tools are not installed."
   echo "$fs"
 }
 
@@ -125,7 +125,7 @@ main() {
   read -rp "Type the device name ($(basename "$dev")) to go on: " answer
   [[ $answer == "$(basename "$dev")" ]] || { echo "Not confirmed, nothing changed."; exit 1; }
 
-  ((DRY)) || sudo -v || die "sudo is needed to format."
+  ((DRY)) || sudo -v || fab_die "sudo is needed to format."
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
   while read -r p; do
     [[ -n $p ]] && run sudo umount "$p"

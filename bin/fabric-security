@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fabric OS :: security set-up from Menu › Setup › Security. Interactive steps
-# run in a terminal (the menu starts them through fabric-dialog) and ask for
+# run in a terminal (the menu starts them through fabric-dialog) and fab_confirm for
 # sudo there.
 #
 #   fabric-security fingerprint     enrol a finger (again: add one or remove all); sudo, polkit and the lock screen accept it
@@ -15,22 +15,12 @@
 # Without on/off a toggle flips. Fingerprint and FIDO2 lines in PAM are
 # `sufficient`: the password keeps working when the finger or key fails.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 PAM_FILES=(/etc/pam.d/sudo /etc/pam.d/polkit-1)
 FIDO2_FILE=/etc/fido2/fido2
 SSH_AGENT_ENV=$HOME/.config/environment.d/60-fabric-ssh-agent.conf
 
-ask() {   # ask "Question" -> 0 on y/Y
-  local reply
-  read -rp "$1 [y/N] " reply
-  [[ $reply == [yY]* ]]
-}
-
-need_packages() {
-  local missing=()
-  for p in "$@"; do pacman -Qq "$p" >/dev/null 2>&1 || missing+=("$p"); done
-  ((${#missing[@]} == 0)) || sudo pacman -S --needed --noconfirm "${missing[@]}"
-}
 
 # Adds `auth sufficient <module…>` at the top of each PAM file, once.
 pam_add() {
@@ -98,7 +88,7 @@ fingerprint() {
     esac
     return
   fi
-  need_packages fprintd
+  fab_pkg_install --noconfirm fprintd
   enrol_finger || { echo "Enrolling failed; nothing changed."; exit 1; }
   pam_add pam_fprintd.so
   echo
@@ -110,7 +100,7 @@ fingerprint() {
 fido2() {
   if pam_has pam_u2f.so; then
     echo "A FIDO2 key is set up: sudo and polkit accept it."
-    if ask "Remove all registered keys (password only)?"; then
+    if fab_confirm "Remove all registered keys (password only)?"; then
       pam_remove pam_u2f.so
       sudo rm -f "$FIDO2_FILE"
       echo "Removed."
@@ -119,7 +109,7 @@ fido2() {
     fi
     return
   fi
-  need_packages libfido2 pam-u2f
+  fab_pkg_install --noconfirm libfido2 pam-u2f
   if [[ -z $(fido2-token -L 2>/dev/null) ]]; then
     echo "No FIDO2 key found. Plug it in (unlock it if it has a PIN) and try again."
     exit 1
@@ -163,7 +153,7 @@ ufw_active() { grep -q '^Status: active' < <(sudo ufw status 2>/dev/null); }
 
 sshd() {
   if [[ $1 == on ]]; then
-    need_packages openssh
+    fab_pkg_install --noconfirm openssh
     sudo systemctl enable --now sshd.service
     if command -v ufw >/dev/null && ufw_active; then sudo fabric-ssh-firewall on || true; fi
     echo "SSH server on (port 22, local network only). Logins need a key in ~/.ssh/authorized_keys or the password."
@@ -184,7 +174,7 @@ as you could mount the whole disk through a container. Handy for development,
 but it gives up the sudo prompt that protects the system now.
 
 EOF
-    ask "Enable docker without sudo?" || { echo "Nothing changed."; exit 130; }
+    fab_confirm "Enable docker without sudo?" || { echo "Nothing changed."; exit 130; }
     sudo usermod -aG docker "$USER"
     echo "Done. It takes effect at the next login."
   else

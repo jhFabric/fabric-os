@@ -27,13 +27,14 @@
 # shows up. The built-in panel is eDP, LVDS or DSI; FABRIC_DISPLAY_INTERNAL
 # names another output (for the test VM).
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+# shellcheck disable=SC2034  # read by fabric.sh
+FABRIC_APP=Displays
 
 FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/display-mode.lua
 RE=${FABRIC_DISPLAY_INTERNAL:+^${FABRIC_DISPLAY_INTERNAL}\$}
 RE=${RE:-^(eDP|LVDS|DSI)-}
 
-notify() { notify-send -a "Displays" "$1" >/dev/null 2>&1 || true; }
-fail() { notify "$1"; echo "fabric-display-mode: $1" >&2; exit 1; }
 
 all=$(hyprctl monitors all -j)
 mapfile -t OUTPUTS < <(jq -r '.[] | select(.name != "FALLBACK") | .name' <<<"$all")
@@ -67,11 +68,11 @@ label() {
 
 # The names go into Lua, so only plain connector names pass.
 for o in "${OUTPUTS[@]}"; do
-  [[ $o =~ ^[A-Za-z0-9._-]+$ ]] || fail "Refusing the output name $o"
+  [[ $o =~ ^[A-Za-z0-9._-]+$ ]] || fab_fail "Refusing the output name $o"
 done
 
 has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
-several() { ((${#OUTPUTS[@]} > 1)) || fail "Only one screen connected"; }
+several() { ((${#OUTPUTS[@]} > 1)) || fab_fail "Only one screen connected"; }
 main_output() { if [[ -n $INTERNAL ]]; then echo "$INTERNAL"; else echo "${ORDER[0]}"; fi; }   # Display 1
 
 save() {   # $1 = Lua lines, or empty to drop the file
@@ -100,14 +101,14 @@ status() {
 only() {
   local keep=$1 lines="" o
   several
-  has "$keep" "${OUTPUTS[@]}" || fail "No screen named $keep"
+  has "$keep" "${OUTPUTS[@]}" || fab_fail "No screen named $keep"
   if [[ $keep == "$INTERNAL" ]]; then
     # Not saved: a reload or a new plug lights the others again.
     save ""
     for o in "${OUTPUTS[@]}"; do
       [[ $o == "$keep" ]] || hyprctl eval "hl.monitor({ output = \"$o\", disabled = true })" >/dev/null
     done
-    notify "Laptop screen only"
+    fab_notify "Laptop screen only"
     return
   fi
   for o in "${OUTPUTS[@]}"; do
@@ -117,7 +118,7 @@ only() {
   if m and m.name == \"$keep\" then os.execute(\"fabric-display-mode recover $keep >/dev/null 2>&1 &\") end
 end)"
   save "$lines"
-  notify "Only $(label "$keep")"
+  fab_notify "Only $(label "$keep")"
 }
 
 [[ ${1:-} == "only "* ]] && set -- only "${1#only }"   # one argument from the menu
@@ -137,7 +138,7 @@ case ${1:-} in
         hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", position = \"${x}x0\" })" >/dev/null
       fi
     fi
-    notify "Extended: every screen on" ;;
+    fab_notify "Extended: every screen on" ;;
   mirror)
     several
     main=$(main_output) lines=""
@@ -145,10 +146,10 @@ case ${1:-} in
       [[ $o == "$main" ]] || lines+="hl.monitor({ output = \"$o\", mode = \"preferred\", position = \"auto\", scale = 1, mirror = \"$main\" })"$'\n'
     done
     save "${lines%$'\n'}"
-    notify "Mirroring $(label "$main")" ;;
+    fab_notify "Mirroring $(label "$main")" ;;
   only) only "${2:-}" ;;
-  laptop) [[ -n $INTERNAL ]] || fail "No laptop screen found"; only "$INTERNAL" ;;
-  external) [[ -n $EXTERNAL ]] || fail "No external screen connected"; only "$EXTERNAL" ;;
+  laptop) [[ -n $INTERNAL ]] || fab_fail "No laptop screen found"; only "$INTERNAL" ;;
+  external) [[ -n $EXTERNAL ]] || fab_fail "No external screen connected"; only "$EXTERNAL" ;;
   toggle)
     want=${2:-}
     [[ $want == external || $want == mirror ]] || { echo "fabric-display-mode: toggle external|mirror" >&2; exit 2; }
@@ -157,10 +158,10 @@ case ${1:-} in
     # The one screen of only-one mode is gone: the others light up again.
     if [[ -n ${2:-} ]] && ! has "$2" "${OUTPUTS[@]}" && grep -q 'disabled' "$FILE" 2>/dev/null; then
       save ""
-      notify "$2 gone: every screen on"
+      fab_notify "$2 gone: every screen on"
     elif [[ -z ${2:-} && -z $EXTERNAL ]] && grep -q 'disabled' "$FILE" 2>/dev/null; then
       save ""      # hook written by an older version
-      notify "External screen gone: laptop screen on"
+      fab_notify "External screen gone: laptop screen on"
     fi ;;
   choices)
     ((${#OUTPUTS[@]} > 1)) || exit 0
@@ -183,5 +184,5 @@ case ${1:-} in
     done ;;
   names)
     for o in "${ORDER[@]}"; do printf '%s\t%s\n' "$o" "$(label "$o")"; done ;;
-  *) sed -n '5,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

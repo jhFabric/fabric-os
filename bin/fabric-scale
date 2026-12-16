@@ -17,10 +17,10 @@
 # rounded up to one Hyprland accepts for the output's current mode (whole
 # logical pixels in 1/120 steps).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/scales.lua
 
-die() { echo "fabric-scale: $*" >&2; exit 1; }
 
 # Saved entries as "output<TAB>scale<TAB>mode<TAB>description" lines, empty
 # fields for what is not saved; the description stays Lua-escaped. The first
@@ -74,7 +74,7 @@ PRESETS="1 1.25 1.5 1.6 2 3"
 case ${1:-} in
   up|down)
     read -r out cur w h < <(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.name) \(.scale) \(.width) \(.height)"')
-    [[ -n ${out:-} ]] || die "no focused monitor"
+    [[ -n ${out:-} ]] || fab_die "no focused monitor"
     # The usable presets for this mode, then the next one past the current.
     next=$(for p in $PRESETS; do clean "$p" "$w" "$h"; done | sort -un |
       awk -v c="$cur" -v dir="$1" '
@@ -93,10 +93,10 @@ case ${1:-} in
     ;;
   set)
     out=${2:-} want=${3:-}
-    [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || die "not an output name: $out"
-    [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "not a scale: $want"
+    [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || fab_die "not an output name: $out"
+    [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || fab_die "not a scale: $want"
     read -r w h < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width) \(.height)"')
-    [[ -n ${w:-} ]] || die "no monitor $out"
+    [[ -n ${w:-} ]] || fab_die "no monitor $out"
     s=$(clean "$want" "$w" "$h")
     mode=$(entry "$out" | cut -f3)
     { others "$out"; printf '%s\t%s\t%s\t%s\n' "$out" "$s" "$mode" "$(describe "$out")"; } | write
@@ -105,15 +105,15 @@ case ${1:-} in
     ;;
   rate)
     out=${2:-} want=${3:-}
-    [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || die "not an output name: $out"
-    [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "not a refresh rate: $want"
-    hyprctl monitors -j | jq -e --arg o "$out" 'any(.[]; .name == $o)' >/dev/null || die "no monitor $out"
+    [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || fab_die "not an output name: $out"
+    [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || fab_die "not a refresh rate: $want"
+    hyprctl monitors -j | jq -e --arg o "$out" 'any(.[]; .name == $o)' >/dev/null || fab_die "no monitor $out"
     # Of the modes at the current resolution, the one nearest the wanted rate.
     mode=$(hyprctl monitors -j | jq -r --arg o "$out" --argjson hz "$want" '
       .[] | select(.name == $o) | "\(.width)x\(.height)@" as $p
       | [.availableModes[] | select(startswith($p)) | sub("Hz$"; "")]
       | min_by((split("@")[1] | tonumber) - $hz | fabs) // empty')
-    [[ $mode =~ ^[0-9]+x[0-9]+@[0-9.]+$ ]] || die "no mode for $out at its resolution"
+    [[ $mode =~ ^[0-9]+x[0-9]+@[0-9.]+$ ]] || fab_die "no mode for $out at its resolution"
     scale=$(entry "$out" | cut -f2)
     { others "$out"; printf '%s\t%s\t%s\t%s\n' "$out" "$scale" "$mode" "$(describe "$out")"; } | write
     hyprctl reload >/dev/null
@@ -124,5 +124,5 @@ case ${1:-} in
     others "$out" | write
     hyprctl reload >/dev/null
     ;;
-  *) sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#
+# libtest — a test of fabric.sh.
+#
+#   libtest one     does one
+#
+# More text.
+#
+set -uo pipefail
+# The test of share/sh/fabric.sh (make check). Its header above is the
+# fixture of fab_usage.
+FABRIC_SH=${FABRIC_SH:-$(dirname "$0")/../share/sh}
+# shellcheck source=share/sh/fabric.sh
+. "$FABRIC_SH/fabric.sh"
+fail=0; ok() { if eval "$2"; then (( ${VERBOSE:-0} )) && echo "PASS $1"; else echo "FAIL $1"; fail=1; fi; }
+T=$(mktemp -d)
+# shellcheck disable=SC2034  # read inside ok's eval
+expected=$(printf '%s
+' 'libtest — a test of fabric.sh.' '' '  libtest one     does one' '' 'More text.')
+ok "usage text" '[[ "$(fab_usage)" == "$expected" ]]'
+ok "usage exit code" '( fab_usage 2 ) 2>/dev/null; [[ $? == 2 ]]'
+ok "usage 0 exits" '[[ -z "$( fab_usage 0 >/dev/null; echo not )" ]]'
+ok "die exits 1 with prefix" '[[ "$( ( fab_die boom ) 2>&1 )" == "fabric-sh.sh: boom" ]]'
+ok "write atomic" 'echo hi | fab_write "$T/a/b.txt" && [[ $(cat "$T/a/b.txt") == hi ]] && [[ -z $(ls "$T/a" | grep -v b.txt) ]]'
+ok "json_set missing" 'fab_json_set "$T/j.json" ". + {a: \$v}" --arg v 1 && [[ $(jq -r .a "$T/j.json") == 1 ]]'
+ok "json_set merge" 'fab_json_set "$T/j.json" ". + {b: 2}" && [[ $(jq -c . "$T/j.json") == "{\"a\":\"1\",\"b\":2}" ]]'
+ok "json_set broken" 'echo "{oops" > "$T/k.json"; fab_json_set "$T/k.json" ". + {c: 3}" && [[ $(jq -c . "$T/k.json") == "{\"c\":3}" ]]'
+ok "json_set array -> {}" 'echo "[1]" > "$T/l.json"; fab_json_set "$T/l.json" ". + {d: 4}" && [[ $(jq -c . "$T/l.json") == "{\"d\":4}" ]]'
+ok "installed bash" 'fab_installed bash'
+ok "not installed" '! fab_installed no-such-package-xyz'
+ok "pkg_install nothing missing" 'fab_pkg_install bash'
+ok "xdg defaults" '[[ $FABRIC_CONFIG == ${XDG_CONFIG_HOME:-$HOME/.config}/fabric ]]'
+ok "confirm yes" 'echo y | fab_confirm "q?" 2>/dev/null'
+ok "confirm default no" '! (echo | fab_confirm "q?" 2>/dev/null)'
+ok "double source" '. "$FABRIC_SH/fabric.sh"'
+rm -rf "$T"; exit $fail

@@ -17,6 +17,7 @@
 # $HOME and would ask on every start. Anything after -- goes to claude
 # unchanged.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 inline=false
 args=(--permission-mode auto)
@@ -29,7 +30,7 @@ while (($#)); do
     --agents) sub=(agents) ;;
     --prompt) prompt=${2:?--prompt needs a text}; shift ;;
     --) shift; args+=("$@"); break ;;
-    -h|--help) sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) fab_usage 0 ;;
     *) echo "unknown option: $1 (fabric-claude --help)" >&2; exit 2 ;;
   esac
   shift

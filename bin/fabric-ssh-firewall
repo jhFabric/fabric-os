@@ -13,6 +13,7 @@
 # open "allow ssh" that earlier Fabric OS versions set, so running "on" again
 # migrates an existing machine.
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 subnet() {
   if [[ -n ${FABRIC_SSH_FROM:-} ]]; then echo "$FABRIC_SSH_FROM"; return; fi
@@ -62,5 +63,5 @@ case ${1:-} in
     ;;
   off) remove_rules ;;
   subnet) subnet || { echo "no default route" >&2; exit 1; } ;;
-  *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

@@ -13,6 +13,7 @@
 #   fabric-file-search folders        rows for the menu: label, state, key
 #   fabric-file-search folder KEY     index KEY's folder or stop
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 UNIT=localsearch-3.service
 UNITS=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
@@ -84,5 +85,5 @@ case ${1:-} in
   toggle) if is_on; then off; else on; fi ;;
   folders) folders ;;
   folder) [[ -n ${2:-} ]] || { echo "folder KEY" >&2; exit 2; }; folder "$2" ;;
-  *) sed -n '2,/^set /{/^#/s/^# \{0,1\}//p}' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

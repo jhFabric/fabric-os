@@ -12,10 +12,9 @@
 # .bz2 (unpacked on the way to the device). Options: check the written data
 # against the image afterwards (reads the device back; uncompressed images).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 DRY=0
-die() { printf '\e[31m%s\e[0m\n' "$*" >&2; exit 1; }
-dim() { printf '\e[2m%s\e[0m\n' "$*"; }
 
 [[ ${1:-} == --dry-run ]] && { DRY=1; shift; }
 
@@ -37,7 +36,7 @@ pick_image() {
 pick_device() {
   local list
   list=$(fabric-format --devices)
-  [[ -n $list ]] || die "No USB stick or SD card found. Plug one in and start again."
+  [[ -n $list ]] || fab_die "No USB stick or SD card found. Plug one in and start again."
   fzf --delimiter=$'\t' --with-nth=2 --no-sort --layout=reverse --height=~60% \
       --header=$'Write to which device? (arrows, Enter; Esc cancels)\nEverything on it will be replaced by the image.' \
       <<<"$list" | cut -f1
@@ -62,9 +61,9 @@ main() {
     image=$(pick_image) || exit 130
   fi
   [[ -n $image ]] || exit 130
-  [[ -f $image ]] || die "Not a file: $image"
+  [[ -f $image ]] || fab_die "Not a file: $image"
   rd=$(reader "$image")
-  command -v "${rd%% *}" >/dev/null || die "${rd%% *} is needed to unpack $(basename "$image")."
+  command -v "${rd%% *}" >/dev/null || fab_die "${rd%% *} is needed to unpack $(basename "$image")."
 
   dev=$(pick_device) || exit 130
   [[ -n $dev ]] || exit 130
@@ -73,11 +72,11 @@ main() {
   devsize=$(lsblk -bdno SIZE "$dev")
   if [[ $rd == cat ]]; then
     size=$(stat -c %s "$image")
-    ((size <= devsize)) || die "The image ($(numfmt --to=iec --suffix=B "$size")) is larger than the device ($(numfmt --to=iec --suffix=B "$devsize"))."
+    ((size <= devsize)) || fab_die "The image ($(numfmt --to=iec --suffix=B "$size")) is larger than the device ($(numfmt --to=iec --suffix=B "$devsize"))."
     read -rp "Check the device against the image afterwards (reads it back)? [y/N] " answer
     [[ ${answer,,} == y* ]] && verify=yes
   else
-    dim "Compressed image: unpacked while writing; its size is checked by the device filling up."
+    fab_dim "Compressed image: unpacked while writing; its size is checked by the device filling up."
   fi
 
   echo
@@ -96,20 +95,20 @@ main() {
     exit 0
   fi
 
-  sudo -v || die "sudo is needed to write to the device."
+  sudo -v || fab_die "sudo is needed to write to the device."
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
   while read -r p; do
-    [[ -n $p ]] && { sudo umount "$p" || die "Could not unmount $p."; }
+    [[ -n $p ]] && { sudo umount "$p" || fab_die "Could not unmount $p."; }
   done < <(lsblk -nro PATH,MOUNTPOINTS "$dev" | awk 'NF > 1 { print $1 }')
 
   echo "Writing … (a USB stick writes at its own speed, often 10–100 MB/s)"
   # Past the page cache (oflag=direct): the progress shows the stick's speed.
   $rd "$image" | sudo dd of="$dev" bs=4M oflag=direct iflag=fullblock conv=fsync status=progress ||
-    die "Writing failed. The device may be too small or was unplugged."
+    fab_die "Writing failed. The device may be too small or was unplugged."
   sync
   if [[ $verify == yes ]]; then
     echo "Checking …"
-    sudo cmp -n "$size" "$image" "$dev" || die "The device does not match the image: write it again or try another stick."
+    sudo cmp -n "$size" "$image" "$dev" || fab_die "The device does not match the image: write it again or try another stick."
     echo "The device matches the image."
   fi
   sudo partprobe "$dev" 2>/dev/null || true

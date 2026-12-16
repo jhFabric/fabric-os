@@ -6,6 +6,23 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, shared shell functions)
+- **`/usr/share/fabric/sh/fabric.sh`** (ADR 0011): the methods Fabric's bash
+  commands and the plugins' scripts repeated, in one file they source:
+  `fab_die`, `fab_fail`, `fab_notify`, `fab_usage`, `fab_confirm`,
+  `fab_write`, `fab_json_set`, `fab_pkg_install`, `fab_ipc` and more; the
+  copies in 41 scripts are gone. Tested by `make check`.
+- Help (`--help`, an unknown command) is the script's whole header comment;
+  eight scripts printed code or cut text through fixed line ranges. An
+  unknown command exits 2 everywhere (docker, ollama: 1).
+- Writes of `features.json`, `plugins.json` and the plugins' Hyprland file
+  are atomic without leaving `.tmp` files; a broken `features.json` is
+  replaced instead of blocking `fabric-feature set`.
+- `fabric-account` installs AUR packages through `fabric-yay` (and so the
+  AUR check) instead of calling yay directly.
+- The lock check in `fabric-lock-on-sleep` no longer breaks under a
+  non-UTF-8 locale.
+
 ### Changed (2026-12-16, translator: command and hotkey)
 - The translator has no menu rows any more (Toolbox › Translator is gone):
   META+SHIFT+T (the plugin's `hypr.lua`) and the launcher commands

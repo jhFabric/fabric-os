@@ -16,13 +16,14 @@
 #
 # Done steps are listed in ~/.local/state/fabric/user-init.
 set -euo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 quiet=0 force=0
 for a in "$@"; do
   case $a in
     --login) quiet=1 ;;
     --force) force=1 ;;
-    -h|--help) sed -n '3,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) fab_usage 0 ;;
     *) echo "fabric-user-init: unknown option $a" >&2; exit 2 ;;
   esac
 done

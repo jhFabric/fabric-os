@@ -8,6 +8,7 @@
 #   fabric-ssh --hosts            the named hosts of ~/.ssh/config (and the
 #                                 files it includes): name<TAB>address<TAB>name
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 # Host blocks of ssh's config, following Include; patterns (*, ?, !) are not
 # hosts to offer.
@@ -45,7 +46,7 @@ list() {
 
 case ${1:-} in
   --hosts) list ;;
-  ""|-h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//' ;;
+  ""|-h|--help) fab_usage ;;
   *)
     if [[ ${FABRIC_SSH_INNER:-} != 1 ]]; then
       exec setsid uwsm app -- foot --title="ssh $*" env FABRIC_SSH_INNER=1 "$0" "$@" >/dev/null 2>&1

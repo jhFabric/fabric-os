@@ -21,11 +21,10 @@
 # Steps: the AUR helper yay (bootstrapped from the AUR when missing), the
 # packages fabric-os and fabric-plugin-<id> (pkg/build.sh, built from this
 # checkout), then `sudo fabric-setup` and `fabric-user-init`. Nothing here
-# touches files a user wrote; what a step replaces is kept as <file>.pre-fabric.
+# touches files a user wrote; what a fab_step replaces is kept as <file>.pre-fabric.
 set -euo pipefail
+. "${FABRIC_SH:-$(dirname "$(realpath "$0")")/share/sh}/fabric.sh"
 
-die() { echo "install.sh: $*" >&2; exit 1; }
-step() { printf '\n==> %s\n' "$*"; }
 
 REPO=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 update=0 yes=() autologin=auto plugins=""
@@ -33,21 +32,21 @@ args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
   a=${args[i]}
   case $a in
-    --plugins) plugins=${args[i + 1]:-}; ((++i)); [[ -n $plugins ]] || die "--plugins needs a list" ;;
+    --plugins) plugins=${args[i + 1]:-}; ((++i)); [[ -n $plugins ]] || fab_die "--plugins needs a list" ;;
     --plugins=*) plugins=${a#--plugins=} ;;
     --update) update=1 ;;
     --autologin) autologin=yes ;;
     --no-autologin) autologin=no ;;
     --yes) yes=(--noconfirm) ;;
-    -h|--help) sed -n '3,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) die "unknown option $a" ;;
+    -h|--help) fab_usage 0 ;;
+    *) fab_die "unknown option $a" ;;
   esac
 done
-[[ -f /etc/arch-release ]] || die "Fabric OS runs on Arch Linux only"
-(( EUID != 0 )) || die "run as your normal user; sudo is used where needed"
-command -v sudo >/dev/null || die "sudo is missing (pacman -S sudo, and put your user in wheel)"
+[[ -f /etc/arch-release ]] || fab_die "Fabric OS runs on Arch Linux only"
+(( EUID != 0 )) || fab_die "run as your normal user; sudo is used where needed"
+command -v sudo >/dev/null || fab_die "sudo is missing (pacman -S sudo, and put your user in wheel)"
 
-step "AUR helper (yay)"
+fab_step "AUR helper (yay)"
 if command -v yay >/dev/null; then
   echo "  $(yay -V | head -1)"
 else
@@ -57,7 +56,7 @@ else
   (cd "$tmp/yay-bin" && makepkg -si "${yes[@]}")
 fi
 
-step "Files from an install before v0.1 (/usr/local)"
+fab_step "Files from an install before v0.1 (/usr/local)"
 # Installs before v0.1 copied Fabric OS into /usr/local, which pacman does
 # not know and which comes first in PATH, so those copies would hide the
 # package's.
@@ -78,7 +77,7 @@ for f in "${legacy[@]}"; do
 done
 (( found )) || echo "  none"
 
-step "Fabric OS packages"
+fab_step "Fabric OS packages"
 srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
 mapfile -t available < <(for f in "$REPO"/plugins/*/plugin.json; do basename "$(dirname "$f")"; done)
 
@@ -129,7 +128,7 @@ case $plugins in
      done ;;
 esac
 for p in "${want[@]}"; do
-  has "$p" "${available[@]}" || die "no plugin '$p' (there are: ${available[*]})"
+  has "$p" "${available[@]}" || fab_die "no plugin '$p' (there are: ${available[*]})"
 done
 # A plugin brings the plugins it requires (webapps needs browser).
 for p in "${want[@]}"; do
@@ -179,17 +178,17 @@ if (( ! update )); then
   fi
   args=()
   [[ $autologin == yes ]] && args=(--autologin "$USER") || args=(--no-autologin)
-  step "System setup (sudo fabric-setup ${args[*]})"
+  fab_step "System setup (sudo fabric-setup ${args[*]})"
   sudo fabric-setup "${args[@]}"
 fi
 
-step "This user (fabric-user-init)"
+fab_step "This user (fabric-user-init)"
 fabric-user-init
 
 # Arch's quickshell sometimes lags behind a Qt update; a fresh install meets
 # that at once (fabric-update handles it from then on).
 if ! fabric-quickshell-rebuild --check >/dev/null 2>&1; then
-  step "Quickshell rebuild for the installed Qt"
+  fab_step "Quickshell rebuild for the installed Qt"
   fabric-quickshell-rebuild --no-restart || echo "  rebuild failed: run fabric-quickshell-rebuild later" >&2
 fi
 

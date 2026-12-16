@@ -14,6 +14,7 @@
 # pacman and Flatpak show what changes; AUR packages go through fabric-yay,
 # which checks their build files (fabric-aur-check) and asks only for sudo.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 snapshot() {
   echo "==> Snapshot of /"
@@ -77,5 +78,5 @@ case ${1:-all} in
     command -v flatpak >/dev/null || { echo "Flatpak is not installed."; exit 1; }
     echo "==> Flatpak"
     flatpak update || exit ;;
-  *) sed -n '2,14p' "$0" >&2; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

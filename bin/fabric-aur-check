@@ -21,6 +21,7 @@
 # Recorded in ~/.local/state/fabric/aur-trust: the maintainer of each package
 # built, and the exact AUR commits trusted with --trust.
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
 LEDGER=$STATE/aur-trust
@@ -41,7 +42,7 @@ if [[ ${1:-} == --trust ]]; then
   echo "Trusted $pkg at AUR commit $c. Run the install or update again."
   exit 0
 fi
-[[ $# -gt 0 && ${1:-} != -* ]] || { sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -gt 0 && ${1:-} != -* ]] || { fab_usage 2; }
 
 # The package folders yay handed over (PKGBUILD, .install, … of each).
 declare -A seen

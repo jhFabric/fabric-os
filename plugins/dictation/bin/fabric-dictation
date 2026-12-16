@@ -28,10 +28,10 @@
 # Voxtype's config (~/.config/voxtype/config.toml) is written through the
 # link when it is one (a profile such as Fabric-Userspace-Jonas may own the file).
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/voxtype/config.toml
 
-die() { printf 'fabric-dictation: %s\n' "$*" >&2; exit 1; }
 have() { command -v voxtype >/dev/null 2>&1; }
 
 # id, engine, label, quality (1–4), download MB, memory GB, seconds for 10 s
@@ -240,11 +240,11 @@ restart() {
 
 use() {
   local id=$1 line
-  have || die "Voxtype is not installed (fabric-dictation setup)"
-  line=$(grep -P "^\Q$id\E\t" <<<"$MODELS") || die "unknown model: $id"
+  have || fab_die "Voxtype is not installed (fabric-dictation setup)"
+  line=$(grep -P "^\Q$id\E\t" <<<"$MODELS") || fab_die "unknown model: $id"
   echo "Model: $(cut -f3 <<<"$line")"
   ensure_config
-  voxtype -c "$(config_file)" setup --download --model "$id" --activate --no-post-install || die "download failed"
+  voxtype -c "$(config_file)" setup --download --model "$id" --activate --no-post-install || fab_die "download failed"
   restart
   notify-send -a Dictation "Dictation model" "$(cut -f3 <<<"$line") is used from now on." 2>/dev/null || true
 }
@@ -268,10 +268,10 @@ EOF
 }
 
 set_language() {
-  have || die "Voxtype is not installed"
-  [[ $1 =~ ^[a-z]{2,3}$|^auto$ ]] || die "not a language code: $1"
+  have || fab_die "Voxtype is not installed"
+  [[ $1 =~ ^[a-z]{2,3}$|^auto$ ]] || fab_die "not a language code: $1"
   ensure_config
-  voxtype -c "$(config_file)" config set whisper.language "$1" >/dev/null || die "could not set the language"
+  voxtype -c "$(config_file)" config set whisper.language "$1" >/dev/null || fab_die "could not set the language"
   restart
   notify-send -a Dictation "Dictation language" "$1" 2>/dev/null || true
 }
@@ -280,10 +280,10 @@ gpu() {
   case ${1:-} in
     "") gpu_active ;;
     on|off)
-      have || die "Voxtype is not installed"
-      sudo voxtype setup gpu "--$([[ $1 == on ]] && echo enable || echo disable)" || die "switching failed"
+      have || fab_die "Voxtype is not installed"
+      sudo voxtype setup gpu "--$([[ $1 == on ]] && echo enable || echo disable)" || fab_die "switching failed"
       restart ;;
-    *) die "usage: fabric-dictation gpu [on|off]" ;;
+    *) fab_die "usage: fabric-dictation gpu [on|off]" ;;
   esac
 }
 
@@ -292,8 +292,8 @@ setup() {
   echo
   if ! have; then
     echo "Voxtype is installed from the AUR (voxtype-bin)."
-    fabric-yay -S --needed voxtype-bin || die "Voxtype was not installed"
-    hash -r; have || die "Voxtype was not installed"
+    fabric-yay -S --needed voxtype-bin || fab_die "Voxtype was not installed"
+    hash -r; have || fab_die "Voxtype was not installed"
   fi
   hardware
   if [[ $GPU != cpu ]] && ! gpu_active && [[ -e /usr/lib/voxtype/voxtype-vulkan ]]; then
@@ -311,8 +311,8 @@ setup() {
   read -rp "Model number (Enter: the recommended ${rec:-one}): " pick
   if [[ -z $pick ]]; then pick=$rec
   elif [[ $pick =~ ^[0-9]+$ ]] && ((pick >= 1 && pick <= ${#ids[@]})); then pick=${ids[pick - 1]}
-  else die "no such number: $pick"; fi
-  [[ -n $pick ]] || die "no model fits this machine; choose one by number"
+  else fab_die "no such number: $pick"; fi
+  [[ -n $pick ]] || fab_die "no model fits this machine; choose one by number"
   use "$pick"
   systemctl --user enable --now voxtype.service
   echo
@@ -324,12 +324,12 @@ case ${1:-} in
   setup) setup ;;
   models) list_models ;;
   table) table ;;
-  use) [[ -n ${2:-} ]] || die "usage: fabric-dictation use MODEL"; use "$2" ;;
+  use) [[ -n ${2:-} ]] || fab_die "usage: fabric-dictation use MODEL"; use "$2" ;;
   languages) languages ;;
-  language) [[ -n ${2:-} ]] || die "usage: fabric-dictation language CODE"; set_language "$2" ;;
+  language) [[ -n ${2:-} ]] || fab_die "usage: fabric-dictation language CODE"; set_language "$2" ;;
   gpu) gpu "${2:-}" ;;
   has-gpu) hardware; [[ $GPU != cpu ]] ;;
   hardware) show_hardware ;;
   installed) have ;;
-  *) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+  *) fab_usage 2 ;;
 esac

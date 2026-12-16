@@ -16,3 +16,4 @@ editing history away.
 | [0008](0008-secure-boot-with-own-keys.md) | Secure Boot with own keys (UKIs, sbctl, Microsoft keys kept) as a `fabric-security` opt-in | rejected |
 | [0009](0009-updates-from-the-fabric-repository.md) | Updates from the signed `[fabric]` pacman repository, built from every push to main | accepted |
 | [0010](0010-core-plugins-add-ons-third-party-userspace.md) | Core, core plugins, add-ons, third party, userspace; applications out of the core; plugins bring key bindings; remove, fork, new | accepted |
+| [0011](0011-shared-shell-functions.md) | Shared shell functions: `/usr/share/fabric/sh/fabric.sh`, sourced by every bash command and plugin script | accepted |
