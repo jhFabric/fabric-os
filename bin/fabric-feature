@@ -1,31 +1,19 @@
 #!/usr/bin/env bash
 #
-# fabric-feature — the optional parts of Fabric OS (a plugin's settings in Menu › Setup › Plugins; Toolbox › Translator).
+# fabric-feature — the plugins' settings (Menu › Setup › Plugins).
 #
 #   fabric-feature get NAME            the feature's setting (its default if unset)
 #   fabric-feature is NAME VALUE       true while NAME is set to VALUE (menu ticks)
 #   fabric-feature set NAME VALUE      change it; the shell follows at once
 #
-#   fabric-feature installed PLUGIN    true while the plugin is installed
-#   fabric-feature install PLUGIN      fetch or update it and run its installer
-#   fabric-feature remove PLUGIN       run its uninstaller (downloaded data stays)
-#
 # Settings live in ~/.config/fabric/features.json, read live by the shell
 # (shell/Features.qml). Which settings exist, their values and defaults come
 # from the plugins: "settings" in plugin.json, e.g.
 #   "settings": { "obsidian": { "default": "picker", "values": ["picker", "overlay"] } }
-#
-# The apps installed here (the translator) also run without Fabric OS, each
-# from its own repository. The source is kept in
-# ~/.local/share/fabric/sources/<name> (an older clone in …/fabric/plugins/<name>
-# keeps being used); the app installs into ~/.local/share/fabric-<name>/ with
-# its install.sh, so "install.sh --uninstall" works without the source.
 
 set -euo pipefail
 
 FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fabric/features.json"
-SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/sources"
-OLD_SRC="${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins"
 
 # Settings and their defaults, from the installed plugins; values outside
 # the list are refused.
@@ -33,10 +21,6 @@ declare -A DEFAULT=() VALUES=()
 while IFS=$'\t' read -r k d v; do DEFAULT[$k]=$d; VALUES[$k]=$v; done < <(
   fabric-plugin list --json 2>/dev/null | jq -r '[.[] | .settings // {} | to_entries[]] | .[]
     | [.key, (.value.default // .value.values[0]), (.value.values | join(" "))] | @tsv' 2>/dev/null || true)
-
-# Plugins: repository, the command that shows it is installed.
-declare -A REPO=([translator]=https://github.com/jhFabric/fabric-translator.git)
-declare -A CMD=([translator]=fabric-translator)
 
 die() { printf 'fabric-feature: %s\n' "$1" >&2; exit 1; }
 
@@ -65,35 +49,8 @@ case "$cmd" in
     [[ -f $FILE ]] && old="$(cat "$FILE")"
     jq --arg k "$name" --arg v "$value" '. + {($k): $v}' <<<"$old" >"$FILE.tmp" && mv "$FILE.tmp" "$FILE"
     ;;
-  installed)
-    [[ -n ${CMD[$name]+x} ]] || die "unknown plugin '$name'"
-    command -v "${CMD[$name]}" >/dev/null || [[ -x "$HOME/.local/bin/${CMD[$name]}" ]]
-    ;;
-  install)
-    [[ -n ${REPO[$name]+x} ]] || die "unknown plugin '$name'"
-    dir="$SRC/$name"
-    [[ ! -d $dir && -d $OLD_SRC/$name/.git ]] && dir="$OLD_SRC/$name"
-    if [[ -d $dir/.git ]]; then
-      echo ":: Updating $name"
-      git -C "$dir" pull --ff-only
-    else
-      echo ":: Fetching $name"
-      mkdir -p "$SRC"
-      git clone "${REPO[$name]}" "$dir"
-    fi
-    "$dir/install.sh"
-    ;;
-  remove)
-    [[ -n ${REPO[$name]+x} ]] || die "unknown plugin '$name'"
-    # Every plugin keeps its installer next to its code (see the header).
-    inst="${XDG_DATA_HOME:-$HOME/.local/share}/fabric-$name/install.sh"
-    [[ -x $inst ]] || inst="$SRC/$name/install.sh"
-    [[ -x $inst ]] || inst="$OLD_SRC/$name/install.sh"
-    [[ -x $inst ]] || die "no installer for $name"
-    "$inst" --uninstall
-    ;;
   *)
-    sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//' >&2
+    sed -n '3,12p' "$0" | sed 's/^# \{0,1\}//' >&2
     exit 2
     ;;
 esac

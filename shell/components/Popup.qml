@@ -167,7 +167,7 @@ PopupWindow {
     anchors.fill: parent
     color: Theme.background
     border.color: Theme.panelBorder
-    border.width: 2
+    border.width: Theme.panelBorderWidth
 
     Item {
       id: body

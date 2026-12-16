@@ -1,50 +1,87 @@
 #!/usr/bin/env bash
 #
-# fabric-translator — open, close, or drive the offline translator.
+# fabric-translator — the offline translator (Fabric OS plugin "translator").
 #
-#   fabric-translator               toggle the translator card (start it if needed)
+#   fabric-translator               toggle the translator card
 #   fabric-translator show | hide
+#   fabric-translator setup         this user's Python environment and, the
+#                                   first time, German ⇄ English
+#   fabric-translator installed     true once set up (menu ticks)
+#   fabric-translator uninstall     remove the environment; languages stay
 #   fabric-translator translate de en "Text"   one translation, as JSON
 #   fabric-translator install de fr            download and build a language pair
-#   fabric-translator remove de fr
+#   fabric-translator remove de fr             delete a language pair
 #   fabric-translator langs                    languages and installed pairs, as JSON
 #
-# The card is a resident Quickshell instance: the first call starts it, every
-# later one only toggles it over IPC, so it is there the moment the key is
-# pressed. Code and data live in ${XDG_DATA_HOME:-~/.local/share}/fabric-translator
-# (install.sh); run from a checkout, the checkout's ui/ and backend/ are used.
+# The card is part of Fabric's shell (Translator.qml, an overlay of this
+# plugin); this command toggles it over the shell's IPC. The backend
+# (translator.py) runs in a per-user virtualenv, since CTranslate2 is not in
+# Arch's repositories: ${XDG_DATA_HOME:-~/.local/share}/fabric-translator/venv,
+# next to the downloaded languages.
 
 set -uo pipefail
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
-ROOT="$(dirname "$(dirname "$SELF")")"
+CHECKOUT="$(dirname "$(dirname "$SELF")")/translator.py"
+BACKEND=/usr/share/fabric/plugins/translator/translator.py
+[[ -f $CHECKOUT ]] && BACKEND="$CHECKOUT"          # run from the repository
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/fabric-translator"
-UI="$ROOT/ui"
-BACKEND="$ROOT/backend/translator.py"
 PY="$DATA/venv/bin/python"
+DEFAULT_PAIRS=(de-en en-de)
 
 die() { printf 'fabric-translator: %s\n' "$1" >&2; command -v notify-send >/dev/null && notify-send "Translator" "$1"; exit 1; }
+
+installed() { [[ -x $PY ]] && "$PY" -c 'import ctranslate2, sentencepiece' 2>/dev/null; }
+
+setup() {
+  echo ":: Python environment → $DATA/venv"
+  mkdir -p "$DATA"
+  if [[ ! -x $PY ]]; then
+    if command -v uv >/dev/null; then uv venv -q "$DATA/venv"; else python3 -m venv "$DATA/venv"; fi
+  fi
+  if command -v uv >/dev/null; then
+    uv pip install -q --python "$PY" -U ctranslate2 sentencepiece
+  else
+    "$PY" -m pip install -q -U ctranslate2 sentencepiece
+  fi || die "Installing CTranslate2 failed."
+  # The first time only: later pairs come from the card's From/To tabs.
+  if ! compgen -G "$DATA/models/*_*" >/dev/null; then
+    for p in "${DEFAULT_PAIRS[@]}"; do
+      echo ":: Language pair $p (model, dictionary, word forms — the first one takes a while)"
+      "$PY" -I "$BACKEND" install "${p%-*}" "${p#*-}" | awk '!/%/'
+    done
+  fi
+  echo ":: Done. Menu › Toolbox › Translator › Open, or the launcher: Translator."
+}
 
 cmd="${1:-toggle}"
 case "$cmd" in
   toggle | show | hide)
-    command -v qs >/dev/null || die "Quickshell (qs) is not installed."
-    qs -p "$UI" ipc call translator "$cmd" >/dev/null 2>&1 && exit 0
-    [[ "$cmd" == hide ]] && exit 0
-    [[ -x "$PY" ]] || die "Not installed yet: run install.sh from the fabric-translator repository."
-    # Started with the card open; detached from this shell (as its own
-    # unit in a uwsm session, like every other app on Fabric OS).
-    if command -v uwsm >/dev/null && uwsm check is-active >/dev/null 2>&1; then
-      exec uwsm app -- qs -p "$UI"
+    if [[ $cmd != hide ]] && ! installed; then
+      die "Not set up yet: Menu › Toolbox › Translator › Set up."
     fi
-    exec setsid -f qs -p "$UI" >/dev/null 2>&1 </dev/null
+    # "show" is a subcommand of qs itself; the card's IPC calls it "open".
+    qs -c fabric ipc call translator "${cmd/#show/open}" >/dev/null 2>&1 \
+      || [[ $cmd == hide ]] \
+      || die "Fabric's shell does not answer, or the translator plugin is off."
+    ;;
+  setup)
+    setup
+    ;;
+  installed)
+    installed
+    ;;
+  uninstall)
+    qs -c fabric ipc call translator hide >/dev/null 2>&1 || true
+    rm -rf "${DATA:?}/venv"
+    echo "Translator environment removed; downloaded languages stay in $DATA."
     ;;
   serve | translate | install | remove | langs)
-    [[ -x "$PY" ]] || die "No Python environment at $DATA/venv: run install.sh first."
+    installed || die "Not set up yet: Menu › Toolbox › Translator › Set up."
     exec "$PY" -I "$BACKEND" "$@"
     ;;
   -h | --help | help)
-    sed -n '3,16p' "$SELF" | sed 's/^# \{0,1\}//'
+    sed -n '3,20p' "$SELF" | sed 's/^# \{0,1\}//'
     ;;
   *)
     die "unknown command '$cmd' (try --help)"

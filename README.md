@@ -263,14 +263,11 @@ live (`shell/Features.qml`); a missing entry has its default.
   (`fabric-obsidian`). Setup › Plugins › Fabric-Core › Obsidian chooses
   what the left click does — *Vault picker* (default) or *Notebook
   overlay* — and the right click does the other.
-- **Translator** (functions) — Toolbox › Translator opens, installs and
-  removes an app with its own repository that also runs without Fabric OS.
-  `fabric-feature install translator` clones `jhFabric/fabric-translator`
-  into `~/.local/share/fabric/sources/` (pulls it when it is there) and
-  runs its `install.sh`; such apps install per user into
-  `~/.local/share/fabric-<name>/` and keep their `install.sh` there for
-  `--uninstall`. The translator is an offline card (WikDict, OPUS-MT via
-  CTranslate2) on META+SHIFT+T (Fabric-Userspace-Jonas).
+- **Translator** (functions) — an offline card (WikDict, OPUS-MT via
+  CTranslate2) of Fabric's shell, an overlay of the `translator` plugin
+  (`plugins/translator/`). Toolbox › Translator sets it up per user (a
+  Python environment and German ⇄ English, `fabric-translator setup`),
+  opens it and removes it. META+SHIFT+T in Fabric-Userspace-Jonas.
 
 ## Your own config
 

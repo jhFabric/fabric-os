@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""fabric-translator backend: offline dictionary + neural machine translation.
+"""Fabric OS translator plugin: offline dictionary + neural machine translation.
 
 Words and set phrases come from WikDict (Wiktionary, CC BY-SA), with
 inflected forms mapped to their lemma ("lief" -> "laufen") and a typo

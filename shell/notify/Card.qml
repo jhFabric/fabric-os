@@ -18,7 +18,7 @@ Rectangle {
   height: content.implicitHeight + 24
   color: Theme.background
   border.color: n.urgency === NotificationUrgency.Critical ? Theme.base08 : Theme.panelBorder
-  border.width: 2
+  border.width: Theme.panelBorderWidth
 
   // A file path, an image the sender sent, or a theme icon name that exists
   // (iconPath with check returns "" for a missing one). image://icon/ URLs

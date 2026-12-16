@@ -48,6 +48,9 @@
 #     "description": "One sentence.",
 #     "widgets": { "button": "Button.qml" },    bar widgets, as "example.button" in bar.json
 #                                               (a widget named like the plugin: "example")
+#     "overlays": { "card": "Card.qml" },   shell items made once at start while
+#                                  the plugin is on: a card or panel of its
+#                                  own (the translator), opened over IPC
 #     "commands": [ {"id", "name", "aliases", "command", "icon"} ]   launcher commands
 #     "capture": [ {"id", "name", "icon", "command"} ]   capture modes of the
 #                                  screenshot picker (PRINT, then Tab); the
@@ -107,7 +110,8 @@ registry() {
         + {tier: (if $p.tier == "core" then "core" else "addon" end)}
         + {requires: ($p.requires // [])}
         + {enabled: (($disabled | index($p.id)) == null and ($p.api // 0) == $api)}
-        + {widgets: (($p.widgets // {}) | with_entries(.value = ($p.dir + "/" + .value)))})})
+        + {widgets: (($p.widgets // {}) | with_entries(.value = ($p.dir + "/" + .value)))}
+        + {overlays: (($p.overlays // {}) | with_entries(.value = ($p.dir + "/" + .value)))})})
       | from_entries'
 }
 
@@ -495,7 +499,8 @@ Quickshell bar and menu. Work only in this folder: \`$dst\`.
 
 - \`plugin.json\` declares everything the plugin adds: launcher commands,
   menu rows (merged into the menu by id; put rows under \`toolbox\`), bar
-  widgets, capture modes, settings, key bindings (\`hypr.lua\`) and the
+  widgets, overlays (a card of its own in the shell, opened over IPC),
+  capture modes, settings, key bindings (\`hypr.lua\`) and the
   third-party software it wraps. \`fabric-plugin --help\` explains every key.
 - The plugins Fabric OS ships, in \`/usr/share/fabric/plugins\`, are working
   examples of each part; read two or three that resemble the goal first.
@@ -510,6 +515,9 @@ Quickshell bar and menu. Work only in this folder: \`$dst\`.
   Fabric's favourites rule: \`favourites: "<picker>"\` on its Popup and
   \`favKey\` on its rows, so \`f\` marks a favourite that is preselected
   next time (\`Favourites.qml\` in the Fabric shell).
+- Plugin QML uses the shell's own parts, never copies: \`Theme\` (colours,
+  font, sizes) from \`qs\`, \`FunctionBar\` and the rest of
+  \`qs.components\`, the legend from \`qs.osd\`.
 - Key hints go only into the legend at the bottom left (\`Legend.show\`
   from \`qs.osd\`), one key and one word each (\`F Favourite\`,
   \`Tab Cycle\`), never into a row or a panel; rows carry no subtitles

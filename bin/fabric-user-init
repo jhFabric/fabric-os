@@ -90,6 +90,28 @@ if ! done_before legacy-shell-copy; then
   mark legacy-shell-copy
 fi
 
+# --- Translator: a plugin of the shell since 2026-12-16 ---------------------
+# Before, it was an app of its own, installed per user by its repository's
+# install.sh: that code and its ~/.local/bin link would shadow the plugin's
+# /usr/bin/fabric-translator and start the old card. Moved aside once; the
+# downloaded languages, the Python environment and the config stay.
+if ! done_before standalone-translator; then
+  data=${XDG_DATA_HOME:-$HOME/.local/share}
+  t=$data/fabric-translator
+  pkill -f "qs -p $t/ui" 2>/dev/null || true
+  for f in ui backend bin install.sh; do
+    if [[ -e $t/$f ]]; then aside "$t/$f"; fi
+  done
+  link=$HOME/.local/bin/fabric-translator
+  if [[ -L $link && $(readlink "$link") == "$t/"* ]]; then aside "$link"; fi
+  desk=$data/applications/fabric-translator.desktop
+  if grep -qs '\.local/bin/fabric-translator' "$desk"; then aside "$desk"; fi
+  for src in "$data/fabric/sources/translator" "$data/fabric/plugins/translator"; do
+    if [[ -f $src/install.sh && ! -f $src/plugin.json ]]; then aside "$src"; fi
+  done
+  mark standalone-translator
+fi
+
 # --- Colour theme: the palette the shell and the apps read ------------------
 if [[ ! -e $CONFIG/fabric/palette.yaml ]] && command -v fabric-theme >/dev/null; then
   fabric-theme apply --no-reload >/dev/null 2>&1 && say "colour theme: $(fabric-theme current 2>/dev/null)"

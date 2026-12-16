@@ -1001,7 +1001,7 @@ Singleton {
         anchors.centerIn: parent
         color: Theme.background
         border.color: Theme.panelBorder
-        border.width: 2
+        border.width: Theme.panelBorderWidth
 
         MouseArea { anchors.fill: parent }   // clicks inside do not close
 
@@ -1020,7 +1020,7 @@ Singleton {
               visible: input.text === ""
               color: Theme.muted
               font.family: Theme.fontFamily
-              font.pixelSize: 15
+              font.pixelSize: Theme.textSize
               text: menu.current && menu.current.provider === "prompt" && menu.current.placeholder
                     ? "  " + menu.current.placeholder
                     : menu.stack.length ? "  " + menu.current.label + "…" : (menu.tree ? menu.tree.label : "")
@@ -1032,7 +1032,7 @@ Singleton {
               color: Theme.foreground
               selectionColor: Theme.base02
               font.family: Theme.fontFamily
-              font.pixelSize: 15
+              font.pixelSize: Theme.textSize
               focus: true
               text: menu.filter
               onTextEdited: { menu.filter = text; menu.cursor = 0 }

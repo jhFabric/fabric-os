@@ -8,10 +8,11 @@ import qs.lock
 import qs.polkit
 import qs.wallpaper
 import qs.pipette
+import qs
 
 // Fabric OS shell: wallpaper and bar per monitor, the menu, notifications, OSD,
 // the capture modes bar, the polkit password prompt, the lock screen and
-// idle, the pipette, the update notice. Start with
+// idle, the pipette, the update notice, the plugins' overlays. Start with
 // `qs -p <this directory>`.
 ShellRoot {
   // The packaged shell does not reload itself: a package update replaces its
@@ -30,6 +31,17 @@ ShellRoot {
   Lock {}
   Pipette {}
   UpdateNotice {}
+
+  // Plugin overlays ("overlays" in plugin.json): made once while the
+  // plugin is on, gone when it is switched off or removed.
+  Variants {
+    model: Plugins.overlays
+    LazyLoader {
+      required property string modelData
+      source: modelData
+      active: true
+    }
+  }
 
   Variants {
     model: Quickshell.screens

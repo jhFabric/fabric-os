@@ -5,7 +5,8 @@ import Quickshell
 import Quickshell.Io
 
 // The installed plugins, as `fabric-plugin list --json` reports them:
-// { "<id>": { "dir": …, "name": …, "widgets": { "<name>": "<file>" }, … } }.
+// { "<id>": { "dir": …, "name": …, "widgets": { "<name>": "<file>" },
+//             "overlays": { "<name>": "<file>" }, … } }.
 // Read again whenever ~/.config/fabric/plugins.json changes (fabric-plugin
 // touches it after an install, a removal, enable or disable).
 Singleton {
@@ -23,6 +24,18 @@ Singleton {
     const p = registry[id]
     const f = p && p.enabled !== false && p.widgets ? p.widgets[name] : ""
     return f ? "file://" + f : ""
+  }
+
+  // File URLs of the overlays of every plugin that is on (shell.qml makes
+  // each once): cards and panels of their own, opened over IPC.
+  readonly property var overlays: {
+    const out = []
+    for (const id in registry) {
+      const p = registry[id]
+      if (p.enabled === false || !p.overlays) continue
+      for (const name in p.overlays) out.push("file://" + p.overlays[name])
+    }
+    return out
   }
 
   function refresh() { if (!list.running) list.running = true }

@@ -6,14 +6,32 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, translator is a plugin of the shell)
+- **Translator merged into fabric-os** (`plugins/translator/`, the history
+  of `jhFabric/fabric-translator` kept): its card is part of Fabric's shell
+  and uses the shell's `Theme`, function bar and legend; its own copies
+  (Theme, FunctionBar, shell.qml, install.sh, desktop entry) are gone.
+  Menu › Toolbox › Translator: *Set up* (`fabric-translator setup`: the
+  Python environment, which CTranslate2 needs since it is not in Arch's
+  repositories, and German ⇄ English), *Open*, *Remove*.
+- **Plugin overlays**: `"overlays"` in `plugin.json` names QML cards the
+  shell makes once while the plugin is on (`Plugins.overlays`, `shell.qml`).
+- `fabric-feature` keeps only the plugins' settings; `install`, `remove`
+  and `installed` (only the translator used them) are gone.
+- `fabric-user-init` moves an earlier standalone translator install aside
+  once (code, `~/.local/bin` link, desktop entry); languages, the Python
+  environment and the config stay.
+- `Theme.panelBorderWidth` (2) and `Theme.textSize` (15) replace the
+  numbers the shell's cards and the menu's search had written out.
+- `fabric-translator show` works: the card's IPC function is `open`, since
+  `qs ipc call … show` is read as the qs subcommand `show`.
+
 ### Changed (2026-12-16, legend options and highlight)
 - **Legend options**: `LegendBox` and `fabric_legend.Legend` take options
   a key cycles through, with the current one highlighted; the highlight is
   an attribute, by default a light grey like a panel's key cursor. The
   capture modes are the legend's options now, in its small type and grey
   instead of orange chips.
-- **Legend over IPC**: target `legend` (`keys <owner> <keys>`, `hide
-  <owner>`) for apps in their own process, such as the translator.
 
 ### Changed (2026-12-16, legend position, Pad window)
 - **Legend position**: `LegendBox` and `fabric_legend.Legend` take

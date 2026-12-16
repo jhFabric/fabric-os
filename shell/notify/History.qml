@@ -32,7 +32,7 @@ PanelWindow {
     height: Math.min(parent.height - 16, column.implicitHeight + 32)
     color: Theme.background
     border.color: Theme.panelBorder
-    border.width: 2
+    border.width: Theme.panelBorderWidth
 
     MouseArea { anchors.fill: parent }
 

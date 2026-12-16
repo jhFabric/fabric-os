@@ -143,7 +143,7 @@ The legend is **one component**, never drawn anew:
   The menu and the capture modes use it inside their own windows.
 - `position` says where it sits: `"free"` (the default) floats in the
   bottom left corner, over the content, for widgets — the menu, panels,
-  pickers, the capture modes, the bar's popups, the translator; the caller
+  pickers, the capture modes, the bar's popups, the translator's card; the caller
   places it `Theme.legendMargin` from the corner. `"window"` docks it as a
   bar along the bottom edge of a screen-filling app, the content above it
   and never covered (Pad). Only the bottom edge so far.
@@ -163,10 +163,6 @@ The legend is **one component**, never drawn anew:
   highlighted. The highlight is by default a light grey like the key cursor
   in a panel (the vault picker's preselected row); `highlight` and
   `highlightText` (Python: `set_highlight`) give one legend other colours.
-- Another process, such as the translator (its own Quickshell instance),
-  shows its keys in the free legend through IPC:
-  `qs -c fabric ipc call legend keys <owner> "<key>\t<key>…"` and
-  `… legend hide <owner>`.
 
 A plugin sets its keys, options, position and highlight; it does not
 otherwise restyle the legend.
@@ -314,6 +310,22 @@ keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
 - Launcher commands (keywords for any command, Menu › Toolbox ›
   Commands): the place for everything without a key under the META rule
 
+## Plugin overlays
+
+A plugin may bring a card or panel of its own: `"overlays": {"<name>":
+"<file>.qml"}` in `plugin.json`. `Plugins.qml` lists the overlays of every
+plugin that is on, and `shell.qml` makes each once (`Variants` of
+`LazyLoader`); switching the plugin off or removing it takes it away. An
+overlay is usually a `Scope` with an `IpcHandler` and a hidden
+`PanelWindow` that the plugin's command opens (`qs -c fabric ipc call
+<target> toggle`; an IPC function cannot be called `show`, which the qs
+command line takes as its own subcommand). The translator is the first.
+
+Plugin QML uses the shell's own parts and never a copy of them: `Theme`
+(colours, font, sizes such as `textSize` and `panelBorderWidth`),
+`components/` (the function bar below, buttons, rows), and the legend
+(`osd/Legend.qml`, `components/LegendBox.qml`).
+
 ## Function bar
 
 Fabric's own overlay apps (the translator first) switch between their modes
@@ -321,8 +333,8 @@ with a function bar: tabs glued to the top edge of the app's card, the active
 tab open into the card. Tab and Shift+Tab move between the view tabs; action
 tabs (swap, refresh …) sit in the same row but fire only on a click or their
 own shortcut, so cycling never triggers one. `components/FunctionBar.qml` is
-the canonical copy, with the usage in its header; an app that also runs
-without Fabric OS (fabric-translator) ships an identical copy.
+the one function bar, with the usage in its header; plugins import it
+(`import qs.components`) and carry no copy.
 
 ## Colour themes
 

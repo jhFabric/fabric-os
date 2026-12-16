@@ -39,6 +39,7 @@ Singleton {
   // password dialog), apart from the blue frame of app windows (base0C,
   // written to Hyprland by fabric-theme).
   readonly property color panelBorder: base0B
+  readonly property int panelBorderWidth: 2
   // What is chosen in a panel (the connected network, the current output):
   // violet text on the bar's pressed grey.
   readonly property color selected: base0E
@@ -78,6 +79,8 @@ Singleton {
   readonly property int radius: 6
   readonly property string fontFamily: "JetBrainsMono Nerd Font"
   readonly property int fontSize: 12
+  // Typed text in a card's field (the menu's search, the translator).
+  readonly property int textSize: 15
 
   // Nerd Font glyph by code point. Material Design glyphs sit above U+FFFF,
   // which a "\uXXXX" escape cannot reach.

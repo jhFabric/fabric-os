@@ -6,10 +6,8 @@ import qs
 // tabs (swap, refresh, …) sit in the same row but only fire on a click or
 // their own shortcut, so cycling with Tab never triggers anything.
 //
-// Canonical copy: fabric-os shell/components/FunctionBar.qml. Apps that ship
-// standalone (fabric-translator) carry a copy; keep them identical. It needs
-// only the Theme roles every Fabric app has (background, surface,
-// foreground, muted, hover, base0B, fontFamily, fontSize).
+// The one function bar of Fabric OS: plugins use it from here
+// (import qs.components), never a copy of their own.
 //
 //   Column {
 //     spacing: -fbar.overlap            // tabs sit on the card's border

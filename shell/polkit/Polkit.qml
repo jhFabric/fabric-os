@@ -71,7 +71,7 @@ Scope {
         anchors.centerIn: parent
         color: Theme.background
         border.color: Theme.panelBorder
-        border.width: 2
+        border.width: Theme.panelBorderWidth
 
         MouseArea { anchors.fill: parent }   // clicks inside do not cancel
 

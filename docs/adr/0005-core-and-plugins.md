@@ -25,7 +25,8 @@ its own (translator, WireGuard, media, Claude Code, reminders, display modes).
 
 A plugin is a folder with a `plugin.json` that declares its `id`, `version`,
 the Fabric plugin `api` it was written for, and what it contributes: bar
-widgets (QML), menu rows, launcher commands, suggested key bindings, user
+widgets (QML), overlays (QML cards of the shell, since 2026-12-16), menu
+rows, launcher commands, suggested key bindings, user
 units, theme hooks, package dependencies. Plugins come from
 `/usr/share/fabric/plugins/` (packages, `fabric-plugin-<id>`) and
 `~/.local/share/fabric/plugins/` (the user's own). The bar's layout is a
@@ -97,4 +98,8 @@ by id, so a user's bar is a file in the user's dotfiles.
   an update (ADR 0003); `--plugins` chooses explicitly.
 - Apps that run without Fabric OS and are fetched per user (the translator)
   keep their sources in `~/.local/share/fabric/sources/`; the `plugins/`
-  folder there is for Fabric plugins only.
+  folder there is for Fabric plugins only. *Superseded 2026-12-16:* the
+  translator is a plugin like any other (`plugins/translator/`, its history
+  merged), a card of the shell through the manifest key `overlays`, and
+  uses the shell's Theme, function bar and legend; no app is fetched per
+  user any more.
