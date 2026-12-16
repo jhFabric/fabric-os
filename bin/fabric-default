@@ -3,8 +3,8 @@
 #
 #   fabric-default browser                print the current one (firefox|chromium)
 #   fabric-default browser firefox        make Firefox the default browser
-#   fabric-default editor                 print the current one (kwrite|code|nvim)
-#   fabric-default editor kwrite          make KWrite the default text editor
+#   fabric-default editor                 print the current one (text|kwrite|code|nvim)
+#   fabric-default editor text            make Text (fabric-text) the default text editor
 #   fabric-default is browser firefox     exit 0 when it is the default
 #
 # The choice is written to ~/.config/mimeapps.list through xdg-mime: the
@@ -18,6 +18,7 @@ set -uo pipefail
 declare -A DESKTOP=(
   [browser/firefox]="firefox.desktop"
   [browser/chromium]="chromium.desktop"
+  [editor/text]="fabric-text.desktop"
   [editor/kwrite]="org.kde.kwrite.desktop"
   [editor/code]="com.microsoft.VSCode.desktop code.desktop"
   [editor/nvim]="org.neovim.nvim.desktop nvim.desktop"

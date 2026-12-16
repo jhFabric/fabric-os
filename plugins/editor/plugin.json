@@ -1,23 +1,33 @@
 {
   "id": "editor",
   "name": "Editor",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "KWrite (and Kate) as the plain text editor, coloured by the Fabric theme, on META+SHIFT+W.",
+  "description": "Text, Fabric's own plain text editor: Markdown shown rendered or as text, coloured by the Fabric theme, on META+SHIFT+W.",
   "thirdParty": [
     {
-      "name": "KWrite / Kate",
-      "package": "kate",
-      "url": "https://apps.kde.org/kwrite/"
+      "name": "GtkSourceView",
+      "package": "gtksourceview5",
+      "url": "https://gitlab.gnome.org/GNOME/gtksourceview"
+    },
+    {
+      "name": "markdown-it-py",
+      "package": "python-markdown-it-py",
+      "url": "https://github.com/executablebooks/markdown-it-py"
     }
   ],
   "hypr": "hypr.lua",
   "package": {
-    "description": "Fabric OS plugin: KWrite and Kate as the text editor, coloured by the theme",
+    "description": "Fabric OS plugin: Text, the plain text editor that shows Markdown rendered",
     "depends": [
-      "kate"
+      "python",
+      "python-gobject",
+      "gtk4",
+      "libadwaita",
+      "gtksourceview5",
+      "python-markdown-it-py"
     ],
     "optdepends": []
   }

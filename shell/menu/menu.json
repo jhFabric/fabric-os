@@ -385,6 +385,14 @@
               "icon": "󰷉",
               "items": [
                 {
+                  "id": "text",
+                  "label": "Text",
+                  "icon": "󰏫",
+                  "action": "fabric-default editor text",
+                  "checked": "fabric-default is editor text",
+                  "when": "[[ -f /usr/share/applications/fabric-text.desktop || -f /usr/local/share/applications/fabric-text.desktop ]]"
+                },
+                {
                   "id": "kwrite",
                   "label": "KWrite",
                   "icon": "󰏫",

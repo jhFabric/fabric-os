@@ -6,6 +6,19 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, editor)
+- **Text replaces KWrite** as the editor plugin's editor and the default
+  for plain text and Markdown: `fabric-text`, Fabric's own editor (GTK 4,
+  GtkSourceView, markdown-it-py). A Markdown file opens rendered (headings,
+  lists and tasks, tables, quotes and callouts, code with syntax colours);
+  Ctrl+E switches to its text and back, Ctrl+S saves, and a changed file is
+  saved when the page is shown again or the window closes. No title bar,
+  menu or status bar; colours from the palette, live on a theme change.
+  Menu › Knowledge opens its pages read only (`fabric-text --view`), and a
+  file the user may not write opens read only. META+SHIFT+W opens an empty
+  page. KWrite stays choosable in Setup › Defaults › Editor where `kate` is
+  installed; the plugin no longer brings it.
+
 ### Added (2026-12-16)
 - **Favourites in pickers**: in a panel that offers a choice without a
   search field, `f` marks the row under the key cursor as the favourite;

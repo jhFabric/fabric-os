@@ -380,7 +380,7 @@ hl.bind(mainMod .. " + RETURN", hl.dsp.exec_cmd(terminal), { description = "Term
 hl.bind(mainMod .. " + SHIFT + RETURN", hl.dsp.exec_cmd("fabric-browser"), { description = "Browser" })
 -- The default editor (Menu › Setup › Defaults).
 hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime query default text/plain)"]]), { description = "Editor" })
--- File manager (META+E), KWrite (META+SHIFT+W), calculator (META+R) and the
+-- File manager (META+E), Text (META+SHIFT+W), calculator (META+R) and the
 -- other app keys come with their plugins' hypr files (ADR 0010).
 
 -- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:

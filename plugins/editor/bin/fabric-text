@@ -1,0 +1,950 @@
+#!/usr/bin/env python3
+"""Fabric OS :: Text, the plain text editor (editor plugin).
+
+  fabric-text [FILE…]          open each file in a window of its own
+  fabric-text --view FILE…     read only: no editing, no saving
+
+A Markdown file opens rendered (headings, lists, tables, quotes and
+callouts, code with syntax colours); Ctrl+E switches between the rendered
+page and its text. Any other file opens as text. Ctrl+S saves; a changed
+file is also saved when the rendered page is shown again and when the
+window closes. A file the user may not write opens read only, as does every
+file given with --view (Menu › Knowledge).
+
+The colours come from ~/.config/fabric/palette.yaml, the palette fabric-theme
+writes, and follow a theme change while the window is open. The window has
+no title bar, no menu and no status bar.
+
+The process stays until its last window closes, so `SUDO_EDITOR=fabric-text`
+and other callers that wait for the editor work (fabric-edit --root).
+"""
+import atexit
+import os
+import re
+import shutil
+import sys
+import tempfile
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("GtkSource", "5")
+gi.require_version("Gsk", "4.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk, GtkSource, Pango  # noqa: E402
+
+try:
+    from markdown_it import MarkdownIt
+except ImportError:  # the package's dependency; without it Markdown stays text
+    MarkdownIt = None
+
+APP_ID = "fabric.text"
+MARGIN = 40            # space left and right of the text
+WIDTH_PROSE = 760      # readable line length of a rendered page
+WIDTH_CODE = 1100
+LIST_INDENT = 26
+QUOTE_INDENT = 18     # a quote's text right of its bar
+PAD = 14              # a box's inner space left of its text
+MARKDOWN = (".md", ".markdown", ".mdown", ".mkd")
+
+# Atelier Plateau dark, Fabric OS's default, for a machine without a palette.
+FALLBACK = {
+    "base00": "1b1818", "base01": "292424", "base02": "585050", "base03": "655d5d",
+    "base04": "7e7777", "base05": "8a8585", "base06": "e7dfdf", "base07": "f4ecec",
+    "base08": "ca4949", "base09": "b45a3c", "base0A": "a06e3b", "base0B": "4b8b8b",
+    "base0C": "5485b6", "base0D": "7272ca", "base0E": "8464c4", "base0F": "bd5187",
+}
+
+
+def palette_path():
+    config = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+    return os.path.join(config, "fabric", "palette.yaml")
+
+
+class Palette:
+    """The current Base16 colours; text is base06 unless the scheme names
+    another slot with `foreground:` (colour-themes.md)."""
+
+    def __init__(self):
+        values = dict(FALLBACK)
+        foreground = "base06"
+        try:
+            with open(palette_path(), encoding="utf-8") as f:
+                for line in f:
+                    m = re.match(r'\s*(\w+)\s*:\s*"?([^"#\s]*)"?', line)
+                    if not m:
+                        continue
+                    key, value = m.groups()
+                    if key in values and re.fullmatch(r"[0-9a-fA-F]{6}", value):
+                        values[key] = value
+                    elif key == "foreground" and value in values:
+                        foreground = value
+        except OSError:
+            pass
+        self.values = values
+        self.foreground = foreground
+
+    def __getitem__(self, slot):
+        return "#" + self.values[slot]
+
+    @property
+    def fg(self):
+        return self[self.foreground]
+
+
+# --- Syntax colours: a GtkSourceView scheme from the palette -----------------
+# The slots follow fabric-theme's editor theme for KWrite and the Plateau VS
+# Code theme: keywords base0F, functions and operators base0D, types base0A,
+# numbers base09, strings base0B, built-ins base0C, comments base03.
+
+SCHEME_DIR = tempfile.mkdtemp(prefix="fabric-text-", dir=GLib.get_user_runtime_dir())
+atexit.register(shutil.rmtree, SCHEME_DIR, True)
+GtkSource.StyleSchemeManager.get_default().append_search_path(SCHEME_DIR)
+
+
+def write_scheme(p):
+    fg = p.fg
+    styles = [
+        ("text", fg, p["base00"], ""), ("selection", fg, p["base02"], ""),
+        ("cursor", fg, None, ""), ("current-line", None, p["base01"], ""),
+        ("line-numbers", p["base03"], p["base00"], ""),
+        ("bracket-match", None, p["base02"], 'bold="true"'),
+        ("search-match", None, p["base02"], ""),
+        ("def:comment", p["base03"], None, 'italic="true"'),
+        ("def:shebang", p["base03"], None, ""),
+        ("def:keyword", p["base0F"], None, ""), ("def:statement", p["base0F"], None, ""),
+        ("def:type", p["base0A"], None, ""),
+        ("def:function", p["base0D"], None, ""), ("def:operator", p["base0D"], None, ""),
+        ("def:number", p["base09"], None, ""), ("def:boolean", p["base09"], None, ""),
+        ("def:constant", p["base09"], None, ""),
+        ("def:string", p["base0B"], None, ""),
+        ("def:special-char", p["base0C"], None, ""), ("def:builtin", p["base0C"], None, ""),
+        ("def:special-constant", p["base0C"], None, ""),
+        ("def:preprocessor", p["base0C"], None, ""),
+        ("def:note", p["base0A"], None, 'bold="true"'),
+        ("def:warning", p["base0A"], None, ""),
+        ("def:error", p["base08"], None, 'underline="error"'),
+        ("def:insertion", p["base0B"], None, ""), ("def:deletion", p["base08"], None, ""),
+        ("def:heading", fg, None, 'bold="true"'),
+        ("def:emphasis", None, None, 'italic="true"'),
+        ("def:strong-emphasis", None, None, 'bold="true"'),
+        ("def:inline-code", p["base09"], None, ""),
+        ("def:preformatted-section", p["base0B"], None, ""),
+        ("def:link-text", p["base0D"], None, ""),
+        ("def:link-destination", p["base04"], None, 'underline="single"'),
+        ("def:link-symbol", p["base04"], None, ""),
+        ("def:list-marker", p["base09"], None, 'bold="true"'),
+        ("def:thematic-break", p["base03"], None, ""),
+    ]
+    lines = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<style-scheme id="fabric-text" name="Fabric" version="1.0">']
+    for name, fore, back, extra in styles:
+        attrs = [f'name="{name}"']
+        if fore:
+            attrs.append(f'foreground="{fore}"')
+        if back:
+            attrs.append(f'background="{back}"')
+        if extra:
+            attrs.append(extra)
+        lines.append(f"  <style {' '.join(attrs)}/>")
+    lines.append("</style-scheme>")
+    with open(os.path.join(SCHEME_DIR, "fabric-text.xml"), "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    manager = GtkSource.StyleSchemeManager.get_default()
+    manager.force_rescan()
+    return manager.get_scheme("fabric-text")
+
+
+def window_css(p):
+    return f"""
+window, .fabric-text, .fabric-text text {{ background-color: {p['base00']}; color: {p.fg}; }}
+.fabric-text text selection {{ background-color: {p['base02']}; color: {p.fg}; }}
+.fabric-text .cell {{ padding: 5px 12px 5px 0; border-bottom: 1px solid {p['base02']}; color: {p.fg}; }}
+.fabric-text .cell.head {{ font-weight: bold; border-bottom: 2px solid {p['base03']}; }}
+.fabric-text .cell link {{ color: {p['base0D']}; }}
+.fabric-text separator.rule {{ background-color: {p['base02']}; min-height: 1px; margin: 10px 0; }}
+scrollbar slider {{ background-color: {p['base02']}; }}
+"""
+
+
+LANGUAGE_ALIASES = {
+    "sh": "sh", "shell": "sh", "bash": "sh", "zsh": "sh", "console": "sh",
+    "py": "python3", "python": "python3", "js": "js", "javascript": "js",
+    "ts": "typescript", "yml": "yaml", "md": "markdown", "conf": "ini",
+    "toml": "toml", "rs": "rust", "c++": "cpp", "cs": "c-sharp", "qml": "js",
+}
+
+
+def code_language(info):
+    name = (info or "").strip().split(" ")[0].lower()
+    if not name:
+        return None
+    manager = GtkSource.LanguageManager.get_default()
+    return (manager.get_language(LANGUAGE_ALIASES.get(name, name))
+            or manager.guess_language(f"file.{name}", None))
+
+
+# --- The rendered page -------------------------------------------------------
+
+class PageView(Gtk.TextView):
+    """A read-only text view that keeps its tables and rules as wide as the
+    text column."""
+
+    def __init__(self):
+        super().__init__(editable=False, cursor_visible=False,
+                         wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                         left_margin=MARGIN, right_margin=MARGIN,
+                         top_margin=32, bottom_margin=48)
+        self.blocks = []        # (widget, indent, table columns or None)
+        self.boxes = []         # (first offset, last offset, x, background, bar)
+        self._width = 0
+
+    def do_snapshot_layer(self, layer, snapshot):
+        """Code, front matter, quotes and callouts: boxes drawn behind the
+        text, with room between their edge and the text."""
+        if layer != Gtk.TextViewLayer.BELOW_TEXT:
+            return
+        buf = self.get_buffer()
+        right = self.get_width() - MARGIN
+        for first, last, x, background, bar in self.boxes:
+            y1, _h = self.get_line_yrange(buf.get_iter_at_offset(first))
+            y2, h2 = self.get_line_yrange(buf.get_iter_at_offset(last))
+            rect = Graphene.Rect().init(x, y1, right - x, y2 + h2 - y1)
+            if background is not None:
+                rounded = Gsk.RoundedRect()
+                rounded.init_from_rect(rect, 6)
+                snapshot.push_rounded_clip(rounded)
+                snapshot.append_color(background, rect)
+                snapshot.pop()
+            if bar is not None:
+                snapshot.append_color(bar, Graphene.Rect().init(x, y1, 3, y2 + h2 - y1))
+
+    def do_size_allocate(self, width, height, baseline):
+        Gtk.TextView.do_size_allocate(self, width, height, baseline)
+        if width != self._width:
+            self._width = width
+            GLib.idle_add(self.fit_blocks)
+
+    def fit_blocks(self):
+        avail = self._width - 2 * MARGIN
+        layout = self.create_pango_layout("x" * 40)
+        char = max(1.0, layout.get_pixel_size()[0] / 40)
+        for widget, indent, columns in self.blocks:
+            width = max(80, avail - indent)
+            if columns:
+                # Wrapping labels: share the width out by each column's
+                # longest text, so short columns stay narrow.
+                budget = max(len(columns) * 4, int(width / char) - 2 * len(columns))
+                total = sum(c["chars"] for c in columns)
+                for c in columns:
+                    chars = c["chars"] if total <= budget else max(4, c["chars"] * budget // total)
+                    for label in c["labels"]:
+                        label.set_max_width_chars(chars)
+            widget.set_size_request(width, -1)
+        return False
+
+
+def inline_markup(children):
+    """Inline tokens as Pango markup (table cells)."""
+    out = []
+    for t in children or []:
+        if t.type == "text":
+            out.append(GLib.markup_escape_text(t.content))
+        elif t.type in ("softbreak", "hardbreak"):
+            out.append(" ")
+        elif t.type == "code_inline":
+            out.append(f"<tt>{GLib.markup_escape_text(t.content)}</tt>")
+        elif t.type in ("strong_open", "strong_close"):
+            out.append("<b>" if t.nesting > 0 else "</b>")
+        elif t.type in ("em_open", "em_close"):
+            out.append("<i>" if t.nesting > 0 else "</i>")
+        elif t.type in ("s_open", "s_close"):
+            out.append("<s>" if t.nesting > 0 else "</s>")
+        elif t.type == "link_open":
+            href = GLib.markup_escape_text(t.attrGet("href") or "")
+            out.append(f'<a href="{href}">')
+        elif t.type == "link_close":
+            out.append("</a>")
+        elif t.type == "image":
+            out.append(GLib.markup_escape_text(t.content))
+        elif t.type == "html_inline":
+            out.append(" " if re.match(r"<br\s*/?>", t.content, re.I) else GLib.markup_escape_text(t.content))
+    return "".join(out)
+
+
+CALLOUT = re.compile(r"^\[!(\w+)\][+-]?\s*")
+TASK = re.compile(r"^\[([ xX])\]\s+")
+
+
+class Renderer:
+    """Markdown into a Gtk.TextBuffer: tags for text, child widgets for
+    tables and rules, GtkSourceView's highlighting for code."""
+
+    def __init__(self, view, palette, scheme, open_link):
+        self.view = view
+        self.p = palette
+        self.scheme = scheme
+        self.open_link = open_link
+        self.buf = Gtk.TextBuffer()
+        self.links = {}
+        self.children = []      # (widget, anchor), attached once the view shows the buffer
+
+    def rgba(self, slot_or_hex, alpha=1.0):
+        c = Gdk.RGBA()
+        c.parse(self.p[slot_or_hex] if slot_or_hex.startswith("base") else slot_or_hex)
+        c.alpha = alpha
+        return c
+
+    def box(self, first, x, background=None, bar=None):
+        """A box from the character at `first` to the page's last one."""
+        last = max(first, self.buf.get_char_count() - 1)
+        self.view.boxes.append((first, last, x, background, bar))
+
+    # tags
+    def tag(self, name, **props):
+        table = self.buf.get_tag_table()
+        tag = table.lookup(name)
+        if tag is None:
+            tag = Gtk.TextTag(name=name, **props)
+            table.add(tag)
+        return tag
+
+    def insert(self, text, tags):
+        self.buf.insert_with_tags(self.buf.get_end_iter(), text, *tags)
+
+    def block_tag(self, kind, level=0):
+        """The paragraph's margins and spacing from the list and quote depth."""
+        left = MARGIN + LIST_INDENT * self.list_depth() + QUOTE_INDENT * self.quote
+        props = {"left_margin": left, "pixels_below_lines": 10, "pixels_inside_wrap": 3}
+        if kind == "item":
+            # Hanging indent: the bullet sits LIST_INDENT left of the text,
+            # a tab takes the first line to where the wrapped lines start.
+            tabs = Pango.TabArray.new(1, True)
+            tabs.set_tab(0, Pango.TabAlign.LEFT, LIST_INDENT)
+            props.update(left_margin=left - LIST_INDENT, indent=-LIST_INDENT, tabs=tabs,
+                         pixels_below_lines=4)
+        elif kind == "heading":
+            scale = {1: 1.75, 2: 1.45, 3: 1.25, 4: 1.1}.get(level, 1.0)
+            props.update(scale=scale, weight=Pango.Weight.BOLD,
+                         pixels_above_lines=22 if level <= 2 else 14, pixels_below_lines=8,
+                         foreground=self.p["base04"] if level == 6 else self.p.fg)
+        if self.quote:
+            props["right_margin"] = MARGIN + PAD
+            if kind != "heading":
+                props["pixels_below_lines"] = 4
+        key = f"block:{kind}:{level}:{self.list_depth()}:{self.quote}"
+        return self.tag(key, **props)
+
+    def list_depth(self):
+        return len(self.lists)
+
+    # rendering
+    def render(self, text):
+        self.lists = []
+        self.quote = 0
+        self.quotes = []         # (first offset, callout colour) per open quote
+        self.prefix = None       # the bullet waiting for the item's first text
+        self.callout = None      # colour of a callout whose title line is open
+        self.strip_task = False
+        body = text
+        m = re.match(r"---\n(.*?)\n(?:---|\.\.\.)\s*(?:\n|$)", text, re.S)
+        if m:
+            self.frontmatter(m.group(1))
+            body = text[m.end():]
+        if MarkdownIt is None:
+            self.insert(body, [self.tag("plain")])
+            return self.buf
+        md = MarkdownIt("commonmark").enable(["table", "strikethrough"])
+        tokens = md.parse(body)
+        i = 0
+        while i < len(tokens):
+            i = self.block(tokens, i)
+        # No blank line at the end of the page.
+        end = self.buf.get_end_iter()
+        start = end.copy()
+        if start.backward_char() and start.get_char() == "\n":
+            self.buf.delete(start, end)
+        return self.buf
+
+    def frontmatter(self, raw):
+        tag = self.tag("frontmatter", family="monospace", scale=0.9,
+                       foreground=self.p["base04"], left_margin=MARGIN + PAD,
+                       right_margin=MARGIN + PAD, pixels_inside_wrap=2)
+        top = self.tag("box-top", pixels_above_lines=10)
+        bottom = self.tag("box-bottom", pixels_below_lines=10)
+        first = self.buf.get_char_count()
+        lines = raw.split("\n")
+        for n, line in enumerate(lines):
+            tags = [tag] + ([top] if n == 0 else []) + ([bottom] if n == len(lines) - 1 else [])
+            self.insert(line + "\n", tags)
+        self.box(first, MARGIN, background=self.rgba("base01"))
+        self.insert("\n", [self.tag("gap", scale=0.6)])
+
+    def block(self, tokens, i):
+        t = tokens[i]
+        kind = t.type
+        if kind == "heading_open":
+            level = int(t.tag[1])
+            tags = [self.block_tag("heading", level)]
+            self.inline(tokens[i + 1], tags)
+            self.insert("\n", tags)
+            return i + 3
+        if kind == "paragraph_open":
+            item = self.prefix is not None
+            tags = [self.block_tag("item" if item else "para")]
+            if self.prefix is not None:
+                self.insert(self.prefix, tags + [self.tag("bullet", foreground=self.p["base09"])])
+                self.prefix = None
+            self.inline(tokens[i + 1], tags)
+            self.insert("\n", tags)
+            return i + 3
+        if kind in ("bullet_list_open", "ordered_list_open"):
+            start = int(t.attrGet("start") or 1)
+            self.lists.append({"ordered": kind == "ordered_list_open", "n": start})
+            return i + 1
+        if kind in ("bullet_list_close", "ordered_list_close"):
+            self.lists.pop()
+            if not self.lists and not self.quote:
+                self.space()
+            return i + 1
+        if kind == "list_item_open":
+            current = self.lists[-1]
+            bullet = f"{current['n']}." if current["ordered"] else "•"
+            current["n"] += 1
+            nxt = tokens[i + 2] if i + 2 < len(tokens) else None
+            if nxt is not None and nxt.type == "inline" and TASK.match(nxt.content):
+                done = TASK.match(nxt.content).group(1) != " "
+                bullet = "☑" if done else "☐"
+                self.strip_task = True
+            self.prefix = bullet + "\t"
+            return i + 1
+        if kind == "list_item_close":
+            if self.prefix is not None:      # an empty item
+                tags = [self.block_tag("item")]
+                self.insert(self.prefix.rstrip("\t") + "\n", tags)
+                self.prefix = None
+            return i + 1
+        if kind == "blockquote_open":
+            self.quote += 1
+            self.quotes.append((self.buf.get_char_count(), None))
+            nxt = tokens[i + 2] if i + 2 < len(tokens) else None
+            if nxt is not None and nxt.type == "inline":
+                m = CALLOUT.match(nxt.content)
+                if m:
+                    colours = {"tip": "base0B", "success": "base0B", "done": "base0B",
+                               "warning": "base0A", "caution": "base0A", "attention": "base0A",
+                               "danger": "base08", "error": "base08", "bug": "base08",
+                               "failure": "base08", "question": "base0E", "example": "base0E",
+                               "quote": "base04"}
+                    self.callout = (m.group(1), self.p[colours.get(m.group(1).lower(), "base0D")])
+                    self.quotes[-1] = (self.quotes[-1][0], self.callout[1])
+            self.space(quote_edge=True)
+            return i + 1
+        if kind == "blockquote_close":
+            self.space(quote_edge=True)
+            first, colour = self.quotes.pop()
+            x = MARGIN + LIST_INDENT * self.list_depth() + QUOTE_INDENT * (self.quote - 1)
+            if colour:
+                self.box(first, x, background=self.rgba(colour, 0.12), bar=self.rgba(colour))
+            else:
+                self.box(first, x, bar=self.rgba("base03"))
+            self.quote -= 1
+            if not self.quote:
+                self.space()
+            return i + 1
+        if kind in ("fence", "code_block"):
+            self.code(t.content, t.info if kind == "fence" else "")
+            return i + 1
+        if kind == "hr":
+            self.widget(Gtk.Separator(css_classes=["rule"]), None)
+            return i + 1
+        if kind == "table_open":
+            return self.table(tokens, i)
+        if kind == "html_block":
+            tags = [self.block_tag("para"), self.tag("html", foreground=self.p["base04"], family="monospace")]
+            self.insert(t.content.rstrip("\n") + "\n", tags)
+            return i + 1
+        return i + 1
+
+    def space(self, quote_edge=False):
+        """A thin empty line: the padding at a quote's top and bottom edge,
+        or the gap after a list or quote."""
+        props = {"scale": 0.35 if quote_edge else 0.5}
+        self.insert("\n", [self.tag(f"space:{quote_edge}:{self.list_depth()}:{self.quote}", **props)])
+
+    def inline(self, token, block_tags):
+        stack = []
+        callout = self.callout
+        first = True
+        if callout:
+            self.callout = None
+            title_tags = [self.tag(f"callout:{callout[1]}", weight=Pango.Weight.BOLD, foreground=callout[1])]
+        for c in token.children or []:
+            tags = list(block_tags) + stack
+            if callout:
+                tags += title_tags
+            if c.type == "text":
+                text = c.content
+                if first and callout:
+                    text = CALLOUT.sub("", text) or callout[0].capitalize()
+                if first and self.strip_task:
+                    text = TASK.sub("", text)
+                    self.strip_task = False
+                first = False
+                self.insert(text, tags)
+            elif c.type == "softbreak":
+                if callout:                     # the title line ends here
+                    self.insert("\n", block_tags)
+                    callout = None
+                else:
+                    self.insert(" ", tags)
+            elif c.type == "hardbreak":
+                self.insert(" ", tags)
+            elif c.type == "code_inline":
+                self.insert(c.content, tags + [self.tag(
+                    "code-inline", family="monospace", foreground=self.p["base09"],
+                    background=self.p["base01"])])
+            elif c.type in ("strong_open", "em_open", "s_open"):
+                stack.append({
+                    "strong_open": lambda: self.tag("strong", weight=Pango.Weight.BOLD),
+                    "em_open": lambda: self.tag("em", style=Pango.Style.ITALIC),
+                    "s_open": lambda: self.tag("s", strikethrough=True),
+                }[c.type]())
+            elif c.type in ("strong_close", "em_close", "s_close"):
+                if stack:
+                    stack.pop()
+            elif c.type == "link_open":
+                tag = self.tag(f"link:{len(self.links)}", foreground=self.p["base0D"],
+                               underline=Pango.Underline.SINGLE)
+                self.links[tag] = c.attrGet("href") or ""
+                stack.append(tag)
+            elif c.type == "link_close":
+                if stack:
+                    stack.pop()
+            elif c.type == "image":
+                self.insert(c.content or "image", tags + [self.tag(
+                    "image", foreground=self.p["base04"], style=Pango.Style.ITALIC)])
+            elif c.type == "html_inline":
+                if re.match(r"<br\s*/?>", c.content, re.I):
+                    self.insert(" ", tags)
+                else:
+                    self.insert(c.content, tags + [self.tag("html-inline", foreground=self.p["base04"])])
+
+    def code(self, content, info):
+        content = content.rstrip("\n")
+        left = MARGIN + LIST_INDENT * self.list_depth() + QUOTE_INDENT * self.quote
+        body = self.tag(f"code:{left}", family="monospace", left_margin=left + PAD,
+                        right_margin=MARGIN + PAD, wrap_mode=Gtk.WrapMode.CHAR)
+        top = self.tag("box-top", pixels_above_lines=10)
+        bottom = self.tag("box-bottom", pixels_below_lines=10)
+        first = self.buf.get_char_count()
+        src = GtkSource.Buffer()
+        language = code_language(info)
+        if language is not None:
+            src.set_language(language)
+            src.set_style_scheme(self.scheme)
+            src.set_highlight_syntax(True)
+        src.set_text(content)
+        if language is not None:
+            src.ensure_highlight(*src.get_bounds())
+        # Copy the highlighting run by run into the page's own tags; the
+        # first and last line carry the box's top and bottom padding.
+        last = src.get_line_count() - 1
+        for n in range(last + 1):
+            _found, it = src.get_iter_at_line(n)
+            line_end = it.copy()
+            if not line_end.ends_line():
+                line_end.forward_to_line_end()
+            line_tags = [body] + ([top] if n == 0 else []) + ([bottom] if n == last else [])
+            while it.compare(line_end) < 0:
+                nxt = it.copy()
+                if not nxt.forward_to_tag_toggle(None) or nxt.compare(line_end) > 0:
+                    nxt = line_end.copy()
+                self.insert(src.get_text(it, nxt, True), line_tags + self.style_tags(it.get_tags()))
+                it = nxt
+            self.insert("\n", line_tags)
+        self.box(first, left, background=self.rgba("base01"))
+        self.space()
+
+    def style_tags(self, src_tags):
+        out = []
+        for t in src_tags:
+            fg = t.props.foreground_rgba.to_string() if t.props.foreground_set else ""
+            bold = t.props.weight_set and t.props.weight >= Pango.Weight.BOLD
+            italic = t.props.style_set and t.props.style == Pango.Style.ITALIC
+            if not (fg or bold or italic):
+                continue
+            props = {}
+            if fg:
+                props["foreground"] = fg
+            if bold:
+                props["weight"] = Pango.Weight.BOLD
+            if italic:
+                props["style"] = Pango.Style.ITALIC
+            out.append(self.tag(f"hl:{fg}:{bold}:{italic}", **props))
+        return out
+
+    def widget(self, widget, columns):
+        indent = LIST_INDENT * self.list_depth() + QUOTE_INDENT * self.quote
+        tags = [self.tag(f"widget:{indent}", left_margin=MARGIN + indent, pixels_below_lines=12)]
+        anchor = self.buf.create_child_anchor(self.buf.get_end_iter())
+        start = self.buf.get_end_iter()
+        start.backward_char()
+        self.buf.apply_tag(tags[0], start, self.buf.get_end_iter())
+        self.insert("\n", tags)
+        self.children.append((widget, anchor))
+        self.view.blocks.append((widget, indent, columns))
+
+    def table(self, tokens, i):
+        rows = []          # (head, [(markup, align, plain)])
+        head = False
+        row = None
+        while i < len(tokens) and tokens[i].type != "table_close":
+            t = tokens[i]
+            if t.type == "thead_open":
+                head = True
+            elif t.type == "thead_close":
+                head = False
+            elif t.type == "tr_open":
+                row = []
+            elif t.type == "tr_close":
+                rows.append((head, row))
+            elif t.type in ("th_open", "td_open"):
+                style = t.attrGet("style") or ""
+                align = 1.0 if "right" in style else 0.5 if "center" in style else 0.0
+                inline = tokens[i + 1]
+                row.append((inline_markup(inline.children), align, inline.content))
+            i += 1
+        grid = Gtk.Grid(column_spacing=0, row_spacing=0)
+        ncols = max((len(r) for _, r in rows), default=0)
+        columns = [{"chars": 4, "labels": []} for _ in range(ncols)]
+        for y, (is_head, cells) in enumerate(rows):
+            for x in range(ncols):
+                markup, align, plain = cells[x] if x < len(cells) else ("", 0.0, "")
+                label = Gtk.Label(wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR,
+                                  xalign=align, yalign=0.0, hexpand=True, halign=Gtk.Align.FILL,
+                                  css_classes=["cell", "head"] if is_head else ["cell"])
+                try:
+                    label.set_markup(markup)
+                except GLib.Error:
+                    label.set_text(plain)
+                label.connect("activate-link", lambda _l, uri: (self.open_link(uri), True)[1])
+                columns[x]["chars"] = max(columns[x]["chars"], min(60, len(plain) + 1))
+                columns[x]["labels"].append(label)
+                grid.attach(label, x, y, 1, 1)
+        self.widget(grid, columns)
+        return i + 1
+
+
+# --- The window --------------------------------------------------------------
+
+class Window(Adw.ApplicationWindow):
+    def __init__(self, app, path, view_only):
+        super().__init__(application=app, default_width=900, default_height=1000)
+        self.add_css_class("fabric-text")
+        self.path = os.path.abspath(path) if path else None
+        self.markdown = bool(self.path and self.path.lower().endswith(MARKDOWN)) and MarkdownIt is not None
+        self.view_only = view_only or not self.writable()
+        self.closing = False
+
+        self.source = GtkSource.Buffer()
+        self.editor = GtkSource.View(buffer=self.source, wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                                     left_margin=MARGIN, right_margin=MARGIN,
+                                     top_margin=32, bottom_margin=48,
+                                     auto_indent=True, tab_width=4,
+                                     monospace=not self.markdown, editable=not self.view_only)
+        self.editor.add_css_class("fabric-text")
+        self.page = PageView()
+        self.page.add_css_class("fabric-text")
+        self.page.links = {}
+        click = Gtk.GestureClick()
+        click.connect("released", self.on_page_click)
+        self.page.add_controller(click)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self.on_page_motion)
+        self.page.add_controller(motion)
+
+        width = WIDTH_PROSE if self.markdown or not self.path else WIDTH_CODE
+        self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.NONE)
+        self.page_scroll = self.scrolled(self.page, width)
+        self.edit_scroll = self.scrolled(self.editor, width)
+        self.stack.add_named(self.page_scroll, "page")
+        self.stack.add_named(self.edit_scroll, "edit")
+        self.set_content(self.stack)
+
+        keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>e"),
+                                       action=Gtk.CallbackAction.new(lambda *_: self.toggle() or True)))
+        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
+                                       action=Gtk.CallbackAction.new(lambda *_: self.save() or True)))
+        self.add_controller(keys)
+        self.connect("close-request", self.on_close)
+
+        self.load()
+        self.apply_theme()
+        self.show_mode("page" if self.markdown else "edit")
+
+    @staticmethod
+    def scrolled(child, width):
+        clamp = Adw.ClampScrollable(maximum_size=width + 2 * MARGIN,
+                                    tightening_threshold=width + 2 * MARGIN, child=child)
+        return Gtk.ScrolledWindow(child=clamp, hscrollbar_policy=Gtk.PolicyType.NEVER)
+
+    def writable(self):
+        if not self.path:
+            return True
+        if os.path.exists(self.path):
+            return os.access(self.path, os.W_OK)
+        return os.access(os.path.dirname(self.path) or ".", os.W_OK)
+
+    def load(self):
+        text = ""
+        if self.path and os.path.exists(self.path):
+            try:
+                with open(self.path, encoding="utf-8", errors="replace") as f:
+                    text = f.read()
+            except OSError as e:
+                text = ""
+                self.alert("Cannot open the file", str(e))
+                self.view_only = True
+                self.editor.set_editable(False)
+        self.source.begin_irreversible_action()
+        self.source.set_text(text)
+        self.source.end_irreversible_action()
+        self.source.set_modified(False)
+        self.source.place_cursor(self.source.get_start_iter())
+        language = None
+        if self.path:
+            language = GtkSource.LanguageManager.get_default().guess_language(self.path, None)
+        self.source.set_language(language)
+        self.set_title(os.path.basename(self.path) if self.path else "Text")
+
+    # theme
+    def apply_theme(self):
+        self.palette = Palette()
+        app = self.get_application()
+        app.set_css(window_css(self.palette))
+        self.scheme = write_scheme(self.palette)
+        self.source.set_style_scheme(self.scheme)
+        if self.get_realized() and self.stack.get_visible_child_name() == "page":
+            self.render(keep_scroll=True)
+
+    # modes
+    def render(self, keep_scroll=False):
+        fraction = self.scroll_fraction(self.page_scroll) if keep_scroll else 0
+        start, end = self.source.get_bounds()
+        self.page.blocks = []
+        self.page.boxes = []
+        renderer = Renderer(self.page, self.palette, self.scheme, self.open_link)
+        # Built apart from the view, then shown; child widgets attach only
+        # to the buffer the view shows.
+        self.page.set_buffer(renderer.render(self.source.get_text(start, end, True)))
+        for widget, anchor in renderer.children:
+            self.page.add_child_at_anchor(widget, anchor)
+        self.page.links = renderer.links
+        self.page.fit_blocks()
+        if keep_scroll:
+            GLib.idle_add(self.set_scroll_fraction, self.page_scroll, fraction)
+
+    def show_mode(self, name):
+        if name == "page":
+            self.render()
+        self.stack.set_visible_child_name(name)
+        (self.page if name == "page" else self.editor).grab_focus()
+
+    def toggle(self):
+        if not self.markdown:
+            return
+        if self.stack.get_visible_child_name() == "page":
+            if self.view_only:
+                return
+            fraction = self.scroll_fraction(self.page_scroll)
+            self.show_mode("edit")
+            GLib.idle_add(self.set_scroll_fraction, self.edit_scroll, fraction)
+        else:
+            fraction = self.scroll_fraction(self.edit_scroll)
+            if self.source.get_modified() and self.path:
+                self.save()
+            self.show_mode("page")
+            GLib.idle_add(self.set_scroll_fraction, self.page_scroll, fraction)
+
+    @staticmethod
+    def scroll_fraction(scrolled):
+        adj = scrolled.get_vadjustment()
+        span = adj.get_upper() - adj.get_page_size()
+        return adj.get_value() / span if span > 0 else 0
+
+    @staticmethod
+    def set_scroll_fraction(scrolled, fraction):
+        adj = scrolled.get_vadjustment()
+        adj.set_value(fraction * max(0, adj.get_upper() - adj.get_page_size()))
+        return False
+
+    # links on the rendered page
+    def link_at(self, x, y):
+        bx, by = self.page.window_to_buffer_coords(Gtk.TextWindowType.WIDGET, int(x), int(y))
+        found, it = self.page.get_iter_at_location(bx, by)
+        if not found:
+            return None
+        for tag in it.get_tags():
+            if tag in self.page.links:
+                return self.page.links[tag]
+        return None
+
+    def on_page_motion(self, _controller, x, y):
+        self.page.set_cursor_from_name("pointer" if self.link_at(x, y) else "text")
+
+    def on_page_click(self, gesture, _n, x, y):
+        if gesture.get_current_button() != 1:
+            return
+        start, end = self.page.get_buffer().get_selection_bounds() or (None, None)
+        if start is not None and not start.equal(end):
+            return                      # a selection, not a click
+        href = self.link_at(x, y)
+        if href:
+            self.open_link(href)
+
+    def open_link(self, href):
+        if not href or href.startswith("#"):
+            return
+        if re.match(r"^[a-zA-Z][\w+.-]*:", href):
+            Gtk.UriLauncher.new(href).launch(self, None, None)
+            return
+        target = GLib.uri_unescape_string(href.split("#")[0], None) or href
+        if self.path and not os.path.isabs(target):
+            target = os.path.join(os.path.dirname(self.path), target)
+        if not os.path.exists(target):
+            return
+        if target.lower().endswith(MARKDOWN) and not self.source.get_modified():
+            # Follow a link between pages in the same window.
+            self.path = os.path.abspath(target)
+            self.view_only = self.view_only or not self.writable()
+            self.editor.set_editable(not self.view_only)
+            self.load()
+            self.show_mode("page")
+            return
+        Gtk.FileLauncher.new(Gio.File.new_for_path(target)).launch(self, None, None)
+
+    # saving
+    def save(self, then=None):
+        if self.view_only:
+            return True
+        if not self.path:
+            self.save_as(then)
+            return False
+        start, end = self.source.get_bounds()
+        text = self.source.get_text(start, end, True)
+        try:
+            # Write in place: a link stays a link, the file keeps its owner
+            # and mode (sudoedit, the kit's linked files).
+            with open(os.path.realpath(self.path), "w", encoding="utf-8") as f:
+                f.write(text)
+        except OSError as e:
+            self.alert("Cannot save", str(e))
+            return False
+        self.source.set_modified(False)
+        if then:
+            then()
+        return True
+
+    def save_as(self, then=None):
+        dialog = Gtk.FileDialog(modal=True)
+
+        def done(d, result):
+            try:
+                f = d.save_finish(result)
+            except GLib.Error:
+                self.closing = False
+                return
+            self.path = f.get_path()
+            self.markdown = self.path.lower().endswith(MARKDOWN) and MarkdownIt is not None
+            self.editor.set_monospace(not self.markdown)
+            self.set_title(os.path.basename(self.path))
+            self.source.set_language(GtkSource.LanguageManager.get_default().guess_language(self.path, None))
+            self.save(then)
+
+        dialog.save(self, None, done)
+
+    def on_close(self, _window):
+        if self.view_only or not self.source.get_modified():
+            return False
+        if self.path:
+            return not self.save()
+        start, end = self.source.get_bounds()
+        if not self.source.get_text(start, end, True).strip():
+            return False
+        if not self.closing:
+            self.closing = True
+            self.save_as(self.destroy)
+        return True
+
+    def alert(self, heading, body):
+        Gtk.AlertDialog(message=heading, detail=body).show(self)
+
+
+class App(Adw.Application):
+    def __init__(self):
+        super().__init__(application_id=APP_ID,
+                         flags=Gio.ApplicationFlags.NON_UNIQUE | Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.css = Gtk.CssProvider()
+        self.monitor = None
+        self.timer = 0
+
+    def set_css(self, css):
+        self.css.load_from_string(css)
+
+    def do_startup(self):
+        Adw.Application.do_startup(self)
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.PREFER_DARK
+                                                        if Palette().values["base00"] < "808080"
+                                                        else Adw.ColorScheme.PREFER_LIGHT)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), self.css,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+        # fabric-theme replaces the palette by renaming a new file over it:
+        # watch the folder and look at both names of each event.
+        folder = Gio.File.new_for_path(os.path.dirname(palette_path()))
+        try:
+            self.monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
+            self.monitor.connect("changed", self.on_palette)
+        except GLib.Error:
+            self.monitor = None
+
+    def on_palette(self, _monitor, file, other, _event):
+        name = os.path.basename(palette_path())
+        if name not in (file.get_basename() if file else None, other.get_basename() if other else None):
+            return
+        if self.timer:
+            GLib.source_remove(self.timer)
+        self.timer = GLib.timeout_add(200, self.retheme)
+
+    def retheme(self):
+        self.timer = 0
+        dark = Palette().values["base00"] < "808080"
+        Adw.StyleManager.get_default().set_color_scheme(
+            Adw.ColorScheme.PREFER_DARK if dark else Adw.ColorScheme.PREFER_LIGHT)
+        for w in self.get_windows():
+            if isinstance(w, Window):
+                w.apply_theme()
+        return False
+
+    def do_command_line(self, command_line):
+        args = command_line.get_arguments()[1:]
+        view_only = False
+        files = []
+        for a in args:
+            if a == "--view":
+                view_only = True
+            elif a in ("-h", "--help"):
+                command_line.print_literal(__doc__.split("\n\n")[1] + "\n")
+                return 0
+            elif a.startswith("file://"):
+                files.append(Gio.File.new_for_uri(a).get_path())
+            else:
+                files.append(command_line.create_file_for_arg(a).get_path())
+        for path in files or [None]:
+            Window(self, path, view_only and path is not None).present()
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(App().run(sys.argv))
