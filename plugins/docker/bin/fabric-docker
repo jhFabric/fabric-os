@@ -80,7 +80,7 @@ ls_json() { local h; h=$(host); if [[ -n $h ]]; then compose ls -a --format json
 # --- setup and contexts --------------------------------------------------------
 setup() {
   echo "Docker for this machine"
-  sudo -v || die "sudo is needed for the setup"
+  sudo true || die "sudo is needed for the setup"
   sudo pacman -S --needed docker docker-compose docker-buildx || die "installing Docker failed"
   sudo systemctl enable --now docker.socket || die "docker.socket did not start"
   echo

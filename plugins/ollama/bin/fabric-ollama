@@ -126,7 +126,7 @@ setup() {
   hardware
   local pkg; pkg=$(package)
   echo "Ollama for this machine: $pkg ($([[ $GPU == cpu ]] && echo "processor, ${RAM} GB RAM" || echo "GPU, ${VRAM} GB"))"
-  sudo -v || die "sudo is needed for the setup"
+  sudo true || die "sudo is needed for the setup"
   if ! pacman -Q "$pkg" >/dev/null 2>&1; then
     sudo pacman -S --needed "$pkg" || die "installing $pkg failed"
   fi
