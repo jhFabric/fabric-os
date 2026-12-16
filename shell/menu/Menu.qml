@@ -754,7 +754,6 @@ Singleton {
     "tools.features": "setup.plugins.core",
     "setup.plugins.settings.files": "setup.plugins.core.files",
     "setup.plugins.settings.obsidian": "setup.plugins.core.obsidian",
-    "setup.plugins.settings.translator": "toolbox.translator",
     "setup.plugins.settings": "setup.plugins",
     "tools.doctor": "toolbox.system.doctor",
     "tools.dictation": "toolbox.ai.dictation",

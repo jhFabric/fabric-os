@@ -21,18 +21,17 @@ the function bar (`components/FunctionBar.qml`) and the legend
 
 ## Use
 
-*Menu › Toolbox › Translator*:
+A command and a hotkey, no menu rows (Jonas, 2026-12-16):
 
-- **Set up** — `fabric-translator setup`: this user's Python environment
-  (CTranslate2 and sentencepiece, which are not in Arch's repositories) in
-  `~/.local/share/fabric-translator/venv` and, the first time, German ⇄
-  English. Run it again to update the environment.
-- **Open** — `fabric-translator`, once it is set up.
-- **Remove** — `fabric-translator uninstall`: the environment goes,
+- **META+SHIFT+T** or the launcher command **Translator** — opens and
+  closes the card (`fabric-translator`, `hypr.lua`), once it is set up.
+- Launcher command **Translator: set up** — `fabric-translator setup`:
+  this user's Python environment (CTranslate2 and sentencepiece, which are
+  not in Arch's repositories) in `~/.local/share/fabric-translator/venv`
+  and, the first time, German ⇄ English. Run it again to update the
+  environment.
+- `fabric-translator uninstall` in a terminal removes the environment;
   downloaded languages stay.
-
-Launcher commands: **Translator** and **Translator: set up**. Fabric OS
-binds no key; a profile can (Fabric-Userspace-Jonas: META+SHIFT+T).
 
 The legend at the bottom left of the screen names the keys of the current
 tab:
@@ -98,6 +97,7 @@ fabric-translator langs
 | `LangPicker.qml` | the From/To language search |
 | `translator.py` | dictionary, word forms, typo correction, MT, pair installer |
 | `bin/fabric-translator` | toggles the card; set up, remove; the backend's commands |
+| `hypr.lua` | META+SHIFT+T |
 
 Data: `~/.local/share/fabric-translator/` (environment, models,
 dictionaries, word forms). Config: `~/.config/fabric-translator/config.json`

@@ -1,14 +1,15 @@
 {
   "id": "translator",
   "name": "Translator",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "The offline translator (words to sentences, German ⇄ English and more): a card of Fabric's shell, Menu › Toolbox › Translator sets it up per user, opens it and removes it.",
+  "description": "The offline translator (words to sentences, German ⇄ English and more): a card of Fabric's shell on META+SHIFT+T and the launcher command Translator; Translator: set up prepares it per user.",
   "overlays": {
     "translator": "Translator.qml"
   },
+  "hypr": "hypr.lua",
   "commands": [
     {
       "id": "translator",
@@ -32,46 +33,6 @@
       "when": "! fabric-translator installed"
     }
   ],
-  "menu": {
-    "items": [
-      {
-        "id": "toolbox",
-        "items": [
-          {
-            "id": "translator",
-            "label": "Translator",
-            "icon": "󰗊",
-            "description": "Offline, words to sentences",
-            "items": [
-              {
-                "id": "open",
-                "label": "Open",
-                "icon": "󰗊",
-                "action": "fabric-translator",
-                "when": "fabric-translator installed"
-              },
-              {
-                "id": "setup",
-                "label": "Set up",
-                "icon": "󰏗",
-                "description": "German ⇄ English; more pairs in its From/To tabs",
-                "action": "fabric-dialog fabric-translator setup",
-                "when": "! fabric-translator installed"
-              },
-              {
-                "id": "remove",
-                "label": "Remove",
-                "icon": "󰆴",
-                "description": "Downloaded languages stay",
-                "action": "fabric-dialog fabric-translator uninstall",
-                "when": "fabric-translator installed"
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  },
   "thirdParty": [
     {
       "name": "CTranslate2",

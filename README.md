@@ -265,9 +265,9 @@ live (`shell/Features.qml`); a missing entry has its default.
   overlay* — and the right click does the other.
 - **Translator** (functions) — an offline card (WikDict, OPUS-MT via
   CTranslate2) of Fabric's shell, an overlay of the `translator` plugin
-  (`plugins/translator/`). Toolbox › Translator sets it up per user (a
-  Python environment and German ⇄ English, `fabric-translator setup`),
-  opens it and removes it. META+SHIFT+T in Fabric-Userspace-Jonas.
+  (`plugins/translator/`), on META+SHIFT+T and the launcher command
+  *Translator*; *Translator: set up* prepares it per user (a Python
+  environment and German ⇄ English). No menu rows.
 
 ## Your own config
 

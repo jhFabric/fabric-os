@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, translator: command and hotkey)
+- The translator has no menu rows any more (Toolbox › Translator is gone):
+  META+SHIFT+T (the plugin's `hypr.lua`) and the launcher commands
+  *Translator* and *Translator: set up*. Menu rows come only on Jonas's
+  instruction.
+
 ### Changed (2026-12-16, translator is a plugin of the shell)
 - **Translator merged into fabric-os** (`plugins/translator/`, the history
   of `jhFabric/fabric-translator` kept): its card is part of Fabric's shell

@@ -5,7 +5,8 @@
 #   fabric-translator               toggle the translator card
 #   fabric-translator show | hide
 #   fabric-translator setup         this user's Python environment and, the
-#                                   first time, German ⇄ English
+#                                   first time, German ⇄ English (the
+#                                   launcher command "Translator: set up")
 #   fabric-translator installed     true once set up (menu ticks)
 #   fabric-translator uninstall     remove the environment; languages stay
 #   fabric-translator translate de en "Text"   one translation, as JSON
@@ -51,14 +52,14 @@ setup() {
       "$PY" -I "$BACKEND" install "${p%-*}" "${p#*-}" | awk '!/%/'
     done
   fi
-  echo ":: Done. Menu › Toolbox › Translator › Open, or the launcher: Translator."
+  echo ":: Done. META+SHIFT+T, or the launcher command Translator."
 }
 
 cmd="${1:-toggle}"
 case "$cmd" in
   toggle | show | hide)
     if [[ $cmd != hide ]] && ! installed; then
-      die "Not set up yet: Menu › Toolbox › Translator › Set up."
+      die "Not set up yet: the launcher command Translator: set up."
     fi
     # "show" is a subcommand of qs itself; the card's IPC calls it "open".
     qs -c fabric ipc call translator "${cmd/#show/open}" >/dev/null 2>&1 \
@@ -77,7 +78,7 @@ case "$cmd" in
     echo "Translator environment removed; downloaded languages stay in $DATA."
     ;;
   serve | translate | install | remove | langs)
-    installed || die "Not set up yet: Menu › Toolbox › Translator › Set up."
+    installed || die "Not set up yet: the launcher command Translator: set up."
     exec "$PY" -I "$BACKEND" "$@"
     ;;
   -h | --help | help)
