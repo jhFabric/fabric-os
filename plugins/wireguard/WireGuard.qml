@@ -9,7 +9,8 @@ import "Nm.js" as Nm
 // NetworkManager profile of type wireguard, switched with nmcli, which needs
 // no password for a local wheel user. The icon is green while a tunnel is up.
 // Left click: the tunnel list; right click: switch the main tunnel (the one
-// up, else the one last used, else the first). Hidden without tunnels.
+// up, else the favourite — `f` on a tunnel in the list — else the one last
+// used, else the first). Hidden without tunnels.
 BarButton {
   id: root
 
@@ -26,7 +27,8 @@ BarButton {
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
     else if (button === Qt.RightButton) {
-      const t = up || tunnels.find(x => x.uuid === lastUuid) || tunnels[0]
+      const fav = Favourites.get(popup.favourites)
+      const t = up || tunnels.find(x => x.uuid === fav) || tunnels.find(x => x.uuid === lastUuid) || tunnels[0]
       if (t) toggleTunnel(t)
     } else refresh()
   }
@@ -67,8 +69,9 @@ BarButton {
     id: popup
     owner: root
     name: "wireguard"
+    favourites: "wireguard-tunnels"  // f marks a tunnel (Favourites.qml)
     contentWidth: 260
-    onAboutToOpen: root.refresh()
+    onAboutToOpen: { root.refresh(); Qt.callLater(popup.preselect) }
 
     Column {
       width: parent.width
@@ -80,9 +83,14 @@ BarButton {
           required property var modelData
           width: parent.width; height: 34
           Rectangle { anchors.fill: parent; color: modelData.active ? Theme.pressed : "transparent" }
-          Label { anchors.verticalCenter: parent.verticalCenter; x: 6; text: modelData.name; color: modelData.active ? Theme.selected : Theme.foreground }
+          Label {
+            anchors.verticalCenter: parent.verticalCenter; x: 6
+            text: modelData.name + (Favourites.is(popup.favourites, modelData.uuid) ? "  \u2605" : "")
+            color: modelData.active ? Theme.selected : Theme.foreground
+          }
           Switch {
             anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+            favKey: modelData.uuid
             checked: modelData.active
             onToggled: root.toggleTunnel(modelData)
           }

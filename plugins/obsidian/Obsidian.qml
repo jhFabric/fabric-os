@@ -56,10 +56,9 @@ BarButton {
           const f = l.split("\t")
           return { name: f[0], path: f[1] || "" }
         })
-        // The key cursor on the newest vault, so Enter opens it at once.
-        Qt.callLater(() => {
-          if (popup.opened && !popup.navItem && popup.navItems().length) popup.setNav(popup.navItems()[0])
-        })
+        // The key cursor on the favourite vault (f), else the newest, so
+        // Enter opens it at once.
+        Qt.callLater(() => { if (popup.opened && !popup.navItem) popup.preselect() })
       }
     }
   }
@@ -68,6 +67,7 @@ BarButton {
     id: popup
     owner: root
     name: "obsidian"                 // fabric-obsidian pick
+    favourites: "obsidian-vaults"    // f marks a vault (Favourites.qml)
     contentWidth: 300
     onAboutToOpen: { root.refresh(); keyTimer.restart() }
 
@@ -81,6 +81,12 @@ BarButton {
 
       Heading { text: "Obsidian" }
       Label {
+        visible: root.vaults.length > 1
+        text: "f on a vault: your favourite, chosen first"
+        color: Theme.muted
+        font.pixelSize: 11
+      }
+      Label {
         visible: root.vaults.length === 0
         text: "No vaults yet — open one in Obsidian first"
         color: Theme.muted
@@ -92,6 +98,8 @@ BarButton {
           icon: "\uE6BB"
           text: modelData.name
           detail: modelData.path.replace(Quickshell.env("HOME"), "~")
+          favKey: modelData.path || modelData.name
+          picker: popup.favourites
           onClicked: root.open(modelData)
         }
       }

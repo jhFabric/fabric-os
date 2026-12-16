@@ -13,6 +13,10 @@ PopupWindow {
 
   required property Item owner
   property string name: ""          // for `qs ipc call bar toggle <name>`
+  // A picker (a choice without a search field) names itself here: `f` on
+  // a row with `favKey` makes it the favourite, and the key cursor starts
+  // on the favourite when the panel opens (Favourites.qml).
+  property string favourites: ""
   readonly property string screenName: owner.QsWindow.window && owner.QsWindow.window.screen
     ? owner.QsWindow.window.screen.name : ""
   property int contentWidth: 320
@@ -66,6 +70,14 @@ PopupWindow {
       return Math.abs(p.y - q.y) > 6 ? p.y - q.y : p.x - q.x
     })
   }
+  // The key cursor on the favourite row, else the chosen one (`active`),
+  // else the first; a picker calls this once its rows are there.
+  function preselect() {
+    const items = navItems()
+    if (!items.length) return
+    const fav = favourites !== "" ? Favourites.get(favourites) : ""
+    setNav(items.find(i => fav !== "" && i.favKey === fav) || items.find(i => i.active === true) || items[0])
+  }
   function setNav(it) {
     if (navItem && navItem !== it) navItem.keyFocus = false
     navItem = it
@@ -108,7 +120,7 @@ PopupWindow {
     if (items.length === 0) return false
     const at = items.indexOf(navItem)
     const move = (d) => {
-      if (at < 0) { setNav(items.find(i => i.active === true) || items[0]); return }
+      if (at < 0) { preselect(); return }
       setNav(items[Math.max(0, Math.min(items.length - 1, at + d))])
     }
     switch (e.key) {
@@ -123,6 +135,11 @@ PopupWindow {
       case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space:
         if (at >= 0) navItem.activate()
         else move(1)
+        return true
+      case Qt.Key_F:
+        if (favourites === "" || (e.modifiers & ~Qt.KeypadModifier) !== Qt.NoModifier) return false
+        if (at < 0 || !navItem.favKey) return false
+        Favourites.toggle(favourites, navItem.favKey)
         return true
     }
     return false

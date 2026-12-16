@@ -8,6 +8,7 @@ Item {
   signal toggled()
   property bool navigable: true
   property bool keyFocus: false
+  property string favKey: ""       // in a picker (Popup.favourites)
   function activate() { toggled() }
 
   implicitWidth: 34

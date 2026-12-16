@@ -13,6 +13,11 @@ Item {
   property string detail: ""
   property string value: ""
   property bool active: false
+  // In a picker (Popup.favourites): this row's key for the favourite; a
+  // favourite row shows a star.
+  property string favKey: ""
+  property string picker: ""
+  readonly property bool favourite: picker !== "" && Favourites.is(picker, favKey)
   property bool enabled: true
   // The panel's key cursor (Popup.qml).
   property bool navigable: true
@@ -51,8 +56,8 @@ Item {
   Label {
     id: val
     anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-    text: row.value
-    color: Theme.muted
+    text: row.favourite ? (row.value !== "" ? row.value + "  \u2605" : "\u2605") : row.value
+    color: row.favourite ? Theme.accent : Theme.muted
     font.pixelSize: 12
   }
 

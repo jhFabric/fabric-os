@@ -167,7 +167,18 @@ passes the arrows and Enter on: Up/Down move a key cursor (a lighter ground)
 through the panel's rows, buttons, switches and sliders in reading order,
 starting on the chosen row; Left/Right move a slider by 5 % or step along a
 row of buttons; Enter or Space acts like a click. A control joins by having
-`navigable`, `keyFocus` and `activate()` (`components/Popup.qml`). And
+`navigable`, `keyFocus` and `activate()` (`components/Popup.qml`).
+
+**Favourites in pickers** (a rule for every plugin): a panel that offers a
+choice without a search field sets `favourites: "<picker>"` on its Popup
+and `favKey` on its rows. `f` on the row under the key cursor makes it the
+picker's favourite (again: none), shown with a star; the next time the
+panel opens, the key cursor starts on it, so Enter is enough. One
+favourite per picker, in `~/.local/state/fabric/favourites.json`
+(`Favourites.qml`). The Obsidian vault picker and the WireGuard tunnels
+use it (there the favourite is also the right click's main tunnel). Lists
+with a search field — the menu, the launcher — are not pickers: `f` is
+typed there. And
 the panel's outside-click grab is armed a moment after it maps: armed at once,
 Hyprland leaves the not yet existing panel off the grab and it gets no
 pointer input at all.

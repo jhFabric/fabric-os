@@ -506,6 +506,10 @@ Quickshell bar and menu. Work only in this folder: \`$dst\`.
   \`set -uo pipefail\` and pass \`shellcheck -S warning\`.
 - Software the plugin needs is installed with pacman (or yay for the AUR);
   name it in \`thirdParty\` and in the README, do not install it silently.
+- A panel that offers a choice without a search field (a picker) follows
+  Fabric's favourites rule: \`favourites: "<picker>"\` on its Popup and
+  \`favKey\` on its rows, so \`f\` marks a favourite that is preselected
+  next time (\`Favourites.qml\` in the Fabric shell).
 - Keep \`README.md\` current: what the plugin does, its rows, keys and
   commands.
 - Try it: menu rows and commands show the next time the menu opens; a bar
