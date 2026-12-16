@@ -1,13 +1,15 @@
-pragma Singleton
-
 import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The launcher's ranking: what was picked, how often, after which typing.
-// Kept in ~/.local/state/fabric/launcher.json:
+// One ranking of the launcher: what was picked, how often, after which
+// typing. Each tab has its own (Menu.qml): the Runner's in
+// ~/.local/state/fabric/launcher-runner.json (KEY "app:<desktop id>" or
+// "cmd:<command id>"), the Files tab's in launcher-files.json
+// ("file:<path>"). Both hold
 //   {"items": {KEY: {"score": n, "missed": n}}, "typed": {TEXT: {KEY: n}}}
-// KEY is "app:<desktop id>", "cmd:<command id>" or "file:<path>".
+// The one launcher.json of before (2026-12-16) is split into them once:
+// each takes the keys of its `kinds`.
 //
 // Only a pick counts (Enter or a click on a launcher row; Escape does not),
 // and time never does: scores wait however long the launcher was not used.
@@ -16,10 +18,13 @@ import Quickshell.Io
 // its score, down to 1; picking it once resets that. Scores stop at `cap`,
 // so a new favourite can overtake an old one. What was picked after typing
 // a text counts for that text too ("ff" → Firefox).
-Singleton {
+Scope {
   id: ranking
 
-  readonly property string path: Quickshell.env("HOME") + "/.local/state/fabric/launcher.json"
+  required property string pool            // "runner" or "files"
+  required property var kinds              // its key prefixes: ["app:", "cmd:"]
+  readonly property string dir: Quickshell.env("HOME") + "/.local/state/fabric"
+  readonly property string path: dir + "/launcher-" + pool + ".json"
   readonly property int cap: 50
   readonly property int patience: 5
   readonly property real fall: 0.85
@@ -36,15 +41,41 @@ Singleton {
     atomicWrites: true
     onFileChanged: reload()
     onLoaded: ranking.load(text())
-    onLoadFailed: { ranking.items = {}; ranking.typed = {} }   // none yet, or reset
+    onLoadFailed: { ranking.items = {}; ranking.typed = {}; legacy.path = ranking.dir + "/launcher.json" }   // none yet: the old file?
     onSaveFailed: mkdir.running = true
+  }
+
+  // The single launcher.json of before: this pool's keys, once.
+  FileView {
+    id: legacy
+    path: ""
+    printErrors: false
+    onLoaded: ranking.adopt(text())
   }
 
   // The state folder of a fresh account may not exist yet.
   Process {
     id: mkdir
-    command: ["mkdir", "-p", Quickshell.env("HOME") + "/.local/state/fabric"]
+    command: ["mkdir", "-p", ranking.dir]
     onExited: (code) => { if (code === 0) ranking.save() }
+  }
+
+  function mine(key) { return kinds.some(k => key.startsWith(k)) }
+
+  function adopt(text) {
+    let d
+    try { d = JSON.parse(text) } catch (e) { return }
+    const it = {}, ty = {}
+    for (const k of Object.keys(d.items || {})) if (mine(k)) it[k] = d.items[k]
+    for (const t of Object.keys(d.typed || {})) {
+      const m = {}
+      for (const k of Object.keys(d.typed[t])) if (mine(k)) m[k] = d.typed[t][k]
+      if (Object.keys(m).length) ty[t] = m
+    }
+    if (!Object.keys(it).length) return
+    items = it
+    typed = ty
+    save()
   }
 
   function load(text) {
@@ -116,7 +147,7 @@ Singleton {
     save()
   }
 
-  // The file keys with a score: the Files category shows them first.
+  // The file keys with a score: the Files tab shows them first.
   function scoredFiles() {
     return Object.keys(items).filter(k => k.startsWith("file:")).sort((a, b) => score(b) - score(a))
       .map(k => k.slice(5))

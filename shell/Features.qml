@@ -4,7 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The optional parts of the desktop, as chosen in Menu › Setup › Plugins › Settings
+// The optional parts of the desktop, as chosen in a plugin's menu under Menu › Setup › Plugins
 // (bin/fabric-feature writes ~/.config/fabric/features.json; the shell
 // follows the file live). Which settings exist and their defaults are the
 // plugins' business ("settings" in plugin.json): `values` holds the file as

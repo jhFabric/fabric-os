@@ -1,9 +1,13 @@
 # Virtual machines
 
-An add-on (not installed by default): virtual machines on
+A core plugin (installed by default): virtual machines on
 [libvirt](https://libvirt.org/) with QEMU, in libvirt's system instance
-(`qemu:///system`, the one virt-manager shows too). Install it with
-`fabric-plugin install vm` or from Menu › Setup › Plugins.
+(`qemu:///system`, the one virt-manager shows too). Menu › Toolbox ›
+Virtual machines is there on every system: while the plugin is missing or
+off, its one row *Install* runs `fabric-plugin act on vm` (installs or
+switches it on); then the rows below follow. A QEMU started by hand (the
+Fabric OS test VM's `vm/ctl.sh`) is not a libvirt machine and is not
+listed.
 
 ## Menu › Toolbox › Virtual machines
 

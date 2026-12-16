@@ -7,6 +7,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 import qs.components
+import "Calc.js" as Calc
 
 // The Fabric OS menu: a keyboard-first card in the middle of the focused
 // monitor (square card with a teal border, the row under the cursor filled
@@ -20,8 +21,9 @@ import qs.components
 // closes. A click outside the card closes it.
 //
 // The launcher (Apps › Launcher, tapping META) is a separate tool in the
-// same card: its search finds the apps and the launcher commands (the
-// plugins' and the user's) by name or alias, "= <math>" shows a result in place, and
+// same card with two tabs, each its own search pool with its own ranking:
+// Runner (the apps, the launcher commands of the plugins and the user, and
+// the calculator: a formula shows its result as the first row) and Files.
 // Escape closes it — it never goes back into the menu.
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
@@ -129,6 +131,7 @@ Singleton {
   function checkConditions() {
     if (!tree || guards.running) return
     const conds = inLauncher ? [] : conditions(tree, [])
+    if (!inLauncher) for (const m of pluginParts("setupMenu")) conditions(m, conds)
     for (const c of commands) if (c.when && conds.indexOf(c.when) < 0) conds.push(c.when)
     if (!conds.length) return
     guards.conds = conds
@@ -261,12 +264,19 @@ Singleton {
 
   // ---------------------------------------------------------------- launcher
 
-  // The launcher's categories; Tab and Shift+Tab switch them (All again on
-  // every open). All holds the apps, the commands and the files picked
-  // before; Files searches the home folder (fabric-files).
-  readonly property var categories: ["All", "Apps", "Files", "Commands"]
+  // The launcher's two tabs, each a search pool of its own with its own
+  // ranking; Tab and Shift+Tab switch them (Runner again on every open).
+  // Runner: the apps, the commands and the calculator. Files: the home
+  // folder (fabric-files), the picked ones first.
+  readonly property var categories: ["Runner", "Files"]
   property int category: 0
   readonly property string categoryName: categories[category]
+
+  Ranking { id: runnerRank; pool: "runner"; kinds: ["app:", "cmd:"] }
+  Ranking { id: filesRank; pool: "files"; kinds: ["file:"] }
+
+  // The ranking of the tab that is open.
+  readonly property var ranking: categoryName === "Files" ? filesRank : runnerRank
 
   function switchCategory(delta) {
     category = (category + delta + categories.length) % categories.length
@@ -316,12 +326,12 @@ Singleton {
       if (code !== 0) return
       const keep = {}
       for (const p of existsOut.text.split("\n")) if (p !== "") keep["file:" + p] = true
-      Ranking.prune("file:", keep)
+      filesRank.prune("file:", keep)
     }
   }
 
   function pruneFiles() {
-    const paths = Ranking.scoredFiles()
+    const paths = filesRank.scoredFiles()
     if (!paths.length || existsProc.running) return
     existsProc.command = ["fabric-files", "exists"].concat(paths)
     existsProc.running = true
@@ -340,40 +350,32 @@ Singleton {
 
   // A picked file from the ranking alone (its folder or file kind as picked).
   function scoredFileRow(path) {
-    const item = Ranking.items["file:" + path] || {}
+    const item = filesRank.items["file:" + path] || {}
     return fileRow({ name: path.slice(path.lastIndexOf("/") + 1) || path, path: path, kind: item.kind || "file" })
   }
 
-  // The launcher's rows for the search F (lower case, trimmed). Rows rank by
-  // what was picked (Ranking.rank), then names that start with the search,
-  // then by name (apps and commands alike).
+  // The launcher's rows for the search F (lower case, trimmed) in the open
+  // tab. Rows rank by what was picked in that tab (its Ranking), then names
+  // that start with the search, then by name (apps and commands alike).
   function launcherRows(f) {
     whenOk
-    Ranking.items
-    Ranking.typed
-    const cat = categoryName
-    let pool = []
-    if (cat === "Files") {
+    runnerRank.items; runnerRank.typed
+    filesRank.items; filesRank.typed
+    if (categoryName === "Files") {
       const fetched = filesFor === filter.trim() ? files : []
       const seen = {}
-      pool = Ranking.scoredFiles().map(scoredFileRow).concat(fetched.map(fileRow)).filter(r => !seen[r.key] && (seen[r.key] = true))
+      const pool = filesRank.scoredFiles().map(scoredFileRow).concat(fetched.map(fileRow)).filter(r => !seen[r.key] && (seen[r.key] = true))
       if (!pool.length)
         return [{ kind: "info", label: filesLoading ? "…" : f === "" ? "No recent files" : "Nothing found",
                   icon: Theme.glyph(0xF0214), image: "", description: "", muted: true }]
       if (f === "") return pool.slice(0, 60)
       // The search found them by name already; the picked ones must match.
       const words = f.split(/\s+/)
-      return order(pool.filter(r => !r.key.startsWith("file:") || fetched.some(x => "file:" + x.path === r.key) || matches(r, words)), f, words).slice(0, 60)
+      return order(pool.filter(r => fetched.some(x => "file:" + x.path === r.key) || matches(r, words)), f, words, filesRank).slice(0, 60)
     }
-    if (cat === "All" || cat === "Commands") pool = pool.concat(liveCommands().map(commandRow))
-    if (cat === "All" || cat === "Apps") pool = pool.concat(apps.map(appRow))
-    if (cat === "All") pool = pool.concat(Ranking.scoredFiles().map(scoredFileRow))
-    if (f === "") {
-      // Empty: in All the apps, and what was picked before on top; in the
-      // others the whole category, picked ones on top.
-      if (cat === "All") pool = pool.filter(r => r.kind === "app" || Ranking.score(r.key) > 0)
-      return order(pool, "", [""]).slice(0, cat === "All" || cat === "Apps" ? 400 : 200)
-    }
+    // Runner: the commands and the apps; a formula's result on top.
+    const pool = liveCommands().map(commandRow).concat(apps.map(appRow))
+    if (f === "") return order(pool, "", [""], runnerRank).slice(0, 400)
     const words = f.split(/\s+/)
     const seen = {}
     const hits = pool.filter(r => matches(r, words)).filter(r => {
@@ -381,16 +383,18 @@ Singleton {
       if (seen[r.node.action]) return false
       return (seen[r.node.action] = true)
     })
-    return order(hits, f, words).slice(0, 60)
+    const result = Calc.evaluate(filter)
+    return (result !== "" ? [calcRow(result)] : []).concat(order(hits, f, words, runnerRank).slice(0, 60))
   }
 
-  // Sorted by rank; ties by name, files in the order the search found them
-  // (folders and short paths first). Names compare as lower-case strings:
-  // localeCompare costs about 2 ms per hundred calls in the shell's
-  // JavaScript, which made an empty launcher line take 260 ms (venus).
-  function order(rows, f, words) {
+  // Sorted by rank in RANK (a tab's Ranking); ties by name, files in the
+  // order the search found them (folders and short paths first). Names
+  // compare as lower-case strings: localeCompare costs about 2 ms per
+  // hundred calls in the shell's JavaScript, which made an empty launcher
+  // line take 260 ms (venus).
+  function order(rows, f, words, rank) {
     return rows.map((r, i) => ({ r: r, i: i, n: r.label.toLowerCase(),
-                                 k: Ranking.rank(r.key, f, f !== "" && leads(r, words[0])) }))
+                                 k: rank.rank(r.key, f, f !== "" && leads(r, words[0])) }))
       .sort((a, b) => b.k - a.k
                       || (a.r.kind === "file" && b.r.kind === "file" ? a.i - b.i : a.n < b.n ? -1 : a.n > b.n ? 1 : a.i - b.i))
       .map(x => x.r)
@@ -398,39 +402,12 @@ Singleton {
 
   // ---------------------------------------------------------------- math
 
-  // "= 19% of 240" in the launcher: one row with the result (fabric-calc,
-  // Qalculate!'s engine); Enter copies it.
-  property string calcText: ""
-  property bool calcOk: false
-  property bool calcStale: false
-  readonly property bool calcMode: isCalc(filter)
-  // runCalc asks this itself: in onFilterChanged the binding above still
-  // holds the value for the old filter (a pasted or IPC-typed "= 1+2" never
-  // computed, and the next change computed an empty line).
-  function isCalc(text) { return /^\s*=/.test(text) && !!current && current.provider === "apps" }
-
-  Process {
-    id: calcProc
-    stdout: StdioCollector { id: calcOut }
-    stderr: StdioCollector { id: calcErr }
-    onExited: (code) => {
-      menu.calcOk = code === 0
-      menu.calcText = (code === 0 ? calcOut.text : calcErr.text).trim()
-      if (menu.calcStale) menu.runCalc()
-    }
-  }
-
-  function runCalc() {
-    if (!isCalc(filter)) { calcText = ""; calcOk = false; return }
-    if (calcProc.running) { calcStale = true; return }
-    calcStale = false
-    calcProc.command = ["fabric-calc", filter]
-    calcProc.running = true
-  }
-
-  function calcRow() {
-    return { kind: "calc", label: calcText || "…", icon: Theme.glyph(0xF00EC), image: "",
-             description: calcOk ? "Enter copies the result" : "", muted: !calcOk }
+  // A formula typed in the Runner ("2+3*4", "19% of 240", Calc.js) shows its
+  // one result as the first row; Enter copies it. Nothing else changes:
+  // the apps and commands that match follow below it.
+  function calcRow(result) {
+    return { kind: "calc", result: result, label: "= " + result, icon: Theme.glyph(0xF00EC), image: "",
+             description: filter.trim().replace(/^=+\s*/, "") + " · Enter copies the result" }
   }
 
   // ---------------------------------------------------------------- clipboard
@@ -540,7 +517,6 @@ Singleton {
 
   onFilterChanged: {
     runPreview()
-    runCalc()
     if (inLauncher && categoryName === "Files") filesTimer.restart()
   }
 
@@ -608,7 +584,7 @@ Singleton {
     if (!listed.length) return note(node.empty || "Nothing here")
     return listed.map(e => ({ kind: "listitem", node: node, value: e.value, label: e.label, text: e.text,
                               icon: node.itemIcon || "", image: "", description: e.detail, keys: e.detail,
-                              opens: !!node.open, enterLabel: e.enterLabel,
+                              opens: !!node.open || !!pluginMenu(node, e.value), enterLabel: e.enterLabel,
                               delLabel: !node.del ? "" : e.delLabel !== null ? e.delLabel : (node.delLabel || "delete") }))
   }
 
@@ -618,6 +594,19 @@ Singleton {
     const q = "'" + String(row.value).replace(/'/g, "'\\''") + "'"
     return { label: row.label, icon: row.icon, description: row.description,
              items: row.node.open.items.map(it => Object.assign({}, it, it.action ? { action: it.action + " " + q } : {})) }
+  }
+
+  // Setup › Plugins (a list with "pluginMenus"): a plugin that is on and has
+  // a "setupMenu" in its plugin.json opens that as its own menu — its
+  // settings — with Details at the end (what Enter showed before).
+  function pluginMenu(node, id) {
+    if (!node.pluginMenus) return null
+    const p = Plugins.registry[id]
+    if (!p || !p.enabled || !p.setupMenu || !(p.setupMenu.items || []).length) return null
+    return { id: id, label: p.name || id, icon: node.itemIcon || "", description: p.description || "",
+             items: p.setupMenu.items.concat([{ id: "details", label: "Details", icon: Theme.glyph(0xF02FD),
+                                                description: "Version, folder, what it requires and wraps",
+                                                action: "fabric-dialog fabric-plugin act on " + quote(id) }]) }
   }
 
   // Del on the row under the cursor: a list's `del` with the row's value.
@@ -635,7 +624,7 @@ Singleton {
     if (!row) return ""
     if (row.kind === "listitem") return row.opens ? "open" : (row.enterLabel || row.node.enterLabel || "choose")
     return ({ submenu: "open", action: "run", prompt: "run", app: "launch", calc: "copy", complete: "complete",
-              emoji: "insert", clip: "paste" })[row.kind] || ""
+              emoji: "insert", clip: "paste", file: "open" })[row.kind] || ""
   }
 
   // Loads whatever a menu's provider lists, each time the menu is entered.
@@ -698,7 +687,6 @@ Singleton {
     const f = filter.trim().toLowerCase()
     let all
     if (current.provider === "prompt") return [promptRow(current)]
-    if (calcMode) return [calcRow()]
     if (argument) return argumentRows(argument)
     if (current.provider === "list") {
       all = listRows(current)
@@ -734,14 +722,19 @@ Singleton {
   // Short paths for key bindings: `apps` (tapping META) is the launcher.
   readonly property var aliases: ({ "apps": "apps.launcher" })
 
-  // Paths from before the regrouping of 2026-12-15 (key bindings and menu.json
-  // files of users): the longest old prefix is replaced by its new place.
+  // Paths from before the regrouping of 2026-12-15 and the end of Setup ›
+  // Plugins › Settings on 2026-12-16 (key bindings and menu.json files of
+  // users): the longest old prefix is replaced by its new place.
   readonly property var renamed: ({
     "setup.launcher.commands": "toolbox.commands",
     "setup.cosmetics": "setup.appearance",
     "setup.security.fingerprint": "setup.user.fingerprint",
     "tools.toggle": "setup.control.toggle",
-    "tools.features": "setup.plugins.settings",
+    "tools.features": "setup.plugins.core",
+    "setup.plugins.settings.files": "setup.plugins.core.files",
+    "setup.plugins.settings.obsidian": "setup.plugins.core.obsidian",
+    "setup.plugins.settings.translator": "toolbox.translator",
+    "setup.plugins.settings": "setup.plugins",
     "tools.doctor": "toolbox.system.doctor",
     "tools.dictation": "toolbox.ai.dictation",
     "system.about": "toolbox.system.fastfetch",
@@ -765,8 +758,10 @@ Singleton {
     if (!path || path === "root") return trail
     if (aliases[path]) path = aliases[path]
     path = newPath(path)
+    // A plugin's own menu is a row of a plugin list, not an item:
+    // "setup.plugins.core.files" opens the files plugin's settings.
     for (const id of path.split(".")) {
-      node = (node.items || []).find(c => c.id === id)
+      node = (node.items || []).find(c => c.id === id) || pluginMenu(node, id)
       if (!node) return null
       trail.push(node)
     }
@@ -793,12 +788,12 @@ Singleton {
     if (apps.length) {
       const keep = {}
       for (const a of apps) keep["app:" + a.id] = true
-      Ranking.prune("app:", keep)
+      runnerRank.prune("app:", keep)
     }
     if (commands.length) {
       const keep = {}
       for (const c of commands) keep["cmd:" + (c.id || c.name)] = true
-      Ranking.prune("cmd:", keep)
+      runnerRank.prune("cmd:", keep)
     }
   }
 
@@ -826,9 +821,12 @@ Singleton {
   function activate(index) {
     const row = rows[index]
     if (!row) return
-    // A pick in the launcher counts for the ranking.
-    if (inLauncher && row.key)
-      Ranking.picked(row.key, filter, rows[0] && rows[0].key, row.kind === "file" ? { kind: row.fileKind } : null)
+    // A pick in the launcher counts for the ranking of its tab (the
+    // calculator's row has no key and never counts).
+    if (inLauncher && row.key) {
+      const top = rows.find(r => r.key)
+      ranking.picked(row.key, filter, top && top.key, row.kind === "file" ? { kind: row.fileKind } : null)
+    }
     if (row.kind === "submenu") {
       stack = stack.concat([row.node])
       filter = ""
@@ -845,8 +843,7 @@ Singleton {
       cursor = 0
       prefilled()
     } else if (row.kind === "calc") {
-      if (!calcOk) return
-      const result = calcText
+      const result = row.result
       close()
       Quickshell.execDetached(["bash", "-c", 'wl-copy -- "$1" >/dev/null 2>&1; notify-send -a "Fabric OS" "Copied" "$1"', "fabric-menu", result])
     } else if (row.kind === "emoji") {
@@ -865,8 +862,9 @@ Singleton {
       if (/\s/.test(row.entry.id)) Quickshell.execDetached(["uwsm", "app", "--"].concat(row.entry.command))
       else Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
     } else if (row.kind === "listitem") {
-      if (row.node.open) {
-        stack = stack.concat([rowMenu(row)])
+      const own = pluginMenu(row.node, row.value)
+      if (row.node.open || own) {
+        stack = stack.concat([own || rowMenu(row)])
         filter = ""
         cursor = 0
         return
@@ -930,7 +928,7 @@ Singleton {
     function open(path: string): void { menu.open(path) }
     function close(): void { menu.close() }
     // Opens a menu with a search already typed in (scripts, tests):
-    //   qs -c fabric ipc call menu search apps "= 19% of 240"
+    //   qs -c fabric ipc call menu search apps "19% of 240"
     function search(path: string, text: string): void { menu.open(path); menu.filter = text; menu.prefilled() }
   }
 
@@ -976,7 +974,7 @@ Singleton {
         // those get the wide card.
         // The launcher is wide enough for its categories, Files for paths.
         width: menu.inLauncher ? (menu.categoryName === "Files" ? 560 : 460)
-             : menu.calcMode || (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) ? 520 : 300
+             : (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
@@ -1055,9 +1053,10 @@ Singleton {
             }
           }
 
-          // The launcher's categories under its search line; Tab switches.
+          // The launcher's tabs under its search line; Tab switches (the key
+          // hint at the bottom left says so).
           Row {
-            visible: menu.inLauncher && !menu.calcMode && !menu.argument
+            visible: menu.inLauncher && !menu.argument
             leftPadding: 4
             spacing: 14
             bottomPadding: 4
@@ -1074,13 +1073,6 @@ Singleton {
                 font.bold: index === menu.category
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: menu.switchCategory(parent.index - menu.category) }
               }
-            }
-            Text {
-              text: "Tab ⇄"
-              color: Theme.muted
-              opacity: 0.6
-              font.family: Theme.fontFamily
-              font.pixelSize: 12
             }
           }
 
@@ -1197,9 +1189,10 @@ Singleton {
 
       // The keys of the row under the cursor, bottom left, in the same frame
       // as the capture modes' hint: Esc/← back, Enter/→ what the row does,
-      // Del a row's second action (a plugin off). Not in the launcher.
+      // Del a row's second action (a plugin off). In the launcher: Esc
+      // closes, Tab goes to the other tab.
       Rectangle {
-        visible: !menu.inLauncher && hintText.text !== ""
+        visible: hintText.text !== ""
         anchors { left: parent.left; bottom: parent.bottom; leftMargin: 20; bottomMargin: 20 }
         width: hintText.implicitWidth + 24
         height: 36
@@ -1213,7 +1206,10 @@ Singleton {
           readonly property var row: menu.rows[menu.cursor]
           readonly property string enter: menu.enterLabel(row)
           readonly property string del: row && row.delLabel ? row.delLabel : ""
-          text: ["Esc ← back"].concat(enter ? ["Enter → " + enter] : []).concat(del ? ["Del " + del] : []).join("     ")
+          readonly property string first: menu.inLauncher
+            ? "Esc close     Tab → " + menu.categories[(menu.category + 1) % menu.categories.length]
+            : "Esc ← back"
+          text: [first].concat(enter ? ["Enter → " + enter] : []).concat(del ? ["Del " + del] : []).join("     ")
           color: Theme.muted
           font.family: Theme.fontFamily
           font.pixelSize: 12

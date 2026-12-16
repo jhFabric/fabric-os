@@ -6,6 +6,34 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16)
+- **Launcher: two tabs, Runner and Files**, each its own search pool with
+  its own ranking (`launcher-runner.json`, `launcher-files.json`; the old
+  `launcher.json` is split into them once). Runner holds the apps, the
+  commands and the calculator. The key hint sits at the bottom left in the
+  menu's violet frame (Esc close, Tab → the other tab, Enter → what the row
+  does) instead of inline.
+- **Calculator in the shell**: a simple formula typed in the Runner
+  (`2+3*4`, `19% of 240`, `100 - 10%`, `sqrt(2)`) shows its one result as
+  the first row, no `=` needed; Enter copies it (`shell/menu/Calc.js`).
+  `bin/fabric-calc` and the core's `libqalculate` dependency are gone;
+  units and equations are Qalculate!'s (calculator plugin, META+R).
+- **Setup › Plugins › Settings is gone.** A plugin that is on opens its own
+  menu from its row in the plugin lists: its settings (`setupMenu` in
+  `plugin.json`: Obsidian's clicks, Files' search inside files) and
+  *Details*. Old paths (`setup.plugins.settings.files` …) open the new
+  places; Nautilus's *Search Settings* opens `setup.plugins.core.files`.
+- **Translator is a core plugin** (`translator`, installed by
+  `fabric-plugin adopt` with this update): Toolbox › Translator (Open,
+  Install or update, Remove) and the launcher commands *Translator* and
+  *Translator: install or update*, no longer hard-coded in the core menu.
+- **Virtual machines is a core plugin** and Toolbox › Virtual machines is
+  there on every system: *Install* while the plugin is missing or off.
+- Toolbox no longer lists **Reminder**: the launcher command and the bar's
+  indicator set reminders (the prompt stays as the hidden row
+  `toolbox.reminder.set`).
+- Apps › **Forget the ranking** is gone.
+
 ### Added
 - **Virtual machines add-on** (`vm`, not installed by default:
   `fabric-plugin install vm`): libvirt and QEMU, in libvirt's system instance.

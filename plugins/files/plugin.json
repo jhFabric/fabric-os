@@ -6,6 +6,30 @@
   "tier": "core",
   "fromCore": true,
   "description": "Nautilus as the file manager on META+E, with phones (MTP), network shares (SMB, SFTP), video thumbnails, folder colours, emblems and searching inside files.",
+  "setupMenu": {
+    "items": [
+      {
+        "id": "contents",
+        "label": "Search inside files",
+        "icon": "󰍉",
+        "action": "fabric-file-search toggle",
+        "checked": "fabric-file-search is-on",
+        "description": "Index the files (localsearch), so Nautilus also finds words in them; off: names only"
+      },
+      {
+        "id": "locations",
+        "label": "Search locations",
+        "icon": "󰉋",
+        "provider": "list",
+        "list": "fabric-file-search folders",
+        "action": "fabric-file-search folder",
+        "stay": true,
+        "itemIcon": "󰉋",
+        "when": "fabric-file-search is-on",
+        "description": "Which folders the index covers, each with its subfolders"
+      }
+    ]
+  },
   "thirdParty": [
     {
       "name": "Nautilus (GNOME Files)",
@@ -47,52 +71,5 @@
       "localsearch"
     ],
     "optdepends": []
-  },
-  "menu": {
-    "items": [
-      {
-        "id": "setup",
-        "items": [
-          {
-            "id": "plugins",
-            "items": [
-              {
-                "id": "settings",
-                "items": [
-                  {
-                    "id": "files",
-                    "label": "Files",
-                    "icon": "󰉋",
-                    "description": "Nautilus: searching inside files",
-                    "items": [
-                      {
-                        "id": "contents",
-                        "label": "Search inside files",
-                        "icon": "󰍉",
-                        "action": "fabric-file-search toggle",
-                        "checked": "fabric-file-search is-on",
-                        "description": "Index the files (localsearch), so Nautilus also finds words in them; off: names only"
-                      },
-                      {
-                        "id": "locations",
-                        "label": "Search locations",
-                        "icon": "󰉋",
-                        "provider": "list",
-                        "list": "fabric-file-search folders",
-                        "action": "fabric-file-search folder",
-                        "stay": true,
-                        "itemIcon": "󰉋",
-                        "when": "fabric-file-search is-on",
-                        "description": "Which folders the index covers, each with its subfolders"
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
   }
 }

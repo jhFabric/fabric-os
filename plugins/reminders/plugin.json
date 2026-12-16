@@ -5,7 +5,7 @@
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "Reminders at a set time as urgent notifications (systemd user timers), set from the menu, the launcher or the bar's indicator.",
+  "description": "Reminders at a set time as urgent notifications (systemd user timers), set from the launcher (Reminder 15 Tea) or the bar's indicator.",
   "commands": [
     {
       "id": "reminder",
@@ -55,7 +55,8 @@
                 "when": "[ \"$(fabric-reminder count)\" -gt 0 ]",
                 "action": "fabric-reminder clear"
               }
-            ]
+            ],
+            "hidden": true
           }
         ]
       }

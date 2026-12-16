@@ -171,15 +171,6 @@
       "icon": "󰔎"
     },
     {
-      "id": "translator-install",
-      "name": "Translator: install or update",
-      "aliases": [
-        "Übersetzer installieren"
-      ],
-      "command": "fabric-dialog fabric-feature install translator",
-      "icon": "󰗊"
-    },
-    {
       "id": "wallpaper",
       "name": "Wallpaper",
       "aliases": [

@@ -14,7 +14,7 @@ from the repo with `qs -p shell`.
 | `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
 | `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font |
-| `Features.qml` | The settings chosen in Menu › Setup › Plugins › Settings, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
+| `Features.qml` | The plugin settings chosen in a plugin's menu under Menu › Setup › Plugins, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
@@ -58,8 +58,8 @@ Sections (regrouped 2026-12-15):
 | Section | Rows |
 |---|---|
 | **Apps** | Launcher, Install, Remove (Package, AUR, Flatpak) |
-| **Setup** | Control Center (with Toggle), Defaults, Appearance, Plugins (Fabric-Core, Fabric-Extra, User plugins, Settings), Security, Config, Accounts, User |
-| **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, then the plugins' tools: Virtual machines, Docker, Local AI (Dictation, Ollama models), Reminder |
+| **Setup** | Control Center (with Toggle), Defaults, Appearance, Plugins (Fabric-Core, Fabric-Extra, User plugins; a plugin that is on opens its own settings and Details), Security, Config, Accounts, User |
+| **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, Virtual machines (on every system; *Install* while the plugin is missing), Docker, Local AI (Dictation, Ollama models), then the plugins' tools: Translator, Format / Flash |
 | **Knowledge** | the system's docs (`docs/`, installed to `/usr/share/doc/fabric-os`) |
 | **Update** | All, Fabric OS — planned, Arch, AUR, Flatpak, Firmware |
 | **On/Off** | Session (Lock, Logout), Sleep (Suspend, Hibernate), Reboot (Into Windows, Into BIOS, Into a device, Reboot), Shutdown |
@@ -78,12 +78,14 @@ Hyprland binds META+SPACE to the top menu, META+ESCAPE and the power key to
 On/Off (logind ignores the key, `system/logind.conf.d/`).
 
 **Menu and launcher are two tools.** Typing in the menu searches the menu's
-own rows only. The launcher (Apps › Launcher, tapping META) searches the
-apps, the launcher commands and the files picked before, in the categories
-All, Apps, Files and Commands (Tab), ranked by what was picked
-(`menu/Ranking.qml`, `~/.local/state/fabric/launcher.json`); it shows
-`= <math>`, and Escape closes it — it never goes back into the menu; Left
-and Backspace on an empty line do nothing there.
+own rows only. The launcher (Apps › Launcher, tapping META) has two tabs,
+each its own search pool with its own ranking (`menu/Ranking.qml`,
+`~/.local/state/fabric/launcher-runner.json` and `launcher-files.json`):
+**Runner** — the apps, the launcher commands and the calculator, whose
+result of a simple formula is the first row (`menu/Calc.js`, Enter copies)
+— and **Files**. Tab switches them; the key hint at the bottom left names
+Esc, Tab and Enter like the menu's. Escape closes it — it never goes back
+into the menu; Left and Backspace on an empty line do nothing there.
 Interactive actions run
 through `fabric-dialog` (`bin/`), a floating terminal that stays open until a
 key is pressed.
@@ -228,11 +230,14 @@ show | clear` does the same from a terminal; IPC target `wallpaper`: `pick`,
 
 ## Reminders
 
-*Menu › Reminder › Set one* opens, a prompt in the menu: type when, then
+The launcher command *Reminder* takes the rest of the line (`Reminder 15
+Tea`), and a click on the bar's alarm icon opens the reminder prompt
+(`toolbox.reminder.set`, a hidden menu row: the menu itself lists no
+Reminder). The prompt: type when, then
 what — `15 Tea`, `45m`, `2h Stand up`, `1h30 Call`, `14:30 Meeting` (tomorrow
 if that time has passed) — and a live line shows when it will fire; Enter sets
 it. `fabric-reminder notify` lists the pending ones, `fabric-reminder clear` clears them;
-the menu has both while any are pending, and the bar shows an alarm icon. A
+the bar shows an alarm icon while any are pending. A
 reminder arrives as an urgent notification. `bin/fabric-reminder` does the
 work (transient systemd user timers, so a reminder survives a shell restart,
 not a logout).

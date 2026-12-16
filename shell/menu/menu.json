@@ -18,6 +18,9 @@
     "            the action instead of closing; edit (a prompt item) makes Enter",
     "            open that prompt filled with the row's 4th field, its value",
     "            passed as the second argument to preview and action.",
+    "  pluginMenus: true on a list of plugins (Setup › Plugins): Enter on a plugin",
+    "            that is on opens its plugin.json \"setupMenu\" (its settings),",
+    "            with Details at the end.",
     "hidden: true keeps a row out of the menu and the search; IPC still opens it.",
     "Optional: when (shell condition, the row is hidden while it fails),",
     "checked (shell condition, the row shows a tick while it holds),",
@@ -98,13 +101,6 @@
               "action": "fabric-dialog fabric-pkg-remove --flatpak"
             }
           ]
-        },
-        {
-          "id": "ranking",
-          "label": "Forget the ranking",
-          "icon": "󰑓",
-          "description": "The launcher forgets what you picked: apps, commands and files rank by name again",
-          "action": "fabric-dialog bash -c 'read -rp \"Forget what the launcher learned? [y/N] \" a; [[ $a == [yY]* ]] || exit 130; rm -f ~/.local/state/fabric/launcher.json && echo Forgotten.'"
         }
       ]
     },
@@ -620,31 +616,33 @@
           "id": "plugins",
           "label": "Plugins",
           "icon": "󰐱",
-          "description": "Fabric-Core, Fabric-Extra and your own; each change asks for the password",
+          "description": "Fabric-Core, Fabric-Extra and your own; a plugin's settings open from its row; each change asks for the password",
           "items": [
             {
               "id": "core",
               "label": "Fabric-Core",
               "icon": "󱓕",
-              "description": "Installed by default: Enter switches on or shows, Del switches off (then uninstalls)",
+              "description": "Installed by default: Enter opens a plugin's settings (or switches it on), Del switches off (then uninstalls)",
               "provider": "list",
               "list": "fabric-plugin rows core",
               "action": "fabric-dialog fabric-plugin act on",
               "del": "fabric-dialog fabric-plugin act off",
               "itemIcon": "󱓕",
-              "empty": "No core plugins"
+              "empty": "No core plugins",
+              "pluginMenus": true
             },
             {
               "id": "extra",
               "label": "Fabric-Extra",
               "icon": "󱓐",
-              "description": "Add-ons: Enter installs or switches on, Del switches off (then uninstalls)",
+              "description": "Add-ons: Enter installs, switches on or opens its settings; Del switches off (then uninstalls)",
               "provider": "list",
               "list": "fabric-plugin rows extra",
               "action": "fabric-dialog fabric-plugin act on",
               "del": "fabric-dialog fabric-plugin act off",
               "itemIcon": "󱓐",
-              "empty": "No add-ons"
+              "empty": "No add-ons",
+              "pluginMenus": true
             },
             {
               "id": "own",
@@ -656,46 +654,8 @@
               "action": "fabric-dialog fabric-plugin act on",
               "del": "fabric-dialog fabric-plugin act off",
               "itemIcon": "󰩦",
-              "empty": "None yet"
-            },
-            {
-              "id": "settings",
-              "label": "Settings",
-              "icon": "󰐱",
-              "description": "What plugins offer to set",
-              "items": [
-                {
-                  "id": "translator",
-                  "label": "Translator",
-                  "icon": "󰗊",
-                  "description": "Offline, words to sentences (META+SHIFT+T)",
-                  "items": [
-                    {
-                      "id": "open",
-                      "label": "Open",
-                      "icon": "󰗊",
-                      "action": "fabric-translator",
-                      "when": "fabric-feature installed translator"
-                    },
-                    {
-                      "id": "install",
-                      "label": "Install or update",
-                      "icon": "󰇚",
-                      "description": "German ⇄ English; more pairs in its From/To tabs",
-                      "action": "fabric-dialog fabric-feature install translator",
-                      "checked": "fabric-feature installed translator"
-                    },
-                    {
-                      "id": "remove",
-                      "label": "Remove",
-                      "icon": "󰆴",
-                      "description": "Downloaded languages stay",
-                      "action": "fabric-dialog fabric-feature remove translator",
-                      "when": "fabric-feature installed translator"
-                    }
-                  ]
-                }
-              ]
+              "empty": "None yet",
+              "pluginMenus": true
             }
           ]
         },
@@ -1154,6 +1114,22 @@
               "icon": "󰷈",
               "action": "fabric-edit ~/.config/fabric/commands.json",
               "description": "Your commands as JSON, with icons"
+            }
+          ]
+        },
+        {
+          "id": "vm",
+          "label": "Virtual machines",
+          "icon": "󰍹",
+          "description": "libvirt: your machines, create one",
+          "items": [
+            {
+              "id": "install",
+              "label": "Install",
+              "icon": "󰇚",
+              "description": "The Virtual machines plugin (libvirt, QEMU), or switch it on; then Set up",
+              "action": "fabric-dialog fabric-plugin act on vm",
+              "when": "! fabric-plugin on vm"
             }
           ]
         },

@@ -1,0 +1,85 @@
+{
+  "id": "translator",
+  "name": "Translator",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "fromCore": true,
+  "description": "The offline translator (words to sentences, German ⇄ English and more): Menu › Toolbox › Translator installs, opens and removes it; the app itself comes from its own repository and also runs without Fabric OS.",
+  "commands": [
+    {
+      "id": "translator",
+      "name": "Translator",
+      "aliases": [
+        "Übersetzer",
+        "translate"
+      ],
+      "command": "fabric-translator",
+      "icon": "󰗊",
+      "when": "fabric-feature installed translator"
+    },
+    {
+      "id": "translator-install",
+      "name": "Translator: install or update",
+      "aliases": [
+        "Übersetzer installieren"
+      ],
+      "command": "fabric-dialog fabric-feature install translator",
+      "icon": "󰗊"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "toolbox",
+        "items": [
+          {
+            "id": "translator",
+            "label": "Translator",
+            "icon": "󰗊",
+            "description": "Offline, words to sentences",
+            "items": [
+              {
+                "id": "open",
+                "label": "Open",
+                "icon": "󰗊",
+                "action": "fabric-translator",
+                "when": "fabric-feature installed translator"
+              },
+              {
+                "id": "install",
+                "label": "Install or update",
+                "icon": "󰇚",
+                "description": "German ⇄ English; more pairs in its From/To tabs",
+                "action": "fabric-dialog fabric-feature install translator",
+                "checked": "fabric-feature installed translator"
+              },
+              {
+                "id": "remove",
+                "label": "Remove",
+                "icon": "󰆴",
+                "description": "Downloaded languages stay",
+                "action": "fabric-dialog fabric-feature remove translator",
+                "when": "fabric-feature installed translator"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "Fabric Translator",
+      "package": "none (git clone per user)",
+      "url": "https://github.com/jhFabric/fabric-translator"
+    }
+  ],
+  "package": {
+    "description": "Fabric OS plugin: the offline translator, installed per user from its own repository",
+    "depends": [
+      "git"
+    ],
+    "optdepends": []
+  }
+}

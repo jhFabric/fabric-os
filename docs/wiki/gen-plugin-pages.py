@@ -110,7 +110,7 @@ for p in plugins:
         adds.append(f"- Key {key}: {desc}")
     for key, spec in (p.get("settings") or {}).items():
         vals = " | ".join(str(v.get("value", v)) if isinstance(v, dict) else str(v) for v in spec.get("values", []))
-        adds.append(f"- Setting `{key}` (Menu › Setup › Plugins › Settings): {vals}; default `{spec.get('default')}`")
+        adds.append(f"- Setting `{key}` (Menu › Setup › Plugins › this plugin): {vals}; default `{spec.get('default')}`")
     for u in p.get("systemUnits") or []:
         adds.append(f"- Enables the system unit `{u}` when installed through `fabric-plugin install`.")
     if adds:

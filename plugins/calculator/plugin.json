@@ -5,7 +5,7 @@
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "Qalculate! as the calculator app on META+R and the calculator key; the launcher's own math (qalc) is core.",
+  "description": "Qalculate! as the calculator app on META+R and the calculator key; the launcher's simple formulas are the shell's own.",
   "thirdParty": [
     {
       "name": "Qalculate!",

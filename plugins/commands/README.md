@@ -1,8 +1,8 @@
 # Commands
 
 Fabric's own launcher commands. Tapping META opens the launcher; typing a
-part of a command's name or of one of its aliases finds it (Tab › Commands
-shows only commands).
+part of a command's name or of one of its aliases finds it in the Runner
+tab, among the apps.
 
 | Command | Aliases | Runs |
 |---|---|---|
@@ -21,7 +21,6 @@ shows only commands).
 | Stay Awake | Wach bleiben, Koffein, caffeine, Nicht schlafen | `fabric-toggle stay-awake` |
 | Do Not Disturb | Nicht stören, DND, Benachrichtigungen aus | `qs -c fabric ipc call notifications toggleDnd` |
 | Light / Dark | Dark mode, Light mode, Dunkelmodus, Hellmodus, Hell, Dunkel | `fabric-theme mode toggle` |
-| Translator: install or update | Übersetzer installieren | `fabric-dialog fabric-feature install translator` |
 | Wallpaper | Hintergrundbild, Hintergrund | `qs -c fabric ipc call wallpaper pick` |
 
 ## How commands work

@@ -27,7 +27,7 @@ depends=(
   base-devel cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
   # Desktop tools the shell, the menu and the key bindings call
   # (applications are plugins: browser, files, editor, calculator … ADR 0010)
-  foot libqalculate
+  foot
   wl-clipboard wtype cliphist hyprsunset hyprpicker grim slurp
   brightnessctl ddcutil pamixer libnotify gnome-keyring qt6ct qt6-imageformats
   unicode-emoji

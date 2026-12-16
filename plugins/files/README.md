@@ -32,8 +32,8 @@ to their own values (its modification time stays).
 
 Nautilus finds file names by itself; words inside files only through
 GNOME's indexer, localsearch, which never starts in a Hyprland session (its
-unit wants `XDG_SESSION_CLASS=user`). Menu › Setup › Plugins › Settings ›
-Files › **Search inside files** (`fabric-file-search on|off`) starts it with
+unit wants `XDG_SESSION_CLASS=user`). Menu › Setup › Plugins ›
+Fabric-Core › Files › **Search inside files** (`fabric-file-search on|off`) starts it with
 the session, or stops it and deletes its index; it is off until switched
 on. **Search locations** chooses the folders it covers (localsearch's
 `index-recursive-directories`, Home by default).

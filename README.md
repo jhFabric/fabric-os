@@ -158,13 +158,15 @@ Everything without a key is reached by typing: tapping META opens the
 launcher (separate from the menu since 2026-12-15: the menu's own search finds
 menu rows only, Escape closes the launcher), and its search also finds *commands*, i.e. any bash command under one shown name
 plus aliases that only find it ("bildschirm" shows *Screen recording*). The
-search ignores case and matches parts of words. Tab switches the categories
-**All**, **Apps**, **Files** and **Commands**; Files finds folders and files
-in the home folder by name (`bin/fabric-files`: `fd`, without hidden
+search ignores case and matches parts of words. The launcher has two tabs,
+each a search pool of its own; Tab switches them, and the key hint at the
+bottom left (the menu's violet frame) names the keys. **Runner** holds the
+apps, the launcher commands and the calculator; **Files** finds folders and
+files in the home folder by name (`bin/fabric-files`: `fd`, without hidden
 folders, caches and mounted shares) and lists the recently used ones on an
 empty line.
 
-The launcher learns: what is picked (Enter or a click; Escape does not
+The launcher learns, in each tab on its own: what is picked (Enter or a click; Escape does not
 count) ranks higher from then on, also on an empty line, and higher still
 for the same typed text (`ff` → Firefox). Time does not count, only
 launcher uses: a row ranked first that is passed over five times in a row
@@ -172,9 +174,9 @@ loses 15 % on each further pass, down to 1, and one pick of it ends that;
 scores stop at 50, so a new favourite can overtake an old one. Apps,
 commands and files that are gone leave the ranking. Among rows with the
 same score, a match at the start of the name or an alias ranks first, then
-the name decides — apps and commands alike. The ranking lives in
-`~/.local/state/fabric/launcher.json` (`shell/menu/Ranking.qml`); *Apps ›
-Forget the ranking* starts it over.
+the name decides — apps and commands alike. The rankings live in
+`~/.local/state/fabric/launcher-runner.json` and `launcher-files.json`
+(`shell/menu/Ranking.qml`); deleting a file starts that tab over.
 
 Fabric's own commands come with its plugins: the `commands` plugin holds
 those of no other plugin (Lock, Reboot, SSH, Light / Dark …), and every
@@ -183,10 +185,14 @@ user's live in `~/.config/fabric/commands.json`, win on the same id and
 show as *Your command* in the launcher. *Menu › Toolbox ›
 Commands* adds, edits and deletes them with one line,
 `Name, alias, alias = command` (`bin/fabric-command`); deleting a shipped one
-hides it. Typing `= 19% of 240` instead shows the result in place, and Enter
-copies it (`bin/fabric-calc`, Qalculate!'s engine): functions and powers
-(`= sqrt(2)^2`), units (`= 5 km to mi`) and equations, which it solves
-(`= x^2-5x+6=0` → `x = 3 or x = 2`).
+hides it. A simple formula typed in the Runner (`2+3*4`, `(1,5+2)^2`,
+`19% of 240`, `100 - 10%`, `sqrt(2)`) shows its one result as the first
+row, above the apps and commands that match, and Enter copies it
+(`shell/menu/Calc.js`, in the shell itself, so the result is there with the
+keystroke): + − × ÷ ^, brackets, %, a decimal comma or point, pi and e, and
+sqrt, cbrt, abs, round, floor, ceil, ln, log, log2, exp. Units, equations
+and anything with more than one result are not its job: the calculator
+plugin's Qalculate! (META+R) does those.
 
 Shipped commands beyond the capture tools: the system actions (Lock,
 Suspend, Hibernate, Logout, Reboot, Shutdown, Reboot to BIOS/Windows) with
@@ -206,13 +212,14 @@ and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 `screenrecord`, `ocr`, `printing` (CUPS), `dictation` (Voxtype),
 `webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
 `streaming`, `firewall` (ufw in the menu), `commands` (Fabric's launcher
-commands). An *add-on* is not installed
-by default: `wireguard`, `vm` (virtual machines on libvirt), `drives`
-(format USB sticks, flash images). The outside programs a plugin wraps are its *third
+commands), `translator` (the offline translator), `vm` (virtual machines
+on libvirt). An *add-on* is not installed by default: `wireguard`,
+`drives` (format USB sticks, flash images). The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.
 
 A plugin is a folder with a `plugin.json` (id, version, plugin `api`,
 `tier`, `requires`, bar `widgets`, launcher `commands`, `menu` rows,
+`setupMenu` (its settings, opened from its row in Setup › Plugins),
 `settings`, `media` services, a `hypr` file with key bindings,
 `thirdParty`, `systemUnits`) in `/usr/share/fabric/plugins/` or, for the
 user's own, `~/.local/share/fabric/plugins/` (same id wins).
@@ -226,7 +233,10 @@ it; a plugin brings the plugins it `requires`.
 *Menu › Setup › Plugins* has three lists — **Fabric-Core**, **Fabric-Extra**
 (the add-ons) and **User plugins** — with the ones that are on first and the
 ones that are off or not installed at the end. Enter switches a plugin on
-(installing it, and the plugins it requires, if needed) or shows its details;
+(installing it, and the plugins it requires, if needed); on a plugin that is
+on it opens the plugin's own menu — its settings (`setupMenu` in
+`plugin.json`, e.g. Obsidian's clicks, Files' search inside files) and
+*Details* — or shows the details when it has no settings;
 Del switches it off, together with the plugins that require it, and on a
 plugin that is off already uninstalls it (yours: moves it to the trash). Each
 change names what goes along, warns on a core plugin and asks for the
@@ -238,24 +248,24 @@ plugin's bar widget is named in `bar.json` by its id (`"weather"`); its menu
 rows, commands and key bindings are merged in while it is on (key bindings
 through `~/.config/fabric/hypr/plugins.lua`, before `user.lua`).
 
-*Menu › Setup › Plugins › Settings* holds the optional parts of the desktop. Settings go to
-`~/.config/fabric/features.json` through `bin/fabric-feature`
-(`get`/`is`/`set`), and the shell follows the file live
-(`shell/Features.qml`); a missing entry has its default.
+A plugin brings either functions, which sit in the Toolbox (Virtual
+machines, Translator, Format / Flash, Dictation), or settings, which sit
+in its own menu under Setup › Plugins; nothing about a plugin is written
+into the core's menu. Choices a plugin declares (`"settings"` in
+`plugin.json`) go to `~/.config/fabric/features.json` through
+`bin/fabric-feature` (`get`/`is`/`set`), and the shell follows the file
+live (`shell/Features.qml`); a missing entry has its default.
 
-- **Obsidian** — the vault picker: every vault Obsidian knows, newest first;
-  choosing one opens it as a normal window or goes to its window
-  (`bin/fabric-obsidian`). A vault whose window lives in a special
-  workspace (the JH Notebook overlay) is shown there: Obsidian keeps one
-  window per vault. *Own bar icon* (default) puts it next to the notebook,
-  *On the notebook button* on the notebook's right click, *Off* removes it;
-  META+SHIFT+O (`fabric-obsidian pick`) opens it, or the same list in the
-  menu while it is off.
-- **Translator** — an app with its own repository that also runs without
-  Fabric OS (not a Fabric plugin package). `fabric-feature install
-  translator` clones `jhFabric/fabric-translator` into
-  `~/.local/share/fabric/sources/` (pulls it when it is there) and runs its
-  `install.sh`; such apps install per user into
+- **Obsidian** (settings) — the notebook button's vault picker: every vault
+  Obsidian knows, newest first; choosing one opens it or goes to its window
+  (`fabric-obsidian`). Setup › Plugins › Fabric-Core › Obsidian chooses
+  what the left click does — *Vault picker* (default) or *Notebook
+  overlay* — and the right click does the other.
+- **Translator** (functions) — Toolbox › Translator opens, installs and
+  removes an app with its own repository that also runs without Fabric OS.
+  `fabric-feature install translator` clones `jhFabric/fabric-translator`
+  into `~/.local/share/fabric/sources/` (pulls it when it is there) and
+  runs its `install.sh`; such apps install per user into
   `~/.local/share/fabric-<name>/` and keep their `install.sh` there for
   `--uninstall`. The translator is an offline card (WikDict, OPUS-MT via
   CTranslate2) on META+SHIFT+T (Fabric-Userspace-Jonas).

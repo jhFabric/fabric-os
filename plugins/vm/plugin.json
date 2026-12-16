@@ -3,7 +3,7 @@
   "name": "Virtual machines",
   "version": "0.2.0",
   "api": 1,
-  "tier": "addon",
+  "tier": "core",
   "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down.",
   "commands": [
     {
