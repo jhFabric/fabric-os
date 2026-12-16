@@ -2,14 +2,15 @@
 """Fabric OS :: Text, the plain text editor (editor plugin).
 
   fabric-text [FILE…]          open each file in a window of its own
-  fabric-text --view FILE…     read only: no editing, no saving
+  fabric-text --view FILE…     show info files: Markdown rendered, read only
 
-A Markdown file opens rendered (headings, lists, tables, quotes and
-callouts, code with syntax colours); Ctrl+E switches between the rendered
-page and its text. Any other file opens as text. Ctrl+S saves; a changed
-file is also saved when the rendered page is shown again and when the
-window closes. A file the user may not write opens read only, as does every
-file given with --view (Menu › Knowledge).
+Without --view a file opens as text to edit, Markdown with its syntax
+marked. Ctrl+S saves; a changed file is also saved when the window closes.
+A file the user may not write opens as text that cannot be changed.
+
+With --view (info pages such as Menu › Knowledge) a Markdown file is shown
+rendered (headings, lists, tables, quotes and callouts, code with syntax
+colours) and any other file as text; nothing can be changed or saved.
 
 The colours come from ~/.config/fabric/palette.yaml, the palette fabric-theme
 writes, and follow a theme change while the window is open. The window has
@@ -644,7 +645,8 @@ class Window(Adw.ApplicationWindow):
         self.add_css_class("fabric-text")
         self.path = os.path.abspath(path) if path else None
         self.markdown = bool(self.path and self.path.lower().endswith(MARKDOWN)) and MarkdownIt is not None
-        self.view_only = view_only or not self.writable()
+        self.view_only = view_only                          # --view: rendered, read only
+        self.readonly = view_only or not self.writable()    # no editing, no saving
         self.closing = False
 
         self.source = GtkSource.Buffer()
@@ -652,7 +654,7 @@ class Window(Adw.ApplicationWindow):
                                      left_margin=MARGIN, right_margin=MARGIN,
                                      top_margin=32, bottom_margin=48,
                                      auto_indent=True, tab_width=4,
-                                     monospace=not self.markdown, editable=not self.view_only)
+                                     monospace=not self.markdown, editable=not self.readonly)
         self.editor.add_css_class("fabric-text")
         self.page = PageView()
         self.page.add_css_class("fabric-text")
@@ -673,8 +675,6 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self.stack)
 
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
-        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>e"),
-                                       action=Gtk.CallbackAction.new(lambda *_: self.toggle() or True)))
         keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
                                        action=Gtk.CallbackAction.new(lambda *_: self.save() or True)))
         self.add_controller(keys)
@@ -682,7 +682,7 @@ class Window(Adw.ApplicationWindow):
 
         self.load()
         self.apply_theme()
-        self.show_mode("page" if self.markdown else "edit")
+        self.show_mode("page" if self.view_only and self.markdown else "edit")
 
     @staticmethod
     def scrolled(child, width):
@@ -706,7 +706,7 @@ class Window(Adw.ApplicationWindow):
             except OSError as e:
                 text = ""
                 self.alert("Cannot open the file", str(e))
-                self.view_only = True
+                self.readonly = True
                 self.editor.set_editable(False)
         self.source.begin_irreversible_action()
         self.source.set_text(text)
@@ -751,22 +751,6 @@ class Window(Adw.ApplicationWindow):
             self.render()
         self.stack.set_visible_child_name(name)
         (self.page if name == "page" else self.editor).grab_focus()
-
-    def toggle(self):
-        if not self.markdown:
-            return
-        if self.stack.get_visible_child_name() == "page":
-            if self.view_only:
-                return
-            fraction = self.scroll_fraction(self.page_scroll)
-            self.show_mode("edit")
-            GLib.idle_add(self.set_scroll_fraction, self.edit_scroll, fraction)
-        else:
-            fraction = self.scroll_fraction(self.edit_scroll)
-            if self.source.get_modified() and self.path:
-                self.save()
-            self.show_mode("page")
-            GLib.idle_add(self.set_scroll_fraction, self.page_scroll, fraction)
 
     @staticmethod
     def scroll_fraction(scrolled):
@@ -815,11 +799,10 @@ class Window(Adw.ApplicationWindow):
             target = os.path.join(os.path.dirname(self.path), target)
         if not os.path.exists(target):
             return
-        if target.lower().endswith(MARKDOWN) and not self.source.get_modified():
-            # Follow a link between pages in the same window.
+        if target.lower().endswith(MARKDOWN):
+            # Follow a link between pages in the same window (rendered pages
+            # are --view pages: nothing to save).
             self.path = os.path.abspath(target)
-            self.view_only = self.view_only or not self.writable()
-            self.editor.set_editable(not self.view_only)
             self.load()
             self.show_mode("page")
             return
@@ -827,7 +810,7 @@ class Window(Adw.ApplicationWindow):
 
     # saving
     def save(self, then=None):
-        if self.view_only:
+        if self.readonly:
             return True
         if not self.path:
             self.save_as(then)
@@ -866,7 +849,7 @@ class Window(Adw.ApplicationWindow):
         dialog.save(self, None, done)
 
     def on_close(self, _window):
-        if self.view_only or not self.source.get_modified():
+        if self.readonly or not self.source.get_modified():
             return False
         if self.path:
             return not self.save()
