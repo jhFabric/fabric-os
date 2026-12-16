@@ -1,7 +1,7 @@
 {
   "id": "vm",
   "name": "Virtual machines",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "api": 1,
   "tier": "core",
   "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down when the window closes.",
@@ -10,6 +10,9 @@
     "run": "fabric-vm setup",
     "menu": "toolbox.vm",
     "description": "libvirt on, you in its group, network and firewall"
+  },
+  "overlays": {
+    "create": "VmCreate.qml"
   },
   "commands": [
     {
@@ -20,7 +23,7 @@
         "Virtuelle Maschine",
         "Virtual machine"
       ],
-      "command": "fabric-dialog fabric-vm create",
+      "command": "fabric-vm new",
       "icon": "󰍹"
     }
   ],
@@ -83,7 +86,7 @@
                 "id": "create",
                 "label": "Create",
                 "icon": "󰐕",
-                "action": "fabric-dialog fabric-vm create",
+                "action": "fabric-vm new",
                 "description": "From an ISO: memory, CPUs, disk, USB devices, a shared folder",
                 "needsSetup": true
               }

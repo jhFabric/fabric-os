@@ -11,9 +11,15 @@
 #                                from the session
 #   fabric-vm configured         true once the setup ran
 #   fabric-vm ready              the same (machines without a password)
+#   fabric-vm new                the dialog for a new machine (Fabric's
+#                                shell; without it: create in a terminal)
+#   fabric-vm form               the dialog's start values, as JSON
 #   fabric-vm create             in a terminal: name, ISO, memory, CPUs,
 #                                disk, USB devices and a shared folder to
 #                                pass through; then it starts the install
+#   fabric-vm create --iso FILE [--name N] [--memory MB] [--cpus N]
+#                    [--disk GB] [--usb VENDOR:PRODUCT]… [--share DIR]
+#                                the same without questions (the dialog)
 #   fabric-vm list [running]     menu list: "name<TAB>state · memory · CPUs<TAB>name"
 #   fabric-vm open NAME          start it if it is off, then its window;
 #                                closing the window shuts it down (ACPI)
@@ -201,10 +207,9 @@ delete() {
 }
 
 # --- create --------------------------------------------------------------------
-pick_iso() {
+pick_iso() {   # terminal: the ISOs under your home in fzf, newest first
   local found
-  found=$(find "$HOME" -maxdepth 4 -type f -iname '*.iso' -not -path '*/.*' -printf '%T@\t%p\n' 2>/dev/null |
-          sort -rn | cut -f2)
+  found=$(isos | cut -f2)
   if [[ -n $found ]]; then
     printf '%s\n' "$found" | fzf --prompt "ISO › " --header "Enter: install from it · Esc: type a path" \
       --preview 'ls -lh {} | awk "{ print \$5, \$6, \$7, \$8 }"' --preview-window down,1 || true
@@ -245,9 +250,107 @@ keep_iso() {   # $1 name, $2 ISO
     virt-xml "$1" --edit --boot hd,cdrom >/dev/null 2>&1 || echo "(The ISO stays out of $1; it boots from its disk.)"
 }
 
+# --- what a new machine starts from: shared by the dialog and the terminal
+isos() {   # the ISO files under your home, newest first: size<TAB>path
+  find "$HOME" -maxdepth 4 -type f -iname '*.iso' -not -path '*/.*' -printf '%T@\t%s\t%p\n' 2>/dev/null |
+    sort -rn | cut -f2-
+}
+ram_mb() { awk '/^MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo; }
+def_mem() { local r; r=$(ram_mb); echo $(( r / 4 > 4096 ? 4096 : r / 4 / 512 * 512 )); }
+def_cpus() { echo $(( $(nproc) >= 4 ? 2 : 1 )); }
+free_gb() { df -BG --output=avail /var/lib/libvirt/images 2>/dev/null | tail -1 | tr -dc 0-9; }
+name_for() { basename "$1" .iso | tr -c 'A-Za-z0-9._\n-' '-' | cut -c1-40; }
+can_share() { command -v virtiofsd >/dev/null 2>&1 || [[ -x /usr/lib/virtiofsd ]]; }
+usb_devices() {   # vendor:product<TAB>name, hubs left out
+  lsusb 2>/dev/null | grep -v 'root hub' |
+    sed -nE 's/^Bus [0-9]+ Device [0-9]+: ID ([0-9a-f]{4}):([0-9a-f]{4}) ?(.*)$/0x\1:0x\2\t\3/p'
+}
+
+# The dialog's start (VmCreate.qml): one JSON object.
+form() {
+  local isos_json usb_json names_json
+  isos_json=$(isos | jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {size: (.[0] | tonumber), path: .[1]}]')
+  usb_json=$(usb_devices | jq -Rsc '[split("\n")[] | select(length > 0) | split("\t") | {id: .[0], name: (.[1] // "")}]')
+  names_json=$(virsh list --all --name 2>/dev/null | jq -Rsc '[split("\n")[] | select(length > 0)]')
+  jq -nc --argjson isos "$isos_json" --argjson usb "$usb_json" --argjson names "$names_json" \
+    --argjson ram "$(ram_mb)" --argjson mem "$(def_mem)" --argjson nproc "$(nproc)" --argjson cpus "$(def_cpus)" \
+    --argjson free "$(free_gb || true)0" --argjson share "$(can_share && echo true || echo false)" \
+    '{isos: $isos, usb: $usb, names: $names, ramMb: $ram, memory: $mem, nproc: $nproc,
+      cpus: $cpus, freeGb: ($free / 10 | floor), disk: 40, share: $share}'
+}
+
+# What is wrong with a machine's values, one line; nothing when they hold.
+check() {   # $1 name, $2 ISO, $3 memory MB, $4 CPUs, $5 disk GB, $6 folder
+  local ram
+  ram=$(ram_mb)
+  [[ -f $2 ]] || { echo "No such ISO: $2"; return 1; }
+  [[ $1 =~ ^[A-Za-z0-9._-]+$ ]] || { echo "Name: letters, digits, . _ -"; return 1; }
+  ! exists "$1" || { echo "$1 exists already"; return 1; }
+  [[ $3 =~ ^[0-9]+$ ]] && (($3 >= 256 && $3 < ram)) || { echo "Memory: 256 to $((ram - 1)) MB"; return 1; }
+  [[ $4 =~ ^[0-9]+$ ]] && (($4 >= 1 && $4 <= $(nproc))) || { echo "CPUs: 1 to $(nproc)"; return 1; }
+  [[ $5 =~ ^[0-9]+$ ]] && (($5 >= 1)) || { echo "Disk: a size in GB"; return 1; }
+  [[ -z $6 || -d $6 ]] || { echo "No such folder: $6"; return 1; }
+  [[ -z $6 ]] || can_share || { echo "Sharing a folder needs virtiofsd"; return 1; }
+}
+
+# Create it and open its window: $1 name, $2 ISO, $3 memory, $4 CPUs,
+# $5 disk, $6 folder or "", then the USB devices (vendor:product).
+make() {
+  local name=$1 iso=$2 mem=$3 cpus=$4 disk=$5 share=$6 media err u
+  shift 6
+  local args=(--name "$name" --memory "$mem" --vcpus "$cpus"
+              --disk "size=$disk,format=qcow2" --osinfo 'detect=on,require=off'
+              --boot uefi --network network="$NET" --graphics spice --noautoconsole)
+  for u in "$@"; do args+=(--hostdev "$u"); done
+  if [[ -n $share ]]; then
+    args+=(--filesystem "source.dir=$share,target.dir=host,driver.type=virtiofs"
+           --memorybacking "source.type=memfd,access.mode=shared")
+  fi
+  # Windows 11 wants a TPM; swtpm gives one (osinfo adds it for known ISOs).
+  [[ ${iso,,} == *win* ]] && args+=(--tpm emulator)
+  media=$(stage_iso "$iso" "$name") || exit 1
+  args+=(--cdrom "$media")
+  echo "Creating $name …"
+  err=$(virt-install "${args[@]}" 2>&1 >/dev/null) || {
+    virsh vol-delete --pool default "$name.iso" >/dev/null 2>&1
+    fab_die "$(grep -m1 '^ERROR' <<<"$err" | sed 's/^ERROR *//' || echo "virt-install failed")"
+  }
+  keep_iso "$name" "$media"
+  touch "${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$name"
+  open "$name"
+  echo "$name runs in its window."
+}
+
+# The dialog (VmCreate.qml, an overlay of this plugin); without Fabric's
+# shell, the questions in a terminal.
+new() {
+  # qs answers "Target not found." with status 0: ask for the target first.
+  if grep -qx 'target vmcreate' < <(qs -c fabric ipc show 2>/dev/null); then
+    qs -c fabric ipc call vmcreate open >/dev/null 2>&1 && return 0
+  fi
+  exec fabric-dialog "$(readlink -f "$0")" create
+}
+
 create() {
-  ready || fab_die "not set up yet (Menu › Toolbox › Virtual machines › Set up), or log out and in once"
-  local name iso mem cpus disk usb=() share="" ram_mb free_gb def_mem def_cpus
+  ready || fab_die "not set up yet (Menu › Toolbox › Virtual machines › Set up)"
+  local name="" iso="" mem="" cpus="" disk="" share="" usb=() e
+  if (($#)); then
+    while (($#)); do
+      case $1 in
+        --name) name=$2 ;; --iso) iso=$2 ;; --memory) mem=$2 ;; --cpus) cpus=$2 ;;
+        --disk) disk=$2 ;; --share) share=$2 ;; --usb) usb+=("$2") ;;
+        *) fab_die "unknown option: $1" ;;
+      esac
+      shift 2 || fab_die "$1 needs a value"
+    done
+    [[ -n $iso ]] || fab_die "--iso is needed"
+    name=${name:-$(name_for "$iso")} mem=${mem:-$(def_mem)} cpus=${cpus:-$(def_cpus)} disk=${disk:-40}
+    e=$(check "$name" "$iso" "$mem" "$cpus" "$disk" "$share") || fab_die "$e"
+    make "$name" "$iso" "$mem" "$cpus" "$disk" "$share" "${usb[@]}"
+    return
+  fi
+  local ram_mb
+  ram_mb=$(ram_mb)
   echo "New virtual machine"
   echo
   iso=$(pick_iso)
@@ -255,20 +358,10 @@ create() {
   iso=${iso/#\~/$HOME}
   [[ -f $iso ]] || fab_die "no such file: $iso"
   echo "ISO      $iso"
-  name=$(basename "$iso" .iso | tr -c 'A-Za-z0-9._\n-' '-' | cut -c1-40)
-  name=$(ask "Name" "$name")
-  [[ $name =~ ^[A-Za-z0-9._-]+$ ]] || fab_die "a name of letters, digits, . _ -"
-  exists "$name" && fab_die "$name exists already"
-  ram_mb=$(awk '/^MemTotal/ { printf "%d", $2 / 1024 }' /proc/meminfo)
-  def_mem=$(( ram_mb / 4 > 4096 ? 4096 : ram_mb / 4 / 512 * 512 ))
-  mem=$(ask "Memory in MB (this machine has $ram_mb)" "$def_mem")
-  [[ $mem =~ ^[0-9]+$ ]] && ((mem >= 256 && mem < ram_mb)) || fab_die "memory between 256 MB and less than $ram_mb MB"
-  def_cpus=$(( $(nproc) >= 4 ? 2 : 1 ))
-  cpus=$(ask "CPUs (this machine has $(nproc))" "$def_cpus")
-  [[ $cpus =~ ^[0-9]+$ ]] && ((cpus >= 1 && cpus <= $(nproc))) || fab_die "CPUs between 1 and $(nproc)"
-  free_gb=$(df -BG --output=avail /var/lib/libvirt/images 2>/dev/null | tail -1 | tr -dc 0-9)
-  disk=$(ask "Disk in GB (${free_gb:-?} GB free; grows as it fills)" 40)
-  [[ $disk =~ ^[0-9]+$ ]] && ((disk >= 1)) || fab_die "a disk size in GB"
+  name=$(ask "Name" "$(name_for "$iso")")
+  mem=$(ask "Memory in MB (this machine has $ram_mb)" "$(def_mem)")
+  cpus=$(ask "CPUs (this machine has $(nproc))" "$(def_cpus)")
+  disk=$(ask "Disk in GB ($(free_gb || echo ?) GB free; grows as it fills)" 40)
   echo
   echo "Pass through USB devices? (Tab marks, Enter takes them, Esc: none)"
   local line
@@ -276,37 +369,19 @@ create() {
     [[ $line =~ ID\ ([0-9a-f]{4}):([0-9a-f]{4}) ]] && usb+=("0x${BASH_REMATCH[1]}:0x${BASH_REMATCH[2]}")
   done < <(lsusb 2>/dev/null | grep -v 'root hub' | fzf --multi --prompt "USB › " --header "Tab: mark · Enter: take the marked · Esc: none" || true)
   ((${#usb[@]})) && echo "USB      ${usb[*]}"
-  if command -v virtiofsd >/dev/null 2>&1 || [[ -x /usr/lib/virtiofsd ]]; then
+  if can_share; then
     read -rp "Share a folder with it (path, Enter: none): " share
     share=${share/#\~/$HOME}
-    [[ -z $share || -d $share ]] || fab_die "no such folder: $share"
   fi
-  local args=(--name "$name" --memory "$mem" --vcpus "$cpus"
-              --disk "size=$disk,format=qcow2" --osinfo 'detect=on,require=off'
-              --boot uefi --network network="$NET" --graphics spice --noautoconsole)
-  local u
-  for u in "${usb[@]}"; do args+=(--hostdev "$u"); done
-  if [[ -n $share ]]; then
-    args+=(--filesystem "source.dir=$share,target.dir=host,driver.type=virtiofs"
-           --memorybacking "source.type=memfd,access.mode=shared")
-  fi
-  # Windows 11 wants a TPM; swtpm gives one (osinfo adds it for known ISOs).
-  [[ ${iso,,} == *win* ]] && args+=(--tpm emulator)
+  e=$(check "$name" "$iso" "$mem" "$cpus" "$disk" "$share") || fab_die "$e"
   echo
   printf 'Create %s: %s MB, %s CPU(s), %s GB disk%s%s\n' "$name" "$mem" "$cpus" "$disk" \
     "$( ((${#usb[@]})) && echo ", ${#usb[@]} USB device(s)")" "${share:+, folder $share as \"host\"}"
   read -rp "Go on? [Y/n] " a
   [[ ${a:-y} =~ ^[Yy]$ ]] || exit 130
-  local media
-  media=$(stage_iso "$iso" "$name") || exit 1
-  args+=(--cdrom "$media")
-  virt-install "${args[@]}" || fab_die "virt-install failed"
-  keep_iso "$name" "$media"
-  touch "${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$name"
-  open "$name"
+  make "$name" "$iso" "$mem" "$cpus" "$disk" "$share" "${usb[@]}"
   echo
-  echo "$name runs in its window. Closing the window shuts it down;"
-  echo "later: Menu › Toolbox › Virtual machines › Machines › $name."
+  echo "Closing the window shuts it down; later: Menu › Toolbox › Virtual machines › Machines › $name."
   [[ -n $share ]] && echo "In a Linux guest: mount -t virtiofs host /mnt"
   return 0
 }
@@ -315,7 +390,9 @@ case ${1:-} in
   setup) setup ;;
   configured) configured ;;
   ready) ready ;;
-  create) create ;;
+  new) new ;;
+  form) form ;;
+  create) shift; create "$@" ;;
   list) list "${2:-}" ;;
   open) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm open NAME"; open "$2" ;;
   window) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm window NAME"; window "$2" ;;

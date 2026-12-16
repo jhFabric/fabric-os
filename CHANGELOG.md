@@ -6,6 +6,18 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-16, virtual machines 0.5.0)
+- Create is a dialog of the shell, *New virtual machine*: ISO (the ISOs
+  under your home below the field, Up/Down chooses), name, memory, CPUs,
+  disk, USB devices with a switch each, a shared folder; Enter creates and
+  the card closes when the machine's window opens, an error shows in red
+  under the fields. `fabric-vm new` opens it (Menu › Toolbox › Virtual
+  machines › Create, the launcher's *Virtual machine: create*); without the
+  card, the questions come in a terminal as before. `fabric-vm create` takes
+  the values as options too (`--iso`, `--name`, `--memory`, `--cpus`,
+  `--disk`, `--usb`, `--share`), and `fabric-vm form` gives the dialog's
+  start values as JSON.
+
 ### Changed (2026-12-16, virtual machines 0.4.0)
 - Closing a machine's window shuts the machine down (ACPI, pressed again
   every 15 seconds; after two minutes a notice points to Force off). The
