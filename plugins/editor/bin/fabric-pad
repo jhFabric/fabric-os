@@ -10,6 +10,14 @@ marked. The legend at the bottom left names the keys:
   Ctrl+E        Markdown: the rendered page and back to the text
   Ctrl+S        save; a changed file is also saved when the window closes
   Ctrl+Shift+S  save a copy under another name (the window stays on the file)
+  Ctrl+F        find (Enter next, Shift+Enter back, Esc close)
+  Ctrl+H        replace (Enter replace, Ctrl+Enter all, Esc close)
+  Ctrl+L        line numbers on and off
+  Ctrl+N        a new page in a new window
+  Ctrl+O        open a file in a new window
+
+Not in the legend: Ctrl+P prints the text, Ctrl+Plus and Ctrl+Minus zoom
+(a --view window zooms too, and has no other keys).
 
 A file the user may not write opens as text that cannot be changed.
 
@@ -52,6 +60,18 @@ LIST_INDENT = 26
 QUOTE_INDENT = 18     # a quote's text right of its bar
 PAD = 14              # a box's inner space left of its text
 MARKDOWN = (".md", ".markdown", ".mdown", ".mkd")
+ZOOM = [70, 80, 90, 100, 110, 125, 150, 175, 200]   # percent of the normal size
+ZOOM_NORMAL = ZOOM.index(100)
+
+# The window's actions and their keys (Gtk accelerators, so they work
+# whichever widget has the focus). --view windows have only the zoom.
+ACCELS = {
+    "render": ["<Control>e"], "save": ["<Control>s"], "copy": ["<Control><Shift>s"],
+    "find": ["<Control>f"], "replace": ["<Control>h"], "lines": ["<Control>l"],
+    "new": ["<Control>n"], "open": ["<Control>o"], "print": ["<Control>p"],
+    "zoom-in": ["<Control>plus", "<Control>equal", "<Control>KP_Add"],
+    "zoom-out": ["<Control>minus", "<Control>KP_Subtract"],
+}
 
 # Atelier Plateau dark, Fabric OS's default, for a machine without a palette.
 FALLBACK = {
@@ -166,6 +186,12 @@ def window_css(p):
 .fabric-pad .legend {{ background-color: {p['base00']}; border: 1px solid {p['base0E']};
   padding: 0 12px; min-height: 36px; }}
 .fabric-pad .legend label {{ color: {p['base04']}; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; }}
+.fabric-pad .findbar entry {{ background: none; border: none; box-shadow: none; outline: none; min-height: 34px;
+  color: {p.fg}; caret-color: {p.fg}; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; }}
+.fabric-pad .findbar entry + entry {{ border-left: 1px solid {p['base02']}; border-radius: 0; padding-left: 10px; }}
+.fabric-pad .findbar entry text placeholder {{ color: {p['base04']}; }}
+.fabric-pad .findbar entry text selection {{ background-color: {p['base02']}; }}
+""" + "".join(f".fabric-pad.zoom{i} {{ font-size: {z}%; }}\n" for i, z in enumerate(ZOOM)) + f"""
 window, .fabric-pad, .fabric-pad text {{ background-color: {p['base00']}; color: {p.fg}; }}
 .fabric-pad text selection {{ background-color: {p['base02']}; color: {p.fg}; }}
 .fabric-pad .cell {{ padding: 5px 12px 5px 0; border-bottom: 1px solid {p['base02']}; color: {p.fg}; }}
@@ -684,21 +710,55 @@ class Window(Adw.ApplicationWindow):
         # The legend: the window's keys, bottom left, in the frame of the
         # shell's legend (shell/osd/Legend.qml). One key, one word. A --view
         # window has no keys and no legend.
-        self.legend = Gtk.Label()
-        legend_box = Gtk.Box(css_classes=["legend"], halign=Gtk.Align.START, valign=Gtk.Align.END,
-                             margin_start=20, margin_bottom=20, can_target=False,
-                             visible=not self.view_only)
+        # As wide as its text; broken between entries only when the window
+        # is narrower (layout_legend).
+        self.legend = Gtk.Label(xalign=0)
+        self.legend_keys = []
+        self.connect("notify::default-width", lambda *_: self.layout_legend())
+        legend_box = Gtk.Box(css_classes=["legend"], can_target=False, visible=not self.view_only,
+                             halign=Gtk.Align.START)
         legend_box.append(self.legend)
+
+        # Find and replace: a bar in the legend's frame, just above it.
+        self.finding = None                 # None, "find" or "replace"
+        self.find_entry = Gtk.Entry(placeholder_text="Find", width_chars=26)
+        self.replace_entry = Gtk.Entry(placeholder_text="Replace", width_chars=26)
+        self.findbar = Gtk.Box(css_classes=["legend", "findbar"], visible=False, halign=Gtk.Align.START)
+        for entry, kind in ((self.find_entry, "find"), (self.replace_entry, "replace")):
+            self.findbar.append(entry)
+            keys = Gtk.EventControllerKey(propagation_phase=Gtk.PropagationPhase.CAPTURE)
+            keys.connect("key-pressed", self.on_find_key, kind)
+            entry.add_controller(keys)
+            focus = Gtk.EventControllerFocus()
+            focus.connect("enter", self.on_find_focus, kind)
+            entry.add_controller(focus)
+        self.find_entry.connect("changed", lambda *_: self.on_find_text())
+        self.search_settings = GtkSource.SearchSettings(wrap_around=True)
+        self.search = GtkSource.SearchContext(buffer=self.source, settings=self.search_settings,
+                                              highlight=False)
+
+        corner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                         halign=Gtk.Align.START, valign=Gtk.Align.END,
+                         margin_start=20, margin_end=20, margin_bottom=20)
+        corner.append(self.findbar)
+        corner.append(legend_box)
         overlay = Gtk.Overlay(child=self.stack)
-        overlay.add_overlay(legend_box)
+        overlay.add_overlay(corner)
         self.set_content(overlay)
 
-        keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
-        for trigger, action in (("<Control>e", self.toggle), ("<Control>s", self.save),
-                                ("<Control><Shift>s", self.save_copy)):
-            keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string(trigger),
-                                           action=Gtk.CallbackAction.new(lambda *_, a=action: a() or True)))
-        self.add_controller(keys)
+        self.zoom = ZOOM_NORMAL
+        self.set_zoom(ZOOM_NORMAL)
+        actions = {"zoom-in": lambda: self.set_zoom(self.zoom + 1),
+                   "zoom-out": lambda: self.set_zoom(self.zoom - 1)}
+        if not self.view_only:
+            actions.update({"render": self.toggle, "save": self.save, "copy": self.save_copy,
+                            "find": lambda: self.find(False), "replace": lambda: self.find(True),
+                            "lines": self.toggle_lines, "new": self.new_page,
+                            "open": self.open_file, "print": self.print_text})
+        for name, callback in actions.items():
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda *_a, c=callback: c())
+            self.add_action(action)
         self.connect("close-request", self.on_close)
 
         self.load()
@@ -772,13 +832,188 @@ class Window(Adw.ApplicationWindow):
             self.render()
         self.stack.set_visible_child_name(name)
         (self.page if name == "page" else self.editor).grab_focus()
-        keys = []
+        if name == "page" and self.finding:
+            self.close_find()
+        self.update_legend()
+
+    def update_legend(self):
+        """One key, one word; while the find bar has the focus, its keys."""
+        edit = self.stack.get_visible_child_name() == "edit"
+        if self.finding == "find":
+            keys = ["⏎ Next", "Shift+⏎ Back", "Esc Close"]
+        elif self.finding == "replace":
+            keys = ["⏎ Replace", "Ctrl+⏎ All", "Esc Close"]
+        else:
+            keys = []
+            if self.markdown:
+                keys.append("Ctrl+E " + ("Render" if edit else "Edit"))
+            if not self.readonly:
+                keys.append("Ctrl+S Save")
+            keys.append("Ctrl+Shift+S Copy")
+            if edit:
+                keys.append("Ctrl+F Find")
+                if not self.readonly:
+                    keys.append("Ctrl+H Replace")
+                keys.append("Ctrl+L Lines")
+            keys += ["Ctrl+N New", "Ctrl+O Open"]
+        self.legend_keys = keys
+        self.layout_legend()
+
+    def layout_legend(self):
+        """The entries in lines no wider than the window: a narrow window
+        breaks the legend between entries, never inside one."""
+        gap = "     "
+        width = (self.get_width() or self.get_default_size()[0]) - 2 * 20 - 2 * 13
+        lines, line = [], ""
+        for key in self.legend_keys:
+            candidate = key if not line else line + gap + key
+            if line and self.legend.create_pango_layout(candidate).get_pixel_size()[0] > width:
+                lines.append(line)
+                candidate = key
+            line = candidate
+        lines.append(line)
+        self.legend.set_text("\n".join(lines))
+
+    # find and replace
+    def find(self, replace):
+        if replace and self.readonly:
+            replace = False
+        if self.stack.get_visible_child_name() == "page":
+            self.show_mode("edit")
+        bounds = self.source.get_selection_bounds()
+        if bounds:
+            selected = self.source.get_text(bounds[0], bounds[1], True)
+            if selected and "\n" not in selected:
+                self.find_entry.set_text(selected)
+        self.replace_entry.set_visible(replace)
+        self.findbar.set_visible(True)
+        self.search.set_highlight(True)
+        self.search_settings.set_search_text(self.find_entry.get_text() or None)
+        entry = self.replace_entry if replace and self.find_entry.get_text() else self.find_entry
+        entry.grab_focus()
+        self.finding = "replace" if entry is self.replace_entry else "find"
+        self.update_legend()
+
+    def close_find(self):
+        self.findbar.set_visible(False)
+        self.search.set_highlight(False)
+        self.finding = None
+        if self.stack.get_visible_child_name() == "edit":
+            self.editor.grab_focus()
+        self.update_legend()
+
+    def on_find_focus(self, _controller, kind):
+        if self.findbar.get_visible():
+            self.finding = kind
+            self.update_legend()
+
+    def on_find_text(self):
+        self.search_settings.set_search_text(self.find_entry.get_text() or None)
+        self.find_next(restart=True)
+
+    def find_next(self, backward=False, restart=False):
+        """Select the next match after the selection (from its start while
+        typing, so the match grows with the text), or the one before it."""
+        if not self.search_settings.get_search_text():
+            return False
+        bounds = self.source.get_selection_bounds()
+        if bounds:
+            start, end = bounds
+        else:
+            start = end = self.source.get_iter_at_mark(self.source.get_insert())
+        if backward:
+            found, ms, me, _wrapped = self.search.backward(start)
+        else:
+            found, ms, me, _wrapped = self.search.forward(start if restart else end)
+        if found:
+            self.source.select_range(ms, me)
+            self.editor.scroll_to_iter(ms, 0.2, False, 0, 0)
+        return found
+
+    def replace_one(self):
+        bounds = self.source.get_selection_bounds()
+        if bounds and self.search.get_occurrence_position(*bounds) > 0:
+            self.search.replace(bounds[0], bounds[1], self.replace_entry.get_text(), -1)
+        self.find_next()
+
+    def replace_all(self):
+        if self.search_settings.get_search_text():
+            self.search.replace_all(self.replace_entry.get_text(), -1)
+
+    def on_find_key(self, _controller, keyval, _code, state, kind):
+        ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
+        shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
+        if keyval == Gdk.KEY_Escape:
+            self.close_find()
+            return True
+        if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            if kind == "find":
+                self.find_next(backward=shift)
+            elif ctrl:
+                self.replace_all()
+            else:
+                self.replace_one()
+            return True
+        return False
+
+    # line numbers, zoom
+    def toggle_lines(self):
+        if self.stack.get_visible_child_name() == "edit":
+            self.editor.set_show_line_numbers(not self.editor.get_show_line_numbers())
+
+    def set_zoom(self, level):
+        level = max(0, min(len(ZOOM) - 1, level))
+        for widget in (self.editor, self.page):
+            widget.remove_css_class(f"zoom{self.zoom}")
+            widget.add_css_class(f"zoom{level}")
+        self.zoom = level
+        GLib.idle_add(self.page.fit_blocks)
+
+    # new, open, print
+    def new_page(self):
+        Window(self.get_application(), None, False).present()
+
+    def open_file(self):
+        dialog = Gtk.FileDialog(modal=True)
+        if self.path:
+            dialog.set_initial_folder(Gio.File.new_for_path(os.path.dirname(self.path)))
+
+        def done(d, result):
+            try:
+                path = d.open_finish(result).get_path()
+            except GLib.Error:
+                return
+            Window(self.get_application(), path, False).present()
+            # An empty new page gives its place to the opened file.
+            if not self.path and not self.source.get_modified() and self.source.get_char_count() == 0:
+                self.destroy()
+
+        dialog.open(self, None, done)
+
+    def print_operation(self):
+        """The text as it is, black on white (the theme's colours are for
+        the screen)."""
+        compositor = GtkSource.PrintCompositor(buffer=self.source, highlight_syntax=False,
+                                               wrap_mode=Gtk.WrapMode.WORD_CHAR,
+                                               print_line_numbers=1 if self.editor.get_show_line_numbers() else 0)
         if self.markdown:
-            keys.append("Ctrl+E " + ("Edit" if name == "page" else "Render"))
-        if not self.readonly:
-            keys.append("Ctrl+S Save")
-        keys.append("Ctrl+Shift+S Copy")
-        self.legend.set_text("     ".join(keys))
+            compositor.set_body_font_name("Sans 11")
+        op = Gtk.PrintOperation(job_name=self.get_title() or "Pad")
+
+        def begin(operation, context):
+            while not compositor.paginate(context):
+                pass
+            operation.set_n_pages(compositor.get_n_pages())
+
+        op.connect("begin-print", begin)
+        op.connect("draw-page", lambda _op, context, n: compositor.draw_page(context, n))
+        return op
+
+    def print_text(self):
+        try:
+            self.print_operation().run(Gtk.PrintOperationAction.PRINT_DIALOG, self)
+        except GLib.Error as e:
+            self.alert("Cannot print", str(e))
 
     def toggle(self):
         """Ctrl+E: the rendered page of the text as it is now, and back."""
@@ -949,6 +1184,8 @@ class App(Adw.Application):
 
     def do_startup(self):
         Adw.Application.do_startup(self)
+        for name, accels in ACCELS.items():
+            self.set_accels_for_action(f"win.{name}", accels)
         Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.PREFER_DARK
                                                         if Palette().values["base00"] < "808080"
                                                         else Adw.ColorScheme.PREFER_LIGHT)

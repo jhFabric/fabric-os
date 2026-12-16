@@ -11,7 +11,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   for plain text and Markdown: `fabric-pad`, Fabric's own editor (GTK 4,
   GtkSourceView, markdown-it-py). A file opens as text to edit (Markdown
   with its syntax marked); a legend at the bottom left names the keys:
-  Ctrl+E the rendered page and back, Ctrl+S save, Ctrl+Shift+S save a copy.
+  Ctrl+E the rendered page and back, Ctrl+S save, Ctrl+Shift+S save a copy,
+  Ctrl+F find, Ctrl+H replace, Ctrl+L line numbers, Ctrl+N new, Ctrl+O
+  open; Ctrl+P prints and Ctrl+Plus/Minus zoom without a legend entry.
   A changed file is saved when the window closes. `fabric-pad --view`
   shows an info file read only, a Markdown file rendered (headings, lists
   and tasks, tables, quotes and callouts, code with syntax colours), with
