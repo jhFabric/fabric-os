@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: a streaming service (TIDAL, Spotify, YouTube Music, Apple Music) that plays
+# Fabric OS :: a streaming service (TIDAL, Spotify) that plays
 # without a window on a workspace. The service runs as its own app or as a
 # web app (the webapps plugin), parked in the hidden special workspace
 # "streaming"; it comes in as an overlay only to log in or pick music. The
@@ -13,7 +13,7 @@
 #   fabric-streaming use SERVICE       the one META+SHIFT+M and the media
 #                                      panel open (setting "streaming")
 #
-# SERVICE is tidal, spotify, youtube-music or apple-music; without it, the chosen one.
+# SERVICE is tidal or spotify; without it, the chosen one.
 # The desktop app wins when installed (tidal-hifi, spotify); otherwise the
 # web app, created on first use.
 set -uo pipefail
@@ -22,13 +22,16 @@ set -uo pipefail
 FABRIC_APP=Streaming
 
 WS=streaming
-SERVICES=(tidal spotify youtube-music apple-music)
+SERVICES=(tidal spotify)
 
 
 chosen() {
   local s
   s=$(fabric-feature get streaming 2>/dev/null)
-  echo "${s:-tidal}"
+  # A service Fabric no longer offers (YouTube Music, Apple Music until
+  # 2026-12-16) falls back to TIDAL.
+  [[ " ${SERVICES[*]} " == *" $s "* ]] || s=tidal
+  echo "$s"
 }
 
 # NAME, APP (desktop command, empty: web app only), CLASS (its window class
@@ -42,10 +45,6 @@ describe() {
     spotify) NAME=Spotify CLASS='^[Ss]potify$' URL=https://open.spotify.com
              APP=spotify; command -v spotify >/dev/null || APP=spotify-launcher
              DOMAINS="*.spotify.com,accounts.google.com,appleid.apple.com,www.facebook.com" ;;
-    youtube-music) NAME="YouTube Music" APP="" CLASS="" URL=https://music.youtube.com
-                   DOMAINS="*.youtube.com,accounts.google.com,consent.google.com" ;;
-    apple-music) NAME="Apple Music" APP="" CLASS="" URL=https://music.apple.com
-                 DOMAINS="*.apple.com,appleid.apple.com,idmsa.apple.com" ;;
     *) fab_fail "Unknown service: $1 (${SERVICES[*]})" ;;
   esac
   ICON="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/$1.png"

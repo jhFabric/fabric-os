@@ -1,19 +1,17 @@
 {
   "id": "streaming",
   "name": "Streaming",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "TIDAL, Spotify, YouTube Music or Apple Music without a window on a workspace: the service runs hidden and comes in as an overlay from the media panel or META+SHIFT+M.",
+  "description": "TIDAL or Spotify without a window on a workspace: the service runs hidden and comes in as an overlay from the media panel or META+SHIFT+M.",
   "settings": {
     "streaming": {
       "default": "tidal",
       "values": [
         "tidal",
-        "spotify",
-        "youtube-music",
-        "apple-music"
+        "spotify"
       ]
     }
   },
@@ -32,18 +30,6 @@
         "name": "Spotify",
         "identity": "spotify",
         "icon": "spotify.svg"
-      },
-      {
-        "id": "youtube-music",
-        "name": "YouTube Music",
-        "identity": "youtube music",
-        "icon": "youtube-music.svg"
-      },
-      {
-        "id": "apple-music",
-        "name": "Apple Music",
-        "identity": "apple music",
-        "icon": "apple-music.svg"
       }
     ],
     "iconsFrom": "Simple Icons 16.40.0 (simpleicons.org), CC0-1.0"
@@ -56,9 +42,7 @@
         "Musik",
         "Music",
         "TIDAL",
-        "Spotify",
-        "YouTube Music",
-        "Apple Music"
+        "Spotify"
       ],
       "icon": "󰝚",
       "command": "fabric-streaming toggle"
@@ -93,20 +77,6 @@
                     "action": "fabric-streaming toggle spotify"
                   },
                   {
-                    "id": "youtube-music",
-                    "label": "YouTube Music",
-                    "icon": "󰝚",
-                    "description": "Opens it to log in (its app or a web app of its own)",
-                    "action": "fabric-streaming toggle youtube-music"
-                  },
-                  {
-                    "id": "apple-music",
-                    "label": "Apple Music",
-                    "icon": "󰝚",
-                    "description": "Opens it to log in (its app or a web app of its own)",
-                    "action": "fabric-streaming toggle apple-music"
-                  },
-                  {
                     "id": "default",
                     "label": "Default service",
                     "icon": "󰝚",
@@ -138,7 +108,7 @@
   ],
   "hypr": "hypr.lua",
   "package": {
-    "description": "Fabric OS plugin: TIDAL, Spotify or YouTube Music hidden, as an overlay from the media panel",
+    "description": "Fabric OS plugin: TIDAL or Spotify hidden, as an overlay from the media panel",
     "depends": [
       "jq"
     ],

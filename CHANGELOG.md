@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Removed (2026-12-16, streaming)
+- Streaming (0.3.0) offers TIDAL and Spotify only: YouTube Music and Apple
+  Music were placeholders that worked only with the webapps plugin. A
+  default set to one of them falls back to TIDAL. Commercial services in
+  plugins wait on the ideas list (Jonas, 2026-12-16).
+
 ### Added (2026-12-16, the message)
 - **Message**: a short text and the choices that answer it, always centred
   over the app or the screen, with a 1 px violet frame; the choices side by

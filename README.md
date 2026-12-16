@@ -331,7 +331,7 @@ or was skipped, unless the player's window is in view (on a workspace a
 monitor shows); a player without a window always notifies.
 `{"id": "media", "notify": false}` in `bar.json` turns the notes off.
 
-`fabric-plugin-streaming` plays TIDAL, Spotify or YouTube Music without a
+`fabric-plugin-streaming` plays TIDAL or Spotify without a
 window on a workspace: `fabric-streaming toggle` starts the service on first
 use (its app when installed, tidal-hifi or Spotify, else a web app made with
 the webapps plugin), parks it in the special workspace `streaming` and shows
