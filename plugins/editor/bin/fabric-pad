@@ -9,7 +9,7 @@ marked. The legend, a bar along the window's bottom edge, names the keys:
 
   Ctrl+N        New: a new page in a new window
   Ctrl+O        Open: a file in a new window
-  Ctrl+S        Save; a changed file is also saved when the window closes
+  Ctrl+S        Save
   Ctrl+Shift+S  Save As: a copy under another name (the window stays on the file)
   Ctrl+F        Find (Enter next, Shift+Enter back, Esc close)
   Ctrl+H        Replace (Enter replace, Ctrl+Enter all, Esc close)
@@ -18,6 +18,11 @@ marked. The legend, a bar along the window's bottom edge, names the keys:
 
 The legend is fabric_legend.Legend (share/python), the shell's legend for
 GTK apps; its look is the shell's legend.json.
+
+Closing the window (META+Q) while the text has changes, or while its file
+does not exist yet, asks with a message (fabric_message.Message, look:
+message.json): Save or Discard, Left and Right choose, Enter takes it, Esc
+keeps the window open. An empty new page closes without asking.
 
 Not in the legend: Ctrl+P prints the text, Ctrl+Plus and Ctrl+Minus zoom
 (a --view window zooms too, and has no other keys).
@@ -58,6 +63,7 @@ for _dir in ("/usr/share/fabric/python",
         sys.path.insert(0, _dir)
         break
 from fabric_legend import Legend  # noqa: E402
+from fabric_message import Message  # noqa: E402
 
 try:
     from markdown_it import MarkdownIt
@@ -750,6 +756,9 @@ class Window(Adw.ApplicationWindow):
         corner.append(self.findbar)
         overlay = Gtk.Overlay(child=self.stack, vexpand=True)
         overlay.add_overlay(corner)
+        # The message (fabric_message.Message): centred over the text.
+        self.message = Message()
+        overlay.add_overlay(self.message)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         content.append(overlay)
         content.append(self.legend)
@@ -813,7 +822,7 @@ class Window(Adw.ApplicationWindow):
     def apply_theme(self):
         self.palette = Palette()
         app = self.get_application()
-        app.set_css(Legend.css(self.palette) + window_css(self.palette))
+        app.set_css(Legend.css(self.palette) + Message.css(self.palette) + window_css(self.palette))
         self.scheme = write_scheme(self.palette)
         self.source.set_style_scheme(self.scheme)
         if self.get_realized() and self.stack.get_visible_child_name() == "page":
@@ -852,7 +861,9 @@ class Window(Adw.ApplicationWindow):
         if self.view_only:
             return
         edit = self.stack.get_visible_child_name() == "edit"
-        if self.finding == "find":
+        if self.message.shown:
+            keys = Message.KEYS[self.message.orientation]
+        elif self.finding == "find":
             keys = ["⏎ Next", "Shift+⏎ Back", "Esc Close"]
         elif self.finding == "replace":
             keys = ["⏎ Replace", "Ctrl+⏎ All", "Esc Close"]
@@ -1154,18 +1165,38 @@ class Window(Adw.ApplicationWindow):
 
         dialog.save(self, None, done)
 
-    def on_close(self, _window):
-        if self.readonly or not self.source.get_modified():
+    def unsaved(self):
+        """Changes, or a named file that does not exist yet; an empty new
+        page has nothing to keep."""
+        if self.readonly:
             return False
         if self.path:
-            return not self.save()
+            return self.source.get_modified() or not os.path.exists(self.path)
         start, end = self.source.get_bounds()
-        if not self.source.get_text(start, end, True).strip():
+        return bool(self.source.get_text(start, end, True).strip())
+
+    def on_close(self, _window):
+        if self.closing or not self.unsaved():
             return False
-        if not self.closing:
-            self.closing = True
-            self.save_as(self.destroy)
+        if not self.message.shown:
+            self.message.ask("Unsaved changes", ["Save", "Discard"],
+                             on_choice=self.on_close_choice, on_cancel=self.update_legend,
+                             orientation="horizontal", current=0)
+            self.update_legend()
         return True
+
+    def on_close_choice(self, choice):
+        self.update_legend()
+        if choice == 1:                 # Discard
+            self.closing = True
+            self.close()
+        elif self.path:                 # Save
+            if self.save():
+                self.closing = True
+                self.close()
+        else:
+            self.closing = True
+            self.save_as(self.close)
 
     def alert(self, heading, body):
         Gtk.AlertDialog(message=heading, detail=body).show(self)

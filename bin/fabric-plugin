@@ -516,7 +516,9 @@ Quickshell bar and menu. Work only in this folder: \`$dst\`.
   next time (\`Favourites.qml\` in the Fabric shell).
 - Plugin QML uses the shell's own parts, never copies: \`Theme\` (colours,
   font, sizes) from \`qs\`, \`FunctionBar\` and the rest of
-  \`qs.components\`, the legend from \`qs.osd\`.
+  \`qs.components\` (\`MessageBox\` for a question with choices), the
+  legend from \`qs.osd\`; Python GTK plugins use \`fabric_legend\` and
+  \`fabric_message\` from \`/usr/share/fabric/python\`.
 - Key hints go only into the legend at the bottom left (\`Legend.show\`
   from \`qs.osd\`), one key and one word each (\`F Favourite\`,
   \`Tab Cycle\`), never into a row or a panel; rows carry no subtitles

@@ -6,6 +6,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-16, the message)
+- **Message**: a short text and the choices that answer it, always centred
+  over the app or the screen, with a 1 px violet frame; the choices side by
+  side (Left/Right) or one above the other (Up/Down), Enter takes one, Esc
+  cancels. `shell/message.json` is its look, `components/MessageBox.qml` the
+  shell's, `share/python/fabric_message.py` (`Message`) the GTK apps'.
+- Pad (0.8.0): closing a window (META+Q) with changes, or with a file that
+  does not exist yet, asks *Save* or *Discard*; it no longer saves silently.
+
 ### Changed (2026-12-16, shared shell functions)
 - **`/usr/share/fabric/sh/fabric.sh`** (ADR 0011): the methods Fabric's bash
   commands and the plugins' scripts repeated, in one file they source:

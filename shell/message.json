@@ -1,0 +1,20 @@
+{
+  "_doc": "A message of Fabric OS: a short text and the choices that answer it, always centred over the app or the screen, with a violet frame. The choices stand side by side (horizontal: Left/Right) or one above the other (vertical: Up/Down); Enter takes the chosen one, Esc cancels. The single source of its look for the shell (components/MessageBox.qml through Theme) and for GTK apps (share/python/fabric_message.py). Sizes in logical pixels; colours are palette slots.",
+  "fontFamily": "JetBrainsMono Nerd Font",
+  "fontSize": 13,
+  "paddingX": 24,
+  "paddingY": 18,
+  "gap": 14,
+  "borderWidth": 1,
+  "optionPaddingX": 14,
+  "optionPaddingY": 5,
+  "highlightOpacity": 0.1,
+  "colors": {
+    "background": "base00",
+    "text": "base05",
+    "option": "base04",
+    "border": "base0E",
+    "highlight": "base06",
+    "highlightText": "base06"
+  }
+}

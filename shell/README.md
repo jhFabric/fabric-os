@@ -326,6 +326,16 @@ Plugin QML uses the shell's own parts and never a copy of them: `Theme`
 `components/` (the function bar below, buttons, rows), and the legend
 (`osd/Legend.qml`, `components/LegendBox.qml`).
 
+## Message
+
+A message is a short text and the choices that answer it, always centred
+over its parent as an overlay, with a violet frame; the choices stand side
+by side (Left/Right) or one above the other (Up/Down), Enter takes one, Esc
+cancels. `components/MessageBox.qml` is the one message of the shell,
+`share/python/fabric_message.py` the same for GTK apps (Pad asks Save or
+Discard with it); `message.json` is the look of both. The caller shows the
+message's keys (`keys`, `Message.KEYS`) in its legend while it is open.
+
 ## Function bar
 
 Fabric's own overlay apps (the translator first) switch between their modes

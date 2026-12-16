@@ -66,6 +66,28 @@ Singleton {
     return Qt.rgba(c.r, c.g, c.b, legendSpec.highlightOpacity ?? 0.10)
   }
   readonly property color legendHighlightText: slot(legendSpec.colors?.highlightText, base06)
+
+  // The message (components/MessageBox.qml): its look is message.json, the
+  // one source for the shell and for GTK apps (share/python/fabric_message.py).
+  // The values after ?? apply only while message.json cannot be read.
+  property var messageSpec: ({})
+  readonly property string messageFontFamily: messageSpec.fontFamily ?? fontFamily
+  readonly property int messageFontSize: messageSpec.fontSize ?? 13
+  readonly property int messagePaddingX: messageSpec.paddingX ?? 24
+  readonly property int messagePaddingY: messageSpec.paddingY ?? 18
+  readonly property int messageGap: messageSpec.gap ?? 14
+  readonly property int messageBorderWidth: messageSpec.borderWidth ?? 1
+  readonly property int messageOptionPaddingX: messageSpec.optionPaddingX ?? 14
+  readonly property int messageOptionPaddingY: messageSpec.optionPaddingY ?? 5
+  readonly property color messageBackground: slot(messageSpec.colors?.background, base00)
+  readonly property color messageText: slot(messageSpec.colors?.text, base05)
+  readonly property color messageOption: slot(messageSpec.colors?.option, base04)
+  readonly property color messageBorder: slot(messageSpec.colors?.border, base0E)
+  readonly property color messageHighlight: {
+    const c = slot(messageSpec.colors?.highlight, base06)
+    return Qt.rgba(c.r, c.g, c.b, messageSpec.highlightOpacity ?? 0.10)
+  }
+  readonly property color messageHighlightText: slot(messageSpec.colors?.highlightText, base06)
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
   // Panel rows in three steps: hover (the key cursor or the pointer), pressed
@@ -95,6 +117,15 @@ Singleton {
     onFileChanged: reload()
     onLoaded: {
       try { theme.legendSpec = JSON.parse(text()) } catch (e) { theme.legendSpec = ({}) }
+    }
+  }
+
+  FileView {
+    path: Quickshell.shellDir + "/message.json"
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: {
+      try { theme.messageSpec = JSON.parse(text()) } catch (e) { theme.messageSpec = ({}) }
     }
   }
 
