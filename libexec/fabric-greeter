@@ -14,7 +14,8 @@
 # GPU, a broken update), the plain text greeter agreety asks instead, as
 # before Fabric OS had its own. The greeter user has no home: Hyprland's and
 # Quickshell's files go to $XDG_RUNTIME_DIR/fabric-greeter, which goes with
-# the greeter's session. FABRIC_SHARE points at a checkout's share/ with
+# the greeter's session; when the greeter fails, the end of its logs goes
+# to the journal (journalctl -t fabric-greeter). FABRIC_SHARE points at a checkout's share/ with
 # shell/ beside it, for tests (a fake greetd in GREETD_SOCK).
 set -uo pipefail
 
@@ -51,7 +52,19 @@ case ${1:-} in
     export FABRIC_GREETER_USERS FABRIC_GREETER_SESSION=$SESSION
     export FABRIC_GREETER=${BASH_SOURCE[0]}
     start-hyprland -- --config "$SHARE/greetd/hyprland.lua" >"$RUN/hyprland.log" 2>&1
+    rc=$?
     [[ -f $RUN/launched ]] && exit 0
+    # Why the text greeter asks: what the next session can still read.
+    { echo "login screen failed (start-hyprland exit $rc), falling back to agreety"
+      echo "env: XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-unset} XDG_SESSION_ID=${XDG_SESSION_ID:-unset} XDG_SESSION_TYPE=${XDG_SESSION_TYPE:-unset} GREETD_SOCK=${GREETD_SOCK:+set}"
+      # Hyprland writes to stdout until its config is read, then to its own log.
+      hyprlog=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$UID}"/hypr/*/hyprland.log 2>/dev/null | head -n 1)
+      for f in "$RUN/greeter.log" "$RUN/hyprland.log" $hyprlog "$XDG_CACHE_HOME"/hyprland/hyprlandCrashReport*.txt; do
+        [[ -f $f ]] || continue
+        echo "== ${f##*/}"
+        sed 's/\x1b\[[0-9;]*m//g' "$f" | grep -v '^[[:space:]]*$' | tail -n 40
+      done
+    } | systemd-cat -t fabric-greeter -p warning
     exec agreety --cmd "$SESSION" ;;
   -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//p}' "$0" ;;
   *) echo "usage: fabric-greeter [--shell]" >&2; exit 2 ;;
