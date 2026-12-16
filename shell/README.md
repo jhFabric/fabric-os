@@ -83,7 +83,9 @@ each its own search pool with its own ranking (`menu/Ranking.qml`,
 `~/.local/state/fabric/launcher-runner.json` and `launcher-files.json`):
 **Runner** — the apps, the launcher commands and the calculator, whose
 result of a simple formula is the first row (`menu/Calc.js`, Enter copies)
-— and **Files**. Tab switches them; the key hint at the bottom left names
+— and **Files**. Del hides a row from its tab (Apps › Hidden in the
+launcher shows it again), Ctrl+I explains each row's rank, recently used
+files start with a small score. Tab switches them; the key hint at the bottom left names
 Esc, Tab and Enter like the menu's. Escape closes it — it never goes back
 into the menu; Left and Backspace on an empty line do nothing there.
 Interactive actions run

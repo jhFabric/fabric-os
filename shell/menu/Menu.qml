@@ -278,10 +278,30 @@ Singleton {
   // The ranking of the tab that is open.
   readonly property var ranking: categoryName === "Files" ? filesRank : runnerRank
 
+  // Ctrl+I: each row's second line says why it ranks where it does.
+  property bool explainRanks: false
+
+  // Recently used files (GTK's list) start with a score below one pick, the
+  // newest highest, so they come before files found by name alone.
+  property var recentStart: ({})     // path -> start score
+  Process {
+    id: recentProc
+    command: ["fabric-files", "recent", "30"]
+    stdout: StdioCollector {
+      onStreamFinished: {
+        const paths = text.split("\n").filter(l => l !== "").map(l => { const f = l.split("\t"); return f[2] || f[0] })
+        const m = {}
+        paths.forEach((p, i) => { m[p] = Math.round(0.75 * (1 - i / paths.length) * 100) / 100 })
+        menu.recentStart = m
+      }
+    }
+  }
+  function start(r) { return r.kind === "file" ? (recentStart[r.path] || 0) : 0 }
+
   function switchCategory(delta) {
     category = (category + delta + categories.length) % categories.length
     cursor = 0
-    if (categoryName === "Files") { pruneFiles(); runFiles() }
+    if (categoryName === "Files") { pruneFiles(); runFiles(); if (!recentProc.running) recentProc.running = true }
   }
 
   property var files: []             // [{ name, where, path, kind }] for filesFor
@@ -359,22 +379,24 @@ Singleton {
   // that start with the search, then by name (apps and commands alike).
   function launcherRows(f) {
     whenOk
-    runnerRank.items; runnerRank.typed
-    filesRank.items; filesRank.typed
+    runnerRank.items; runnerRank.typed; runnerRank.hidden
+    filesRank.items; filesRank.typed; filesRank.hidden
+    recentStart; explainRanks
     if (categoryName === "Files") {
       const fetched = filesFor === filter.trim() ? files : []
       const seen = {}
-      const pool = filesRank.scoredFiles().map(scoredFileRow).concat(fetched.map(fileRow)).filter(r => !seen[r.key] && (seen[r.key] = true))
+      const pool = filesRank.scoredFiles().map(scoredFileRow).concat(fetched.map(fileRow))
+        .filter(r => !seen[r.key] && (seen[r.key] = true) && !filesRank.isHidden(r.key))
       if (!pool.length)
         return [{ kind: "info", label: filesLoading ? "…" : f === "" ? "No recent files" : "Nothing found",
                   icon: Theme.glyph(0xF0214), image: "", description: "", muted: true }]
-      if (f === "") return pool.slice(0, 60)
+      if (f === "") return order(pool, "", [""], filesRank).slice(0, 60)
       // The search found them by name already; the picked ones must match.
       const words = f.split(/\s+/)
       return order(pool.filter(r => fetched.some(x => "file:" + x.path === r.key) || matches(r, words)), f, words, filesRank).slice(0, 60)
     }
     // Runner: the commands and the apps; a formula's result on top.
-    const pool = liveCommands().map(commandRow).concat(apps.map(appRow))
+    const pool = liveCommands().map(commandRow).concat(apps.map(appRow)).filter(r => !runnerRank.isHidden(r.key))
     if (f === "") return order(pool, "", [""], runnerRank).slice(0, 400)
     const words = f.split(/\s+/)
     const seen = {}
@@ -393,8 +415,11 @@ Singleton {
   // hundred calls in the shell's JavaScript, which made an empty launcher
   // line take 260 ms (venus).
   function order(rows, f, words, rank) {
-    return rows.map((r, i) => ({ r: r, i: i, n: r.label.toLowerCase(),
-                                 k: rank.rank(r.key, f, f !== "" && leads(r, words[0])) }))
+    return rows.map((r, i) => {
+        const lead = f !== "" && leads(r, words[0])
+        return { r: explainRanks ? Object.assign({}, r, { description: rank.explain(r.key, f, lead, start(r)) }) : r,
+                 i: i, n: r.label.toLowerCase(), k: rank.rank(r.key, f, lead, start(r)) }
+      })
       .sort((a, b) => b.k - a.k
                       || (a.r.kind === "file" && b.r.kind === "file" ? a.i - b.i : a.n < b.n ? -1 : a.n > b.n ? 1 : a.i - b.i))
       .map(x => x.r)
@@ -609,9 +634,15 @@ Singleton {
                                                 action: "fabric-dialog fabric-plugin act on " + quote(id) }]) }
   }
 
-  // Del on the row under the cursor: a list's `del` with the row's value.
+  // Del on the row under the cursor: a list's `del` with the row's value;
+  // in the launcher it hides the row from its tab.
   function remove(index) {
     const row = rows[index]
+    if (inLauncher) {
+      if (!row || !row.key) return false
+      ranking.hide(row.key, row.label + (row.kind === "file" ? "  (" + row.description + ")" : ""))
+      return true
+    }
     if (!row || row.kind !== "listitem" || !row.delLabel) return false
     const run = ["bash", "-c", row.node.del + ' "$1"', "fabric-menu", row.value]
     if (row.node.stay) runStaying(run)
@@ -777,6 +808,7 @@ Singleton {
     cursor = 0
     suggested = { id: "", items: [] }    // fresh candidates (ssh hosts) each time
     category = 0
+    explainRanks = false
     loadProvider(trail[trail.length - 1])
     opened = true
     guardTimer.restart()
@@ -1022,6 +1054,10 @@ Singleton {
 
               Keys.onPressed: (event) => {
                 switch (event.key) {
+                case Qt.Key_I:
+                  if (!(event.modifiers & Qt.ControlModifier) || !menu.inLauncher) return
+                  menu.explainRanks = !menu.explainRanks
+                  break
                 case Qt.Key_Down: menu.move(1); break
                 case Qt.Key_Up: menu.move(-1); break
                 // Tab switches the launcher's category, elsewhere it moves.
@@ -1144,7 +1180,7 @@ Singleton {
                 // under the cursor does (two lines at most).
                 Text {
                   width: parent.width
-                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file") && !row.modelData.keys
+                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file" || menu.explainRanks) && !row.modelData.keys
                   text: row.modelData.description
                   color: Theme.muted
                   elide: Text.ElideRight
@@ -1205,9 +1241,10 @@ Singleton {
           anchors.centerIn: parent
           readonly property var row: menu.rows[menu.cursor]
           readonly property string enter: menu.enterLabel(row)
-          readonly property string del: row && row.delLabel ? row.delLabel : ""
+          readonly property string del: row && row.delLabel ? row.delLabel : menu.inLauncher && row && row.key ? "hide" : ""
           readonly property string first: menu.inLauncher
             ? "Esc close     Tab → " + menu.categories[(menu.category + 1) % menu.categories.length]
+              + "     Ctrl+I " + (menu.explainRanks ? "why off" : "why")
             : "Esc ← back"
           text: [first].concat(enter ? ["Enter → " + enter] : []).concat(del ? ["Del " + del] : []).join("     ")
           color: Theme.muted

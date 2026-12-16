@@ -7,7 +7,10 @@ import Quickshell.Io
 // ~/.local/state/fabric/launcher-runner.json (KEY "app:<desktop id>" or
 // "cmd:<command id>"), the Files tab's in launcher-files.json
 // ("file:<path>"). Both hold
-//   {"items": {KEY: {"score": n, "missed": n}}, "typed": {TEXT: {KEY: n}}}
+//   {"items": {KEY: {"score": n, "missed": n}}, "typed": {TEXT: {KEY: n}},
+//    "hidden": {KEY: label}}
+// Hidden rows (Del in the launcher) stay out of their tab until Menu › Apps
+// › Hidden in the launcher shows them again (bin/fabric-launcher).
 // The one launcher.json of before (2026-12-16) is split into them once:
 // each takes the keys of its `kinds`.
 //
@@ -32,6 +35,7 @@ Scope {
 
   property var items: ({})
   property var typed: ({})
+  property var hidden: ({})
 
   FileView {
     id: file
@@ -41,7 +45,7 @@ Scope {
     atomicWrites: true
     onFileChanged: reload()
     onLoaded: ranking.load(text())
-    onLoadFailed: { ranking.items = {}; ranking.typed = {}; legacy.path = ranking.dir + "/launcher.json" }   // none yet: the old file?
+    onLoadFailed: { ranking.items = {}; ranking.typed = {}; ranking.hidden = {}; legacy.path = ranking.dir + "/launcher.json" }   // none yet: the old file?
     onSaveFailed: mkdir.running = true
   }
 
@@ -83,13 +87,26 @@ Scope {
       const d = JSON.parse(text)
       items = d.items || {}
       typed = d.typed || {}
+      hidden = d.hidden || {}
     } catch (e) {
       items = {}
       typed = {}
+      hidden = {}
     }
   }
 
-  function save() { file.setText(JSON.stringify({ items: items, typed: typed }) + "\n") }
+  function save() { file.setText(JSON.stringify({ items: items, typed: typed, hidden: hidden }) + "\n") }
+
+  function isHidden(key) { return !!key && hidden[key] !== undefined }
+
+  // KEY (shown as LABEL) leaves its tab until it is shown again.
+  function hide(key, label) {
+    if (!key) return
+    const h = Object.assign({}, hidden)
+    h[key] = label || key
+    hidden = h
+    save()
+  }
 
   function norm(text) { return text.trim().toLowerCase().slice(0, 24) }
 
@@ -97,9 +114,22 @@ Scope {
   function typedScore(text, key) { const t = typed[norm(text)]; return t && t[key] ? t[key] : 0 }
 
   // Where a row ranks for TEXT: its own score, three times what it got for
-  // exactly this text, half a point when its name starts with the text.
-  function rank(key, text, leads) {
-    return score(key) + 3 * typedScore(text, key) + (leads ? 0.5 : 0)
+  // exactly this text, half a point when its name starts with the text, and
+  // a START score (a recent file: below 1, so any pick outranks it).
+  function rank(key, text, leads, start) {
+    return score(key) + 3 * typedScore(text, key) + (leads ? 0.5 : 0) + (start || 0)
+  }
+
+  // The same, spelled out (the launcher's Ctrl+I view).
+  function explain(key, text, leads, start) {
+    const parts = []
+    const s = score(key), t = typedScore(text, key)
+    if (s) parts.push("picked " + s + (items[key] && items[key].missed ? " (passed over " + items[key].missed + "×)" : ""))
+    if (t) parts.push("for “" + norm(text) + "” " + t + "×3")
+    if (leads) parts.push("name starts with it +0.5")
+    if (start) parts.push("recent +" + Math.round(start * 100) / 100)
+    const total = Math.round(rank(key, text, leads, start) * 100) / 100
+    return (parts.length ? parts.join(" · ") : "never picked") + " = " + total
   }
 
   // KEY was picked after typing TEXT, while TOP was the row ranked first;

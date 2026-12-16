@@ -176,7 +176,12 @@ commands and files that are gone leave the ranking. Among rows with the
 same score, a match at the start of the name or an alias ranks first, then
 the name decides — apps and commands alike. The rankings live in
 `~/.local/state/fabric/launcher-runner.json` and `launcher-files.json`
-(`shell/menu/Ranking.qml`); deleting a file starts that tab over.
+(`shell/menu/Ranking.qml`); deleting a file starts that tab over. Del on a
+launcher row hides it from its tab (*Apps › Hidden in the launcher* shows
+it again, `bin/fabric-launcher`); Ctrl+I shows under each row why it ranks
+where it does (picks, picks for this text, a name that starts with it, a
+recent file's start). Recently used files start with a score below one
+pick, the newest highest, so they come before files found by name alone.
 
 Fabric's own commands come with its plugins: the `commands` plugin holds
 those of no other plugin (Lock, Reboot, SSH, Light / Dark …), and every
