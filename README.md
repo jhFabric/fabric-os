@@ -30,6 +30,10 @@ Wayland compositor with layer-shell (Hyprland, Sway, niri, KDE …).
 | Ctrl+S | switch between the two directions |
 | Escape | back to the translate tab, or close |
 
+On Fabric OS the keys of the current tab show in the desktop's legend at the
+bottom left of the screen (fabric-os, IPC target `legend`); elsewhere there
+is none.
+
 The function bar has four tabs: language 1 → language 2, the same pair the
 other way round (switching between the two moves the last translation into the
 input), **From** and **To**

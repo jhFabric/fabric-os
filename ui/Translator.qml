@@ -182,6 +182,23 @@ PanelWindow {
   }
   Timer { id: clearStatus; interval: 1200; onTriggered: if (win.status === "Copied") win.status = "" }
 
+  // --- the legend: on Fabric OS the keys of the current tab show in the
+  // desktop's legend, floating at the bottom left of the screen (the shell's
+  // IPC target "legend", one key and one word each). Without Fabric OS the
+  // call fails quietly and there is no legend.
+  readonly property var legendKeys: !visible ? []
+    : isPairTab(fbar.current)
+      ? ["Esc Close", "Tab Cycle", "⏎ Copy", "Ctrl+S Swap"]
+          .concat(results.length > 1 ? ["Ctrl+N Next", "Ctrl+P Back"] : [])
+      : ["Esc Back", "Tab Cycle", "⏎ Select"]
+  onLegendKeysChanged: legendTimer.restart()
+  Timer {
+    id: legendTimer
+    interval: 30
+    onTriggered: Quickshell.execDetached(["qs", "-c", "fabric", "ipc", "call", "legend"].concat(
+      win.legendKeys.length ? ["keys", "translator", win.legendKeys.join("\t")] : ["hide", "translator"]))
+  }
+
   function next() { if (results.length > 1) index = (index + 1) % results.length }
   function prev() { if (index > 0) index-- }
 

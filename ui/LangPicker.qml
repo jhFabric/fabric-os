@@ -112,13 +112,4 @@ Column {
       }
     }
   }
-
-  Text {
-    width: parent.width
-    text: "↑ ↓ choose · Enter selects · Tab next tab · Esc back"
-    color: Theme.base03
-    font.family: Theme.fontFamily
-    font.pixelSize: Theme.fontSize - 2
-    horizontalAlignment: Text.AlignRight
-  }
 }
