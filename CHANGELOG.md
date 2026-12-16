@@ -6,6 +6,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, Obsidian key)
+- The obsidian plugin (0.3.0) binds META+SHIFT+O to the vault picker in its
+  own `hypr.lua`; the key was documented but bound only in a userspace.
+
 ### Changed (2026-12-16, one setup contract for plugins)
 - `plugin.json` `"setup"` (`ready`, `run`, optional `pending`, `menu`,
   `name`, `description`): the menu makes the rows *Set up* and *Log out to
