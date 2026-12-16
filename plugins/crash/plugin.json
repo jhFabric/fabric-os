@@ -1,0 +1,19 @@
+{
+  "id": "crash",
+  "name": "Crash notices",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "core",
+  "description": "A notification when one of your programs crashes or is ended for lack of memory; a click shows the crash's details.",
+  "hypr": "hypr.lua",
+  "package": {
+    "description": "Fabric OS plugin: a notification when one of your programs crashes",
+    "depends": [
+      "systemd",
+      "jq",
+      "libnotify",
+      "util-linux"
+    ],
+    "optdepends": []
+  }
+}

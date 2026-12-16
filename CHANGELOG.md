@@ -6,6 +6,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-16, crash notices)
+- The core plugin `crash` (0.1.0): a notification when one of your
+  programs crashes (a core dump) or the kernel ends it for lack of
+  memory; a click opens the crash's details (`coredumpctl info`) in a
+  terminal window. Only your own programs, each at most once a minute.
+  It replaces Omarchy's crash watcher. A system that already runs Fabric
+  OS adds it with `fabric-plugin install crash` (Menu › Setup › Plugins);
+  a new install has it.
+
 ### Fixed (2026-12-16, clock after a wake)
 - The bar's clock and the lock screen show the right time at once after a
   wake from sleep, an NTP step or a new time zone; before, they kept the

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# Fabric OS :: a notification when one of your programs crashes (it dumped
+# core) or the kernel ended it for lack of memory (crash plugin). Started
+# with the session (the plugin's hypr.lua); runs until the session ends.
+#
+#   fabric-crash-watch              watch the journal and notify
+#   fabric-crash-watch show PID     the crash's details (coredumpctl info)
+#
+# Only your own processes count: a system service's crash is the system's
+# business and has its own log (Menu › Toolbox › System Manager › System
+# check). One program is named at most once a minute, so a crash loop is
+# one notice. A click on the notice opens its details in a terminal window.
+# Switched off in Menu › Setup › Plugins it is quiet at once; switched on,
+# it starts at the next login. One watcher per session (a lock in
+# $XDG_RUNTIME_DIR).
+set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+
+FABRIC_APP=Crashes
+# systemd-coredump journals every core dump under this id with COREDUMP_*
+# fields (sd-messages.h). An out-of-memory kill is only named by the
+# kernel's own line, "Out of memory: Killed process PID (NAME) … UID:N"
+# ("Memory cgroup out of memory: …" for a unit's limit); systemd's
+# OOM message names the whole user@UID.service, not the program.
+COREDUMP=fc2e22bc6ee647b6b90729ab34a250b1
+QUIET_SECONDS=60
+
+declare -A last=()
+
+# True once a minute per name; the plugin switched off keeps it quiet.
+due() {
+  local now
+  now=$(date +%s)
+  (( now - ${last[$1]:-0} >= QUIET_SECONDS )) || return 1
+  last[$1]=$now
+  fabric-plugin on crash
+}
+
+# The notice waits for a click in the background, so the watch goes on.
+notice() {
+  local title=$1 body=$2 pid=${3:-} action
+  if [[ -n $pid ]]; then
+    (
+      action=$(notify-send -a "$FABRIC_APP" -u critical -i dialog-error \
+        -A default=Details -- "$title" "$body" 2>/dev/null)
+      [[ $action == default ]] && exec fabric-dialog fabric-crash-watch show "$pid"
+    ) </dev/null >/dev/null 2>&1 9>&- &
+    disown
+  else
+    fab_notify -u critical -i dialog-error -- "$title" "$body"
+  fi
+}
+
+watch() {
+  local lock=$FABRIC_RUNTIME/fabric-crash-watch.lock
+  exec 9>"$lock"
+  flock -n 9 || exit 0
+  # The lock is this process's alone: what it starts closes fd 9 (9>&-),
+  # or a notice still waiting for a click would keep the next session's
+  # watcher out.
+  # One line per event: kind, pid, name, signal (tab-separated).
+  journalctl --follow --lines=0 --output=json \
+      "MESSAGE_ID=$COREDUMP" "COREDUMP_UID=$UID" + _TRANSPORT=kernel 2>/dev/null 9>&- |
+    jq --unbuffered -r --arg c "$COREDUMP" --arg uid "$UID" '
+      def s(f): (f // "") | if type == "string" then . else "" end | gsub("[\t\n]"; " ");
+      if .MESSAGE_ID == $c then
+        ["crash", s(.COREDUMP_PID), s(.COREDUMP_COMM), s(.COREDUMP_SIGNAL_NAME)] | @tsv
+      else
+        s(.MESSAGE) | capture("Killed process (?<pid>[0-9]+) \\((?<name>[^)]*)\\).* UID:(?<uid>[0-9]+)")
+        | select(.uid == $uid) | ["oom", .pid, .name, ""] | @tsv
+      end' 9>&- |
+    while IFS=$'\t' read -r kind pid name signal; do
+      case $kind in
+        crash)
+          [[ -n $name ]] || continue
+          due "$name" || continue
+          notice "$name crashed" "${signal:-A fatal signal}. Click for the details." "$pid" ;;
+        oom)
+          [[ -n $name ]] || continue
+          due "oom:$name" || continue
+          notice "$name was closed" "The system ran out of memory and ended it." ;;
+      esac
+    done
+}
+
+case ${1:-} in
+  "") watch ;;
+  show)
+    [[ ${2:-} =~ ^[0-9]+$ ]] || fab_usage 2
+    coredumpctl info "$2" ;;
+  -h|--help) fab_usage 0 ;;
+  *) fab_usage 2 ;;
+esac
