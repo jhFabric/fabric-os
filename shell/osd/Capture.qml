@@ -55,34 +55,13 @@ Singleton {
       WlrLayershell.namespace: "fabric-capture"
       mask: Region {}                       // the picker below gets the clicks
 
-      // The modes before the keys, in the one legend component.
+      // The modes are the legend's options, the current one highlighted.
       LegendBox {
         id: box
         anchors.fill: parent
+        options: capture.list
+        current: capture.current
         keys: ["Tab Cycle", "Esc Close"]
-
-        Repeater {
-          model: capture.list
-
-          Rectangle {
-            required property var modelData
-            required property int index
-            readonly property bool active: index === capture.current
-            width: label.implicitWidth + 20
-            height: 32
-            color: active ? Theme.accent : "transparent"
-
-            Text {
-              id: label
-              anchors.centerIn: parent
-              text: (parent.modelData.icon ? parent.modelData.icon + "  " : "") + parent.modelData.name
-              color: parent.active ? Theme.background : Theme.foreground
-              font.family: Theme.fontFamily
-              font.pixelSize: 14
-              font.bold: parent.active
-            }
-          }
-        }
       }
     }
   }

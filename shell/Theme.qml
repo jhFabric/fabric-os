@@ -56,6 +56,15 @@ Singleton {
   readonly property color legendBackground: slot(legendSpec.colors?.background, base00)
   readonly property color legendText: slot(legendSpec.colors?.text, base04)
   readonly property color legendBorder: slot(legendSpec.colors?.border, base0E)
+  readonly property int legendOptionPaddingX: legendSpec.optionPaddingX ?? 8
+  readonly property int legendOptionPaddingY: legendSpec.optionPaddingY ?? 3
+  // The current option: by default a light grey like the key cursor in a
+  // panel (the vault picker's preselected row, Theme.hover).
+  readonly property color legendHighlight: {
+    const c = slot(legendSpec.colors?.highlight, base06)
+    return Qt.rgba(c.r, c.g, c.b, legendSpec.highlightOpacity ?? 0.10)
+  }
+  readonly property color legendHighlightText: slot(legendSpec.colors?.highlightText, base06)
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
   // Panel rows in three steps: hover (the key cursor or the pointer), pressed

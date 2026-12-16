@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Wayland
 import qs
 import qs.components
@@ -11,7 +12,8 @@ import qs.components
 // monitor, drawn by components/LegendBox.qml like every legend. One key, one
 // word ("F Favourite", "Tab Cycle"). A panel shows its keys with
 // show(owner, keys) while it is open (a list of entries, or one string) and
-// takes them away with hide(owner).
+// takes them away with hide(owner). Another process does the same through
+// IPC (target "legend", below).
 Singleton {
   id: legend
 
@@ -20,6 +22,16 @@ Singleton {
 
   function show(o, k) { owner = o; keys = k }
   function hide(o) { if (owner === o) { owner = null; keys = [] } }
+
+  // For apps in their own process, such as the translator (its own
+  // Quickshell instance): qs -c fabric ipc call legend keys <owner> <keys>,
+  // the entries separated by tabs; hide <owner> takes them away.
+  IpcHandler {
+    target: "legend"
+    // Not "show": the qs command line takes that word as its own subcommand.
+    function keys(owner: string, keys: string): void { legend.show(owner, keys.split("\t").filter(k => k !== "")) }
+    function hide(owner: string): void { legend.hide(owner) }
+  }
 
   LazyLoader {
     active: Array.isArray(legend.keys) ? legend.keys.length > 0 : !!legend.keys

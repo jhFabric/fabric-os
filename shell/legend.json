@@ -1,5 +1,5 @@
 {
-  "_doc": "The legend of Fabric OS: the key hints at the bottom left, one key and one word each. The single source of its look for the shell (components/LegendBox.qml through Theme) and for GTK apps (share/python/fabric_legend.py). Sizes in logical pixels; colours are palette slots.",
+  "_doc": "The legend of Fabric OS: the key hints at the bottom left, one key and one word each, and optionally the options a key cycles through, the current one highlighted. The single source of its look for the shell (components/LegendBox.qml through Theme) and for GTK apps (share/python/fabric_legend.py). Sizes in logical pixels; colours are palette slots.",
   "fontFamily": "JetBrainsMono Nerd Font",
   "fontSize": 9,
   "paddingX": 12,
@@ -7,9 +7,14 @@
   "margin": 20,
   "gap": 5,
   "borderWidth": 0,
+  "optionPaddingX": 8,
+  "optionPaddingY": 3,
+  "highlightOpacity": 0.1,
   "colors": {
     "background": "base00",
     "text": "base04",
-    "border": "base0E"
+    "border": "base0E",
+    "highlight": "base06",
+    "highlightText": "base06"
   }
 }

@@ -6,6 +6,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-16, legend options and highlight)
+- **Legend options**: `LegendBox` and `fabric_legend.Legend` take options
+  a key cycles through, with the current one highlighted; the highlight is
+  an attribute, by default a light grey like a panel's key cursor. The
+  capture modes are the legend's options now, in its small type and grey
+  instead of orange chips.
+- **Legend over IPC**: target `legend` (`keys <owner> <keys>`, `hide
+  <owner>`) for apps in their own process, such as the translator.
+
 ### Changed (2026-12-16, legend position, Pad window)
 - **Legend position**: `LegendBox` and `fabric_legend.Legend` take
   `position`: `free` (default) floats in the bottom left corner for widgets

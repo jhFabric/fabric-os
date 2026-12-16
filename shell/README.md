@@ -158,7 +158,18 @@ The legend is **one component**, never drawn anew:
   `window` legend goes below the content in a vertical box, a `free` one
   into an overlay corner.
 
-A plugin may set its own keys and place the legend; it does not restyle it.
+- `options` and `current`: options a key cycles through (the capture modes:
+  Screenshot, Text, QR, Bar reader) stand before the keys, the current one
+  highlighted. The highlight is by default a light grey like the key cursor
+  in a panel (the vault picker's preselected row); `highlight` and
+  `highlightText` (Python: `set_highlight`) give one legend other colours.
+- Another process, such as the translator (its own Quickshell instance),
+  shows its keys in the free legend through IPC:
+  `qs -c fabric ipc call legend keys <owner> "<key>\t<key>…"` and
+  `… legend hide <owner>`.
+
+A plugin sets its keys, options, position and highlight; it does not
+otherwise restyle the legend.
 
 ## Setup
 
