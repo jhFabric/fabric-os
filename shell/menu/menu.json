@@ -807,7 +807,7 @@
               "id": "xcompose",
               "label": "XCompose",
               "icon": "󰌌",
-              "action": "fabric-edit ~/.XCompose",
+              "action": "fabric-edit \"${XCOMPOSEFILE:-$HOME/.XCompose}\"",
               "description": "Compose-key sequences, for apps started after saving"
             },
             {
