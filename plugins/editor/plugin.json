@@ -1,11 +1,11 @@
 {
   "id": "editor",
-  "name": "Editor",
-  "version": "0.3.0",
+  "name": "Pad",
+  "version": "0.4.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "Text, Fabric's own plain text editor: Markdown shown rendered or as text, coloured by the Fabric theme, on META+SHIFT+W.",
+  "description": "Pad, Fabric's own plain text editor: Markdown shown rendered or as text, coloured by the Fabric theme, on META+SHIFT+W.",
   "thirdParty": [
     {
       "name": "GtkSourceView",
@@ -20,7 +20,7 @@
   ],
   "hypr": "hypr.lua",
   "package": {
-    "description": "Fabric OS plugin: Text, the plain text editor that shows Markdown rendered",
+    "description": "Fabric OS plugin: Pad, the plain text editor that shows Markdown rendered",
     "depends": [
       "python",
       "python-gobject",

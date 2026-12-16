@@ -1,11 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=Text
+Name=Pad
 GenericName=Text Editor
 Comment=Write plain text; read Markdown rendered
-Exec=fabric-text %F
+Exec=fabric-pad %F
 Icon=accessories-text-editor
-StartupWMClass=fabric.text
+StartupWMClass=fabric.pad
 Terminal=false
 Categories=Utility;TextEditor;
 Keywords=editor;markdown;notes;

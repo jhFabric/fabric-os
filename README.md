@@ -209,7 +209,7 @@ A command can carry `when` (shown only while a shell condition holds) and
 its own; applications are *plugins*, one package each, built with
 `fabric-os` from this repository. A *core plugin* is installed by default
 and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
-(Text, Fabric's own editor), `screenshot-edit` (Satty), `calculator` (Qalculate!),
+(Pad, Fabric's own editor), `screenshot-edit` (Satty), `calculator` (Qalculate!),
 `screenrecord`, `ocr`, `printing` (CUPS), `dictation` (Voxtype),
 `webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
 `streaming`, `firewall` (ufw in the menu), `commands` (Fabric's launcher

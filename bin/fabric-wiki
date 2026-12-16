@@ -4,7 +4,7 @@
 #   fabric-wiki list SECTION   the pages of a section as menu rows
 #                              (label<TAB>detail<TAB>path); SECTION is a folder
 #                              under the wiki, e.g. OS/Arch or OS/Fabric-Plugins
-#   fabric-wiki open PAGE      show a page read only (Text, the editor plugin;
+#   fabric-wiki open PAGE      show a page read only (Pad, the editor plugin;
 #                              without it the default editor): a path from
 #                              `list`, a path under the wiki, or "hardware"
 #   fabric-wiki path           the wiki's folder
@@ -58,8 +58,8 @@ case ${1:-} in
       page=$WIKI/$page
     fi
     [[ -f $page ]] || { notify-send -a "Fabric OS" "Wiki" "No page $page"; exit 1; }
-    if command -v fabric-text >/dev/null; then
-      exec setsid uwsm app -- fabric-text --view "$page" >/dev/null 2>&1
+    if command -v fabric-pad >/dev/null; then
+      exec setsid uwsm app -- fabric-pad --view "$page" >/dev/null 2>&1
     fi
     exec fabric-edit "$page" ;;
   path) echo "$WIKI" ;;

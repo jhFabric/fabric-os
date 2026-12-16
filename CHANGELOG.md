@@ -7,17 +7,19 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed (2026-12-16, editor)
-- **Text replaces KWrite** as the editor plugin's editor and the default
-  for plain text and Markdown: `fabric-text`, Fabric's own editor (GTK 4,
+- **Pad replaces KWrite** as the editor plugin's editor and the default
+  for plain text and Markdown: `fabric-pad`, Fabric's own editor (GTK 4,
   GtkSourceView, markdown-it-py). A file opens as text to edit (Markdown
-  with its syntax marked); Ctrl+S saves, and a changed file is saved when
-  the window closes. `fabric-text --view` shows an info file read only, a
-  Markdown file rendered (headings, lists and tasks, tables, quotes and
-  callouts, code with syntax colours); Menu › Knowledge opens its pages so.
-  No switching between the two, no title bar, menu or status bar; colours
-  from the palette, live on a theme change. META+SHIFT+W opens an empty
-  page. KWrite stays choosable in Setup › Defaults › Editor where `kate` is
-  installed; the plugin no longer brings it.
+  with its syntax marked); a legend at the bottom left names the keys:
+  Ctrl+E the rendered page and back, Ctrl+S save, Ctrl+Shift+S save a copy.
+  A changed file is saved when the window closes. `fabric-pad --view`
+  shows an info file read only, a Markdown file rendered (headings, lists
+  and tasks, tables, quotes and callouts, code with syntax colours), with
+  no switching and no legend; Menu › Knowledge opens its pages so. No title
+  bar, menu or status bar; colours from the palette, live on a theme
+  change. META+SHIFT+W opens an empty page. KWrite stays choosable in
+  Setup › Defaults › Editor where `kate` is installed; the plugin no longer
+  brings it.
 
 ### Added (2026-12-16)
 - **Favourites in pickers**: in a panel that offers a choice without a

@@ -14,7 +14,7 @@ set -uo pipefail
 # default editor (sudoedit writes the file back only after that).
 waiting_editor() {
   case $(xdg-mime query default text/plain 2>/dev/null) in
-    fabric-text.desktop) command -v fabric-text >/dev/null && { echo fabric-text; return; } ;;
+    fabric-pad.desktop) command -v fabric-pad >/dev/null && { echo fabric-pad; return; } ;;
     org.kde.kwrite.desktop) command -v kwrite >/dev/null && { echo kwrite; return; } ;;
     org.kde.kate.desktop) command -v kate >/dev/null && { echo "kate --block"; return; } ;;
     code.desktop|visual-studio-code.desktop) command -v code >/dev/null && { echo "code --wait"; return; } ;;

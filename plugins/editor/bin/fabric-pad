@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
-"""Fabric OS :: Text, the plain text editor (editor plugin).
+"""Fabric OS :: Pad, the plain text editor (editor plugin).
 
-  fabric-text [FILE…]          open each file in a window of its own
-  fabric-text --view FILE…     show info files: Markdown rendered, read only
+  fabric-pad [FILE…]          open each file in a window of its own
+  fabric-pad --view FILE…     show info files: Markdown rendered, read only
 
 Without --view a file opens as text to edit, Markdown with its syntax
-marked. Ctrl+S saves; a changed file is also saved when the window closes.
+marked. The legend at the bottom left names the keys:
+
+  Ctrl+E        Markdown: the rendered page and back to the text
+  Ctrl+S        save; a changed file is also saved when the window closes
+  Ctrl+Shift+S  save a copy under another name (the window stays on the file)
+
 A file the user may not write opens as text that cannot be changed.
 
 With --view (info pages such as Menu › Knowledge) a Markdown file is shown
@@ -16,7 +21,7 @@ The colours come from ~/.config/fabric/palette.yaml, the palette fabric-theme
 writes, and follow a theme change while the window is open. The window has
 no title bar, no menu and no status bar.
 
-The process stays until its last window closes, so `SUDO_EDITOR=fabric-text`
+The process stays until its last window closes, so `SUDO_EDITOR=fabric-pad`
 and other callers that wait for the editor work (fabric-edit --root).
 """
 import atexit
@@ -39,7 +44,7 @@ try:
 except ImportError:  # the package's dependency; without it Markdown stays text
     MarkdownIt = None
 
-APP_ID = "fabric.text"
+APP_ID = "fabric.pad"
 MARGIN = 40            # space left and right of the text
 WIDTH_PROSE = 760      # readable line length of a rendered page
 WIDTH_CODE = 1100
@@ -98,7 +103,7 @@ class Palette:
 # Code theme: keywords base0F, functions and operators base0D, types base0A,
 # numbers base09, strings base0B, built-ins base0C, comments base03.
 
-SCHEME_DIR = tempfile.mkdtemp(prefix="fabric-text-", dir=GLib.get_user_runtime_dir())
+SCHEME_DIR = tempfile.mkdtemp(prefix="fabric-pad-", dir=GLib.get_user_runtime_dir())
 atexit.register(shutil.rmtree, SCHEME_DIR, True)
 GtkSource.StyleSchemeManager.get_default().append_search_path(SCHEME_DIR)
 
@@ -138,7 +143,7 @@ def write_scheme(p):
         ("def:thematic-break", p["base03"], None, ""),
     ]
     lines = ['<?xml version="1.0" encoding="UTF-8"?>',
-             '<style-scheme id="fabric-text" name="Fabric" version="1.0">']
+             '<style-scheme id="fabric-pad" name="Fabric" version="1.0">']
     for name, fore, back, extra in styles:
         attrs = [f'name="{name}"']
         if fore:
@@ -149,21 +154,24 @@ def write_scheme(p):
             attrs.append(extra)
         lines.append(f"  <style {' '.join(attrs)}/>")
     lines.append("</style-scheme>")
-    with open(os.path.join(SCHEME_DIR, "fabric-text.xml"), "w", encoding="utf-8") as f:
+    with open(os.path.join(SCHEME_DIR, "fabric-pad.xml"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     manager = GtkSource.StyleSchemeManager.get_default()
     manager.force_rescan()
-    return manager.get_scheme("fabric-text")
+    return manager.get_scheme("fabric-pad")
 
 
 def window_css(p):
     return f"""
-window, .fabric-text, .fabric-text text {{ background-color: {p['base00']}; color: {p.fg}; }}
-.fabric-text text selection {{ background-color: {p['base02']}; color: {p.fg}; }}
-.fabric-text .cell {{ padding: 5px 12px 5px 0; border-bottom: 1px solid {p['base02']}; color: {p.fg}; }}
-.fabric-text .cell.head {{ font-weight: bold; border-bottom: 2px solid {p['base03']}; }}
-.fabric-text .cell link {{ color: {p['base0D']}; }}
-.fabric-text separator.rule {{ background-color: {p['base02']}; min-height: 1px; margin: 10px 0; }}
+.fabric-pad .legend {{ background-color: {p['base00']}; border: 1px solid {p['base0E']};
+  padding: 0 12px; min-height: 36px; }}
+.fabric-pad .legend label {{ color: {p['base04']}; font-family: "JetBrainsMono Nerd Font", monospace; font-size: 12px; }}
+window, .fabric-pad, .fabric-pad text {{ background-color: {p['base00']}; color: {p.fg}; }}
+.fabric-pad text selection {{ background-color: {p['base02']}; color: {p.fg}; }}
+.fabric-pad .cell {{ padding: 5px 12px 5px 0; border-bottom: 1px solid {p['base02']}; color: {p.fg}; }}
+.fabric-pad .cell.head {{ font-weight: bold; border-bottom: 2px solid {p['base03']}; }}
+.fabric-pad .cell link {{ color: {p['base0D']}; }}
+.fabric-pad separator.rule {{ background-color: {p['base02']}; min-height: 1px; margin: 10px 0; }}
 scrollbar slider {{ background-color: {p['base02']}; }}
 """
 
@@ -195,7 +203,7 @@ class PageView(Gtk.TextView):
         super().__init__(editable=False, cursor_visible=False,
                          wrap_mode=Gtk.WrapMode.WORD_CHAR,
                          left_margin=MARGIN, right_margin=MARGIN,
-                         top_margin=32, bottom_margin=48)
+                         top_margin=32, bottom_margin=96)
         self.blocks = []        # (widget, indent, table columns or None)
         self.boxes = []         # (first offset, last offset, x, background, bar)
         self._width = 0
@@ -642,7 +650,7 @@ class Renderer:
 class Window(Adw.ApplicationWindow):
     def __init__(self, app, path, view_only):
         super().__init__(application=app, default_width=900, default_height=1000)
-        self.add_css_class("fabric-text")
+        self.add_css_class("fabric-pad")
         self.path = os.path.abspath(path) if path else None
         self.markdown = bool(self.path and self.path.lower().endswith(MARKDOWN)) and MarkdownIt is not None
         self.view_only = view_only                          # --view: rendered, read only
@@ -652,12 +660,12 @@ class Window(Adw.ApplicationWindow):
         self.source = GtkSource.Buffer()
         self.editor = GtkSource.View(buffer=self.source, wrap_mode=Gtk.WrapMode.WORD_CHAR,
                                      left_margin=MARGIN, right_margin=MARGIN,
-                                     top_margin=32, bottom_margin=48,
+                                     top_margin=32, bottom_margin=96,
                                      auto_indent=True, tab_width=4,
                                      monospace=not self.markdown, editable=not self.readonly)
-        self.editor.add_css_class("fabric-text")
+        self.editor.add_css_class("fabric-pad")
         self.page = PageView()
-        self.page.add_css_class("fabric-text")
+        self.page.add_css_class("fabric-pad")
         self.page.links = {}
         click = Gtk.GestureClick()
         click.connect("released", self.on_page_click)
@@ -672,11 +680,24 @@ class Window(Adw.ApplicationWindow):
         self.edit_scroll = self.scrolled(self.editor, width)
         self.stack.add_named(self.page_scroll, "page")
         self.stack.add_named(self.edit_scroll, "edit")
-        self.set_content(self.stack)
+
+        # The legend: the window's keys, bottom left, in the frame of the
+        # shell's legend (shell/osd/Legend.qml). One key, one word. A --view
+        # window has no keys and no legend.
+        self.legend = Gtk.Label()
+        legend_box = Gtk.Box(css_classes=["legend"], halign=Gtk.Align.START, valign=Gtk.Align.END,
+                             margin_start=20, margin_bottom=20, can_target=False,
+                             visible=not self.view_only)
+        legend_box.append(self.legend)
+        overlay = Gtk.Overlay(child=self.stack)
+        overlay.add_overlay(legend_box)
+        self.set_content(overlay)
 
         keys = Gtk.ShortcutController(scope=Gtk.ShortcutScope.MANAGED)
-        keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>s"),
-                                       action=Gtk.CallbackAction.new(lambda *_: self.save() or True)))
+        for trigger, action in (("<Control>e", self.toggle), ("<Control>s", self.save),
+                                ("<Control><Shift>s", self.save_copy)):
+            keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string(trigger),
+                                           action=Gtk.CallbackAction.new(lambda *_, a=action: a() or True)))
         self.add_controller(keys)
         self.connect("close-request", self.on_close)
 
@@ -717,7 +738,7 @@ class Window(Adw.ApplicationWindow):
         if self.path:
             language = GtkSource.LanguageManager.get_default().guess_language(self.path, None)
         self.source.set_language(language)
-        self.set_title(os.path.basename(self.path) if self.path else "Text")
+        self.set_title(os.path.basename(self.path) if self.path else "Pad")
 
     # theme
     def apply_theme(self):
@@ -751,6 +772,26 @@ class Window(Adw.ApplicationWindow):
             self.render()
         self.stack.set_visible_child_name(name)
         (self.page if name == "page" else self.editor).grab_focus()
+        keys = []
+        if self.markdown:
+            keys.append("Ctrl+E " + ("Edit" if name == "page" else "Render"))
+        if not self.readonly:
+            keys.append("Ctrl+S Save")
+        keys.append("Ctrl+Shift+S Copy")
+        self.legend.set_text("     ".join(keys))
+
+    def toggle(self):
+        """Ctrl+E: the rendered page of the text as it is now, and back."""
+        if self.view_only or not self.markdown:
+            return
+        if self.stack.get_visible_child_name() == "edit":
+            fraction = self.scroll_fraction(self.edit_scroll)
+            self.show_mode("page")
+            GLib.idle_add(self.set_scroll_fraction, self.page_scroll, fraction)
+        else:
+            fraction = self.scroll_fraction(self.page_scroll)
+            self.show_mode("edit")
+            GLib.idle_add(self.set_scroll_fraction, self.edit_scroll, fraction)
 
     @staticmethod
     def scroll_fraction(scrolled):
@@ -800,11 +841,14 @@ class Window(Adw.ApplicationWindow):
         if not os.path.exists(target):
             return
         if target.lower().endswith(MARKDOWN):
-            # Follow a link between pages in the same window (rendered pages
-            # are --view pages: nothing to save).
-            self.path = os.path.abspath(target)
-            self.load()
-            self.show_mode("page")
+            if self.view_only:
+                # Follow a link between info pages in the same window.
+                self.path = os.path.abspath(target)
+                self.load()
+                self.show_mode("page")
+            else:
+                # The window keeps its own file: the page opens in a new one.
+                Window(self.get_application(), target, False).present()
             return
         Gtk.FileLauncher.new(Gio.File.new_for_path(target)).launch(self, None, None)
 
@@ -830,6 +874,32 @@ class Window(Adw.ApplicationWindow):
             then()
         return True
 
+    def save_copy(self):
+        """Ctrl+Shift+S: the text as it is now into another file; the
+        window stays on its own file."""
+        if self.view_only:
+            return
+        dialog = Gtk.FileDialog(modal=True)
+        if self.path:
+            dialog.set_initial_folder(Gio.File.new_for_path(os.path.dirname(self.path)))
+            stem, ext = os.path.splitext(os.path.basename(self.path))
+            dialog.set_initial_name(f"{stem} copy{ext}")
+        start, end = self.source.get_bounds()
+        text = self.source.get_text(start, end, True)
+
+        def done(d, result):
+            try:
+                target = d.save_finish(result).get_path()
+            except GLib.Error:
+                return
+            try:
+                with open(target, "w", encoding="utf-8") as f:
+                    f.write(text)
+            except OSError as e:
+                self.alert("Cannot save the copy", str(e))
+
+        dialog.save(self, None, done)
+
     def save_as(self, then=None):
         dialog = Gtk.FileDialog(modal=True)
 
@@ -844,7 +914,8 @@ class Window(Adw.ApplicationWindow):
             self.editor.set_monospace(not self.markdown)
             self.set_title(os.path.basename(self.path))
             self.source.set_language(GtkSource.LanguageManager.get_default().guess_language(self.path, None))
-            self.save(then)
+            if self.save(then) and not self.closing:
+                self.show_mode("edit")      # a Markdown name brings Ctrl+E into the legend
 
         dialog.save(self, None, done)
 

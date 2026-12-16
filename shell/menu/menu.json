@@ -385,12 +385,12 @@
               "icon": "󰷉",
               "items": [
                 {
-                  "id": "text",
-                  "label": "Text",
+                  "id": "pad",
+                  "label": "Pad",
                   "icon": "󰏫",
-                  "action": "fabric-default editor text",
-                  "checked": "fabric-default is editor text",
-                  "when": "[[ -f /usr/share/applications/fabric-text.desktop || -f /usr/local/share/applications/fabric-text.desktop ]]"
+                  "action": "fabric-default editor pad",
+                  "checked": "fabric-default is editor pad",
+                  "when": "[[ -f /usr/share/applications/fabric-pad.desktop || -f /usr/local/share/applications/fabric-pad.desktop ]]"
                 },
                 {
                   "id": "kwrite",
