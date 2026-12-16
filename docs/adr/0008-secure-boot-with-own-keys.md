@@ -1,7 +1,13 @@
 # ADR 0008 — Secure Boot with own keys, as an opt-in
 
-Status: proposed (2026-12-11) — design only; `fabric-security secureboot`
-is not written yet
+Status: rejected (2026-12-16) — never implemented
+
+Jonas decided against it: Secure Boot only guards against someone who
+changes the unencrypted boot partition to catch the LUKS passphrase, and
+without a firmware password, which is not wanted either, that person can
+switch it off. The TPM2 unlocking that would have built on it is dropped with
+it. That evil-maid risk is accepted. The design below is kept as it was
+proposed.
 
 ## Context
 
