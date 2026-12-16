@@ -1149,8 +1149,17 @@
           "id": "docker",
           "label": "Docker",
           "icon": "󰡨",
-          "description": "Planned: a light compose manager",
-          "action": "fabric-wiki open OS/Toolbox/Docker.md"
+          "description": "Compose projects and containers, here or on a host over SSH",
+          "items": [
+            {
+              "id": "install",
+              "label": "Install",
+              "icon": "󰇚",
+              "description": "The Docker plugin, or switch it on; then Set up",
+              "action": "fabric-dialog fabric-plugin act on docker",
+              "when": "! fabric-plugin on docker"
+            }
+          ]
         },
         {
           "id": "ai",

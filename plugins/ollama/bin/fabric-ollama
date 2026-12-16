@@ -34,20 +34,20 @@ REGISTRY=https://registry.ollama.ai/v2
 die() { printf 'fabric-ollama: %s\n' "$*" >&2; exit 1; }
 
 # A choice for a start: name, what it is for.
-CATALOG='llama3.2:3b	small all-rounder (Meta)
-qwen3:4b	small, reasons step by step (Alibaba)
-qwen3:8b	all-rounder, good German
-gemma3:4b	small, reads images too (Google)
-gemma3:12b	all-rounder, reads images too
-mistral:7b	all-rounder (Mistral)
-deepseek-r1:8b	reasons step by step
-phi4:14b	reasoning and maths (Microsoft)
+CATALOG='llama3.2:3b	all-round
+qwen3:4b	reasoning
+qwen3:8b	all-round
+gemma3:4b	images
+gemma3:12b	images
+mistral:7b	all-round
+deepseek-r1:8b	reasoning
+phi4:14b	maths
 qwen2.5-coder:7b	code
-gpt-oss:20b	open model by OpenAI
-qwen3:30b	large all-rounder
-gemma3:27b	large, reads images too
-nomic-embed-text	embeddings for search
-bge-m3	embeddings, many languages'
+gpt-oss:20b	all-round
+qwen3:30b	all-round
+gemma3:27b	images
+nomic-embed-text	embeddings
+bge-m3	embeddings'
 
 # --- the machine ------------------------------------------------------------
 GPU=cpu VRAM=0 RAM=0
@@ -153,11 +153,11 @@ catalog() {
     if [[ -z $gb ]]; then f="size unknown" ; mark=""
     else
       f=$(fit "$gb")
-      case $f in GPU) mark="★★★ GPU" ;; processor) mark="★ processor" ;; *) mark="too big" ;; esac
+      case $f in GPU) mark="GPU ★★★" ;; processor) mark="CPU ★" ;; *) mark="too big" ;; esac
       f="$gb GB · $mark"
     fi
-    grep -qx "$name" <<<"$have" && f="installed · $f"
-    printf '%s\t%s\t%s\n' "$name — $what" "$f" "$name"
+    grep -qx "$name" <<<"$have" && f="✓ $f"
+    printf '%s\t%s\t%s\n' "$name · $what" "$f" "$name"
   done <<<"$CATALOG"
 }
 

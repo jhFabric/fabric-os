@@ -1,0 +1,194 @@
+#!/usr/bin/env bash
+# Fabric OS :: a light Docker and compose manager (docker plugin).
+# Menu › Toolbox › Docker. It works on the current Docker context: this
+# machine, or another host over SSH (a context made with "Add a host"), the
+# same contexts `docker context` shows.
+#
+#   fabric-docker setup              in a terminal: Docker and compose
+#                                    installed, docker.socket on, then the
+#                                    offer of sudoless Docker
+#   fabric-docker ready              true while the current context answers
+#   fabric-docker contexts           menu list: the contexts, current first
+#   fabric-docker use NAME           make NAME the current context
+#   fabric-docker check-host HOST    prompt preview for a new SSH host
+#   fabric-docker add-host HOST      a context "HOST" for ssh://HOST, made current
+#   fabric-docker drop NAME          remove a context (not the default)
+#   fabric-docker stacks             menu list: the compose projects
+#   fabric-docker stack ACTION NAME  up, down, restart, pull (pull and up),
+#                                    logs, ps, edit, folder
+#   fabric-docker open-file          pick a compose file here and start it
+#   fabric-docker containers         menu list: every container
+#   fabric-docker container ACTION NAME
+#                                    logs, restart, start, stop, shell, remove
+#   fabric-docker images             menu list: the images
+#   fabric-docker image-remove ID    remove one
+#   fabric-docker prune              in a terminal: what is unused, then ask
+#
+# Compose reads its files on the side that runs `docker compose`; on a
+# remote context the project's files live on that host, so its compose
+# commands run there over SSH (`ssh HOST docker compose …`). Plain docker
+# commands go through the context itself.
+set -uo pipefail
+
+die() { printf 'fabric-docker: %s\n' "$*" >&2; exit 1; }
+q() { printf '%q' "$1"; }
+
+# The current context's SSH host, empty for this machine.
+host() {
+  local ep
+  ep=$(docker context inspect --format '{{.Endpoints.docker.Host}}' 2>/dev/null) || return 0
+  [[ $ep == ssh://* ]] && echo "${ep#ssh://}"
+  return 0
+}
+
+ready() { timeout 6 docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; }
+
+why() {
+  local h; h=$(host)
+  if [[ -n $h ]]; then echo "Docker on $h does not answer (ssh $h docker info)" >&2
+  elif ! systemctl is-active --quiet docker.socket docker.service 2>/dev/null; then echo "Docker is not running here: Set up" >&2
+  elif [[ " $(id -nG) " != *" docker "* ]]; then echo "Docker needs root here: Menu › Setup › Security › Sudoless Docker" >&2
+  else echo "Docker does not answer" >&2
+  fi
+  exit 1
+}
+
+# compose ARGS…: docker compose, here or on the context's host
+compose() {
+  local h; h=$(host)
+  if [[ -n $h ]]; then
+    local a=() x
+    for x in "$@"; do a+=("$(q "$x")"); done
+    ssh -o BatchMode=yes "$h" "docker compose ${a[*]}"
+  else
+    docker compose "$@"
+  fi
+}
+
+# The project's compose files, comma-separated as `docker compose ls` gives them.
+files() {
+  docker compose ls -a --format json 2>/dev/null | jq -r --arg n "$1" '.[] | select(.Name == $n) | .ConfigFiles' |
+    head -1 | grep . || { [[ -n $(host) ]] && compose ls -a --format json | jq -r --arg n "$1" '.[] | select(.Name == $n) | .ConfigFiles' | head -1; }
+}
+fargs() {   # -f FILE for each of the project's files
+  local f IFS=,
+  for f in $(files "$1"); do printf -- '-f\n%s\n' "$f"; done
+}
+
+ls_json() { local h; h=$(host); if [[ -n $h ]]; then compose ls -a --format json; else docker compose ls -a --format json; fi; }
+
+# --- setup and contexts --------------------------------------------------------
+setup() {
+  echo "Docker for this machine"
+  sudo -v || die "sudo is needed for the setup"
+  sudo pacman -S --needed docker docker-compose docker-buildx || die "installing Docker failed"
+  sudo systemctl enable --now docker.socket || die "docker.socket did not start"
+  echo
+  if [[ " $(id -nG "$USER") " != *" docker "* ]]; then
+    echo "Docker without sudo needs the docker group, which is as good as root."
+    read -rp "Use Docker without sudo? [y/N] " a
+    if [[ $a == [yY]* ]]; then sudo usermod -aG docker "$USER" && echo "From the next login."; fi
+  fi
+  echo "Docker is set up. A remote host: Menu › Toolbox › Docker › Hosts › Add a host."
+}
+
+contexts() {
+  docker context ls --format json 2>/dev/null | jq -rs 'map(if type == "array" then .[] else . end)
+    | sort_by(.Current | not)[]
+    | [.Name, ((if .Current then "current · " else "" end) + (.DockerEndpoint | sub("^unix://.*"; "this machine"))), .Name] | @tsv'
+}
+
+check_host() {
+  local h; h=$(xargs <<<"${1:-}")
+  [[ $h =~ ^[A-Za-z0-9._@-]+$ ]] || { echo "An SSH host: mothership, user@10.0.0.2" >&2; exit 1; }
+  docker context inspect "$h" >/dev/null 2>&1 && { echo "There is a context $h already" >&2; exit 1; }
+  echo "Context $h → ssh://$h (Enter adds it and switches to it)"
+}
+
+add_host() {
+  local h; h=$(xargs <<<"$1")
+  docker context create "$h" --docker "host=ssh://$h" >/dev/null || die "could not add $h"
+  docker context use "$h" >/dev/null
+  notify-send -a "Fabric OS" "Docker" "Now on $h" 2>/dev/null || true
+}
+
+# --- lists -----------------------------------------------------------------------
+stacks() {
+  ready || why
+  ls_json | jq -r 'sort_by(.Name)[] | [.Name, (.Status | gsub("running"; "running ") | gsub("exited"; "stopped ")), .Name] | @tsv'
+}
+
+containers() {
+  ready || why
+  docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Names}}' | sort
+}
+
+images() {
+  ready || why
+  docker images --format '{{.Repository}}:{{.Tag}}\t{{.Size}} · {{.CreatedSince}}\t{{.ID}}' | grep -v '^<none>:<none>' | sort
+}
+
+# --- actions ---------------------------------------------------------------------
+stack() {
+  local act=$1 name=$2 f=() dir h
+  h=$(host)
+  mapfile -t f < <(fargs "$name")
+  ((${#f[@]})) || die "no compose files known for $name"
+  dir=$(dirname "${f[1]}")
+  case $act in
+    up) compose -p "$name" "${f[@]}" up -d ;;
+    down) compose -p "$name" "${f[@]}" down ;;
+    restart) compose -p "$name" "${f[@]}" restart ;;
+    pull) compose -p "$name" "${f[@]}" pull && compose -p "$name" "${f[@]}" up -d ;;
+    logs) compose -p "$name" "${f[@]}" logs -f --tail 200 ;;
+    ps) compose -p "$name" "${f[@]}" ps ;;
+    edit) if [[ -n $h ]]; then fabric-dialog ssh -t "$h" "\${EDITOR:-nano} $(q "${f[1]}")"; else fabric-edit "${f[1]}"; fi ;;
+    folder) if [[ -n $h ]]; then fabric-dialog ssh -t "$h" "cd $(q "$dir") && exec \$SHELL -l"; else setsid xdg-open "$dir" >/dev/null 2>&1 & fi ;;
+    *) die "stack up|down|restart|pull|logs|ps|edit|folder NAME" ;;
+  esac
+}
+
+container() {
+  local act=$1 name=$2
+  case $act in
+    logs) docker logs -f --tail 200 "$name" ;;
+    restart|start|stop) docker "$act" "$name" >/dev/null && notify-send -a "Fabric OS" "Docker" "$name: $act" 2>/dev/null ;;
+    shell) docker exec -it "$name" sh -c 'command -v bash >/dev/null && exec bash || exec sh' ;;
+    remove) read -rp "Remove the container $name? [y/N] " a; [[ $a == [yY]* ]] || exit 130; docker rm -f "$name" ;;
+    *) die "container logs|restart|start|stop|shell|remove NAME" ;;
+  esac
+}
+
+open_file() {
+  local f
+  f=$(zenity --file-selection --title "A compose file" --file-filter "Compose | *compose*.y*ml" 2>/dev/null) || exit 130
+  [[ -n $(host) ]] && die "the current context is remote; switch to this machine first"
+  docker compose -f "$f" up -d
+}
+
+prune() {
+  docker system df
+  echo
+  read -rp "Remove stopped containers, unused networks, dangling images and build cache? [y/N] " a
+  [[ $a == [yY]* ]] || exit 130
+  docker system prune -f
+}
+
+case ${1:-} in
+  setup) setup ;;
+  ready) ready ;;
+  contexts) contexts ;;
+  use) docker context use "${2:?}" >/dev/null && notify-send -a "Fabric OS" "Docker" "Now on ${2}" 2>/dev/null ;;
+  check-host) check_host "${2:-}" ;;
+  add-host) add_host "${2:?}" ;;
+  drop) [[ ${2:-} != default ]] || die "the default context stays"; docker context rm -f "${2:?}" >/dev/null ;;
+  stacks) stacks ;;
+  stack) [[ -n ${3:-} ]] || die "usage: fabric-docker stack ACTION NAME"; stack "$2" "$3" ;;
+  open-file) open_file ;;
+  containers) containers ;;
+  container) [[ -n ${3:-} ]] || die "usage: fabric-docker container ACTION NAME"; container "$2" "$3" ;;
+  images) images ;;
+  image-remove) docker rmi "${2:?}" ;;
+  prune) prune ;;
+  *) sed -n '2,30p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

@@ -59,7 +59,7 @@ Sections (regrouped 2026-12-15):
 |---|---|
 | **Apps** | Launcher, Install, Remove (Package, AUR, Flatpak) |
 | **Setup** | Control Center (with Toggle), Defaults, Appearance, Plugins (Fabric-Core, Fabric-Extra, User plugins; a plugin that is on opens its own settings and Details), Security, Config, Accounts, User |
-| **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, Virtual machines (on every system; *Install* while the plugin is missing), Docker, Local AI (Dictation, Ollama models — *Install* while missing), then the plugins' tools: Translator, Format / Flash |
+| **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, Virtual machines (on every system; *Install* while the plugin is missing), Docker (projects, containers, images, hosts over SSH; *Install* while missing), Local AI (Dictation, Ollama models — *Install* while missing), then the plugins' tools: Translator, Format / Flash |
 | **Knowledge** | the system's docs (`docs/`, installed to `/usr/share/doc/fabric-os`) |
 | **Update** | All, Fabric OS — planned, Arch, AUR, Flatpak, Firmware |
 | **On/Off** | Session (Lock, Logout), Sleep (Suspend, Hibernate), Reboot (Into Windows, Into BIOS, Into a device, Reboot), Shutdown |

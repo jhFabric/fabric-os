@@ -1,0 +1,251 @@
+{
+  "id": "docker",
+  "name": "Docker",
+  "version": "0.1.0",
+  "api": 1,
+  "tier": "addon",
+  "description": "A light Docker and compose manager in Menu › Toolbox › Docker: compose projects (up, down, restart, pull, logs, edit), containers (logs, shell, start, stop, remove), images and cleanup — on this machine or another host over SSH (Docker contexts).",
+  "commands": [
+    {
+      "id": "docker-stacks",
+      "name": "Docker: compose projects",
+      "aliases": [
+        "Docker",
+        "compose",
+        "Container"
+      ],
+      "command": "qs -c fabric ipc call menu open toolbox.docker.stacks",
+      "icon": "󰡨",
+      "when": "command -v docker"
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "toolbox",
+        "items": [
+          {
+            "id": "docker",
+            "label": "Docker",
+            "icon": "󰡨",
+            "description": "Compose projects and containers, here or on a host over SSH",
+            "items": [
+              {
+                "id": "setup",
+                "label": "Set up",
+                "icon": "󰏗",
+                "action": "fabric-dialog fabric-docker setup",
+                "description": "Docker and compose installed, docker.socket on, then sudoless Docker if wanted",
+                "when": "! systemctl is-enabled --quiet docker.socket 2>/dev/null"
+              },
+              {
+                "id": "stacks",
+                "label": "Compose projects",
+                "icon": "󰡨",
+                "provider": "list",
+                "list": "fabric-docker stacks",
+                "itemIcon": "󰡨",
+                "when": "command -v docker",
+                "empty": "No compose projects",
+                "description": "Enter: up, down, restart, pull, logs, edit",
+                "open": {
+                  "items": [
+                    {
+                      "id": "up",
+                      "label": "Up",
+                      "icon": "󰐊",
+                      "action": "fabric-dialog fabric-docker stack up",
+                      "description": "Start it (docker compose up -d)"
+                    },
+                    {
+                      "id": "down",
+                      "label": "Down",
+                      "icon": "󰓛",
+                      "action": "fabric-dialog fabric-docker stack down",
+                      "description": "Stop and remove its containers"
+                    },
+                    {
+                      "id": "restart",
+                      "label": "Restart",
+                      "icon": "󰑓",
+                      "action": "fabric-dialog fabric-docker stack restart"
+                    },
+                    {
+                      "id": "pull",
+                      "label": "Pull and up",
+                      "icon": "󰇚",
+                      "action": "fabric-dialog fabric-docker stack pull",
+                      "description": "Newer images, then up"
+                    },
+                    {
+                      "id": "logs",
+                      "label": "Logs",
+                      "icon": "󰦪",
+                      "action": "fabric-dialog fabric-docker stack logs",
+                      "description": "Follows them; Ctrl+C ends"
+                    },
+                    {
+                      "id": "ps",
+                      "label": "Status",
+                      "icon": "󰋽",
+                      "action": "fabric-dialog fabric-docker stack ps"
+                    },
+                    {
+                      "id": "edit",
+                      "label": "Edit the compose file",
+                      "icon": "󰏫",
+                      "action": "fabric-docker stack edit"
+                    },
+                    {
+                      "id": "folder",
+                      "label": "Its folder",
+                      "icon": "󰉋",
+                      "action": "fabric-docker stack folder",
+                      "description": "Files here, a shell there on a remote host"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "containers",
+                "label": "Containers",
+                "icon": "󰆧",
+                "provider": "list",
+                "list": "fabric-docker containers",
+                "itemIcon": "󰆧",
+                "when": "command -v docker",
+                "empty": "No containers",
+                "description": "Enter: logs, shell, start, stop, remove",
+                "open": {
+                  "items": [
+                    {
+                      "id": "logs",
+                      "label": "Logs",
+                      "icon": "󰦪",
+                      "action": "fabric-dialog fabric-docker container logs",
+                      "description": "Follows them; Ctrl+C ends"
+                    },
+                    {
+                      "id": "shell",
+                      "label": "Shell",
+                      "icon": "",
+                      "action": "fabric-dialog fabric-docker container shell",
+                      "description": "bash or sh inside it"
+                    },
+                    {
+                      "id": "restart",
+                      "label": "Restart",
+                      "icon": "󰑓",
+                      "action": "fabric-docker container restart"
+                    },
+                    {
+                      "id": "stop",
+                      "label": "Stop",
+                      "icon": "󰓛",
+                      "action": "fabric-docker container stop"
+                    },
+                    {
+                      "id": "start",
+                      "label": "Start",
+                      "icon": "󰐊",
+                      "action": "fabric-docker container start"
+                    },
+                    {
+                      "id": "remove",
+                      "label": "Remove",
+                      "icon": "󰆴",
+                      "action": "fabric-dialog fabric-docker container remove",
+                      "description": "Asks first"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "images",
+                "label": "Images",
+                "icon": "󰋩",
+                "provider": "list",
+                "list": "fabric-docker images",
+                "itemIcon": "󰋩",
+                "when": "command -v docker",
+                "empty": "No images",
+                "action": "fabric-dialog docker image history",
+                "enterLabel": "history",
+                "del": "fabric-dialog fabric-docker image-remove",
+                "delLabel": "remove",
+                "stay": true,
+                "description": "Enter: its layers · Del: remove"
+              },
+              {
+                "id": "hosts",
+                "label": "Hosts",
+                "icon": "󰒋",
+                "when": "command -v docker",
+                "description": "Which Docker the rows above show: this machine or a host over SSH",
+                "items": [
+                  {
+                    "id": "choose",
+                    "label": "Choose",
+                    "icon": "󰒋",
+                    "provider": "list",
+                    "list": "fabric-docker contexts",
+                    "action": "fabric-docker use",
+                    "del": "fabric-docker drop",
+                    "delLabel": "remove",
+                    "stay": true,
+                    "itemIcon": "󰒋",
+                    "description": "Enter: use it · Del: remove it"
+                  },
+                  {
+                    "id": "add",
+                    "label": "Add a host",
+                    "icon": "󰐕",
+                    "provider": "prompt",
+                    "placeholder": "An SSH host: mothership, user@10.0.0.2",
+                    "hint": "A host from ~/.ssh/config or user@address; Docker must run there for that user",
+                    "preview": "fabric-docker check-host",
+                    "action": "fabric-docker add-host"
+                  }
+                ]
+              },
+              {
+                "id": "open-file",
+                "label": "Start a compose file",
+                "icon": "󰈔",
+                "action": "fabric-dialog fabric-docker open-file",
+                "description": "Pick a compose file on this machine, then up -d",
+                "when": "command -v docker"
+              },
+              {
+                "id": "prune",
+                "label": "Clean up",
+                "icon": "󰃢",
+                "action": "fabric-dialog fabric-docker prune",
+                "description": "Shows the space used, then removes what is unused",
+                "when": "command -v docker"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "thirdParty": [
+    {
+      "name": "Docker Engine and Compose",
+      "package": "docker, docker-compose, docker-buildx (installed by Set up)",
+      "url": "https://docs.docker.com/"
+    }
+  ],
+  "package": {
+    "description": "Fabric OS plugin: a light Docker and compose manager",
+    "depends": [
+      "jq",
+      "zenity"
+    ],
+    "optdepends": [
+      "docker: the engine (Set up installs it)",
+      "docker-compose: compose projects"
+    ]
+  }
+}

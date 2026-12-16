@@ -220,7 +220,7 @@ and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 commands), `translator` (the offline translator), `vm` (virtual machines
 on libvirt). An *add-on* is not installed by default: `wireguard`,
 `drives` (format USB sticks, flash images), `ollama` (local language
-models). The outside programs a plugin wraps are its *third
+models), `docker` (compose projects and containers, also on a host over SSH). The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.
 
 A plugin is a folder with a `plugin.json` (id, version, plugin `api`,

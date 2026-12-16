@@ -9,7 +9,7 @@ ollama`.
 |---|---|
 | Set up | (until Ollama answers) in a terminal: installs Ollama in the build for this machine — `ollama-cuda` with an NVIDIA card, `ollama-rocm` with an AMD card of more than 4 GB, else `ollama` for the processor — and enables `ollama.service` |
 | Installed | the models here with size and date; Enter: **Chat** (`ollama run` in a terminal) or **Remove** |
-| Install a model | a choice for a start, each with its download size from the Ollama registry and how it fits: ★★★ GPU, ★ processor (slow), too big |
+| Install a model | a choice for a start, each with its download size from the Ollama registry and how it fits: GPU ★★★, CPU ★ (the processor, slow), too big; ✓ when installed |
 | Another model | a prompt for any model of the library by name (`qwen3:14b`); the preview checks it in the registry and rates it |
 | What the rating sees | GPU, its memory, RAM, the Ollama build |
 
