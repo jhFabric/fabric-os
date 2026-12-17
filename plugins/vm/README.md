@@ -14,7 +14,7 @@ listed.
 | Row | What it does |
 |---|---|
 | Set up | (until it is done) once, in a terminal: `libvirtd.socket` on, you into the `libvirt` group, libvirt's NAT network `default` started and set to start at boot, and the ufw rules it needs. The rows below appear right after it: no new login, since libvirt asks polkit, and polkit reads the groups from `/etc/group`, not from the running session |
-| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu: **Open** (starts it if it is off, resumes it if it is *saved*, then its window, virt-viewer; closing the window shuts the machine down, see below), **Shut down** (asks it, through the guest agent or else ACPI; a guest may ignore that, see below; choosing it again within two minutes forces it off; a *saved* machine forgets its saved state and is off), **Force off** (at once, like pulling the plug), **Delete** (with its disks, NVRAM, TPM and saved state, after typing its name) |
+| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu (Shut down and Force off only while it runs): **Open** (starts it if it is off, resumes it if it is *saved*, then its window, virt-viewer; closing the window shuts the machine down, see below), **Shut down** (asks it, through the guest agent or else ACPI; a guest may ignore that, see below; choosing it again within two minutes forces it off; a *saved* machine forgets its saved state and is off), **Force off** (at once, like pulling the plug), **Delete** (with its disks, NVRAM, TPM and saved state, after typing its name) |
 | Create | the dialog *New virtual machine* (below); then `virt-install` starts the installation and the window opens |
 
 The launcher has *Virtual machine: create*.
@@ -69,6 +69,13 @@ Create opens the window on the installer. When the installer reboots, the
 install run of the machine ends and it stops; the window starts it once
 more, now from its disk, and stays open. From then on the machine is in
 *Machines* and opens from there.
+
+## Inside the guest
+
+`qemu-guest-agent` in a Linux guest gives it a real shutdown when its window
+closes, also for Fabric OS and Omarchy, which ignore the power button. On
+Arch: `sudo pacman -S qemu-guest-agent`, then restart the guest. Every
+machine has its channel (`org.qemu.guest_agent.0`).
 
 ## Graphics
 

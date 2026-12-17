@@ -168,11 +168,13 @@ Singleton {
   Process {
     id: guards
     property var conds: []
+    property bool again: false       // asked for while it ran: once more after
     stdout: StdioCollector {
       onStreamFinished: {
         const ok = {}
         for (const line of text.split("\n")) if (line !== "") ok[guards.conds[Number(line)]] = true
         menu.whenOk = ok
+        if (guards.again) { guards.again = false; guardTimer.restart() }
       }
     }
   }
@@ -183,9 +185,12 @@ Singleton {
   Timer { id: guardTimer; interval: 50; onTriggered: menu.checkConditions() }
 
   function checkConditions() {
-    if (!tree || guards.running) return
+    if (!tree) return
+    if (guards.running) { guards.again = true; return }
     const conds = inLauncher ? [] : conditions(tree, [])
     if (!inLauncher) for (const m of pluginParts("setupMenu")) conditions(m, conds)
+    // A list row's own menu is not in the tree: its conditions carry the row.
+    if (!inLauncher) for (const m of stack) conditions(m, conds)
     for (const c of commands) if (c.when && conds.indexOf(c.when) < 0) conds.push(c.when)
     if (!conds.length) return
     guards.conds = conds
@@ -668,11 +673,14 @@ Singleton {
   }
 
   // A row's own menu (`open` of a list): its rows run their action with the
-  // row's value, quoted for bash.
+  // row's value, quoted for bash, and a row's `when` gets the value too
+  // (`fabric-vm running NAME`: Shut down only while that machine runs).
   function rowMenu(row) {
     const q = "'" + String(row.value).replace(/'/g, "'\\''") + "'"
     return { label: row.label, icon: row.icon, description: row.description,
-             items: row.node.open.items.map(it => Object.assign({}, it, it.action ? { action: it.action + " " + q } : {})) }
+             items: row.node.open.items.map(it => Object.assign({}, it,
+               it.action ? { action: it.action + " " + q } : {},
+               it.when ? { when: it.when + " " + q } : {})) }
   }
 
   // Setup › Plugins (a list with "pluginMenus"): a plugin that is on and has
@@ -945,6 +953,7 @@ Singleton {
         stack = stack.concat([own || rowMenu(row)])
         filter = ""
         cursor = 0
+        guardTimer.restart()
         return
       }
       if (row.node.edit) {

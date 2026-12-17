@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, virtual machines 0.8.0)
+- A machine's menu showed Shut down and Force off when it was off. They
+  show only while it runs now (`fabric-vm running NAME`). For that, the
+  menu gives a list row's own menu the row's value in `when` too, as it
+  does in `action`, and checks those conditions when that menu opens.
+
 ### Fixed (2026-12-17, virtual machines 0.7.0)
 - An Omarchy (or Fabric OS) machine was nearly unusable: the window
   switched between its lock screen, grey ("Waiting for display") and

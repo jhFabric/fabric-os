@@ -1,7 +1,7 @@
 {
   "id": "vm",
   "name": "Virtual machines",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "api": 1,
   "tier": "core",
   "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down when the window closes.",
@@ -59,6 +59,7 @@
                     },
                     {
                       "id": "shutdown",
+                      "when": "fabric-vm running",
                       "label": "Shut down",
                       "icon": "󰐥",
                       "description": "Asks it to shut down (guest agent or ACPI)",
@@ -66,6 +67,7 @@
                     },
                     {
                       "id": "off",
+                      "when": "fabric-vm running",
                       "label": "Force off",
                       "icon": "󰐦",
                       "description": "At once, like pulling the plug",

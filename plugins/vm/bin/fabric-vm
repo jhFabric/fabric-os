@@ -21,6 +21,8 @@
 #                    [--disk GB] [--usb VENDOR:PRODUCT]… [--share DIR]
 #                                the same without questions (the dialog)
 #   fabric-vm list [running]     menu list: "name<TAB>state · memory · CPUs<TAB>name"
+#   fabric-vm running NAME       true while it runs (or is paused): the
+#                                menu shows Shut down and Force off then
 #   fabric-vm open NAME          start (or resume) it if it is off, then its
 #                                window; closing the window shuts it down
 #                                (guest agent or ACPI), or saves its state
@@ -488,6 +490,7 @@ case ${1:-} in
   form) form ;;
   create) shift; create "$@" ;;
   list) list "${2:-}" ;;
+  running) [[ -n ${2:-} ]] && [[ $(virsh domstate "$2" 2>/dev/null) == @(running|paused) ]] ;;
   open) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm open NAME"; open "$2" ;;
   window) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm window NAME"; window "$2" ;;
   shutdown) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm shutdown NAME"; shutdown "$2" ;;
