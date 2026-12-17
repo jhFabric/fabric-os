@@ -70,5 +70,7 @@ chmod +x "$U"/bin/*
 ok "mountpoints with a space" 'printf "%s\n" "/run/media/j/My Stick" "[SWAP]" >"$U/mounted"; [[ $(PATH=$U/bin:$PATH fab_mountpoints /dev/x) == "/run/media/j/My Stick" ]]'
 ok "unmount via gio" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; rm -f "$U/busy" "$U/sudo.log"; PATH=$U/bin:$PATH fab_unmount_device /dev/x && [[ ! -s $U/mounted && ! -e $U/sudo.log ]]'
 ok "busy: names the holder" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; touch "$U/busy"; ! PATH=$U/bin:$PATH fab_unmount_device /dev/x 2>"$U/err" && grep -q "in use: /run/media/j/My Stick" "$U/err" && grep -q "nautilus (pid 4242)" "$U/err" && ! grep -q kernel "$U/err" && grep -q "umount /run/media/j/My Stick" "$U/sudo.log"'
-ok "nothing mounted" ': >"$U/mounted"; PATH=$U/bin:$PATH fab_unmount_device /dev/x'
+ok "busy: Nautilus gets a hint, no eject" 'grep -q "open another folder" "$U/err" && grep -q "do not eject" "$U/err"'
+ok "busy, quiet: says nothing" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; touch "$U/busy"; ! PATH=$U/bin:$PATH fab_unmount_device -q /dev/x 2>"$U/err" && [[ ! -s $U/err ]]'
+ok "nothing mounted" 'rm -f "$U/busy"; : >"$U/mounted"; PATH=$U/bin:$PATH fab_unmount_device /dev/x'
 rm -rf "$T"; exit $fail

@@ -6,6 +6,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, Format / Flash: a stick open in Nautilus)
+- `fabric-format` and `fabric-flash` (drives 0.2.5): while a Nautilus
+  window shows the stick, even the file manager's own unmount (gio) is
+  refused. They now say so for Nautilus ("open another folder in its
+  window"; not its eject button, which switches a USB stick off, where
+  0.2.4 suggested it) and try again every 2 s on their own, going on as
+  soon as the stick is free, instead of waiting for Enter.
+- `fab_unmount_device -q DEV` tries without printing what uses DEV.
+
 ### Fixed (2026-12-17, Format / Flash: "target is busy")
 - `fabric-format` and `fabric-flash` (drives 0.2.4): a stick the desktop
   had mounted and Nautilus kept open could not be unmounted ("umount:

@@ -58,10 +58,11 @@
 #                           to unplug it; fab_watch_device_stop ends it early
 #   fab_mountpoints DEV     the mount points of DEV and its partitions, one
 #                           per line, as they are (spaces unescaped)
-#   fab_unmount_device DEV  unmount all of DEV: as the file manager does
+#   fab_unmount_device [-q] DEV
+#                           unmount all of DEV: as the file manager does
 #                           first (gio, so Nautilus lets go), then sudo
-#                           umount; false, with what still uses it on
-#                           stderr, when something stays mounted
+#                           umount; false when something stays mounted,
+#                           with what still uses it on stderr (not with -q)
 #
 # Desktop:
 #   fab_launch CMD…         detached, as its own app unit (uwsm app), quiet
@@ -248,7 +249,8 @@ fab_mountpoints() {
 # folder open: a plain umount then fails with "target is busy". gio unmounts
 # the way the file manager's eject does, which tells Nautilus to let go.
 fab_unmount_device() {
-  local mp left
+  local mp left quiet=0
+  [[ ${1:-} == -q ]] && { quiet=1; shift; }
   while IFS= read -r mp; do
     [[ -n $mp ]] || continue
     command -v gio >/dev/null && gio mount -u "$mp" >/dev/null 2>&1
@@ -256,12 +258,16 @@ fab_unmount_device() {
   done < <(fab_mountpoints "$1")
   left=$(fab_mountpoints "$1")
   [[ -z $left ]] && return 0
+  ((quiet)) && return 1
   while IFS= read -r mp; do
     fab_warn "still mounted and in use: $mp"
     if command -v fuser >/dev/null; then
       # fuser -v: a header, the path, then USER PID ACCESS COMMAND per
-      # process (the mount itself has "kernel" for its PID).
-      fuser -vm "$mp" 2>&1 | awk 'NF >= 4 && $(NF - 2) ~ /^[0-9]+$/ { print "    " $NF " (pid " $(NF - 2) ")" }' >&2
+      # process (the mount itself has "kernel" for its PID). A Nautilus
+      # window that shows the stick blocks even gio; its eject button
+      # would power a USB stick off, so it is not the way out here.
+      fuser -vm "$mp" 2>&1 | awk 'NF >= 4 && $(NF - 2) ~ /^[0-9]+$/ {
+        print "    " $NF " (pid " $(NF - 2) ")" ($NF == "nautilus" ? ": open another folder in its window that shows the stick (do not eject it there: that switches the stick off)" : "") }' >&2
     fi
   done <<<"$left"
   return 1

@@ -102,10 +102,12 @@ main() {
   fab_watch_device "$dev"
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in,
   # the file manager may keep it open). Never write to it while mounted.
-  until fab_unmount_device "$dev"; do
-    read -rp "Close it there (or eject it in the file manager), then Enter to try again; Ctrl+C cancels. " _ ||
-      fab_die "Not unmounted, nothing changed."
-  done
+  if ! fab_unmount_device "$dev"; then
+    # Tried again every 2 s: it goes on by itself once the stick is free.
+    echo "Waiting until nothing uses it any more; it goes on by itself. Ctrl+C cancels."
+    until fab_unmount_device -q "$dev"; do sleep 2; done
+    echo "Unmounted."
+  fi
 
   echo "Writing … (a USB stick writes at its own speed, often 10–100 MB/s)"
   # Past the page cache (oflag=direct): the progress shows the stick's speed.

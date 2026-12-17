@@ -151,10 +151,12 @@ main() {
   if ((DRY)); then
     fab_mountpoints "$dev" | sed 's/^/  would unmount: /'
   else
-    until fab_unmount_device "$dev"; do
-      read -rp "Close it there (or eject it in the file manager), then Enter to try again; Ctrl+C cancels. " _ ||
-        fab_die "Not unmounted, nothing changed."
-    done
+    if ! fab_unmount_device "$dev"; then
+      # Tried again every 2 s: it goes on by itself once the stick is free.
+      echo "Waiting until nothing uses it any more; it goes on by itself. Ctrl+C cancels."
+      until fab_unmount_device -q "$dev"; do sleep 2; done
+      echo "Unmounted."
+    fi
   fi
 
   set -e
