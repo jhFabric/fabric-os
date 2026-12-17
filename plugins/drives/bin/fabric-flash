@@ -98,6 +98,8 @@ main() {
   # Asked once; kept alive, or the check (sudo cmp) after a long write would
   # ask again, unseen, and the window would look hung.
   fab_sudo_keepalive "sudo is needed to write to the device."
+  # A stick that freezes would leave dd waiting for hours without a word.
+  fab_watch_device "$dev"
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
   while read -r p; do
     [[ -n $p ]] && { sudo umount "$p" || fab_die "Could not unmount $p."; }
@@ -113,6 +115,7 @@ main() {
     sudo cmp -n "$size" "$image" "$dev" || fab_die "The device does not match the image: write it again or try another stick."
     echo "The device matches the image."
   fi
+  fab_watch_device_stop
   sudo partprobe "$dev" 2>/dev/null || true
   echo
   lsblk -o NAME,SIZE,FSTYPE,LABEL "$dev"

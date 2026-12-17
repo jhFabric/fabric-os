@@ -50,6 +50,13 @@
 #                           ask again; sets the EXIT trap (a script with its
 #                           own EXIT trap calls fab_sudo_keepalive_stop in it)
 #
+# Devices:
+#   fab_watch_device DEV [SECONDS]
+#                           in the background until the script ends: when
+#                           requests wait on DEV and none completes for SECONDS
+#                           (60), say on stderr that it no longer responds and
+#                           to unplug it; fab_watch_device_stop ends it early
+#
 # Desktop:
 #   fab_launch CMD…         detached, as its own app unit (uwsm app), quiet
 #   fab_ipc TARGET FN [ARG…]  call Fabric's shell (qs -c fabric ipc call); the
@@ -185,6 +192,42 @@ fab_sudo_keepalive() {
 fab_sudo_keepalive_stop() {
   [[ -n ${FABRIC_SUDO_KEEPER:-} ]] && kill "$FABRIC_SUDO_KEEPER" 2>/dev/null
   FABRIC_SUDO_KEEPER=
+  return 0
+}
+
+# --- devices ----------------------------------------------------------------
+
+# A USB stick whose controller freezes stops completing writes; the kernel
+# resets it every half minute and gives up on each write only after minutes,
+# while dd waits in the kernel (state D, unkillable) without a word. The
+# watcher reads the device's counters (/sys/block/NAME/stat: fields 3 and 7
+# sectors read and written, field 9 requests in flight) every 2 s. It ends with the shell that
+# started it, or when the device is gone. FABRIC_SYSFS: /sys (tests).
+fab_watch_device() {
+  local name=${1##*/} limit=${2:-60} owner=$BASHPID
+  local stat=${FABRIC_SYSFS:-/sys}/block/$name/stat
+  [[ -r $stat ]] || return 0
+  fab_watch_device_stop
+  (
+    last="" since=$SECONDS warned=0
+    while sleep 2; do
+      kill -0 "$owner" 2>/dev/null || exit 0
+      read -r -a s 2>/dev/null <"$stat" || exit 0
+      if [[ ${s[2]}:${s[6]} != "$last" || ${s[8]} == 0 ]]; then
+        last=${s[2]}:${s[6]} since=$SECONDS warned=0
+      elif (( !warned && SECONDS - since >= limit )); then
+        printf '\n\e[33m%s: %s has answered nothing for %d s although requests wait: it does not respond any more (the kernel keeps resetting it: journalctl -k). Unplug it, and this step stops with an error; plug it in again after a few seconds and start again.\e[0m\n' \
+          "$FABRIC_NAME" "$name" "$((SECONDS - since))" >&2
+        warned=1
+      fi
+    done
+  ) </dev/null &
+  FABRIC_WATCHER=$!
+}
+
+fab_watch_device_stop() {
+  [[ -n ${FABRIC_WATCHER:-} ]] && kill "$FABRIC_WATCHER" 2>/dev/null
+  FABRIC_WATCHER=
   return 0
 }
 

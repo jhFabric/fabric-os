@@ -143,6 +143,9 @@ main() {
   # Asked once; kept alive, or the steps after a long zeroing would ask
   # again, unseen, and the window would look hung.
   ((DRY)) || fab_sudo_keepalive "sudo is needed to format."
+  # A stick that freezes (it stops answering; the kernel resets it again and
+  # again) would leave dd waiting for hours without a word: say so after 60 s.
+  ((DRY)) || fab_watch_device "$dev"
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
   while read -r p; do
     [[ -n $p ]] && { run sudo umount "$p" || fab_die "Could not unmount $p."; }
@@ -176,6 +179,7 @@ main() {
     btrfs) run sudo $tool ${label:+-L "$label"} "$part" ;;
   esac
   run sync
+  ((DRY)) || fab_watch_device_stop
   set +e
   echo
   if ((DRY)); then echo "Dry run: nothing was changed."

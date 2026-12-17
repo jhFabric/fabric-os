@@ -38,4 +38,12 @@ mkdir -p "$T/bin"; printf '#!/bin/sh\necho "$*" >>"%s/sudo.log"\n' "$T" >"$T/bin
 ok "sudo keepalive refreshes" '( PATH=$T/bin:$PATH; FABRIC_SUDO_REFRESH=0.1; fab_sudo_keepalive; sleep 0.65 ); [[ $(grep -cx -- "-n -v" "$T/sudo.log") -ge 3 ]]'
 ok "sudo keepalive ends with its shell" 'n=$(wc -l <"$T/sudo.log"); sleep 0.5; [[ $(wc -l <"$T/sudo.log") == "$n" ]]'
 ok "sudo keepalive dies without sudo" '( PATH=$T/nobin; fab_sudo_keepalive nope ) 2>/dev/null; [[ $? == 1 ]]'
+# Device watcher on a fake /sys: fields 3/7 sectors read/written, 9 in flight.
+mkdir -p "$T/sys/block/fake"; st() { echo "1 0 $1 0 1 0 $2 0 $3 0 0" >"$T/sys/block/fake/stat"; }
+ok "watch: frozen device warns" 'st 5 100 1; ( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; sleep 4.5 ) 2>"$T/w1"; grep -q "fake has answered nothing" "$T/w1"'
+ok "watch: busy device is quiet" '( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; for i in 1 2 3 4 5 6 7 8 9; do st 5 $((100 + i)) 1; sleep 0.5; done ) 2>"$T/w2"; [[ ! -s $T/w2 ]]'
+ok "watch: reads count as progress" '( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; for i in 1 2 3 4 5 6 7 8 9; do st $((5 + i)) 100 1; sleep 0.5; done ) 2>"$T/w3"; [[ ! -s $T/w3 ]]'
+ok "watch: idle device is quiet" 'st 5 100 0; ( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; sleep 4.5 ) 2>"$T/w4"; [[ ! -s $T/w4 ]]'
+ok "watch: ends when the device is gone" 'st 5 100 0; ( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; echo $FABRIC_WATCHER >"$T/wp"; rm "$T/sys/block/fake/stat"; sleep 2.5; ! kill -0 "$(cat "$T/wp")" 2>/dev/null )'
+ok "watch: no such device, no watcher" '( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/none; [[ -z ${FABRIC_WATCHER:-} ]] )'
 rm -rf "$T"; exit $fail

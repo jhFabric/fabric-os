@@ -6,6 +6,20 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, Format / Flash: a frozen stick)
+- `fabric-format` and `fabric-flash` (drives 0.2.2): when a USB stick stops
+  answering (its controller freezes; the kernel resets it every half
+  minute and gives up on each write only after minutes) dd waited for
+  hours without a word. Both now say after 60 s that the stick does not
+  respond and to unplug it; the step then stops with an error. Seen on a
+  32 GB stick that froze at 30.25 GB of zeroing.
+
+### Added (2026-12-17, fabric.sh: device watcher)
+- `fab_watch_device DEV [SECONDS]` and `fab_watch_device_stop` in
+  `/usr/share/fabric/sh/fabric.sh`: a background watcher of the device's
+  counters (`/sys/block/NAME/stat`) that warns when requests wait and none
+  completes for SECONDS (60).
+
 ### Fixed (2026-12-17, Format / Flash looked hung after a long write)
 - `fabric-format` with "zero it" and `fabric-flash` (drives 0.2.1): after
   a write longer than sudo's 5 minutes (40 minutes for 32 GB at 13 MB/s)
