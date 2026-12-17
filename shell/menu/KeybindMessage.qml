@@ -9,7 +9,12 @@ MessageBox {
   required property bool hasCommands
   required property var commands
   property var fixedCommand: null
+  property var previous: null
   property var chord: null
+  property var held: []
+  property bool captured: false
+  property bool cancelling: false
+  readonly property bool chordOnly: !!fixedCommand || !!(previous && previous.submap)
   property bool recording: false
   property bool byCommand: false
   property string pathDraft: ""
@@ -25,13 +30,17 @@ MessageBox {
   }
   signal save(var binding)
 
-  function start(command) {
+  function start(command, binding) {
     fixedCommand = command || null
-    chord = null
+    previous = binding || null
+    chord = previous ? { combo: previous.combo, keys: previous.keys, physical: previous.physical || "" } : null
     pathDraft = searchDraft = ""
     selected = 0
-    target.text = ""
-    byCommand = false
+    byCommand = !!(previous && previous.command && hasCommands)
+    const cmd = byCommand && commands.find(c => c.id === previous.target)
+    if (previous && previous.command && !cmd) fixedCommand = { name: previous.description, id: previous.target }
+    target.text = cmd ? cmd.name : previous && !previous.command ? previous.target || "" : ""
+    if (cmd) selected = Math.max(0, matches.findIndex(c => c.id === cmd.id))
     error = ""
     open("", [])
   }
@@ -40,6 +49,9 @@ MessageBox {
     if (recorder.running) return
     error = ""
     forceActiveFocus()
+    held = []
+    captured = false
+    cancelling = false
     recorder.stdinEnabled = true
     recorder.running = true
   }
@@ -62,7 +74,25 @@ MessageBox {
     }
   }
 
+  // Keep the submap until key-up, including the modifier that opened
+  // a launcher on release. Ignore repeats and additional chords meanwhile.
+  Keys.onShortcutOverride: e => { if (recorder.running) e.accepted = true }
+  Keys.onReleased: e => {
+    if (!recording || e.isAutoRepeat) return
+    e.accepted = true
+    held = held.filter(k => k !== (e.nativeScanCode || e.key))
+    if (held.length) return
+    if (cancelling) { cancel(); return }
+    if (!captured) return
+    stop()
+    if (chordOnly) submit()
+    else target.takeFocus()
+  }
+
   function capture(e) {
+    held = held.concat(e.nativeScanCode || e.key)
+    if (e.key === Qt.Key_Escape) cancelling = true
+    if (captured || cancelling) return
     if ([Qt.Key_Shift, Qt.Key_Control, Qt.Key_Meta, Qt.Key_Alt, Qt.Key_AltGr,
          Qt.Key_Super_L, Qt.Key_Super_R].includes(e.key)) return
     const mods = []
@@ -92,9 +122,7 @@ MessageBox {
     const label = key === physical && e.text.trim() ? e.text : key
     chord = { combo: mods.concat(key).join(" + "), physical: mods.concat(physical).join(" + "),
               keys: mods.concat(label).join(" + ") }
-    stop()
-    if (fixedCommand) submit()
-    else target.takeFocus()
+    captured = true
   }
 
   function switchTarget(useCommand) {
@@ -110,20 +138,25 @@ MessageBox {
   function submit() {
     if (!chord) { record(); return }
     const cmd = fixedCommand || (byCommand ? matches[selected] : null)
-    if (!cmd && (byCommand || !target.text.trim())) return
-    save(Object.assign({}, chord, { description: cmd ? cmd.name : target.text.trim(),
-                                    target: cmd ? cmd.id : target.text.trim(), command: !!cmd }))
+    const binding = Object.assign({}, chord)
+    if (previous) binding.previous = previous
+    if (cmd || (!byCommand && target.text.trim())) {
+      binding.description = cmd ? cmd.name : target.text.trim()
+      binding.target = cmd ? cmd.id : target.text.trim()
+      binding.command = !!cmd
+    } else if (byCommand || !previous || previous.target) return
+    save(binding)
   }
 
   onInputKey: e => {
     e.accepted = true
     if (e.isAutoRepeat) return
-    if (e.key === Qt.Key_Escape && !e.modifiers) cancel()
-    else if (recording) capture(e)
+    if (recording) capture(e)
+    else if (e.key === Qt.Key_Escape) cancel()
     else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) record()
-    else if (!fixedCommand && hasCommands && (e.key === Qt.Key_Left || e.key === Qt.Key_Right))
+    else if (!chordOnly && hasCommands && (e.key === Qt.Key_Left || e.key === Qt.Key_Right))
       switchTarget(e.key === Qt.Key_Right)
-    else if (!fixedCommand && e.key === Qt.Key_Tab) target.takeFocus()
+    else if (!chordOnly && e.key === Qt.Key_Tab) target.takeFocus()
   }
 
   content: [
@@ -140,7 +173,7 @@ MessageBox {
       MouseArea { anchors.fill: parent; onClicked: editor.record() }
     },
     Row {
-      visible: !editor.fixedCommand && editor.hasCommands
+      visible: !editor.chordOnly && editor.hasCommands
       anchors.horizontalCenter: parent.horizontalCenter
       spacing: Theme.messageGap
       Repeater {
@@ -166,9 +199,10 @@ MessageBox {
     Field {
       id: target
       width: 400
-      visible: !editor.fixedCommand
+      visible: !editor.chordOnly
       enabled: !editor.recording
-      placeholder: editor.byCommand ? "Commands" : "Pfad"
+      placeholder: editor.byCommand ? "Commands"
+                   : editor.previous && !editor.previous.target ? editor.previous.description : "Pfad"
       onTextChanged: editor.selected = 0
       onAccepted: editor.submit()
       onKey: e => {

@@ -313,7 +313,13 @@ line to show, Enter runs `action`.
 ## Keybindings
 
 META+K and Setup › Keybindings list the described Hyprland bindings.
-Search by name or chord. Delete disables the selected binding and moves
+Search by name or chord. Enter or a click opens an active row for editing.
+Press Enter to record another chord. Tab moves directly to the target if
+the keys should stay the same. Keep a supplied action by leaving its field
+empty. A shortcut specific to the screenshot picker keeps its action.
+Enter in the target field saves the change.
+
+Delete disables the selected binding and moves
 it to the grey rows at the end. Enter restores it. Ctrl+Delete removes
 either kind of row permanently for this user.
 
@@ -321,7 +327,9 @@ With the search empty, N opens a message. Press Enter or click Keybind,
 then press the chord. Enter a Bash line including any arguments in *Pfad*.
 With Commands enabled, Tab or a click switches to *Commands*, where a
 name or alias filters the choices. Choose with the arrows and press Enter
-to save. Escape cancels. An occupied key stays with its current binding.
+to save. During capture other bindings pause until the chord is released.
+Escape always cancels capture, including with modifiers. The editor reserves
+Escape and its physical keycode. An occupied key stays with its current binding.
 
 The Commands plugin declares `keybindCommands`. After a successful add
 or edit in Toolbox › Commands, *Create Keybind?* offers the same recorder

@@ -368,27 +368,69 @@ end)
 local finish_bindings = function() end
 do
   local load = loadfile(os.getenv("HOME") .. "/.config/fabric/hypr/keybindings.lua")
-  if load then
-    local overrides = load()
-    local bind = hl.bind
-    hl.bind = function(keys, action, opts)
-      local binding = bind(keys, action, opts)
-      if binding and opts and opts.description then
-        for _, row in ipairs(overrides) do
-          if not row.run and row.submap == binding.submap and row.description == opts.description
-              and row.mask == binding.modmask and row.key == (binding.keycode > 0
-                and "code:" .. binding.keycode or binding.key) then
-            binding:unbind()
-            break
+  local overrides = load and load() or {}
+  local bind = hl.bind
+  local paired, universal, paused = {}, {}, {}
+  local function register(keys, action, opts)
+    local binding = bind(keys, action, opts)
+    if binding and opts and opts.submap_universal then
+      universal[#universal + 1] = binding
+    end
+    return binding
+  end
+
+  -- Universal bindings bypass a submap. Pause only the ones that were
+  -- enabled, including plugin/profile bindings. A profile may unbind one.
+  hl.on("keybinds.submap", function(name)
+    if name == "fabric-keybind" then
+      for _, binding in ipairs(universal) do
+        pcall(function()
+          if binding:is_enabled() then
+            binding:set_enabled(false)
+            paused[#paused + 1] = binding
           end
+        end)
+      end
+    else
+      for _, binding in ipairs(paused) do
+        pcall(function() binding:set_enabled(true) end)
+      end
+      paused = {}
+    end
+  end)
+
+  local function reserved(combo)
+    local key = combo:lower():match("([^%s+]+)$")
+    return key == "escape" or key == "esc" or key == "code:9"
+  end
+  hl.bind = function(keys, action, opts)
+    -- A press and its release helper (push-to-talk) move together.
+    if opts and opts.release and not opts.description and paired[keys] then
+      return register(paired[keys], action, opts)
+    end
+    local binding = register(keys, action, opts)
+    if binding and opts and opts.description and not (binding.modmask == 0 and reserved(keys)) then
+      for _, row in ipairs(overrides) do
+        if not row.run and row.submap == binding.submap and row.description == opts.description
+            and row.mask == binding.modmask and row.key == (binding.keycode > 0
+              and "code:" .. binding.keycode or binding.key) then
+          if row.rebind and reserved(row.combo) then break end
+          binding:unbind()
+          if row.rebind then
+            paired[keys] = row.combo
+            return register(row.combo, action, opts)
+          end
+          break
         end
       end
-      return binding
     end
-    finish_bindings = function()
-      hl.bind = bind
-      for _, row in ipairs(overrides) do
-        if row.run then bind(row.combo, hl.dsp.exec_cmd(row.run), { description = row.description }) end
+    return binding
+  end
+  finish_bindings = function()
+    hl.bind = bind
+    for _, row in ipairs(overrides) do
+      if row.run and not reserved(row.combo) then
+        bind(row.combo, hl.dsp.exec_cmd(row.run), { description = row.description })
       end
     end
   end

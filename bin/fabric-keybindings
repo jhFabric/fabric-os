@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import select
 import shlex
+import signal
 import subprocess
 import sys
 import tempfile
@@ -53,7 +54,10 @@ def write(rows):
             fields["run"] = shlex.join(["fabric-command", "run", row["target"]]
                                        if row["command"] else ["bash", "-lc", row["target"]])
         else:
-            fields.update(mask=row["mask"], key=row["key"])
+            source = row.get("original", row)
+            fields.update(mask=source["mask"], key=source["key"])
+            if "original" in row and not row.get("disabled"):
+                fields["rebind"] = True
         lines.append("  {" + ", ".join(f"{k} = {json.dumps(v, ensure_ascii=False)}"
                                         for k, v in fields.items()) + "},")
     lines.append("}")
@@ -68,34 +72,63 @@ def identity(row):
 
 
 def listing(active, saved):
-    custom = {identity(r): r for r in saved if "target" in r and not r.get("disabled")}
+    custom = {identity(r): r for r in saved if ("target" in r or "original" in r) and not r.get("disabled")}
     return [custom.get(identity(r), r) for r in active if r["description"]] + [
         r for r in saved if r.get("disabled")]
 
 
+def check_chord(row):
+    if row["combo"].split("+")[-1].strip().lower() in ("escape", "esc", "code:9"):
+        raise ValueError("Escape is reserved for cancel")
+
+
 def change(action, row, active, saved):
-    if action == "add":
-        if not row["target"].strip() or not row["combo"].strip():
+    if action in ("add", "edit"):
+        check_chord(row)
+        if not row["combo"].strip() or ("target" in row and not row["target"].strip()):
             raise ValueError("Missing key or target")
-        row["submap"] = ""
-    else:
-        row = next((r for r in listing(active, saved) if r == row), None)
-        if not row:
+        if action == "add":
+            if "target" not in row:
+                raise ValueError("Missing target")
+            row["submap"] = ""
+    if action != "add":
+        requested = row.pop("previous") if action == "edit" else row
+        old = next((r for r in listing(active, saved) if r == requested), None)
+        if not old:
             raise ValueError("Binding has changed")
-        saved = [r for r in saved if r != row]
-    if action in ("enable", "add"):
+        if old["combo"].lower() in ("escape", "esc", "code:9") and "target" not in old:
+            raise ValueError("Escape is reserved for cancel")
+        saved = [r for r in saved if r != old]
+        if action == "edit":
+            if old.get("disabled"):
+                raise ValueError("Enable the binding first")
+            active = [r for r in active if identity(r) != identity(old)]
+            row["submap"] = old["submap"]
+            if "target" in old and "target" not in row:
+                raise ValueError("Missing target")
+            if "target" not in old:
+                original = old.get("original", old)
+                if "target" in row:
+                    if old["submap"]:
+                        raise ValueError("Keep the original submap action")
+                    saved.append(dict(original, disabled=False))
+                else:
+                    row.update(original=original, description=original["description"])
+        else:
+            row = old
+    if action in ("enable", "add", "edit"):
         chords = [row["combo"].lower(), row.get("physical", "").lower()]
         if any(r["submap"] == row["submap"] and
                (r["combo"].lower() in chords or r.get("physical", "").lower() == chords[0])
                for r in listing(active, saved) + active if not r.get("disabled")):
             raise ValueError("Key already in use")
-        if "target" in row:
+        if "target" in row or "original" in row:
             saved.append(dict(row, disabled=False))
     elif action == "disable":
         saved.append(dict(row, disabled=True))
     elif action == "delete":
         if "target" not in row:
-            saved.append(dict(row, disabled=False))
+            saved.append(dict(row.get("original", row), disabled=False))
     else:
         raise ValueError("Unknown action")
     return saved
@@ -103,13 +136,17 @@ def change(action, row, active, saved):
 
 def capture():
     # Keep global shortcuts out of the recorder. EOF covers shell restarts.
-    if hypr("dispatch", 'hl.dsp.submap("fabric-keybind")') != "ok":
-        raise ValueError("Cannot start key capture")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
+        if hypr("dispatch", 'hl.dsp.submap("fabric-keybind")') != "ok":
+            raise ValueError("Cannot start key capture")
+        if hypr("submap") != "fabric-keybind":
+            raise ValueError("Cannot isolate key capture")
         print("ready", flush=True)
         select.select([sys.stdin], [], [], 30)
     finally:
-        hypr("dispatch", 'hl.dsp.submap("reset")')
+        if hypr("submap") == "fabric-keybind":
+            hypr("dispatch", 'hl.dsp.submap("reset")')
 
 
 def main(action="list", data="{}"):
@@ -125,7 +162,7 @@ def main(action="list", data="{}"):
     try:
         if hypr("reload") != "ok":
             raise ValueError("Reload failed")
-        expected = action in ("add", "enable")
+        expected = action in ("add", "enable", "edit")
         for _ in range(20):
             time.sleep(.05)
             if any(identity(r) == identity(row) for r in live()) == expected:

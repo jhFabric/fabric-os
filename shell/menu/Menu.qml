@@ -545,6 +545,7 @@ Singleton {
   readonly property bool hasCommandTargets: pluginParts("keybindCommands").length > 0
   signal commandSaved(var command)
   signal bindingSaved(string error)
+  signal editBinding(var binding)
 
   Process {
     id: bindList
@@ -574,7 +575,8 @@ Singleton {
 
   function bindRow(b) {
     const command = b.command && commands.find(c => c.id === b.target)
-    return { kind: "binding", binding: b, label: command ? command.name : b.description, icon: Theme.glyph(0xF030C),
+    const reserved = !b.target && ["esc", "escape", "code:9"].includes(b.combo.toLowerCase())
+    return { kind: "binding", binding: b, reserved: reserved, label: command ? command.name : b.description, icon: Theme.glyph(0xF030C),
              image: "", description: b.keys, keys: b.keys, muted: !!b.disabled }
   }
 
@@ -997,7 +999,9 @@ Singleton {
       close()
       Quickshell.execDetached(run)
     } else if (row.kind === "binding") {
+      if (row.reserved) return
       if (row.binding.disabled) changeBind("enable", row.binding)
+      else editBinding(row.binding)
     } else if (row.kind === "info") {
       return
     } else {
@@ -1160,7 +1164,7 @@ Singleton {
                   if (menu.inBindings && cursorPosition === text.length) {
                     const row = menu.rows[menu.cursor]
                     const drop = event.modifiers & Qt.ControlModifier
-                    if (!event.isAutoRepeat && row && (drop || !row.muted))
+                    if (!event.isAutoRepeat && row && !row.reserved && (drop || !row.muted))
                       menu.changeBind(drop ? "delete" : "disable", row.binding)
                   } else if (cursorPosition < text.length || !menu.remove(menu.cursor)) return
                   break
@@ -1339,18 +1343,19 @@ Singleton {
         id: editor
         hasCommands: menu.hasCommandTargets
         commands: menu.liveCommands().filter(c => !menu.setups().some(s => s.id + "-setup" === c.id))
-        onSave: binding => menu.changeBind("add", binding)
+        onSave: binding => menu.changeBind(binding.previous ? "edit" : "add", binding)
         onCancelled: input.forceActiveFocus()
       }
       Connections {
         target: menu
+        function onEditBinding(binding) { editor.start(null, binding) }
         function onCommandSaved(command) {
           ask.saved = command
           ask.open("Create Keybind?", ["Yes", "No"])
         }
         function onBindingSaved(error) {
           if (editor.visible) {
-            if (error) editor.error = error
+            if (error) { editor.error = error; editor.forceActiveFocus() }
             else editor.cancel()
           } else if (error) failure.open(error, ["OK"])
         }
@@ -1368,8 +1373,9 @@ Singleton {
         function word(w) { return w.charAt(0).toUpperCase() + w.slice(1) }
         keys: ask.visible ? ask.keys : failure.visible ? failure.keys
               : editor.visible ? (editor.recording ? ["Esc Cancel"] : ["Esc Cancel", "⏎ Confirm"].concat(
-                  editor.hasCommands && !editor.fixedCommand ? ["Tab Cycle"] : []))
-              : menu.inBindings ? ["Esc Back", "N New"].concat(row ? [row.muted ? "⏎ Enable" : "Del Disable", "Ctrl+Del Delete"] : [])
+                  editor.hasCommands && !editor.chordOnly ? ["Tab Cycle"] : []))
+              : menu.inBindings ? ["Esc Back", "N New"].concat(!row || row.reserved ? []
+                  : row.muted ? ["⏎ Enable", "Ctrl+Del Delete"] : ["⏎ Edit", "Del Disable", "Ctrl+Del Delete"])
               : (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
                 .concat(enter ? ["⏎ " + word(enter)] : []).concat(del ? ["Del " + word(del)] : [])
       }

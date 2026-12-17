@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-17, Keybindings)
+- Enter or click an active shortcut to change its keys or target.
+  Enter on a grey row still restores it.
+- Recording pauses shortcuts through key release. Escape always cancels
+  recording and cannot be assigned in the editor.
+
 ### Added (2026-12-17, Keybindings)
 - META+K and Setup › Keybindings now let you disable, restore, remove
   and create shortcuts for Bash commands with arguments.
