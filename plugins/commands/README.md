@@ -48,4 +48,4 @@ new id adds one, and `"hidden": true` removes a shipped one. Menu › Toolbox
 After saving a new or edited command, choose **Yes** in *Create Keybind?*
 to assign a shortcut. Press Enter or click Keybind, then press the keys.
 **No** finishes with the command saved. In Setup › Keybindings (META+K),
-N also lets you find existing commands by name or alias and bind them.
+Ctrl+N also lets you find existing commands by name or alias and bind them.

@@ -323,7 +323,7 @@ Delete disables the selected binding and moves
 it to the grey rows at the end. Enter restores it. Ctrl+Delete removes
 either kind of row permanently for this user.
 
-With the search empty, N opens a message. Press Enter or click Keybind,
+Ctrl+N opens a message even during a search. Press Enter or click Keybind,
 then press the chord. Enter a Bash line including any arguments in *Pfad*.
 With Commands enabled, Tab or a click switches to *Commands*, where a
 name or alias filters the choices. Choose with the arrows and press Enter

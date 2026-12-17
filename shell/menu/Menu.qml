@@ -1141,7 +1141,7 @@ Singleton {
               }
 
               Keys.onPressed: (event) => {
-                if (menu.inBindings && event.key === Qt.Key_N && !event.modifiers && text === "") {
+                if (menu.inBindings && event.key === Qt.Key_N && event.modifiers === Qt.ControlModifier) {
                   if (!event.isAutoRepeat) editor.start()
                   event.accepted = true
                   return
@@ -1374,7 +1374,7 @@ Singleton {
         keys: ask.visible ? ask.keys : failure.visible ? failure.keys
               : editor.visible ? (editor.recording ? ["Esc Cancel"] : ["Esc Cancel", "⏎ Confirm"].concat(
                   editor.hasCommands && !editor.chordOnly ? ["Tab Cycle"] : []))
-              : menu.inBindings ? ["Esc Back", "N New"].concat(!row || row.reserved ? []
+              : menu.inBindings ? ["Esc Back", "Ctrl+N New"].concat(!row || row.reserved ? []
                   : row.muted ? ["⏎ Enable", "Ctrl+Del Delete"] : ["⏎ Edit", "Del Disable", "Ctrl+Del Delete"])
               : (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
                 .concat(enter ? ["⏎ " + word(enter)] : []).concat(del ? ["Del " + word(del)] : [])
