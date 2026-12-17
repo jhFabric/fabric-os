@@ -6,6 +6,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-17, Agents)
+- Tab switches providers in the open panel. A shortcut legend and the
+  standard selection colours show how to navigate. Codex uses the OpenAI
+  logo and shows the percentage used and time to reset for each limit.
+
 ### Added (2026-12-17, Agents)
 - The Claude bar widget now switches between Claude Code and Codex.
   It remembers the selection and opens new windows in `~/Claude` or `~/Codex`.

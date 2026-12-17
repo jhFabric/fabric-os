@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import qs
@@ -9,11 +10,11 @@ BarButton {
   id: root
 
   readonly property var providers: [
-    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: true, workspace: "~/Claude", glyph: 0xF06A9 },
-    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Codex", glyph: 0xF489 }
+    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: "fabric-claude-usage", force: "--force", page: "https://claude.ai/settings/usage", workspace: "~/Claude", glyph: 0xF06A9 },
+    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Codex", usage: "fabric-codex-usage", logo: Qt.resolvedUrl("openai-light.svg") }
   ]
   property var provider: providers[0]
-  readonly property bool showUsage: selection.initialized && provider.usage === true
+  readonly property bool showUsage: selection.initialized && !!provider.usage
 
   FileView {
     id: selection
@@ -43,7 +44,8 @@ BarButton {
   property var usage: null
   readonly property real session: usage && usage.limits && usage.limits.length ? usage.limits[0].percent : 0
 
-  text: Theme.glyph(root.provider.glyph)
+  icon: provider.logo || ""
+  text: provider.glyph ? Theme.glyph(provider.glyph) : ""
   tooltip: provider.label
   textColor: !showUsage ? Theme.foreground : session >= 0.95 ? Theme.base08 : session >= 0.8 ? Theme.accent : Theme.foreground
   active: popup.opened
@@ -53,19 +55,49 @@ BarButton {
     else refresh(true)
   }
 
+  function choose(index) {
+    const next = providers[index]
+    if (!selection.initialized || !next) return
+    popup.setNav(choices.itemAt(index))
+    if (provider.id === next.id) return
+    provider = next
+    selection.setText(next.id + "\n")
+  }
+
+  onProviderChanged: {
+    usage = null
+    if (showUsage) debounce.restart()
+  }
+  onShowUsageChanged: if (showUsage) debounce.restart()
+
+  // Coalesce rapid Tab presses and never display another provider's reply.
+  Timer { id: debounce; interval: 250; onTriggered: root.refresh(false) }
   function refresh(force) {
     if (!showUsage || probe.running) return
-    probe.command = force ? ["fabric-claude-usage", "--force"] : ["fabric-claude-usage"]
+    if (!force && usage && Date.now() - probe.checked < 60000) return
+    probe.sourceId = provider.id
+    probe.command = force && provider.force ? [provider.usage, provider.force] : [provider.usage]
     probe.running = true
   }
 
   Process {
     id: probe
+    property string sourceId: ""
+    property double checked: 0
+    onExited: if (sourceId !== root.provider.id) debounce.restart()
     stdout: StdioCollector {
-      onStreamFinished: { try { root.usage = JSON.parse(text) } catch (e) {} }
+      onStreamFinished: {
+        if (probe.sourceId !== root.provider.id) return
+        try {
+          root.usage = JSON.parse(text)
+          probe.checked = Date.now()
+        } catch (e) {
+          root.usage = { limits: [], problem: "Usage unavailable." }
+        }
+      }
     }
   }
-  Timer { interval: 5 * 60 * 1000; running: root.showUsage; repeat: true; triggeredOnStart: true; onTriggered: root.refresh(false) }
+  Timer { interval: 5 * 60 * 1000; running: root.showUsage; repeat: true; onTriggered: root.refresh(false) }
 
   // "Session (5 hours)" -> "Session", "Week (all models)" -> "Week".
   function shortLabel(label) { return String(label).replace(/ \(.*\)$/, "") }
@@ -84,6 +116,11 @@ BarButton {
     owner: root
     name: "claude"
     contentWidth: 330
+    legendKeys: ["Tab Provider", "↑↓ Navigate", "Enter Select", "Ctrl+Tab Panel", "Esc Close"]
+    cycleOption: direction => {
+      const current = root.providers.findIndex(p => p.id === root.provider.id)
+      root.choose((current + direction + root.providers.length) % root.providers.length)
+    }
     onAboutToOpen: root.refresh(false)
 
     Column {
@@ -96,16 +133,15 @@ BarButton {
         spacing: 6
         enabled: selection.initialized
         Repeater {
+          id: choices
           model: root.providers
-          Button2 {
+          Row2 {
+            required property int index
             required property var modelData
             width: (parent.width - parent.spacing) / parent.columns
             text: modelData.label
             active: root.provider.id === modelData.id
-            onClicked: {
-              root.provider = modelData
-              selection.setText(modelData.id + "\n")
-            }
+            onClicked: root.choose(index)
           }
         }
       }
@@ -116,10 +152,27 @@ BarButton {
         Text {
           id: robot
           anchors.verticalCenter: parent.verticalCenter
-          text: Theme.glyph(root.provider.glyph)
+          width: 22
+          text: root.text
           color: Theme.foreground
           font.family: Theme.fontFamily
           font.pixelSize: 22
+        }
+        Image {
+          id: logo
+          anchors.centerIn: robot
+          width: 22; height: 22
+          source: root.icon
+          visible: false
+          layer.enabled: true
+        }
+        MultiEffect {
+          visible: !!root.provider.logo
+          anchors.fill: logo
+          source: logo
+          brightness: 1
+          colorization: 1
+          colorizationColor: Theme.foreground
         }
         Column {
           anchors.left: robot.right
@@ -139,14 +192,14 @@ BarButton {
           Heading {
             topPadding: 0; bottomPadding: 0
             font.pixelSize: 10
-            text: !root.showUsage ? root.provider.workspace : probe.running ? "checking…" : root.usage ? root.usage.todayPrompts + " prompts today" : ""
+            text: probe.running ? "checking…" : root.usage && root.usage.todayPrompts !== undefined ? root.usage.todayPrompts + " prompts today" : root.provider.workspace
           }
         }
         Row {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           spacing: 6
-          IconButton { visible: root.showUsage; glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
+          IconButton { visible: !!root.provider.page; glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Quickshell.execDetached(["xdg-open", root.provider.page]); Popups.close() } }
           IconButton { visible: !!root.provider.picker; glyph: Theme.glyph(0xF07C); tooltip: "Browse sessions"; onClicked: root.launch(root.provider.picker) }
           IconButton { visible: !!root.provider.latest; glyph: Theme.glyph(0xF489); tooltip: "Continue the last session"; onClicked: root.launch(root.provider.latest) }
           IconButton { glyph: "+"; tooltip: "New session"; onClicked: root.launch("") }
@@ -174,14 +227,14 @@ BarButton {
           Label {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: root.resetsIn(modelData.resetsAt)
+            text: Math.round(modelData.percent * 100) + "%  " + root.resetsIn(modelData.resetsAt)
             color: Theme.muted
             font.pixelSize: 12
           }
           Rectangle {
             anchors.left: name.right
             anchors.right: parent.right
-            anchors.rightMargin: 64
+            anchors.rightMargin: 106
             anchors.verticalCenter: parent.verticalCenter
             height: 4
             color: Theme.surface

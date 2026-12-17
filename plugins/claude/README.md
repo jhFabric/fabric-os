@@ -13,7 +13,14 @@ the session browser. Install each CLI you want to use separately.
 - **Claude Code** (`claude-code`, AUR) uses `fabric-claude`, which opens
   `~/Claude` for every new terminal window. The session browser runs `claude agents`.
 
-With Claude selected, the panel shows today's local prompt count and usage
-limits from Anthropic. The icon turns orange at 80% and red at 95% of the
-five-hour limit. Middle-click refreshes usage. Selecting Codex stops periodic
-Claude checks and hides Claude usage.
+While the panel is open, Tab and Shift+Tab select the next and previous
+provider. Ctrl+Tab moves to the next panel. The bottom-left legend shows
+the shortcuts. Arrow keys move the cursor and Enter activates a control.
+
+The bars show the percentage **used** and time until reset. The first
+limit colours the icon at 80% and 95%. The selected provider refreshes
+every five minutes. Middle-click requests a refresh.
+Claude also shows today's local prompt count. Codex reports the ChatGPT
+account's available windows through the CLI's
+[app server](https://developers.openai.com/codex/app-server/)
+(`account/rateLimits/read`). An unavailable limit is distinct from 0% used.

@@ -19,8 +19,11 @@ PopupWindow {
   // on the favourite when the panel opens (Favourites.qml); the legend
   // says "F Favourite" while it is open.
   property string favourites: ""
-  readonly property bool legendOn: opened && favourites !== ""
-  onLegendOnChanged: if (legendOn) Legend.show(popup, "F Favourite"); else Legend.hide(popup)
+  // Panels with an internal selector may consume Tab and advertise their keys.
+  property var cycleOption: null
+  property var legendKeys: favourites !== "" ? ["F Favourite"] : []
+  readonly property bool legendOn: opened && legendKeys.length > 0
+  onLegendOnChanged: if (legendOn) Legend.show(popup, legendKeys); else Legend.hide(popup)
   readonly property string screenName: owner.QsWindow.window && owner.QsWindow.window.screen
     ? owner.QsWindow.window.screen.name : ""
   property int contentWidth: 320
@@ -116,7 +119,9 @@ PopupWindow {
     // Tab / Shift+Tab: on to the next widget's panel (a field that uses Tab
     // itself, like the calendar's form, takes it before it gets here).
     if (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab) {
-      Popups.step(e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier) ? -1 : 1)
+      const direction = e.key === Qt.Key_Backtab || (e.modifiers & Qt.ShiftModifier) ? -1 : 1
+      if (cycleOption && !(e.modifiers & Qt.ControlModifier)) cycleOption(direction)
+      else Popups.step(direction)
       return true
     }
     if (textTarget && textTarget.visible) return typeInto(textTarget, e)

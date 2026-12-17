@@ -1,7 +1,7 @@
 {
   "id": "claude",
   "name": "Agents",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
