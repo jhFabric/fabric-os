@@ -179,6 +179,10 @@ main() {
     btrfs) run sudo $tool ${label:+-L "$label"} "$part" ;;
   esac
   run sync
+  # udev notices the new file system only some time after mkfs (inotify):
+  # have it read the partition now and wait, or the listing below shows the
+  # partition without its type and name.
+  run sudo udevadm trigger --settle --action=change "$part"
   ((DRY)) || fab_watch_device_stop
   set +e
   echo

@@ -117,6 +117,9 @@ main() {
   fi
   fab_watch_device_stop
   sudo partprobe "$dev" 2>/dev/null || true
+  # udev reads the image's partitions only after partprobe: wait for it, or
+  # the listing below shows them without their types and names.
+  sudo udevadm settle 2>/dev/null || true
   echo
   lsblk -o NAME,SIZE,FSTYPE,LABEL "$dev"
   printf '\n\e[32m%s is ready.\e[0m Unplug it and boot from it, or use it as it is.\n' "$dev"

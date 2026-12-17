@@ -6,6 +6,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, Format / Flash: the closing listing)
+- `fabric-format` and `fabric-flash` (drives 0.2.3): the listing at the
+  end showed the new partition without its file system and name, because
+  udev had not read it yet. They now wait for udev first.
+
 ### Fixed (2026-12-17, Format / Flash: a frozen stick)
 - `fabric-format` and `fabric-flash` (drives 0.2.2): when a USB stick stops
   answering (its controller freezes; the kernel resets it every half
