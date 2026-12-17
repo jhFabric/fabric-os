@@ -21,10 +21,12 @@
 #                    [--disk GB] [--usb VENDOR:PRODUCT]… [--share DIR]
 #                                the same without questions (the dialog)
 #   fabric-vm list [running]     menu list: "name<TAB>state · memory · CPUs<TAB>name"
-#   fabric-vm open NAME          start it if it is off, then its window;
-#                                closing the window shuts it down (ACPI)
+#   fabric-vm open NAME          start (or resume) it if it is off, then its
+#                                window; closing the window shuts it down
+#                                (guest agent or ACPI), or saves its state
+#                                when the guest ignores that
 #   fabric-vm window NAME        (open's unit) the window, then the shutdown
-#   fabric-vm shutdown NAME      ask it to shut down (ACPI); again within
+#   fabric-vm shutdown NAME      ask it to shut down (agent or ACPI); again within
 #                                two minutes: force it off
 #   fabric-vm off NAME           force it off at once (pulling the plug)
 #   fabric-vm delete NAME        in a terminal: remove it with its disks
@@ -94,31 +96,67 @@ list() {
     [[ $only == running && $state != running ]] && continue
     mem=$(virsh dominfo "$name" 2>/dev/null | awk '/^Max memory/ { g = sprintf("%.1f", $3 / 1048576); sub(/\.0$/, "", g); print g " GB" }')
     cpus=$(virsh dominfo "$name" 2>/dev/null | awk '/^CPU\(s\)/ { print $2 }')
-    case $state in "shut off") state=off ;; esac
+    case $state in "shut off") saved "$name" && state=saved || state=off ;; esac
     printf '%s\t%s · %s · %s CPU%s\t%s\n' "$name" "$state" "$mem" "$cpus" "$([[ $cpus == 1 ]] || echo s)" "$name"
   done < <(virsh list --all --name 2>/dev/null)
 }
 
 exists() { virsh dominfo "$1" >/dev/null 2>&1; }
 
+# Its window, by the title virt-viewer gives it ("NAME (1)"): an address.
+viewer_window() {
+  hyprctl clients -j 2>/dev/null | jq -r --arg n "$1" '.[] | select(.class == "virt-viewer" or .class == "remote-viewer")
+    | select(.title == $n or (.title | startswith($n + " "))) | .address' | head -1
+}
+
 open() {
-  local name=$1
+  local name=$1 addr state
   exists "$name" || fab_die "no machine named $name"
   # Its window is open already: bring it up instead of a second one.
-  if systemctl --user is-active --quiet "$(unit "$name")"; then
-    local addr
-    addr=$(hyprctl clients -j 2>/dev/null | jq -r --arg n "$name" '.[] | select(.class == "virt-viewer" or .class == "remote-viewer")
-           | select(.title == $n or (.title | startswith($n + " "))) | .address' | head -1)
-    [[ -n $addr ]] && hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
+  addr=$(viewer_window "$name")
+  if [[ -n $addr ]]; then
+    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
     return 0
   fi
-  if [[ $(virsh domstate "$name") != running ]]; then
-    virsh start "$name" >/dev/null || { notify-send -a "Virtual machines" -u critical "$name did not start" "virsh start $name"; exit 1; }
-  fi
+  # No window, but its unit still runs: the window was closed and the
+  # machine is on its way down. Opening it again calls that off.
+  systemctl --user stop "$(unit "$name")" 2>/dev/null
+  agent_channel "$name"
+  state=$(virsh domstate "$name" 2>/dev/null)
+  case $state in
+    running) ;;
+    paused) virsh resume "$name" >/dev/null 2>&1 ;;
+    *) virsh start "$name" >/dev/null || { notify-send -a "Virtual machines" -u critical "$name did not start" "virsh start $name"; exit 1; } ;;
+  esac
   # A unit of its own, started before this returns: a dialog closed at once
   # (keys typed ahead) would otherwise hang up a viewer still starting.
   uwsm app -t service -u "$(unit "$name")" -- "$(readlink -f "$0")" window "$name" </dev/null >/dev/null 2>&1 ||
     notify-send -a "Virtual machines" -u critical "$name" "Its window did not open (virt-viewer)"
+}
+
+saved() { grep -q '^Managed save: *yes' <<<"$(virsh dominfo "$1" 2>/dev/null)"; }
+
+# The QEMU guest agent's channel: a guest with qemu-guest-agent running
+# shuts down through it, also one that ignores the power button (Fabric OS
+# and Omarchy set HandlePowerKey=ignore). Added to a machine that lacks it,
+# into the running one too where it can be hot-plugged.
+AGENT_CHANNEL=unix,target.type=virtio,target.name=org.qemu.guest_agent.0
+agent_channel() {
+  grep -q "name=['\"]org.qemu.guest_agent.0['\"]" <<<"$(virsh dumpxml --inactive "$1" 2>/dev/null)" && return 0
+  if [[ $(virsh domstate "$1" 2>/dev/null) == running ]]; then
+    virt-xml "$1" --add-device --channel "$AGENT_CHANNEL" --update >/dev/null 2>&1 ||
+      virt-xml "$1" --add-device --channel "$AGENT_CHANNEL" >/dev/null 2>&1
+  else
+    virt-xml "$1" --add-device --channel "$AGENT_CHANNEL" >/dev/null 2>&1
+  fi
+}
+agent_up() { virsh qemu-agent-command "$1" '{"execute":"guest-ping"}' --timeout 2 >/dev/null 2>&1; }
+
+# Ask it to shut down: through the guest agent when it answers, else the
+# power button (ACPI).
+ask_down() {
+  if agent_up "$1"; then virsh shutdown "$1" --mode agent >/dev/null 2>&1 && return 0; fi
+  virsh shutdown "$1" --mode acpi >/dev/null 2>&1
 }
 
 unit() { printf 'fabric-vm-%s.service' "$(systemd-escape -- "$1")"; }
@@ -137,16 +175,26 @@ quiet_close() {
 }
 
 # The window, and what follows it: closed while the machine runs, the
-# machine is asked to shut down (ACPI) and goes down in the background. A
-# guest that ignores it (a live ISO without acpid) gets a notice after two
-# minutes, not the plug pulled: Force off is in its menu. The first boot
-# after Create is the installer: when it reboots, the machine stops (the
-# install run ends there), and it starts again here once, from its disk.
+# machine goes down in the background. It is asked to shut down (the guest
+# agent, else ACPI, again every 10 seconds); a guest that has not gone off
+# after 30 seconds ignores the request (Fabric OS and Omarchy without
+# qemu-guest-agent, a live ISO without acpid), and its state goes to disk
+# instead (virsh managedsave: nothing lost; Open resumes it where it was).
+# The first boot after Create is the installer: when it reboots, the
+# machine stops (the install run ends there), and it starts again here
+# once, from its disk.
 window() {
   local name=$1 mark=${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$1 i
   quiet_close
+  local viewer
   while :; do
-    virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --wait "$name" >/dev/null 2>&1
+    virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --wait "$name" >/dev/null 2>&1 &
+    viewer=$!
+    # A guest whose screen went dark (idle) leaves the window grey ("Waiting
+    # for display"): a Shift press, once the window is connected, wakes it.
+    sleep 2
+    virsh send-key "$name" KEY_LEFTSHIFT >/dev/null 2>&1
+    wait "$viewer"
     if [[ $(virsh domstate "$name" 2>/dev/null) != running && -e $mark ]]; then
       rm -f "$mark"
       sleep 1
@@ -156,22 +204,26 @@ window() {
   done
   rm -f "$mark"
   [[ $(virsh domstate "$name" 2>/dev/null) == running ]] || return 0
-  virsh shutdown "$name" >/dev/null 2>&1 || return 0
-  # One ACPI press can get lost (a guest still starting its logind), so it
-  # is pressed again every 15 seconds.
-  for ((i = 1; i <= 120; i++)); do
+  ask_down "$name"
+  for ((i = 1; i <= 30; i++)); do
     sleep 1
     [[ $(virsh domstate "$name" 2>/dev/null) == running ]] || return 0
-    ((i % 15)) || virsh shutdown "$name" >/dev/null 2>&1
+    ((i % 10)) || ask_down "$name"
   done
-  notify-send -a "Virtual machines" "$name is still running" \
-    "It did not shut down when asked. Menu › Toolbox › Virtual machines › $name › Force off."
+  virsh managedsave "$name" >/dev/null 2>&1 ||
+    notify-send -a "Virtual machines" -u critical "$name is still running" \
+      "It did not shut down, and its state could not be saved. Menu › Toolbox › Virtual machines › $name › Force off."
 }
 
-# The first time asks the guest (ACPI), which it may ignore (a live ISO
-# without acpid does); choosing it again within two minutes forces it off.
+# The first time asks the guest (the agent, else ACPI); choosing it again
+# within two minutes forces it off.
 shutdown() {
   local name=$1 mark=${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-shutdown-$1
+  if [[ $(virsh domstate "$name" 2>/dev/null) != running ]]; then
+    saved "$name" && virsh managedsave-remove "$name" >/dev/null 2>&1
+    notify-send -a "Virtual machines" "$name is off"
+    return
+  fi
   if [[ -n $(find "$mark" -mmin -2 2>/dev/null) ]]; then
     rm -f "$mark"
     virsh destroy "$name" >/dev/null 2>&1 &&
@@ -179,7 +231,7 @@ shutdown() {
       notify-send -a "Virtual machines" -u critical "$name" "Could not force it off"
     return
   fi
-  if virsh shutdown "$name" >/dev/null 2>&1; then
+  if ask_down "$name"; then
     touch "$mark"
     notify-send -a "Virtual machines" "$name shuts down" "Asked it to; if it does not, choose it again within two minutes to force it off."
   else
@@ -201,8 +253,8 @@ delete() {
   read -rp "Type the name ($name) to go on: " typed
   [[ $typed == "$name" ]] || { echo "Not deleted."; exit 130; }
   [[ $(virsh domstate "$name") == running ]] && virsh destroy "$name" >/dev/null
-  virsh undefine "$name" --nvram --tpm --remove-all-storage >/dev/null 2>&1 ||
-    virsh undefine "$name" --nvram --remove-all-storage >/dev/null || fab_die "could not delete $name"
+  virsh undefine "$name" --nvram --tpm --managed-save --remove-all-storage >/dev/null 2>&1 ||
+    virsh undefine "$name" --nvram --managed-save --remove-all-storage >/dev/null || fab_die "could not delete $name"
   echo "Deleted."
 }
 
@@ -300,7 +352,8 @@ make() {
   shift 6
   local args=(--name "$name" --memory "$mem" --vcpus "$cpus"
               --disk "size=$disk,format=qcow2" --osinfo 'detect=on,require=off'
-              --boot uefi --network network="$NET" --graphics spice --noautoconsole)
+              --boot uefi --network network="$NET" --graphics spice --noautoconsole
+              --channel "$AGENT_CHANNEL")
   for u in "$@"; do args+=(--hostdev "$u"); done
   if [[ -n $share ]]; then
     args+=(--filesystem "source.dir=$share,target.dir=host,driver.type=virtiofs"

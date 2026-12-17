@@ -6,6 +6,22 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, virtual machines 0.6.0)
+- Closing a machine's window did not bring down a Fabric OS or Omarchy
+  guest: both ignore the power button (`HandlePowerKey=ignore`), and Shut
+  down only ended in a notice to force it off. Machines now have the QEMU
+  guest agent's channel (Create adds it, Open adds it to older ones), and a
+  guest that runs `qemu-guest-agent` shuts down through it. One that
+  ignores both agent and ACPI for 30 seconds after its window closed is
+  saved to disk instead (`virsh managedsave`); *Machines* shows it as
+  *saved*, and Open resumes it.
+- Open did nothing while the closed window's shutdown was still waiting
+  (the unit still ran, so Open looked for a window that was gone). Open now
+  looks for the window itself, calls a pending shutdown off and opens it.
+- A window opened on a guest whose screen had gone dark stayed grey
+  ("Waiting for display"): the window now presses Shift once it is
+  connected.
+
 ### Added (2026-12-16, virtual machines 0.5.0)
 - Create is a dialog of the shell, *New virtual machine*: ISO (the ISOs
   under your home below the field, Up/Down chooses), name, memory, CPUs,

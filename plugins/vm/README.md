@@ -14,7 +14,7 @@ listed.
 | Row | What it does |
 |---|---|
 | Set up | (until it is done) once, in a terminal: `libvirtd.socket` on, you into the `libvirt` group, libvirt's NAT network `default` started and set to start at boot, and the ufw rules it needs. The rows below appear right after it: no new login, since libvirt asks polkit, and polkit reads the groups from `/etc/group`, not from the running session |
-| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu: **Open** (starts it if it is off, then its window, virt-viewer; closing the window shuts the machine down, see below), **Shut down** (asks it, ACPI; a guest may ignore that — a live ISO without `acpid` does — choosing it again within two minutes forces it off), **Force off** (at once, like pulling the plug), **Delete** (with its disks, NVRAM and TPM state, after typing its name) |
+| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu: **Open** (starts it if it is off, resumes it if it is *saved*, then its window, virt-viewer; closing the window shuts the machine down, see below), **Shut down** (asks it, through the guest agent or else ACPI; a guest may ignore that, see below; choosing it again within two minutes forces it off; a *saved* machine forgets its saved state and is off), **Force off** (at once, like pulling the plug), **Delete** (with its disks, NVRAM, TPM and saved state, after typing its name) |
 | Create | the dialog *New virtual machine* (below); then `virt-install` starts the installation and the window opens |
 
 The launcher has *Virtual machine: create*.
@@ -45,10 +45,25 @@ terminal. Without Fabric's shell (or one that does not have the card yet),
 
 A machine's window (virt-viewer) runs in a user unit of its own,
 `fabric-vm-<name>.service` (`fabric-vm window NAME`). Opening a machine whose
-window is open brings that window up instead of a second one. Closing the
-window while the machine runs asks it to shut down (ACPI), and it goes down
-in the background; a guest that ignores that (a live ISO without `acpid`)
-gets a notice after two minutes, and *Force off* in its menu ends it.
+window is open brings that window up instead of a second one. A guest whose
+screen went dark while idle would leave the window grey ("Waiting for
+display"); the window presses Shift once it is connected, which wakes it.
+
+Closing the window while the machine runs sends it down in the background:
+
+1. It is asked to shut down, through the QEMU guest agent when the guest
+   runs one, else with the power button (ACPI), again every 10 seconds.
+2. A guest still running after 30 seconds ignores both: Fabric OS and
+   Omarchy set `HandlePowerKey=ignore` (the power button opens their menu),
+   a live ISO may lack `acpid`. Its state goes to disk instead (`virsh
+   managedsave`): nothing is lost, *Machines* shows it as *saved*, and Open
+   resumes it where it was, in a second or two.
+
+Opening it again while it is on its way down calls that off. For a real
+shutdown of a Fabric OS or Omarchy guest, install the agent in it:
+`sudo pacman -S qemu-guest-agent` (it starts by itself once the channel is
+there). Every machine has the channel (`org.qemu.guest_agent.0`): Create adds
+it, and Open adds it to an older machine, to a running one too.
 
 Create opens the window on the installer. When the installer reboots, the
 install run of the machine ends and it stops; the window starts it once
