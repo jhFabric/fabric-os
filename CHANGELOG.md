@@ -8,9 +8,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ### Fixed (2026-12-17, file chooser under the dialog)
 - The file chooser that Flash (and the Docker plugin) open with zenity was
-  tiled beside the floating dialog window and half hidden under it. A
-  window rule now floats zenity's windows in the middle, above the dialog.
-  A running session takes it after the update with `hyprctl reload`.
+  tiled under the floating dialog window. A window rule now floats file
+  choosers in the middle, above the dialog: zenity asks the desktop portal,
+  so the chooser is a window of `xdg-desktop-portal-gtk` (a first rule for
+  `zenity` itself had no effect), as are other apps' Open and Save dialogs,
+  which float now too. A running session takes it after the update with
+  `hyprctl reload`.
 
 ### Fixed (2026-12-17, Format / Flash: a stick open in Nautilus)
 - `fabric-format` and `fabric-flash` (drives 0.2.5): while a Nautilus

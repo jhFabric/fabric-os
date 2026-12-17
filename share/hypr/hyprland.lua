@@ -848,15 +848,18 @@ hl.window_rule({
 })
 
 hl.window_rule({
-    -- zenity's file chooser (Flash's image, a Docker compose file) opens
-    -- from such a dialog. Tiled, it landed beside it, half under the
-    -- floating dialog: it floats in the middle too, above the dialog. Its
-    -- own size (about 1024x560) is smaller than the dialog's, and zenity's
-    -- small message boxes keep theirs.
-    name   = "zenity",
-    match  = { class = "^zenity$" },
+    -- File choosers float in the middle. zenity --file-selection (Flash's
+    -- image, a Docker compose file) asks the desktop portal, so the chooser
+    -- is a window of xdg-desktop-portal-gtk, not of zenity; so are the Open
+    -- and Save dialogs of other apps. Tiled, it filled the screen under the
+    -- floating fabric.dialog window it was opened from. GTK reopens it at
+    -- the size it last had (the whole screen, once tiled), so the size is
+    -- set: a little smaller than the dialog's, so it lies on top of it.
+    name   = "file-chooser",
+    match  = { class = "^xdg-desktop-portal-gtk$" },
     float  = true,
     center = true,
+    size   = "monitor_w*0.55 monitor_h*0.6",
 })
 
 -- Steam games start in fullscreen instead of as a tile beside Steam, and
