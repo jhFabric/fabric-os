@@ -847,6 +847,18 @@ hl.window_rule({
     size   = "monitor_w*0.6 monitor_h*0.65",
 })
 
+hl.window_rule({
+    -- zenity's file chooser (Flash's image, a Docker compose file) opens
+    -- from such a dialog. Tiled, it landed beside it, half under the
+    -- floating dialog: it floats in the middle too, above the dialog. Its
+    -- own size (about 1024x560) is smaller than the dialog's, and zenity's
+    -- small message boxes keep theirs.
+    name   = "zenity",
+    match  = { class = "^zenity$" },
+    float  = true,
+    center = true,
+})
+
 -- Steam games start in fullscreen instead of as a tile beside Steam, and
 -- keep the idle lock and the screensaver off while their window is open.
 -- A game's window class is its own (Brotato, Godot;

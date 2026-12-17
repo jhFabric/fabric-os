@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, file chooser under the dialog)
+- The file chooser that Flash (and the Docker plugin) open with zenity was
+  tiled beside the floating dialog window and half hidden under it. A
+  window rule now floats zenity's windows in the middle, above the dialog.
+  A running session takes it after the update with `hyprctl reload`.
+
 ### Fixed (2026-12-17, Format / Flash: a stick open in Nautilus)
 - `fabric-format` and `fabric-flash` (drives 0.2.5): while a Nautilus
   window shows the stick, even the file manager's own unmount (gio) is
