@@ -6,6 +6,20 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, Format / Flash looked hung after a long write)
+- `fabric-format` with "zero it" and `fabric-flash` (drives 0.2.1): after
+  a write longer than sudo's 5 minutes (40 minutes for 32 GB at 13 MB/s)
+  the next step (`wipefs`, `cmp`) asked for the password again, unseen in
+  a window left alone, and the command looked hung. sudo is now kept alive
+  until the command ends. `fabric-format` also says what zeroing is for
+  (the old files cannot be recovered) and how long it takes before asking,
+  shows the size the progress counts up to, and names the step that failed
+  instead of only "Failed (exit 1)".
+
+### Added (2026-12-17, fabric.sh)
+- `fab_sudo_keepalive [MSG]` in `/usr/share/fabric/sh/fabric.sh`: asks for
+  sudo once and refreshes it in the background until the script ends (it
+  sets the EXIT trap; `fab_sudo_keepalive_stop` ends it early).
 ### Added (2026-12-17, virtual machines 0.10.0)
 - A machine's menu has *Shared clipboard* while it runs: `fabric-vm guest`
   in a dialog window.

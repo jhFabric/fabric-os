@@ -95,7 +95,9 @@ main() {
     exit 0
   fi
 
-  sudo -v || fab_die "sudo is needed to write to the device."
+  # Asked once; kept alive, or the check (sudo cmp) after a long write would
+  # ask again, unseen, and the window would look hung.
+  fab_sudo_keepalive "sudo is needed to write to the device."
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
   while read -r p; do
     [[ -n $p ]] && { sudo umount "$p" || fab_die "Could not unmount $p."; }

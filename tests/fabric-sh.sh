@@ -33,4 +33,9 @@ ok "xdg defaults" '[[ $FABRIC_CONFIG == ${XDG_CONFIG_HOME:-$HOME/.config}/fabric
 ok "confirm yes" 'echo y | fab_confirm "q?" 2>/dev/null'
 ok "confirm default no" '! (echo | fab_confirm "q?" 2>/dev/null)'
 ok "double source" '. "$FABRIC_SH/fabric.sh"'
+# sudo stand-in: logs its arguments, always succeeds.
+mkdir -p "$T/bin"; printf '#!/bin/sh\necho "$*" >>"%s/sudo.log"\n' "$T" >"$T/bin/sudo"; chmod +x "$T/bin/sudo"
+ok "sudo keepalive refreshes" '( PATH=$T/bin:$PATH; FABRIC_SUDO_REFRESH=0.1; fab_sudo_keepalive; sleep 0.65 ); [[ $(grep -cx -- "-n -v" "$T/sudo.log") -ge 3 ]]'
+ok "sudo keepalive ends with its shell" 'n=$(wc -l <"$T/sudo.log"); sleep 0.5; [[ $(wc -l <"$T/sudo.log") == "$n" ]]'
+ok "sudo keepalive dies without sudo" '( PATH=$T/nobin; fab_sudo_keepalive nope ) 2>/dev/null; [[ $? == 1 ]]'
 rm -rf "$T"; exit $fail

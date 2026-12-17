@@ -20,8 +20,10 @@ set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 DRY=0
+# A failing step says which one, not only "Failed (exit 1)".
 run() {
-  if ((DRY)); then printf '  would run: %s\n' "$*"; else "$@"; fi
+  if ((DRY)); then printf '  would run: %s\n' "$*"; return 0; fi
+  "$@" || { local s=$?; fab_warn "this step failed (exit $s): $*"; return $s; }
 }
 
 
@@ -92,6 +94,14 @@ pick_fs() {
   echo "$fs"
 }
 
+# "about N minutes" (or hours) to write SIZE bytes at MBPS MB/s.
+minutes() {
+  local m=$(( ($1 / ($2 * 1000000) + 59) / 60 ))
+  if ((m >= 120)); then echo "about $(( (m + 30) / 60 )) hours"
+  elif ((m <= 1)); then echo "about a minute"
+  else echo "about $m minutes"; fi
+}
+
 partition_of() {
   # /dev/sdb -> /dev/sdb1, /dev/mmcblk0 -> /dev/mmcblk0p1
   local dev=$1
@@ -99,7 +109,7 @@ partition_of() {
 }
 
 main() {
-  local dev fs tool type max label zero=no answer part desc
+  local dev fs tool type max label zero=no answer part desc size
   [[ ${1:-} == --list ]] && { devices | cut -f2; exit 0; }
   [[ ${1:-} == --devices ]] && { devices; exit 0; }
   [[ ${1:-} == --dry-run ]] && DRY=1
@@ -113,7 +123,12 @@ main() {
   label=${label:-Drive}
   label=${label:0:$max}
   [[ $fs == fat32 ]] && label=${label^^}
-  read -rp "Overwrite the whole device with zeros first (slow, for giving it away)? [y/N] " answer
+  # Without zeros only the first 16 MiB are cleared: the stick looks empty,
+  # but a recovery tool (photorec) still finds the old files.
+  size=$(lsblk -bdno SIZE "$dev")
+  echo "Overwrite the whole device with zeros first, so the old files cannot be recovered?"
+  echo "For giving it away. Slow: $(minutes "$size" 10) at 10 MB/s, $(minutes "$size" 100) at 100 MB/s."
+  read -rp "Zero it? [y/N] " answer
   [[ ${answer,,} == y* ]] && zero=yes
 
   desc=$(devices | awk -F'\t' -v d="$dev" '$1 == d { print $2 }')
@@ -125,10 +140,12 @@ main() {
   read -rp "Type the device name ($(basename "$dev")) to go on: " answer
   [[ $answer == "$(basename "$dev")" ]] || { echo "Not confirmed, nothing changed."; exit 1; }
 
-  ((DRY)) || sudo -v || fab_die "sudo is needed to format."
+  # Asked once; kept alive, or the steps after a long zeroing would ask
+  # again, unseen, and the window would look hung.
+  ((DRY)) || fab_sudo_keepalive "sudo is needed to format."
   # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
   while read -r p; do
-    [[ -n $p ]] && run sudo umount "$p"
+    [[ -n $p ]] && { run sudo umount "$p" || fab_die "Could not unmount $p."; }
   done < <(lsblk -nro PATH,MOUNTPOINTS "$dev" | awk 'NF > 1 { print $1 }')
 
   set -e
@@ -136,15 +153,18 @@ main() {
     # Exactly the device's size (dd past the end fails, and set -e would
     # stop before the partition), written past the page cache (oflag=direct)
     # so the progress shows the stick's real speed, not the RAM's.
-    size=$(lsblk -bdno SIZE "$dev")
-    echo "Zeroing $dev ($((size / 1000000000)) GB; a USB stick writes at its own speed, often 10–100 MB/s) …"
-    run sudo dd if=/dev/zero of="$dev" bs=4M iflag=count_bytes count="$size" oflag=direct status=progress conv=fsync
+    echo "Zeroing all $((size / 1000000000)) GB of $dev: the line below counts up to that."
+    echo "A USB stick writes at its own speed: $(minutes "$size" 10) at 10 MB/s, $(minutes "$size" 100) at 100 MB/s."
+    run sudo dd if=/dev/zero of="$dev" bs=4M iflag=count_bytes count="$size" oflag=direct status=progress conv=fsync ||
+      fab_die "Zeroing stopped: the device was unplugged or cannot be written (a worn-out stick)."
   else
-    run sudo dd if=/dev/zero of="$dev" bs=1M count=16 conv=fsync status=none
+    run sudo dd if=/dev/zero of="$dev" bs=1M count=16 conv=fsync status=none ||
+      fab_die "Could not write to $dev: unplugged, or the stick is read-only or worn out."
   fi
   run sudo wipefs -aq "$dev"
   if ((DRY)); then echo "  would run: sudo sfdisk $dev <<< 'label: dos / type=$type'"
-  else printf 'label: dos\ntype=%s\n' "$type" | sudo sfdisk -q "$dev"; fi
+  else printf 'label: dos\ntype=%s\n' "$type" | sudo sfdisk -q "$dev" ||
+         fab_die "Could not write the partition table to $dev."; fi
   run sudo udevadm settle
   part=$(partition_of "$dev")
   case $fs in

@@ -43,6 +43,12 @@
 #   fab_pkg_install [--aur] [--noconfirm] PKG…
 #                           the missing ones: pacman, or fabric-yay for the AUR
 #   fab_need_sudo [MSG]     ask for sudo now (sudo -v), else fab_die MSG
+#   fab_sudo_keepalive [MSG]
+#                           fab_need_sudo, then refresh sudo in the
+#                           background until the script ends, so a step
+#                           after a long one (dd on a slow stick) does not
+#                           ask again; sets the EXIT trap (a script with its
+#                           own EXIT trap calls fab_sudo_keepalive_stop in it)
 #
 # Desktop:
 #   fab_launch CMD…         detached, as its own app unit (uwsm app), quiet
@@ -155,6 +161,32 @@ fab_pkg_install() {
 }
 
 fab_need_sudo() { sudo -v || fab_die "${1:-sudo is needed for this}"; }
+
+# sudo forgets the password after its timestamp_timeout (5 minutes on
+# Arch). A step after a long one then asks again, unseen in a window left
+# alone, and the command looks hung. The refresher ends with the shell that
+# started it (EXIT trap), or by itself once that shell is gone or sudo no
+# longer refreshes without a password. FABRIC_SUDO_REFRESH: seconds between
+# refreshes (tests).
+fab_sudo_keepalive() {
+  fab_need_sudo "${1:-}"
+  [[ -n ${FABRIC_SUDO_KEEPER:-} ]] && kill -0 "$FABRIC_SUDO_KEEPER" 2>/dev/null && return 0
+  local owner=$BASHPID
+  (
+    while sleep "${FABRIC_SUDO_REFRESH:-50}"; do
+      kill -0 "$owner" 2>/dev/null || exit 0
+      sudo -n -v 2>/dev/null || exit 0
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  FABRIC_SUDO_KEEPER=$!
+  trap fab_sudo_keepalive_stop EXIT
+}
+
+fab_sudo_keepalive_stop() {
+  [[ -n ${FABRIC_SUDO_KEEPER:-} ]] && kill "$FABRIC_SUDO_KEEPER" 2>/dev/null
+  FABRIC_SUDO_KEEPER=
+  return 0
+}
 
 # --- desktop ----------------------------------------------------------------
 
