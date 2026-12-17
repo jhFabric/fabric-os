@@ -56,6 +56,12 @@
 #                           requests wait on DEV and none completes for SECONDS
 #                           (60), say on stderr that it no longer responds and
 #                           to unplug it; fab_watch_device_stop ends it early
+#   fab_mountpoints DEV     the mount points of DEV and its partitions, one
+#                           per line, as they are (spaces unescaped)
+#   fab_unmount_device DEV  unmount all of DEV: as the file manager does
+#                           first (gio, so Nautilus lets go), then sudo
+#                           umount; false, with what still uses it on
+#                           stderr, when something stays mounted
 #
 # Desktop:
 #   fab_launch CMD…         detached, as its own app unit (uwsm app), quiet
@@ -230,6 +236,35 @@ fab_watch_device_stop() {
   [[ -n ${FABRIC_WATCHER:-} ]] && kill "$FABRIC_WATCHER" 2>/dev/null
   FABRIC_WATCHER=
   return 0
+}
+
+# lsblk's JSON keeps a mount point as it is; its list output escapes spaces.
+fab_mountpoints() {
+  lsblk -Jpo PATH,MOUNTPOINTS "$1" 2>/dev/null |
+    jq -r '.. | objects | .mountpoints? // empty | .[] | select(. != null and . != "[SWAP]")'
+}
+
+# The desktop mounts a stick on plug-in and the file manager keeps its
+# folder open: a plain umount then fails with "target is busy". gio unmounts
+# the way the file manager's eject does, which tells Nautilus to let go.
+fab_unmount_device() {
+  local mp left
+  while IFS= read -r mp; do
+    [[ -n $mp ]] || continue
+    command -v gio >/dev/null && gio mount -u "$mp" >/dev/null 2>&1
+    mountpoint -q "$mp" 2>/dev/null && sudo umount "$mp" 2>/dev/null
+  done < <(fab_mountpoints "$1")
+  left=$(fab_mountpoints "$1")
+  [[ -z $left ]] && return 0
+  while IFS= read -r mp; do
+    fab_warn "still mounted and in use: $mp"
+    if command -v fuser >/dev/null; then
+      # fuser -v: a header, the path, then USER PID ACCESS COMMAND per
+      # process (the mount itself has "kernel" for its PID).
+      fuser -vm "$mp" 2>&1 | awk 'NF >= 4 && $(NF - 2) ~ /^[0-9]+$/ { print "    " $NF " (pid " $(NF - 2) ")" }' >&2
+    fi
+  done <<<"$left"
+  return 1
 }
 
 # --- desktop ----------------------------------------------------------------

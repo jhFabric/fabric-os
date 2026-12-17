@@ -146,10 +146,16 @@ main() {
   # A stick that freezes (it stops answering; the kernel resets it again and
   # again) would leave dd waiting for hours without a word: say so after 60 s.
   ((DRY)) || fab_watch_device "$dev"
-  # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
-  while read -r p; do
-    [[ -n $p ]] && { run sudo umount "$p" || fab_die "Could not unmount $p."; }
-  done < <(lsblk -nro PATH,MOUNTPOINTS "$dev" | awk 'NF > 1 { print $1 }')
+  # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in,
+  # the file manager may keep it open). Never write to it while mounted.
+  if ((DRY)); then
+    fab_mountpoints "$dev" | sed 's/^/  would unmount: /'
+  else
+    until fab_unmount_device "$dev"; do
+      read -rp "Close it there (or eject it in the file manager), then Enter to try again; Ctrl+C cancels. " _ ||
+        fab_die "Not unmounted, nothing changed."
+    done
+  fi
 
   set -e
   if [[ $zero == yes ]]; then

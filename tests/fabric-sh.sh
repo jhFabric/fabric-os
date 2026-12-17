@@ -46,4 +46,29 @@ ok "watch: reads count as progress" '( FABRIC_SYSFS=$T/sys; fab_watch_device /de
 ok "watch: idle device is quiet" 'st 5 100 0; ( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; sleep 4.5 ) 2>"$T/w4"; [[ ! -s $T/w4 ]]'
 ok "watch: ends when the device is gone" 'st 5 100 0; ( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/fake 1; echo $FABRIC_WATCHER >"$T/wp"; rm "$T/sys/block/fake/stat"; sleep 2.5; ! kill -0 "$(cat "$T/wp")" 2>/dev/null )'
 ok "watch: no such device, no watcher" '( FABRIC_SYSFS=$T/sys; fab_watch_device /dev/none; [[ -z ${FABRIC_WATCHER:-} ]] )'
+# Unmounting on stand-ins: $T/u/mounted holds the mount points; gio and
+# umount remove one unless $T/u/busy exists (then fuser names Nautilus).
+U=$T/u; mkdir -p "$U/bin"
+cat >"$U/bin/lsblk" <<EOF
+#!/bin/sh
+jq -Rn '{blockdevices: [{path: "/dev/x", mountpoints: [null], children: [inputs | {path: "/dev/x1", mountpoints: [.]}]}]}' "$U/mounted"
+EOF
+cat >"$U/bin/gio" <<EOF
+#!/bin/sh
+[ -e "$U/busy" ] && exit 2; grep -vxF "\$3" "$U/mounted" >"$U/m"; mv "$U/m" "$U/mounted"
+EOF
+cat >"$U/bin/mountpoint" <<EOF
+#!/bin/sh
+grep -qxF "\$2" "$U/mounted"
+EOF
+cat >"$U/bin/sudo" <<EOF
+#!/bin/sh
+echo "\$*" >>"$U/sudo.log"; [ -e "$U/busy" ] && exit 32; grep -vxF "\$2" "$U/mounted" >"$U/m"; mv "$U/m" "$U/mounted"
+EOF
+printf '#!/bin/sh\nprintf "%%21s USER PID ACCESS COMMAND\\n%%s:\\n%%21s root kernel mount %%s\\n%%21s jonas 4242 f.... nautilus\\n" "" "$2" "" "$2" "" >&2\n' >"$U/bin/fuser"
+chmod +x "$U"/bin/*
+ok "mountpoints with a space" 'printf "%s\n" "/run/media/j/My Stick" "[SWAP]" >"$U/mounted"; [[ $(PATH=$U/bin:$PATH fab_mountpoints /dev/x) == "/run/media/j/My Stick" ]]'
+ok "unmount via gio" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; rm -f "$U/busy" "$U/sudo.log"; PATH=$U/bin:$PATH fab_unmount_device /dev/x && [[ ! -s $U/mounted && ! -e $U/sudo.log ]]'
+ok "busy: names the holder" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; touch "$U/busy"; ! PATH=$U/bin:$PATH fab_unmount_device /dev/x 2>"$U/err" && grep -q "in use: /run/media/j/My Stick" "$U/err" && grep -q "nautilus (pid 4242)" "$U/err" && ! grep -q kernel "$U/err" && grep -q "umount /run/media/j/My Stick" "$U/sudo.log"'
+ok "nothing mounted" ': >"$U/mounted"; PATH=$U/bin:$PATH fab_unmount_device /dev/x'
 rm -rf "$T"; exit $fail

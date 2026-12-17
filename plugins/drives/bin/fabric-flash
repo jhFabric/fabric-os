@@ -88,7 +88,7 @@ main() {
   [[ $answer == "$(basename "$dev")" ]] || { echo "Not confirmed, nothing changed."; exit 1; }
 
   if ((DRY)); then
-    echo "  would run: sudo umount (its mounted partitions)"
+    fab_mountpoints "$dev" | sed 's/^/  would unmount: /'
     echo "  would run: $rd '$image' | sudo dd of=$dev bs=4M oflag=direct conv=fsync status=progress"
     [[ $verify == yes ]] && echo "  would run: sudo cmp -n $size '$image' $dev"
     echo "Dry run: nothing was changed."
@@ -100,10 +100,12 @@ main() {
   fab_sudo_keepalive "sudo is needed to write to the device."
   # A stick that freezes would leave dd waiting for hours without a word.
   fab_watch_device "$dev"
-  # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in).
-  while read -r p; do
-    [[ -n $p ]] && { sudo umount "$p" || fab_die "Could not unmount $p."; }
-  done < <(lsblk -nro PATH,MOUNTPOINTS "$dev" | awk 'NF > 1 { print $1 }')
+  # Unmount whatever of it is mounted (the desktop mounts sticks on plug-in,
+  # the file manager may keep it open). Never write to it while mounted.
+  until fab_unmount_device "$dev"; do
+    read -rp "Close it there (or eject it in the file manager), then Enter to try again; Ctrl+C cancels. " _ ||
+      fab_die "Not unmounted, nothing changed."
+  done
 
   echo "Writing … (a USB stick writes at its own speed, often 10–100 MB/s)"
   # Past the page cache (oflag=direct): the progress shows the stick's speed.

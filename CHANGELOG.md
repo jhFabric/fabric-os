@@ -6,6 +6,20 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, Format / Flash: "target is busy")
+- `fabric-format` and `fabric-flash` (drives 0.2.4): a stick the desktop
+  had mounted and Nautilus kept open could not be unmounted ("umount:
+  target is busy") and the command stopped. They now unmount the way the
+  file manager's eject does first (`gio mount -u`, which makes Nautilus let
+  go), then with `sudo umount`; when something still uses the stick they
+  name it (program and PID) and try again on Enter. Mount points with
+  spaces are handled. Before drives 0.2.1 a failed unmount was ignored and
+  the stick written while mounted.
+
+### Added (2026-12-17, fabric.sh: unmounting)
+- `fab_mountpoints DEV` and `fab_unmount_device DEV` in
+  `/usr/share/fabric/sh/fabric.sh`.
+
 ### Fixed (2026-12-17, Format / Flash: the closing listing)
 - `fabric-format` and `fabric-flash` (drives 0.2.3): the listing at the
   end showed the new partition without its file system and name, because

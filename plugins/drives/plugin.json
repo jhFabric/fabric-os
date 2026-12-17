@@ -1,7 +1,7 @@
 {
   "id": "drives",
   "name": "Format / Flash",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "api": 1,
   "tier": "addon",
   "fromCore": true,
@@ -81,6 +81,8 @@
     "description": "Fabric OS plugin: format USB sticks and SD cards, write disk images to them",
     "depends": [
       "util-linux",
+      "psmisc",
+      "glib2",
       "coreutils",
       "jq",
       "fzf",
