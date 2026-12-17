@@ -201,8 +201,9 @@ fab_sudo_keepalive_stop() {
 # resets it every half minute and gives up on each write only after minutes,
 # while dd waits in the kernel (state D, unkillable) without a word. The
 # watcher reads the device's counters (/sys/block/NAME/stat: fields 3 and 7
-# sectors read and written, field 9 requests in flight) every 2 s. It ends with the shell that
-# started it, or when the device is gone. FABRIC_SYSFS: /sys (tests).
+# sectors read and written, field 9 requests in flight) every 2 s. It ends
+# with the shell that started it, or when the device is gone. FABRIC_SYSFS:
+# /sys (tests).
 fab_watch_device() {
   local name=${1##*/} limit=${2:-60} owner=$BASHPID
   local stat=${FABRIC_SYSFS:-/sys}/block/$name/stat
