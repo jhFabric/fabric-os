@@ -6,6 +6,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed (2026-12-17, Menu › Update)
+- One AUR package that fails (a checksum that does not match, a build that
+  breaks) no longer ends the whole update: the Arch repositories run first
+  and still stop it when they fail, then the AUR, Flatpak, Quickshell and
+  Fabric OS's own steps follow either way. The end names what was not
+  updated ("Not updated: AUR tidal-hifi-bin. Everything else is.") and the
+  update counts as failed, so the window stays open to read it.
+
 ### Fixed (2026-12-17, virtual machines 0.6.0)
 - Closing a machine's window did not bring down a Fabric OS or Omarchy
   guest: both ignore the power button (`HandlePowerKey=ignore`), and Shut

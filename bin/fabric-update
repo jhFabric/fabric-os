@@ -3,7 +3,7 @@
 #
 #   fabric-update            everything: a snapshot of / first (the way back,
 #                            Menu › Toolbox › System Manager › Snapshots › Roll back), then Arch
-#                            repositories and AUR (yay), Flatpak apps if
+#                            repositories, then AUR (yay), Flatpak apps if
 #                            Flatpak is installed, then Quickshell rebuilt if
 #                            it no longer matches Qt
 #   fabric-update pacman     Arch repositories only (pacman -Syu, Fabric OS's
@@ -13,6 +13,11 @@
 #
 # pacman and Flatpak show what changes; AUR packages go through fabric-yay,
 # which checks their build files (fabric-aur-check) and asks only for sudo.
+#
+# The Arch repositories come first and stop the update when they fail. A
+# failed AUR package (a checksum that does not match, a build that breaks)
+# or Flatpak does not: the steps after it still run, and the end names what
+# failed (the exit status stays 1).
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
@@ -45,6 +50,15 @@ fabric_applied() {
   echo "  What changed: /usr/share/doc/fabric-os/CHANGELOG.md"
 }
 
+# What failed without stopping the update, named at the end.
+failed=()
+summary() {
+  ((${#failed[@]})) || return 0
+  echo
+  echo -e "\e[31mNot updated: ${failed[*]}. Everything else is.\e[0m"
+  return 1
+}
+
 # A new kernel is only used after a reboot.
 kernel_note() {
   if [[ ! -d /usr/lib/modules/$(uname -r) ]]; then
@@ -55,15 +69,19 @@ kernel_note() {
 case ${1:-all} in
   all)
     snapshot
-    echo "==> Arch repositories and AUR"
-    fabric-yay -Syu || exit
+    echo "==> Arch repositories"
+    fabric-yay -Syu --repo || exit
+    echo; echo "==> AUR"
+    # The AUR updates still open after a failed run are the ones that failed.
+    fabric-yay -Sua || failed+=("AUR $(yay -Qua 2>/dev/null | awk '{ print $1 }' | paste -sd' ' || true)")
     if command -v flatpak >/dev/null; then
       echo; echo "==> Flatpak"
-      flatpak update || exit
+      flatpak update || failed+=("Flatpak")
     fi
     quickshell
     fabric_applied
-    kernel_note ;;
+    kernel_note
+    summary ;;
   pacman)
     snapshot
     echo "==> Arch repositories"
