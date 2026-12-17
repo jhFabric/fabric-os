@@ -32,6 +32,10 @@
 #                                two minutes: force it off
 #   fabric-vm off NAME           force it off at once (pulling the plug)
 #   fabric-vm delete NAME        in a terminal: remove it with its disks
+#   fabric-vm guest NAME         in a running Arch-based Linux guest with
+#                                qemu-guest-agent: the shared clipboard
+#                                (spice-vdagent on X11 and the bridge
+#                                fabric-clip-bridge for its Wayland session)
 #
 # The ufw rules (comment "fabric-vm"): DHCP and DNS from virbr0 to this
 # machine, and forwarding out of virbr0 (ufw drops forwarded traffic by
@@ -291,6 +295,72 @@ delete() {
   echo "Deleted."
 }
 
+# --- inside a guest ---------------------------------------------------------------
+# A command in the guest, as root, through the guest agent: its output, and
+# its exit status as ours.
+guest_exec() {   # $1 name, $2 shell script, $3 seconds to wait (60)
+  local req pid st i
+  req=$(jq -nc --arg c "$2" '{execute: "guest-exec", arguments: {path: "/bin/sh", arg: ["-c", $c], "capture-output": true}}')
+  pid=$(virsh qemu-agent-command "$1" "$req" 2>/dev/null | jq -r .return.pid) || return 1
+  [[ $pid =~ ^[0-9]+$ ]] || return 1
+  for ((i = 0; i < ${3:-60}; i++)); do
+    st=$(virsh qemu-agent-command "$1" "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}" 2>/dev/null)
+    [[ $(jq -r .return.exited <<<"$st") == true ]] && break
+    sleep 1
+  done
+  jq -r '.return | (."out-data" // "" | @base64d), (."err-data" // "" | @base64d)' <<<"$st" | sed '/^$/d'
+  return "$(jq -r '.return.exitcode // 1' <<<"$st")"
+}
+
+# The files the guest gets: next to plugin.json (the package), or in the
+# checkout this command runs from.
+guest_file() {
+  local here
+  here=$(dirname "$(dirname "$(readlink -f "$0")")")
+  [[ -f $here/$1 ]] && { echo "$here/$1"; return; }
+  echo "/usr/share/fabric/plugins/vm/$1"
+}
+
+# The shared clipboard in a guest. spice-vdagent carries it, but only on X11
+# (GDK_BACKEND=x11, a drop-in for its user service), and Hyprland does not
+# pass the X11 clipboard to Wayland or back without an X11 window in focus:
+# fabric-clip-bridge does that, as a user service of the session's user.
+guest() {
+  local name=$1 bridge unit script
+  exists "$name" || fab_die "no machine named $name"
+  [[ $(virsh domstate "$name") == running ]] || fab_die "$name is not running: open it and log in first"
+  agent_up "$name" || fab_die "no guest agent in $name: in it, sudo pacman -S qemu-guest-agent, then restart it"
+  bridge=$(guest_file fabric-clip-bridge) unit=$(guest_file fabric-clip-bridge.service)
+  [[ -f $bridge && -f $unit ]] || fab_die "fabric-clip-bridge is missing ($bridge)"
+  echo "Shared clipboard in $name"
+  script=$(cat <<EOF
+set -e
+u=\$(loginctl list-sessions --no-legend | awk '\$4 == "seat0" { print \$3; exit }')
+[ -n "\$u" ] || { echo "nobody is logged in: log in first"; exit 3; }
+id=\$(id -u "\$u"); h=\$(getent passwd "\$u" | cut -d: -f6)
+command -v pacman >/dev/null || { echo "not an Arch-based guest: install spice-vdagent and wl-clipboard yourself"; exit 4; }
+pacman -S --needed --noconfirm spice-vdagent wl-clipboard python-gobject gtk3 >/dev/null 2>&1 || { echo "pacman could not install spice-vdagent wl-clipboard python-gobject gtk3"; exit 6; }
+systemctl start spice-vdagentd.socket
+install -d -o "\$u" -g "\$u" "\$h/.local/bin" "\$h/.config/systemd/user/spice-vdagent.service.d"
+printf '[Service]\nEnvironment=GDK_BACKEND=x11\n' > "\$h/.config/systemd/user/spice-vdagent.service.d/fabric-x11.conf"
+echo '$(base64 -w0 "$bridge")' | base64 -d > "\$h/.local/bin/fabric-clip-bridge"
+chmod 755 "\$h/.local/bin/fabric-clip-bridge"
+echo '$(base64 -w0 "$unit")' | base64 -d > "\$h/.config/systemd/user/fabric-clip-bridge.service"
+chown -R "\$u:\$u" "\$h/.config/systemd" "\$h/.local/bin/fabric-clip-bridge"
+sc() { runuser -u "\$u" -- env XDG_RUNTIME_DIR=/run/user/\$id DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/\$id/bus systemctl --user "\$@"; }
+sc daemon-reload
+sc restart spice-vdagent.service
+sc enable fabric-clip-bridge.service 2>/dev/null
+sc restart fabric-clip-bridge.service
+sleep 2
+sc is-active --quiet spice-vdagent.service fabric-clip-bridge.service || { echo "a service did not start"; exit 5; }
+echo "done for \$u"
+EOF
+)
+  guest_exec "$name" "$script" 300 || fab_die "the clipboard is not set up in $name"
+  echo "Copy and paste between Fabric OS and $name, with its window in front."
+}
+
 # --- create --------------------------------------------------------------------
 pick_iso() {   # terminal: the ISOs under your home in fzf, newest first
   local found
@@ -496,5 +566,6 @@ case ${1:-} in
   shutdown) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm shutdown NAME"; shutdown "$2" ;;
   off) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm off NAME"; off "$2" ;;
   delete) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm delete NAME"; delete "$2" ;;
+  guest) [[ -n ${2:-} ]] || fab_die "usage: fabric-vm guest NAME"; guest "$2" ;;
   *) fab_usage 2 ;;
 esac

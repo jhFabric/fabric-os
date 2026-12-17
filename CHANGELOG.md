@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-17, virtual machines 0.9.0)
+- `fabric-vm guest NAME`: the shared clipboard in a running Arch-based
+  Linux guest (spice-vdagent on X11, and `fabric-clip-bridge` between the
+  guest's Wayland and X11 clipboards). Tried with an Omarchy guest: text
+  goes both ways.
+
 ### Fixed (2026-12-17, virtual machines 0.8.0)
 - A machine's menu showed Shut down and Force off when it was off. They
   show only while it runs now (`fabric-vm running NAME`). For that, the

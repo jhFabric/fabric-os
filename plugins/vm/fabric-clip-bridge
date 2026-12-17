@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# Fabric OS :: clipboard bridge for a Linux guest of the vm plugin, run in
+# the guest's Wayland session (a systemd user service).
+#
+# spice-vdagent shares the clipboard with Fabric OS, but only through X11
+# (GDK_BACKEND=x11; on Wayland GTK cannot own the clipboard without a
+# window). Hyprland does not hand the X11 clipboard to Wayland or back
+# unless an X11 window has the focus, and spice-vdagent has none. This
+# bridge does it: text copied on either side appears on the other.
+#   Wayland -> X11: `wl-paste --watch` tells of every change
+#   X11 -> Wayland: GTK's owner-change on the X11 clipboard, then wl-copy
+# The last text seen is not copied again, so the two do not echo.
+import base64, os, subprocess, sys
+
+os.environ["GDK_BACKEND"] = "x11"
+import gi
+gi.require_version("Gtk", "3.0")
+gi.require_version("Gdk", "3.0")
+from gi.repository import Gdk, GLib, Gtk
+
+clip = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+last = None
+
+
+def from_x11(_clip, _event):
+    global last
+    clip.request_text(got_x11)
+
+
+def got_x11(_clip, text):
+    global last
+    if text is None or text == last:
+        return
+    last = text
+    subprocess.run(["wl-copy", "--", text], check=False)
+
+
+def from_wayland(source, _cond):
+    global last
+    line = source.readline()
+    if not line:
+        Gtk.main_quit()
+        return False
+    try:
+        text = base64.b64decode(line.strip()).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return True
+    if text and text != last:
+        last = text
+        clip.set_text(text, -1)
+        clip.store()
+    return True
+
+
+watch = subprocess.Popen(
+    ["wl-paste", "--no-newline", "--type", "text", "--watch", "sh", "-c", "base64 -w0; echo"],
+    stdout=subprocess.PIPE, text=True)
+GLib.io_add_watch(watch.stdout, GLib.IO_IN | GLib.IO_HUP, from_wayland)
+clip.connect("owner-change", from_x11)
+try:
+    Gtk.main()
+finally:
+    watch.terminate()
+sys.exit(1)

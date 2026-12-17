@@ -77,6 +77,14 @@ closes, also for Fabric OS and Omarchy, which ignore the power button. On
 Arch: `sudo pacman -S qemu-guest-agent`, then restart the guest. Every
 machine has its channel (`org.qemu.guest_agent.0`).
 
+The shared clipboard (text, both ways, with the machine's window in front):
+with the guest running and someone logged in, `fabric-vm guest NAME`. Through
+the guest agent, in an Arch-based guest, it installs `spice-vdagent`, runs it
+on X11 (a drop-in for its user service), and adds `fabric-clip-bridge`, a
+user service that carries the clipboard between the session's Wayland and
+X11 sides. Hyprland does not do that itself unless an X11 window is in focus,
+and spice-vdagent has none. It stays set up across restarts.
+
 ## Graphics
 
 A machine gets 3D graphics when this machine has a render node
