@@ -14,7 +14,7 @@ listed.
 | Row | What it does |
 |---|---|
 | Set up | (until it is done) once, in a terminal: `libvirtd.socket` on, you into the `libvirt` group, libvirt's NAT network `default` started and set to start at boot, and the ufw rules it needs. The rows below appear right after it: no new login, since libvirt asks polkit, and polkit reads the groups from `/etc/group`, not from the running session |
-| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu (Shut down and Force off only while it runs): **Open** (starts it if it is off, resumes it if it is *saved*, then its window, virt-viewer; closing the window shuts the machine down, see below), **Shut down** (asks it, through the guest agent or else ACPI; a guest may ignore that, see below; choosing it again within two minutes forces it off; a *saved* machine forgets its saved state and is off), **Force off** (at once, like pulling the plug), **Delete** (with its disks, NVRAM, TPM and saved state, after typing its name) |
+| Machines | every machine with its state, memory and CPUs; Enter opens the machine's menu (Shut down, Force off and Shared clipboard only while it runs): **Open** (starts it if it is off, resumes it if it is *saved*, then its window, virt-viewer; closing the window shuts the machine down, see below), **Shut down** (asks it, through the guest agent or else ACPI; a guest may ignore that, see below; choosing it again within two minutes forces it off; a *saved* machine forgets its saved state and is off), **Force off** (at once, like pulling the plug), **Shared clipboard** (copy and paste with a logged-in Linux guest, see below), **Delete** (with its disks, NVRAM, TPM and saved state, after typing its name) |
 | Create | the dialog *New virtual machine* (below); then `virt-install` starts the installation and the window opens |
 
 The launcher has *Virtual machine: create*.
@@ -78,7 +78,8 @@ Arch: `sudo pacman -S qemu-guest-agent`, then restart the guest. Every
 machine has its channel (`org.qemu.guest_agent.0`).
 
 The shared clipboard (text, both ways, with the machine's window in front):
-with the guest running and someone logged in, `fabric-vm guest NAME`. Through
+with the guest running and someone logged in, the machine's menu row
+*Shared clipboard* (`fabric-vm guest NAME`). Through
 the guest agent, in an Arch-based guest, it installs `spice-vdagent`, runs it
 on X11 (a drop-in for its user service), and adds `fabric-clip-bridge`, a
 user service that carries the clipboard between the session's Wayland and

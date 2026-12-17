@@ -6,6 +6,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-17, virtual machines 0.10.0)
+- A machine's menu has *Shared clipboard* while it runs: `fabric-vm guest`
+  in a dialog window.
+
 ### Added (2026-12-17, virtual machines 0.9.0)
 - `fabric-vm guest NAME`: the shared clipboard in a running Arch-based
   Linux guest (spice-vdagent on X11, and `fabric-clip-bridge` between the

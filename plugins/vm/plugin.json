@@ -1,7 +1,7 @@
 {
   "id": "vm",
   "name": "Virtual machines",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "api": 1,
   "tier": "core",
   "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down when the window closes.",
@@ -72,6 +72,14 @@
                       "icon": "󰐦",
                       "description": "At once, like pulling the plug",
                       "action": "fabric-vm off"
+                    },
+                    {
+                      "id": "clipboard",
+                      "when": "fabric-vm running",
+                      "label": "Shared clipboard",
+                      "icon": "󰅌",
+                      "description": "Sets up copy and paste with this machine (a logged-in Arch-based Linux guest)",
+                      "action": "fabric-dialog fabric-vm guest"
                     },
                     {
                       "id": "delete",
