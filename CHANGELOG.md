@@ -6,6 +6,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed (2026-12-17, virtual machines 0.7.0)
+- An Omarchy (or Fabric OS) machine was nearly unusable: the window
+  switched between its lock screen, grey ("Waiting for display") and
+  black, and typing seemed lost. The guest drew Hyprland in software on
+  QXL. Machines now get 3D graphics (virtio-gpu with virgl, SPICE with
+  OpenGL, opened with `virt-viewer --attach`) when the host has a render
+  node; Windows ISOs keep their graphics. An older machine is switched
+  over the next time it is opened from off, and keeps its old graphics if
+  that fails.
+
 ### Changed (2026-12-17, Menu › Update)
 - One AUR package that fails (a checksum that does not match, a build that
   breaks) no longer ends the whole update: the Arch repositories run first

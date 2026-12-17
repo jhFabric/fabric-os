@@ -70,6 +70,19 @@ install run of the machine ends and it stops; the window starts it once
 more, now from its disk, and stays open. From then on the machine is in
 *Machines* and opens from there.
 
+## Graphics
+
+A machine gets 3D graphics when this machine has a render node
+(`/dev/dri/by-path/*-render`): virtio-gpu with virgl (`--video
+virtio,accel3d=yes`), shown over SPICE with OpenGL and no network port
+(`listen=none`); the window takes it from libvirt (`virt-viewer --attach`).
+Without 3D the guest draws in software on QXL, and a Wayland desktop in it
+(Hyprland: Fabric OS, Omarchy) is so slow that its screen goes dark and
+comes back late. A Windows ISO keeps what osinfo gives it (Windows has no
+virgl driver). An older machine on QXL gets 3D the next time it is opened
+from off (not from *saved*: a device change needs a cold boot); if the
+change fails, it keeps its old graphics.
+
 ## What Create sets
 
 `virt-install` with UEFI (`--boot uefi`), the OS detected from the ISO

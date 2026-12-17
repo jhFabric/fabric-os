@@ -123,6 +123,7 @@ open() {
   systemctl --user stop "$(unit "$name")" 2>/dev/null
   agent_channel "$name"
   state=$(virsh domstate "$name" 2>/dev/null)
+  [[ $state == "shut off" ]] && ! saved "$name" && gl_graphics "$name"
   case $state in
     running) ;;
     paused) virsh resume "$name" >/dev/null 2>&1 ;;
@@ -132,6 +133,36 @@ open() {
   # (keys typed ahead) would otherwise hang up a viewer still starting.
   uwsm app -t service -u "$(unit "$name")" -- "$(readlink -f "$0")" window "$name" </dev/null >/dev/null 2>&1 ||
     notify-send -a "Virtual machines" -u critical "$name" "Its window did not open (virt-viewer)"
+}
+
+# 3D for the guest: virtio-gpu with virgl, shown over SPICE with OpenGL
+# (the window takes it from libvirt: virt-viewer --attach). Without it the
+# guest draws in software on QXL, and a Wayland desktop in it (Hyprland:
+# Fabric OS, Omarchy) is slow enough that its screen goes dark and comes
+# back late, and the window stays grey. The host's first render node; none,
+# none of this. Windows has no virgl driver and keeps what osinfo gives it.
+render_node() { find /dev/dri/by-path -name '*-render' 2>/dev/null | sort | head -1; }
+GL_VIDEO=virtio,accel3d=yes
+gl_spice() { printf 'spice,listen=none,gl.enable=yes,gl.rendernode=%s' "$1"; }
+# An older machine on QXL gets it at its next start from off (a device
+# change needs a cold boot; a saved state would not fit any more).
+gl_graphics() {
+  local xml node
+  node=$(render_node)
+  [[ -n $node ]] || return 0
+  xml=$(virsh dumpxml --inactive "$1" 2>/dev/null)
+  grep -q "<model type=['\"]qxl['\"]" <<<"$xml" || return 0
+  grep -qi 'libosinfo:os id="[^"]*win' <<<"$xml" && return 0
+  # Two changes (virt-xml takes one at a time); either fails, the machine
+  # gets its old definition back: a 3D card without OpenGL would not start.
+  local back
+  back=$(mktemp) && printf '%s\n' "$xml" >"$back" || return 0
+  if ! { virt-xml "$1" --edit --graphics "listen=none,gl.enable=yes,gl.rendernode=$node" >/dev/null 2>&1 &&
+         virt-xml "$1" --edit --video "$GL_VIDEO" >/dev/null 2>&1; }; then
+    virsh define "$back" >/dev/null 2>&1
+    echo "(${1}: no 3D, it keeps its graphics)" >&2
+  fi
+  rm -f "$back"
 }
 
 saved() { grep -q '^Managed save: *yes' <<<"$(virsh dominfo "$1" 2>/dev/null)"; }
@@ -188,7 +219,7 @@ window() {
   quiet_close
   local viewer
   while :; do
-    virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --wait "$name" >/dev/null 2>&1 &
+    virt-viewer --connect "$LIBVIRT_DEFAULT_URI" --attach --wait "$name" >/dev/null 2>&1 &
     viewer=$!
     # A guest whose screen went dark (idle) leaves the window grey ("Waiting
     # for display"): a Shift press, once the window is connected, wakes it.
@@ -352,7 +383,7 @@ make() {
   shift 6
   local args=(--name "$name" --memory "$mem" --vcpus "$cpus"
               --disk "size=$disk,format=qcow2" --osinfo 'detect=on,require=off'
-              --boot uefi --network network="$NET" --graphics spice --noautoconsole
+              --boot uefi --network network="$NET" --noautoconsole
               --channel "$AGENT_CHANNEL")
   for u in "$@"; do args+=(--hostdev "$u"); done
   if [[ -n $share ]]; then
@@ -360,7 +391,17 @@ make() {
            --memorybacking "source.type=memfd,access.mode=shared")
   fi
   # Windows 11 wants a TPM; swtpm gives one (osinfo adds it for known ISOs).
-  [[ ${iso,,} == *win* ]] && args+=(--tpm emulator)
+  # Everything else gets 3D graphics when the host has a render node.
+  local node
+  node=$(render_node)
+  if [[ ${iso,,} == *win* ]]; then
+    args+=(--tpm emulator)
+  fi
+  if [[ -n $node && ${iso,,} != *win* ]]; then
+    args+=(--video "$GL_VIDEO" --graphics "$(gl_spice "$node")")
+  else
+    args+=(--graphics spice)
+  fi
   media=$(stage_iso "$iso" "$name") || exit 1
   args+=(--cdrom "$media")
   echo "Creating $name …"
