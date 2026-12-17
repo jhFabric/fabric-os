@@ -1,16 +1,144 @@
-#!/usr/bin/env bash
-# Fabric OS :: the keybindings Hyprland has loaded, for the viewer (SUPER+K):
-# "keys<TAB>description", one per binding that has a description.
-set -uo pipefail
-hyprctl binds -j | jq -r '
-  def mods: [ (if . / 64 % 2 >= 1 then "SUPER" else empty end),
-              (if . / 4 % 2 >= 1 then "CTRL" else empty end),
-              (if . / 8 % 2 >= 1 then "ALT" else empty end),
-              (if . % 2 >= 1 then "SHIFT" else empty end) ];
-  def keyname: {"mouse:272": "left drag", "mouse:273": "right drag",
-                "mouse_down": "scroll down", "mouse_up": "scroll up",
-                "RETURN": "Enter", "ESCAPE": "Esc", "COMMA": ",", "PERIOD": ".",
-                "SPACE": "Space", "PRINT": "Print"}[.] // (sub("^XF86"; "") );
-  .[] | select(.description != "")
-  | [ (((.modmask | mods) + [ .key | keyname ]) | join(" + ")), .description ]
-  | @tsv'
+#!/usr/bin/env python3
+"""Manage META+K overrides without editing package, plugin or profile files."""
+import json
+import os
+from pathlib import Path
+import select
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+
+FILE = Path.home() / ".config/fabric/hypr/keybindings.lua"
+MODS = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
+NAMES = {"mouse:272": "left drag", "mouse:273": "right drag", "mouse_down": "scroll down",
+         "mouse_up": "scroll up", "RETURN": "Enter", "ESCAPE": "Esc", "COMMA": ",",
+         "PERIOD": ".", "SPACE": "Space", "PRINT": "Print"}
+
+
+def hypr(*args):
+    return subprocess.check_output(["hyprctl", *args], text=True).strip()
+
+
+def live():
+    rows = []
+    for b in json.loads(hypr("binds", "-j")):
+        if not b["description"] and b.get("release") and b.get("non_consuming"):
+            continue  # a release helper such as push-to-talk
+        key = b["key"] or f'code:{b["keycode"]}'
+        mods = [name for mask, name in MODS if b["modmask"] & mask]
+        rows.append(dict(mask=b["modmask"], key=key, combo=" + ".join(mods + [key]), description=b["description"],
+                         submap=b["submap"], keys=" + ".join(mods + [NAMES.get(key, key.removeprefix("XF86"))])))
+    return rows
+
+
+def read():
+    if not FILE.exists():
+        return []
+    with FILE.open() as f:
+        return json.loads(f.readline().removeprefix("-- "))
+
+
+def write(rows):
+    # The first line holds the editable state. Hyprland reads the projection
+    # below it from the very same atomic rename, without a parser or subprocess.
+    lines = ["-- " + json.dumps(rows), "return {"]
+    for row in rows:
+        custom = "target" in row
+        if custom and row.get("disabled"):
+            continue
+        fields = {k: row[k] for k in ("combo", "description", "submap")}
+        if custom:
+            fields["run"] = shlex.join(["fabric-command", "run", row["target"]]
+                                       if row["command"] else ["bash", "-lc", row["target"]])
+        else:
+            fields.update(mask=row["mask"], key=row["key"])
+        lines.append("  {" + ", ".join(f"{k} = {json.dumps(v, ensure_ascii=False)}"
+                                        for k, v in fields.items()) + "},")
+    lines.append("}")
+    FILE.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=FILE.parent, delete=False) as f:
+        f.write("\n".join(lines) + "\n")
+    os.replace(f.name, FILE)
+
+
+def identity(row):
+    return row["submap"], row["combo"].lower(), row["description"]
+
+
+def listing(active, saved):
+    custom = {identity(r): r for r in saved if "target" in r and not r.get("disabled")}
+    return [custom.get(identity(r), r) for r in active if r["description"]] + [
+        r for r in saved if r.get("disabled")]
+
+
+def change(action, row, active, saved):
+    if action == "add":
+        if not row["target"].strip() or not row["combo"].strip():
+            raise ValueError("Missing key or target")
+        row["submap"] = ""
+    else:
+        row = next((r for r in listing(active, saved) if r == row), None)
+        if not row:
+            raise ValueError("Binding has changed")
+        saved = [r for r in saved if r != row]
+    if action in ("enable", "add"):
+        chords = [row["combo"].lower(), row.get("physical", "").lower()]
+        if any(r["submap"] == row["submap"] and
+               (r["combo"].lower() in chords or r.get("physical", "").lower() == chords[0])
+               for r in listing(active, saved) + active if not r.get("disabled")):
+            raise ValueError("Key already in use")
+        if "target" in row:
+            saved.append(dict(row, disabled=False))
+    elif action == "disable":
+        saved.append(dict(row, disabled=True))
+    elif action == "delete":
+        if "target" not in row:
+            saved.append(dict(row, disabled=False))
+    else:
+        raise ValueError("Unknown action")
+    return saved
+
+
+def capture():
+    # Keep global shortcuts out of the recorder. EOF covers shell restarts.
+    if hypr("dispatch", 'hl.dsp.submap("fabric-keybind")') != "ok":
+        raise ValueError("Cannot start key capture")
+    try:
+        print("ready", flush=True)
+        select.select([sys.stdin], [], [], 30)
+    finally:
+        hypr("dispatch", 'hl.dsp.submap("reset")')
+
+
+def main(action="list", data="{}"):
+    if action == "capture":
+        return capture()
+    saved, active = read(), live()
+    if action == "list":
+        print(json.dumps(listing(active, saved)))
+        return
+    row = json.loads(data)
+    updated = change(action, row, active, saved)
+    write(updated)
+    try:
+        if hypr("reload") != "ok":
+            raise ValueError("Reload failed")
+        expected = action in ("add", "enable")
+        for _ in range(20):
+            time.sleep(.05)
+            if any(identity(r) == identity(row) for r in live()) == expected:
+                return
+        raise ValueError("Hyprland did not apply this binding")
+    except Exception:
+        write(saved)
+        hypr("reload")
+        raise
+
+
+if __name__ == "__main__":
+    try:
+        main(*sys.argv[1:])
+    except (ValueError, KeyError, OSError, subprocess.SubprocessError) as error:
+        sys.exit(str(error))

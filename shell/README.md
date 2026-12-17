@@ -310,16 +310,30 @@ Prompt menus are a general menu type (`provider: "prompt"`, see the `_doc` in
 `menu/menu.json`): what is typed is the input, a `preview` command prints the
 line to show, Enter runs `action`.
 
-## Keybinding viewer
+## Keybindings
 
-META+K lists every Hyprland binding that has a `description` (all of
-`share/hypr/hyprland.lua` do; give new ones one too), searchable by name or
-keys. `bin/fabric-keybindings` reads them from `hyprctl binds -j`.
+META+K and Setup › Keybindings list the described Hyprland bindings.
+Search by name or chord. Delete disables the selected binding and moves
+it to the grey rows at the end. Enter restores it. Ctrl+Delete removes
+either kind of row permanently for this user.
 
-## Not yet ported
+With the search empty, N opens a message. Press Enter or click Keybind,
+then press the chord. Enter a Bash line including any arguments in *Pfad*.
+With Commands enabled, Tab or a click switches to *Commands*, where a
+name or alias filters the choices. Choose with the arrows and press Enter
+to save. Escape cancels. An occupied key stays with its current binding.
 
-- Launcher commands (keywords for any command, Menu › Toolbox ›
-  Commands): the place for everything without a key under the META rule
+The Commands plugin declares `keybindCommands`. After a successful add
+or edit in Toolbox › Commands, *Create Keybind?* offers the same recorder
+with the saved command already selected. The binding uses
+`fabric-command run ID`, so editing the command keeps the shortcut current.
+
+`fabric-keybindings` reads `hyprctl binds -j` and stores changes atomically
+in `~/.config/fabric/hypr/keybindings.lua`. Its first line is the editor's
+JSON state. Hyprland loads the Lua table below it, skips matching original
+bindings and adds custom ones after the profile loads. A disabled original
+keeps its row, a deleted original keeps only an exclusion. The source files
+stay intact. The recorder uses the temporary `fabric-keybind` submap.
 
 ## Plugin overlays
 

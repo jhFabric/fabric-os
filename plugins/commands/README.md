@@ -44,3 +44,8 @@ shape) and are merged on top: a command with an existing id changes it, a
 new id adds one, and `"hidden": true` removes a shipped one. Menu › Toolbox
 › Commands adds, edits and deletes them with one line,
 `Name, alias, alias = command` (`fabric-command`).
+
+After saving a new or edited command, choose **Yes** in *Create Keybind?*
+to assign a shortcut. Press Enter or click Keybind, then press the keys.
+**No** finishes with the command saved. In Setup › Keybindings (META+K),
+N also lets you find existing commands by name or alias and bind them.

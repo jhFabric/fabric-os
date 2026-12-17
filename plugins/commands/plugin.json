@@ -5,6 +5,7 @@
   "api": 1,
   "tier": "core",
   "fromCore": true,
+  "keybindCommands": true,
   "description": "Fabric's own launcher commands — Lock, Suspend, Reboot, Shutdown, Screenshot, SSH, Night Light, Light / Dark and more — found by typing in the launcher.",
   "commands": [
     {

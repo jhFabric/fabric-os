@@ -12,7 +12,7 @@
 #   "Name, alias, alias = command"
 # and, when an existing command is changed, its id as the second:
 #   fabric-command --preview "<line>" [id]   what would be saved, or why not
-#   fabric-command --save "<line>" [id]      save it, with a notification
+#   fabric-command --save "<line>" [id]      save it, notify and print {id,name}
 #   fabric-command --delete <id>             remove it (a shipped one is hidden)
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
@@ -127,6 +127,7 @@ save() {
     | if any(.[]; .id == $id) then map(if .id == $id then (. + $new | del(.hidden)) else . end)
       else . + [$new] end' | write_user || { notify "Command not saved" "Could not write $USER_FILE"; return 1; }
   notify "Command saved" "$name"
+  jq -cn --arg id "$id" --arg name "$name" '{id: $id, name: $name}'
 }
 
 delete() {

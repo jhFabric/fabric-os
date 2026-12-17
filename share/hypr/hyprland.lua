@@ -357,6 +357,43 @@ local mainMod = "SUPER" -- the Windows key, called META in Fabric OS's docs
 -- clipboard, displays, emoji, keybindings.
 fabric = { mainMod = mainMod, terminal = terminal, menu = menu, menu_key = menu_key }
 
+-- While the message records a chord, pass even occupied keys to Qt.
+hl.define_submap("fabric-keybind", function()
+  hl.bind("ESCAPE", function() end, { non_consuming = true })
+end)
+
+-- Apply META+K choices to the exact described binding as it is registered.
+-- The same chord can mean different things in the screenshot submap and
+-- the desktop. Keep the original callbacks and their options on re-enable.
+local finish_bindings = function() end
+do
+  local load = loadfile(os.getenv("HOME") .. "/.config/fabric/hypr/keybindings.lua")
+  if load then
+    local overrides = load()
+    local bind = hl.bind
+    hl.bind = function(keys, action, opts)
+      local binding = bind(keys, action, opts)
+      if binding and opts and opts.description then
+        for _, row in ipairs(overrides) do
+          if not row.run and row.submap == binding.submap and row.description == opts.description
+              and row.mask == binding.modmask and row.key == (binding.keycode > 0
+                and "code:" .. binding.keycode or binding.key) then
+            binding:unbind()
+            break
+          end
+        end
+      end
+      return binding
+    end
+    finish_bindings = function()
+      hl.bind = bind
+      for _, row in ipairs(overrides) do
+        if row.run then bind(row.combo, hl.dsp.exec_cmd(row.run), { description = row.description }) end
+      end
+    end
+  end
+end
+
 -- The rule: every system shortcut is META + key, and the
 -- only extension is META + SHIFT + key. No CTRL, no ALT, no AltGr, so no app
 -- shortcut ever collides with one. The single exception is ALT+TAB, back and
@@ -961,6 +998,8 @@ do
     dofile(path)
   end
 end
+
+finish_bindings()
 
 -- The display mode chosen in the Displays panel (fabric-display-mode: mirror
 -- or external screen only), then saved panel scales for outputs no rule named

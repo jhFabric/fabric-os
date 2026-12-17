@@ -621,6 +621,12 @@
           ]
         },
         {
+          "id": "keybindings",
+          "label": "Keybindings",
+          "icon": "󰌌",
+          "provider": "keybindings"
+        },
+        {
           "id": "plugins",
           "label": "Plugins",
           "icon": "󰐱",

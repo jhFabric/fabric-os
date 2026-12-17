@@ -6,6 +6,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-17, Keybindings)
+- META+K and Setup › Keybindings now let you disable, restore, remove
+  and create shortcuts for Bash commands with arguments.
+- With Commands enabled, choose a command by name or alias or record
+  a shortcut immediately after adding or editing a command.
+
 ### Changed (2026-12-17, Agents)
 - Reduced the OpenAI mark by 10% in the bar and panel without moving controls.
 - Tab switches providers in the open panel. A shortcut legend and the

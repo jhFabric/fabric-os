@@ -540,25 +540,42 @@ Singleton {
 
   // ---------------------------------------------------------------- keybindings
 
-  property var binds: []           // [{ keys, description }] from fabric-keybindings
+  property var binds: []
+  readonly property bool inBindings: !!current && current.provider === "keybindings"
+  readonly property bool hasCommandTargets: pluginParts("keybindCommands").length > 0
+  signal commandSaved(var command)
+  signal bindingSaved(string error)
 
   Process {
     id: bindList
     command: ["fabric-keybindings"]
     stdout: StdioCollector {
       onStreamFinished: {
-        menu.binds = text.split("\n").filter(l => l !== "").map(l => {
-          const f = l.split("\t")
-          return { keys: f[0], description: f[1] || "" }
-        })
+        try { menu.binds = JSON.parse(text) }
+        catch (e) { menu.binds = [] }
       }
     }
   }
 
-  // Read-only rows: the description is the label (searchable), the keys the
-  // detail; Enter does nothing.
+  Process {
+    id: editBind
+    stderr: StdioCollector { id: bindError }
+    onExited: code => {
+      if (menu.inBindings) bindList.running = true
+      menu.bindingSaved(code ? bindError.text.trim() || "Keybind failed" : "")
+    }
+  }
+
+  function changeBind(action, binding) {
+    if (editBind.running || bindList.running) return
+    editBind.command = ["fabric-keybindings", action, JSON.stringify(binding)]
+    editBind.running = true
+  }
+
   function bindRow(b) {
-    return { kind: "info", label: b.description, icon: Theme.glyph(0xF030C), image: "", description: b.keys, keys: b.keys }
+    const command = b.command && commands.find(c => c.id === b.target)
+    return { kind: "binding", binding: b, label: command ? command.name : b.description, icon: Theme.glyph(0xF030C),
+             image: "", description: b.keys, keys: b.keys, muted: !!b.disabled }
   }
 
   // ---------------------------------------------------------------- prompt
@@ -608,7 +625,11 @@ Singleton {
   // above (a list reloads), instead of closing: editing several rows in a row.
   Process {
     id: stayProc
-    onExited: {
+    property var prompt: null
+    property bool offerKeybind: false
+    stdout: StdioCollector { id: stayResult }
+    onExited: code => {
+      if (prompt && (menu.current !== prompt || code !== 0)) return
       if (!menu.opened) return
       if (menu.current && menu.current.provider === "prompt") {
         menu.stack = menu.stack.slice(0, -1)
@@ -617,10 +638,15 @@ Singleton {
         menu.cursor = 0
       }
       menu.loadProvider(menu.current)
+      if (prompt && prompt.action === "fabric-command --save") cmdUser.reload()
+      if (offerKeybind && stayResult.text.trim()) menu.commandSaved(JSON.parse(stayResult.text))
     }
   }
 
   function runStaying(command) {
+    if (stayProc.running) return
+    stayProc.prompt = current.provider === "prompt" ? current : null
+    stayProc.offerKeybind = current.action === "fabric-command --save" && hasCommandTargets
     stayProc.command = command
     stayProc.running = true
   }
@@ -795,6 +821,7 @@ Singleton {
       if (seen[r.node.action]) return false
       return (seen[r.node.action] = true)
     })
+    if (inBindings) return hits
     // Rows whose label starts with the search come first.
     return hits.filter(r => leads(r, words[0]))
       .concat(hits.filter(r => !leads(r, words[0])))
@@ -969,8 +996,10 @@ Singleton {
       if (row.node.stay) { runStaying(run); return }
       close()
       Quickshell.execDetached(run)
+    } else if (row.kind === "binding") {
+      if (row.binding.disabled) changeBind("enable", row.binding)
     } else if (row.kind === "info") {
-      return                       // read-only (keybindings)
+      return
     } else {
       close()
       Run.cmd(row.node.action)
@@ -1108,6 +1137,11 @@ Singleton {
               }
 
               Keys.onPressed: (event) => {
+                if (menu.inBindings && event.key === Qt.Key_N && !event.modifiers && text === "") {
+                  if (!event.isAutoRepeat) editor.start()
+                  event.accepted = true
+                  return
+                }
                 switch (event.key) {
                 case Qt.Key_Down: menu.move(1); break
                 case Qt.Key_Up: menu.move(-1); break
@@ -1123,7 +1157,12 @@ Singleton {
                 // Del: the row's second action (a plugin off); in the text
                 // it deletes as usual.
                 case Qt.Key_Delete:
-                  if (cursorPosition < text.length || !menu.remove(menu.cursor)) return
+                  if (menu.inBindings && cursorPosition === text.length) {
+                    const row = menu.rows[menu.cursor]
+                    const drop = event.modifiers & Qt.ControlModifier
+                    if (!event.isAutoRepeat && row && (drop || !row.muted))
+                      menu.changeBind(drop ? "delete" : "disable", row.binding)
+                  } else if (cursorPosition < text.length || !menu.remove(menu.cursor)) return
                   break
                 // Left and Backspace on an empty line go back a level; the
                 // launcher has none (only Escape closes it).
@@ -1181,6 +1220,7 @@ Singleton {
               readonly property color ink: modelData.muted ? Theme.muted
                                            : selected ? Theme.accent : Theme.foreground
 
+              opacity: modelData.kind === "binding" && modelData.muted ? 0.55 : 1
               width: ListView.view.width
               // A prompt row wraps its line (the preview, a long message) to
               // two lines instead of cutting it off.
@@ -1274,6 +1314,48 @@ Singleton {
         }
       }
 
+      MouseArea {
+        anchors.fill: parent
+        visible: ask.visible || editor.visible || failure.visible
+        z: 99
+        onClicked: {
+          if (editor.visible) editor.cancel()
+          else if (ask.visible) ask.cancel()
+          else failure.cancel()
+        }
+      }
+      MessageBox {
+        id: ask
+        property var saved
+        onChosen: i => { if (i === 0) editor.start(saved); else input.forceActiveFocus() }
+        onCancelled: input.forceActiveFocus()
+      }
+      MessageBox {
+        id: failure
+        onChosen: input.forceActiveFocus()
+        onCancelled: input.forceActiveFocus()
+      }
+      KeybindMessage {
+        id: editor
+        hasCommands: menu.hasCommandTargets
+        commands: menu.liveCommands().filter(c => !menu.setups().some(s => s.id + "-setup" === c.id))
+        onSave: binding => menu.changeBind("add", binding)
+        onCancelled: input.forceActiveFocus()
+      }
+      Connections {
+        target: menu
+        function onCommandSaved(command) {
+          ask.saved = command
+          ask.open("Create Keybind?", ["Yes", "No"])
+        }
+        function onBindingSaved(error) {
+          if (editor.visible) {
+            if (error) editor.error = error
+            else editor.cancel()
+          } else if (error) failure.open(error, ["OK"])
+        }
+      }
+
       // The legend: the keys of the row under the cursor, bottom left
       // (components/LegendBox.qml). One key, one word: Esc Back / Esc Close,
       // ⏎ what the row does, Del a row's second action, Tab Cycle between
@@ -1284,7 +1366,11 @@ Singleton {
         readonly property string enter: menu.enterLabel(row)
         readonly property string del: row && row.delLabel ? row.delLabel : ""
         function word(w) { return w.charAt(0).toUpperCase() + w.slice(1) }
-        keys: (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
+        keys: ask.visible ? ask.keys : failure.visible ? failure.keys
+              : editor.visible ? (editor.recording ? ["Esc Cancel"] : ["Esc Cancel", "⏎ Confirm"].concat(
+                  editor.hasCommands && !editor.fixedCommand ? ["Tab Cycle"] : []))
+              : menu.inBindings ? ["Esc Back", "N New"].concat(row ? [row.muted ? "⏎ Enable" : "Del Disable", "Ctrl+Del Delete"] : [])
+              : (menu.inLauncher ? ["Esc Close", "Tab Cycle"] : ["Esc Back"])
                 .concat(enter ? ["⏎ " + word(enter)] : []).concat(del ? ["Del " + word(del)] : [])
       }
     }

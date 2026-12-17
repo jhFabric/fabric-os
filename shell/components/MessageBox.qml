@@ -29,6 +29,8 @@ Rectangle {
   readonly property bool horizontal: orientation !== "vertical"
   readonly property var keys: [horizontal ? "←→ Choose" : "↑↓ Choose", "⏎ Confirm", "Esc Cancel"]
 
+  property alias content: body.data
+  signal inputKey(var event)
   signal chosen(int index)
   signal cancelled()
 
@@ -55,14 +57,24 @@ Rectangle {
   focus: visible
 
   Keys.onPressed: event => {
+    event.accepted = false
+    box.inputKey(event)
+    if (event.accepted) return
     const next = box.horizontal ? Qt.Key_Right : Qt.Key_Down
     const back = box.horizontal ? Qt.Key_Left : Qt.Key_Up
+    if (!box.choices.length) {
+      if (event.key === Qt.Key_Escape) box.cancel()
+      event.accepted = true
+      return
+    }
     if (event.key === next || (event.key === Qt.Key_Tab && !(event.modifiers & Qt.ShiftModifier))) box.move(1)
     else if (event.key === back || event.key === Qt.Key_Backtab) box.move(-1)
     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) box.take(box.current)
     else if (event.key === Qt.Key_Escape) box.cancel()
     event.accepted = true      // the message holds the keys while it is shown
   }
+
+  MouseArea { anchors.fill: parent }
 
   Column {
     id: column
@@ -78,7 +90,14 @@ Rectangle {
       font.pixelSize: Theme.messageFontSize
     }
 
+    Column {
+      id: body
+      visible: children.length > 0
+      spacing: Theme.messageGap
+    }
+
     Grid {
+      visible: box.choices.length > 0
       anchors.horizontalCenter: parent.horizontalCenter
       columns: box.horizontal ? Math.max(1, box.choices.length) : 1
       horizontalItemAlignment: Grid.AlignHCenter
