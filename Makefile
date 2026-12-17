@@ -97,6 +97,7 @@ check:
 	  shellcheck -S warning share/sh/fabric.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
+	@bash tests/agents.sh
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \
 	    $(QMLLINT) -I shell $$f >/dev/null 2>&1 || { $(QMLLINT) -I shell $$f 2>&1 | grep -E '^Error' ; echo "qmllint: $$f"; exit 1; }; done; \

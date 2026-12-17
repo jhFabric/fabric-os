@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Open Codex in its own workspace regardless of the shell's working directory.
+set -eu
+usage() { echo "Usage: fabric-codex [--continue|--resume]"; }
+if (( $# > 1 )); then usage >&2; exit 2; fi
+args=()
+case ${1:-} in
+  --continue) args=(resume --last) ;;
+  --resume) args=(resume) ;;
+  '') ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+if ! command -v codex >/dev/null; then
+  notify-send -u critical "Codex" "Install openai-codex to start a session."
+  exit 1
+fi
+mkdir -p "$HOME/Codex"
+exec setsid uwsm app -- foot --app-id=fabric.codex --title=Codex \
+  --working-directory="$HOME/Codex" codex "${args[@]}" </dev/null >/dev/null 2>&1

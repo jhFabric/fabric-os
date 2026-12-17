@@ -24,7 +24,7 @@ from the repo with `qs -p shell`.
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
 | `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; META+SHIFT+L locks, Menu › Toggles switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
 | `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
-| `widgets/` | The built-in bar widgets: `MenuButton`, `Workspaces`, `Clock`, `Tray`, `KeyboardLayout`, `Media`, `Bluetooth`, `Displays`, `Audio`, `Network`, `Power`, `Indicators`, `ScriptButton` (command buttons). Obsidian, Weather, Claude and WireGuard are plugins (`plugins/` in the repository) |
+| `widgets/` | The built-in bar widgets: `MenuButton`, `Workspaces`, `Clock`, `Tray`, `KeyboardLayout`, `Media`, `Bluetooth`, `Displays`, `Audio`, `Network`, `Power`, `Indicators`, `ScriptButton` (command buttons). Obsidian, Weather, Agents and WireGuard are plugins (`plugins/` in the repository) |
 | `icons/` | The shell's icons; a command button's `"icon": "<name>"` is looked up here |
 
 ## Bar layout
@@ -243,7 +243,7 @@ pointer input at all.
 | Weather (plugin) | Open-Meteo; places in `~/.config/fabric/weather.json` (none until one is added), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; bar.json's `hidden` ids never show | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
-| Claude (plugin) | `fabric-claude-usage` (Claude Code's sign-in, local logs) | left: slim panel — plan, prompts today, one line per limit (bar, time to reset), buttons for the usage page, Continue and New session (`fabric-claude`); right: refresh |
+| Agents (`claude` plugin) | `fabric-claude`, `fabric-codex` | Left-click to switch providers, browse, continue or start a session. Right-click browses sessions. Middle-click refreshes Claude usage. |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |
 | WireGuard (plugin) | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |

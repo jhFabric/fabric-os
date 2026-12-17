@@ -1,34 +1,60 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import qs
 import qs.components
 
-// Claude Code usage. The icon turns orange from 80 % of the 5-hour session
-// and red from 95 %; a left click shows a slim panel: plan and today's
-// prompts, one line per limit (thin
-// bar, time until it resets; bin/fabric-claude-usage), and buttons for the
-// usage page, the last session continued and a new one (bin/fabric-claude);
-// a right click on the icon opens the session overview.
-// A middle click checks the usage again.
+// Keep the widget ID for existing bar layouts.
 BarButton {
   id: root
 
-  property var usage: null
-  readonly property real session: usage && usage.limits.length ? usage.limits[0].percent : 0
+  readonly property var providers: [
+    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: true, workspace: "~/Claude", glyph: 0xF06A9 },
+    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Codex", glyph: 0xF489 }
+  ]
+  property var provider: providers[0]
+  readonly property bool showUsage: selection.initialized && provider.usage === true
 
-  text: Theme.glyph(0xF06A9)
-  textColor: session >= 0.95 ? Theme.base08 : session >= 0.8 ? Theme.accent : Theme.foreground
+  FileView {
+    id: selection
+    property bool initialized: false
+    path: Quickshell.env("HOME") + "/.config/fabric/agent-provider"
+    watchChanges: true
+    printErrors: false
+    onSaveFailed: (error) => {
+      Quickshell.execDetached(["notify-send", "Agents", "Could not save the selected provider."])
+      reload()
+    }
+    onFileChanged: reload()
+    onLoadFailed: { root.provider = root.providers[0]; initialized = true }
+    onLoaded: {
+      const key = text().trim()
+      root.provider = root.providers.find(p => p.id === key) || root.providers[0]
+      initialized = true
+    }
+  }
+
+  function launch(option) {
+    if (!selection.initialized || option === undefined) return
+    Quickshell.execDetached(option ? [provider.command, option] : [provider.command])
+    Popups.close()
+  }
+
+  property var usage: null
+  readonly property real session: usage && usage.limits && usage.limits.length ? usage.limits[0].percent : 0
+
+  text: Theme.glyph(root.provider.glyph)
+  tooltip: provider.label
+  textColor: !showUsage ? Theme.foreground : session >= 0.95 ? Theme.base08 : session >= 0.8 ? Theme.accent : Theme.foreground
   active: popup.opened
-  // Left click: the panel; right click: Claude Code's session overview
-  // (`claude agents`); middle click: usage again.
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
-    else if (button === Qt.RightButton) Run.cmd("fabric-claude --agents")
+    else if (button === Qt.RightButton) launch(provider.picker)
     else refresh(true)
   }
 
   function refresh(force) {
-    if (probe.running) return
+    if (!showUsage || probe.running) return
     probe.command = force ? ["fabric-claude-usage", "--force"] : ["fabric-claude-usage"]
     probe.running = true
   }
@@ -39,7 +65,7 @@ BarButton {
       onStreamFinished: { try { root.usage = JSON.parse(text) } catch (e) {} }
     }
   }
-  Timer { interval: 5 * 60 * 1000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh(false) }
+  Timer { interval: 5 * 60 * 1000; running: root.showUsage; repeat: true; triggeredOnStart: true; onTriggered: root.refresh(false) }
 
   // "Session (5 hours)" -> "Session", "Week (all models)" -> "Week".
   function shortLabel(label) { return String(label).replace(/ \(.*\)$/, "") }
@@ -64,14 +90,33 @@ BarButton {
       width: parent.width
       spacing: 10
 
-      // Header: icon, name and plan, today's prompts; open usage, continue, new.
+      Grid {
+        width: parent.width
+        columns: 2
+        spacing: 6
+        enabled: selection.initialized
+        Repeater {
+          model: root.providers
+          Button2 {
+            required property var modelData
+            width: (parent.width - parent.spacing) / parent.columns
+            text: modelData.label
+            active: root.provider.id === modelData.id
+            onClicked: {
+              root.provider = modelData
+              selection.setText(modelData.id + "\n")
+            }
+          }
+        }
+      }
+
       Item {
         width: parent.width
         height: 36
         Text {
           id: robot
           anchors.verticalCenter: parent.verticalCenter
-          text: Theme.glyph(0xF06A9)
+          text: Theme.glyph(root.provider.glyph)
           color: Theme.foreground
           font.family: Theme.fontFamily
           font.pixelSize: 22
@@ -83,10 +128,10 @@ BarButton {
           spacing: 1
           Row {
             spacing: 8
-            Label { text: "Claude"; font.pixelSize: 14 }
+            Label { text: root.provider.label; font.pixelSize: 14 }
             Label {
               topPadding: 3
-              text: root.usage && root.usage.tier ? root.usage.tier : ""
+              text: root.showUsage && root.usage && root.usage.tier ? root.usage.tier : ""
               color: Theme.muted
               font.pixelSize: 11
             }
@@ -94,23 +139,24 @@ BarButton {
           Heading {
             topPadding: 0; bottomPadding: 0
             font.pixelSize: 10
-            text: probe.running ? "checking…" : root.usage ? root.usage.todayPrompts + " prompts today" : ""
+            text: !root.showUsage ? root.provider.workspace : probe.running ? "checking…" : root.usage ? root.usage.todayPrompts + " prompts today" : ""
           }
         }
         Row {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           spacing: 6
-          IconButton { glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
-          IconButton { glyph: Theme.glyph(0xF489); tooltip: "Claude Code: continue the last session"; onClicked: { Run.cmd("fabric-claude --continue"); Popups.close() } }
-          IconButton { glyph: "+"; tooltip: "Claude Code: new session"; onClicked: { Run.cmd("fabric-claude"); Popups.close() } }
+          IconButton { visible: root.showUsage; glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Run.cmd("xdg-open https://claude.ai/settings/usage"); Popups.close() } }
+          IconButton { visible: !!root.provider.picker; glyph: Theme.glyph(0xF07C); tooltip: "Browse sessions"; onClicked: root.launch(root.provider.picker) }
+          IconButton { visible: !!root.provider.latest; glyph: Theme.glyph(0xF489); tooltip: "Continue the last session"; onClicked: root.launch(root.provider.latest) }
+          IconButton { glyph: "+"; tooltip: "New session"; onClicked: root.launch("") }
         }
       }
 
-      Rectangle { width: parent.width; height: 1; color: Theme.surface }
+      Rectangle { visible: root.showUsage; width: parent.width; height: 1; color: Theme.surface }
 
       Label {
-        visible: root.usage !== null && root.usage.problem !== ""
+        visible: root.showUsage && root.usage !== null && root.usage.problem !== ""
         width: parent.width
         wrapMode: Text.WordWrap
         text: root.usage ? root.usage.problem : ""
@@ -119,7 +165,7 @@ BarButton {
 
       // One line per limit: name, a thin bar, time until it resets.
       Repeater {
-        model: root.usage ? root.usage.limits : []
+        model: root.showUsage && root.usage ? root.usage.limits : []
         Item {
           required property var modelData
           width: parent.width

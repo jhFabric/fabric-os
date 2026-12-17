@@ -290,13 +290,17 @@ loads `/usr/share/fabric/bash/bashrc`; own settings go below it or into
 `~/.config/bash/user.bash`. Menu rows and launcher commands merge
 `~/.config/fabric/menu.json` and `commands.json` over the shipped ones by `id`.
 
-## Claude Code
+## Agents
+
+The [Agents panel](plugins/claude/README.md) remembers the selected CLI. Switching leaves running sessions open. Codex opens in `~/Codex` via `fabric-codex` (optional package `openai-codex`).
+
+### Claude Code
 
 The apps menu
 (*Claude Code*, with *Continue last session* and *Choose a past session*) and
-the bar's Claude panel (*+* for a new session, the terminal button to continue) open Claude Code in a terminal
+the Agents panel (*+* for a new session, the terminal button to continue) open Claude Code in a terminal
 window of its own (`fabric-claude`, class `fabric.claude`), with
-`--permission-mode auto`. Started from the home folder it opens in `~/Claude`,
+`--permission-mode auto`. New windows open in `~/Claude`,
 Claude Code's working folder (created when missing), since Claude Code does
 not remember trust for `$HOME`. `fabric-claude --inline`
 runs it in the current terminal; `--prompt "<text>"` starts with a prompt.

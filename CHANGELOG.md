@@ -6,6 +6,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added (2026-12-17, Agents)
+- The Claude bar widget now switches between Claude Code and Codex.
+  It remembers the selection and opens new windows in `~/Claude` or `~/Codex`.
+
 ### Fixed (2026-12-17, file chooser under the dialog)
 - The file chooser that Flash (and the Docker plugin) open with zenity was
   tiled under the floating dialog window. A window rule now floats file

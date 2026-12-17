@@ -59,8 +59,7 @@ for _ in {1..50}; do running || break; sleep 0.1; done
 running && { pkill -KILL -f "$PATTERN"; sleep 0.2; }
 
 # From $HOME, not from wherever this runs (install.sh in the checkout): every
-# program the bar and the menu start inherits the shell's working folder, and
-# fabric-claude opens in ~/Claude only when started from $HOME.
+# program the bar and the menu start inherits the shell's working folder.
 cd "$HOME" || exit 1
 # Without the caller's terminal: a restart from a terminal or a fabric-dialog
 # (an update) must not hand TERM or the dialog's marker on to every command

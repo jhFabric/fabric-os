@@ -1,11 +1,11 @@
 {
   "id": "claude",
-  "name": "Claude Code",
-  "version": "0.2.0",
+  "name": "Agents",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "Claude Code's usage in the bar and fabric-claude, a terminal window for Claude Code sessions.",
+  "description": "Start and resume Claude Code and Codex sessions from the bar.",
   "widgets": {
     "claude": "Claude.qml"
   },
@@ -14,16 +14,22 @@
       "name": "Claude Code",
       "package": "claude-code (AUR)",
       "url": "https://docs.claude.com/en/docs/claude-code/overview"
+    },
+    {
+      "name": "Codex",
+      "package": "openai-codex",
+      "url": "https://github.com/openai/codex"
     }
   ],
   "package": {
-    "description": "Fabric OS plugin: Claude Code usage in the bar and session windows",
+    "description": "Fabric OS plugin: Claude Code and Codex session launcher",
     "depends": [
       "jq",
       "foot"
     ],
     "optdepends": [
-      "claude-code: Claude Code itself (AUR)"
+      "claude-code: Claude Code itself (AUR)",
+      "openai-codex: Codex CLI"
     ]
   }
 }
