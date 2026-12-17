@@ -24,3 +24,5 @@ Claude also shows today's local prompt count. Codex reports the ChatGPT
 account's available windows through the CLI's
 [app server](https://developers.openai.com/codex/app-server/)
 (`account/rateLimits/read`). An unavailable limit is distinct from 0% used.
+
+The OpenAI mark is centred at 90% of its original size in both icon boxes.

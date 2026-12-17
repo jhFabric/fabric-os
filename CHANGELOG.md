@@ -7,6 +7,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed (2026-12-17, Agents)
+- Reduced the OpenAI mark by 10% in the bar and panel without moving controls.
 - Tab switches providers in the open panel. A shortcut legend and the
   standard selection colours show how to navigate. Codex uses the OpenAI
   logo and shows the percentage used and time to reset for each limit.
