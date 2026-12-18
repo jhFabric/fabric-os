@@ -8,7 +8,7 @@ import qs.components
 
 Scope {
   id: root
-  readonly property var modes: ["Lens S", "Lens L", "Laser"]
+  readonly property var modes: ["Laser", "Lens S", "Lens L"]
   property int mode: -1
   property bool locked: false
   // The screenshot tool holds the bar from before selection through capture.

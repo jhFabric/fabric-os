@@ -5,7 +5,7 @@ local source = assert(io.open(dir .. "presenter.frag"))
 local template = source:read("*a")
 source:close()
 local runtime = os.getenv("XDG_RUNTIME_DIR") .. "/hypr/" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
-local radii = { 90, 220, 0 }
+local radii = { 0, 90, 220 }
 local current, previous, shader
 local close = hl.dsp.global("fabric:presenter-close")
 

@@ -7,7 +7,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Changed
-- Presenter Cursor now cycles through the small lens, large lens and laser with Tab.
+- Presenter Cursor starts with the laser. Tab switches to the small lens, then the large lens and back to the laser.
 - Update › All now downloads every packaged plugin, including optional ones. Setup › Plugins controls which are installed and active.
 
 ### Added
