@@ -398,7 +398,9 @@ qt5ct (Fusion with the palette; `QT_QPA_PLATFORMTHEME=qt6ct` in
 and Kate (`~/.local/share/org.kde.syntax-highlighting/themes/fabric.theme`,
 chosen in `kwriterc` and `katerc`; same slots as the Plateau VS Code theme).
 
-Fastfetch reads logo and display colours from `fastfetch/config.jsonc`,
+Fastfetch reads logo and display colours from `fastfetch/config.jsonc`.
+The generator keeps the installed version's standard module list from
+`fastfetch --config none --gen-config -` so the menu shows the full summary.
 eza reads `eza/theme.yml` and bat uses `bat/config` and
 `bat/themes/Fabric.tmTheme` under the XDG config directory. The generator
 records a checksum for each file under `$XDG_STATE_HOME/fabric/theme/defaults`.

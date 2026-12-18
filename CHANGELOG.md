@@ -6,6 +6,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Fixed
+- Fastfetch shows its full system summary alongside the themed logo again,
+  including when launched from the System Manager menu.
+
 ## 0.2.0 — 2026-12-18
 
 ### Added

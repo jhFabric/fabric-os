@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import plistlib
 import runpy
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -24,6 +25,9 @@ class Theme(unittest.TestCase):
             self.theme = runpy.run_path("bin/fabric-theme")
         self.theme["SHIPPED"][:] = [Path("share/themes")]
         self.build = self.enterContext(patch("subprocess.run", side_effect=self.build_cache))
+        self.modules = ["title", "os", "kernel", "cpu", "memory", "colors"]
+        self.defaults = self.enterContext(patch("subprocess.check_output",
+            return_value=json.dumps({"modules": self.modules})))
 
     def build_cache(self, args, **kwargs):
         self.assertEqual(args, ["bat", "cache", "--build"])
@@ -41,6 +45,7 @@ class Theme(unittest.TestCase):
                            ("catppuccin", "dark"), ("plateau", "dark")):
             s = self.render(slug, mode)
             data = json.loads((self.config / "fastfetch/config.jsonc").read_text())
+            self.assertEqual(data["modules"], self.modules)
             self.assertEqual(data["display"]["color"]["output"], "#" + s["base06"])
             self.assertIn("bg:#" + s["base00"], (self.state / "fzf").read_text())
             self.assertIn("#" + s["base0C"], (self.config / "eza/theme.yml").read_text())
@@ -51,6 +56,15 @@ class Theme(unittest.TestCase):
         self.cache.unlink()
         self.render()
         self.assertEqual(self.build.call_count, 5)
+
+    def test_missing_modules_preserves_previous_config(self):
+        self.render()
+        path = self.config / "fastfetch/config.jsonc"
+        previous = path.read_bytes()
+        self.defaults.return_value = '{"modules": []}'
+        with self.assertRaises(ValueError):
+            self.render("nord")
+        self.assertEqual(path.read_bytes(), previous)
 
     def test_personal_files(self):
         config = self.config / "fastfetch/config.jsonc"
@@ -75,6 +89,21 @@ class Theme(unittest.TestCase):
         self.build.side_effect = self.build_cache
         self.render()
         self.assertIn("--theme=Fabric", (self.config / "bat/config").read_text())
+
+
+@unittest.skipUnless(shutil.which("fastfetch"), "fastfetch is not installed")
+class Fastfetch(unittest.TestCase):
+    def test_plain_invocation(self):
+        with tempfile.TemporaryDirectory() as home:
+            config = Path(home) / "config"
+            with patch.dict(os.environ, HOME=home, XDG_CONFIG_HOME=str(config),
+                            XDG_STATE_HOME=home + "/state", XDG_CACHE_HOME=home + "/cache"):
+                theme = runpy.run_path("bin/fabric-theme")
+                theme["t_fastfetch"](theme["scheme"]("plateau", "dark"), "dark")
+                # Passing --structure here would hide a missing module list.
+                output = subprocess.check_output(["fastfetch"], text=True, timeout=20)
+                for key in ("OS", "Kernel", "CPU", "Memory"):
+                    self.assertIn(key, output)
 
 
 if __name__ == "__main__":

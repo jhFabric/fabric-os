@@ -254,7 +254,16 @@ def t_fastfetch(s, mode):
     teal, accent = "#" + s["base0B"], "#" + s["base09"]
     colors = dict(keys=teal, title=accent, output="#" + s["base06"],
                   separator="#" + mix(s["base06"], s["base00"], .30))
-    data = {"logo": {"color": {"1": teal, "2": accent}}, "display": {"color": colors}}
+    # A config without modules suppresses the entire system summary.
+    # Ask the installed binary for its defaults independently of our file.
+    defaults = subprocess.check_output(
+        ["fastfetch", "--config", "none", "--gen-config", "-"],
+        stdin=subprocess.DEVNULL, text=True, timeout=10)
+    modules = json.loads(defaults)["modules"]
+    if not isinstance(modules, list) or not modules:
+        raise ValueError("fastfetch returned no default modules")
+    data = {"logo": {"color": {"1": teal, "2": accent}}, "display": {"color": colors},
+            "modules": modules}
     app_default("fastfetch/config.jsonc", json.dumps(data, indent=2) + "\n")
 
 
