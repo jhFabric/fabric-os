@@ -5,7 +5,7 @@ local source = assert(io.open(dir .. "presenter.frag"))
 local template = source:read("*a")
 source:close()
 local runtime = os.getenv("XDG_RUNTIME_DIR") .. "/hypr/" .. os.getenv("HYPRLAND_INSTANCE_SIGNATURE")
-local radii = { 90, 150, 220, 0 }
+local radii = { 90, 220, 0 }
 local current, previous, shader
 local close = hl.dsp.global("fabric:presenter-close")
 
@@ -38,7 +38,7 @@ local function stop()
 end
 
 local function opened(layer)
-  local mode, state, rgb = layer.namespace:match("^fabric%-presenter%-([0-3])%-(%a+)%-(%x%x%x%x%x%x)$")
+  local mode, state, rgb = layer.namespace:match("^fabric%-presenter%-([0-2])%-(%a+)%-(%x%x%x%x%x%x)$")
   if not mode then return end
   if not current then
     previous = {

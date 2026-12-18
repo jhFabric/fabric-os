@@ -1,7 +1,7 @@
 # Presenter Cursor
 
 Menu › Update › All installs this core plugin automatically. Press META+SHIFT+P or run
-**Pointermouse** (Zeiger, Lupe, Magnifier). Tab cycles through three sizes
+**Pointermouse** (Zeiger, Lupe, Magnifier). Tab cycles through two sizes
 of the 2× live lens and a laser pointer. Scroll the window underneath as usual.
 A click or another key ends the effect.
 
