@@ -6,6 +6,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed
+- Update › All now downloads every packaged plugin, including optional ones. Setup › Plugins controls which are installed and active.
+
 ### Added
 - Menu › Update › All installs Presenter Cursor automatically. This core plugin brings a live magnifier and laser pointer on META+SHIFT+P.
 

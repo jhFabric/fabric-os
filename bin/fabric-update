@@ -39,10 +39,10 @@ quickshell() {
 fabric_version() { pacman -Q fabric-os 2>/dev/null; }
 fabric_before=$(fabric_version)
 fabric_applied() {
+  # Refresh the whole plugin catalogue even on a retry with unchanged core.
+  fabric-plugin adopt || failed+=("Fabric plugins")
   [[ $(fabric_version) != "$fabric_before" ]] || return 0
   echo; echo "==> Fabric OS: $(fabric_version | cut -d' ' -f2)"
-  # Install extracted features and new defaults in this update (ADR 0012).
-  fabric-plugin adopt || echo -e "\e[33mPlugins: fabric-plugin adopt failed; run it again.\e[0m"
   fabric-user-init
   hyprctl reload >/dev/null 2>&1 || true
   fabric-shell-restart --if-running
@@ -87,7 +87,8 @@ case ${1:-all} in
     sudo pacman -Syu || exit
     quickshell
     fabric_applied
-    kernel_note ;;
+    kernel_note
+    summary ;;
   aur)
     echo "==> AUR"
     fabric-yay -Sua || exit ;;

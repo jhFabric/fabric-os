@@ -18,3 +18,4 @@ editing history away.
 | [0010](0010-core-plugins-add-ons-third-party-userspace.md) | Core, core plugins, add-ons, third party, userspace; applications out of the core; plugins bring key bindings; remove, fork, new | accepted |
 | [0011](0011-shared-shell-functions.md) | Shared shell functions: `/usr/share/fabric/sh/fabric.sh`, sourced by every bash command and plugin script | accepted |
 | [0012](0012-plugin-delivery.md) | Deliver a new core plugin once through Menu › Update › All | accepted |
+| [0013](0013-plugin-updates.md) | Update all packaged plugins and keep selection in Setup | accepted |

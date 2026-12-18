@@ -239,6 +239,12 @@ an add-on. Later removals persist (ADR 0012). `--plugins weather,claude`
 (or `all`, `none`) sets the list, `--plugins +wireguard,-weather` changes
 it; a plugin brings the plugins it `requires`.
 
+*Menu › Update › All* updates every packaged plugin. Installed plugins
+receive upgrades even when switched off. Pacman caches the other signed
+plugin archives without installing their dependencies. Setup uses the cache
+when installing a plugin. An update leaves disabled plugins off and user
+copies alone. A cache cleared between updates can be refilled on demand.
+
 *Menu › Setup › Plugins* has three lists — **Fabric-Core**, **Fabric-Extra**
 (the add-ons) and **User plugins** — with the ones that are on first and the
 ones that are off or not installed at the end. Enter switches a plugin on

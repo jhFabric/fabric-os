@@ -19,8 +19,8 @@
 #                                   plugins' key bindings (fabric-user-init
 #                                   runs it at every login)
 #   fabric-plugin adopt [--check]   install extracted features and new defaults
-#                                   (fabric-update runs it) and name
-#                                   the new add-ons; --check only lists them
+#                                   (fabric-update runs it) and cache
+#                                   remaining packages; --check lists installs
 #   fabric-plugin choices KIND      menu lists: all, available, removable,
 #                                   forkable, own
 #   fabric-plugin rows TIER         Menu › Setup › Plugins: core, extra or own
@@ -308,10 +308,17 @@ EOF
 adopt() {
   [[ -f $INDEX ]] || fab_die "no plugin index ($INDEX)"
   local check=${1:-} known_file=$STATE/plugins-known delivered_file=$STATE/plugins-delivered
+  local disabled=()
+  if [[ -s $CONF ]]; then
+    mapfile -t disabled < <(jq -r '.disabled[]?' "$CONF")
+  fi
   local known=() delivered=() want=() named=() id fromcore tier deliver
   [[ -f $known_file ]] && mapfile -t known <"$known_file"
   [[ -f $delivered_file ]] && mapfile -t delivered <"$delivered_file"
   while IFS=$'\t' read -r id fromcore tier deliver; do
+    # Setup disables before removal. Preserve that choice even when an
+    # already known optional package becomes a default for the first time.
+    [[ " ${disabled[*]} " == *" $id "* ]] && continue
     if [[ $tier == core && $deliver == true ]]; then
       [[ " ${delivered[*]} " == *" $id "* ]] && continue
       delivered+=("$id")
@@ -341,6 +348,17 @@ adopt() {
   { [[ ${#known[@]} -gt 0 ]] && printf '%s\n' "${known[@]}"; jq -r 'keys[]' "$INDEX"; } |
     sed '/^$/d' | sort -u | fab_write "$known_file"
   reload_hypr
+
+  # Installed plugins (including disabled ones) already went through -Syu.
+  # Download only the other plugin archives. Setup resolves dependencies
+  # when the user chooses installation. Keep --check free of side effects.
+  local archives=()
+  while IFS= read -r id; do
+    packaged "$id" || archives+=("fabric/fabric-plugin-$id")
+  done < <(jq -r 'keys[]' "$INDEX")
+  if ((${#archives[@]})); then
+    sudo pacman -Swdd --noconfirm "${archives[@]}"
+  fi
 }
 
 # Menu lists: "label<TAB>detail<TAB>value"; the detail stays short (the
@@ -443,6 +461,11 @@ act() {
     [[ $what == on ]] || exit 130
     [[ -f $INDEX ]] && jq -r --arg id "$id" '.[$id] | "\u001b[1m\(.name // $id)\u001b[0m\n\n\(.description // "")\n"' "$INDEX"
     install_plugin "$id"
+    # A previous removal can leave this ID in the disabled list.
+    if [[ -s $CONF ]]; then
+      save_disabled "map(select(. != \"$id\"))"
+      reload_hypr
+    fi
     return
   fi
   local name enabled own tier
