@@ -6,7 +6,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Changed
+- Bluetooth panel: a × on a paired device removes its pairing; a right click
+  no longer forgets the device.
+
 ### Fixed
+- Bluetooth panel: a removed device can be paired again after Scan. The
+  adapter is now made pairable before scanning and pairing.
 - Fastfetch shows its full system summary alongside the themed logo again,
   including when launched from the System Manager menu.
 

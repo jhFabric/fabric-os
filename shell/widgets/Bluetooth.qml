@@ -5,8 +5,9 @@ import qs
 import qs.components
 
 // Bluetooth: off, on, or connected. The panel switches the adapter, lists the
-// paired devices (click connects or disconnects) and, while scanning, the
-// devices nearby (click pairs). Hidden without an adapter.
+// paired devices (click connects or disconnects, × removes the pairing) and,
+// while scanning, the devices nearby (click pairs, so a removed device can be
+// paired again). Hidden without an adapter.
 BarButton {
   id: root
 
@@ -24,6 +25,14 @@ BarButton {
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
     else if (button === Qt.RightButton && adapter) adapter.enabled = !adapter.enabled
+  }
+
+  // BlueZ only bonds while the adapter is pairable; without a bond a mouse
+  // or keyboard refuses the pairing (AuthenticationFailed).
+  function pair(d) {
+    if (adapter && !adapter.pairable) adapter.pairable = true
+    d.trusted = true
+    d.pair()
   }
 
   function battery(d) { return d.batteryAvailable ? Math.round(d.battery * 100) + "%" : "" }
@@ -59,10 +68,9 @@ BarButton {
                 : modelData.state === BluetoothDeviceState.Disconnecting ? "disconnecting…" : ""
           value: modelData.connected ? root.battery(modelData) || "connected" : ""
           active: modelData.connected
-          onClicked: (button) => {
-            if (button === Qt.RightButton) modelData.forget()
-            else modelData.connected = !modelData.connected
-          }
+          removable: true
+          onClicked: (button) => { if (button === Qt.LeftButton) modelData.connected = !modelData.connected }
+          onRemoved: modelData.forget()
         }
       }
 
@@ -74,7 +82,7 @@ BarButton {
           icon: Theme.glyph(0xF00AF)
           text: modelData.name
           detail: modelData.pairing ? "pairing…" : ""
-          onClicked: { modelData.trusted = true; modelData.pair() }
+          onClicked: (button) => { if (button === Qt.LeftButton) root.pair(modelData) }
         }
       }
 
@@ -85,9 +93,11 @@ BarButton {
         Button2 {
           text: root.adapter && root.adapter.discovering ? "Stop scan" : "Scan"
           active: root.adapter && root.adapter.discovering
-          onClicked: root.adapter.discovering = !root.adapter.discovering
+          onClicked: {
+            if (!root.adapter.discovering && !root.adapter.pairable) root.adapter.pairable = true
+            root.adapter.discovering = !root.adapter.discovering
+          }
         }
-        Label { anchors.verticalCenter: parent.verticalCenter; text: "right click forgets"; color: Theme.base03; font.pixelSize: 10 }
       }
     }
   }

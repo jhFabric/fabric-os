@@ -4,7 +4,8 @@ import qs
 // A clickable list row in a panel: glyph, label, a dim second line, a dim
 // value on the right. Grounds in three steps: the key cursor or the pointer
 // one grey lighter than the panel, what is chosen (`active`: the current
-// output, the connected device…) one more, with violet text.
+// output, the connected device…) one more, with violet text. `removable`
+// adds a × at the right edge, as on a notification; it sends `removed`.
 Item {
   id: row
 
@@ -19,12 +20,14 @@ Item {
   property string picker: ""
   readonly property bool favourite: picker !== "" && Favourites.is(picker, favKey)
   property bool enabled: true
+  property bool removable: false
   // The panel's key cursor (Popup.qml).
   property bool navigable: true
   property bool keyFocus: false
   function activate() { if (enabled) clicked(Qt.LeftButton) }
 
   signal clicked(int button)
+  signal removed()
 
   width: parent ? parent.width : 280
   height: detail !== "" ? 44 : 34
@@ -55,9 +58,20 @@ Item {
 
   Label {
     id: val
-    anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+    anchors { right: remove.left; rightMargin: row.removable ? 10 : 0; verticalCenter: parent.verticalCenter }
     text: row.favourite ? (row.value !== "" ? row.value + "  \u2605" : "\u2605") : row.value
     color: row.favourite ? Theme.accent : Theme.muted
+    font.pixelSize: 12
+  }
+
+  Text {
+    id: remove
+    anchors { right: parent.right; rightMargin: row.removable ? 10 : 8; verticalCenter: parent.verticalCenter }
+    width: row.removable ? implicitWidth : 0
+    visible: row.removable
+    text: "\uF00D"
+    color: removeMouse.containsMouse ? Theme.accent : Theme.muted
+    font.family: Theme.fontFamily
     font.pixelSize: 12
   }
 
@@ -69,5 +83,16 @@ Item {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.PointingHandCursor
     onClicked: (e) => row.clicked(e.button)
+  }
+
+  // Above the row's own area, so a click on × only removes.
+  MouseArea {
+    id: removeMouse
+    visible: row.removable && row.enabled
+    anchors.fill: remove
+    anchors.margins: -6
+    hoverEnabled: true
+    cursorShape: Qt.PointingHandCursor
+    onClicked: row.removed()
   }
 }
