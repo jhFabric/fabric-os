@@ -504,7 +504,7 @@ local function dismiss()
 end
 fabric.dismiss = dismiss
 hl.bind(mainMod .. " + Q", function()
-  if not dismiss() then hl.dispatch(hl.dsp.window.close()) end
+  if not fabric.dismiss() then hl.dispatch(hl.dsp.window.close()) end
 end, { description = "Close: what lies on top, else the window" })
 
 -- Apps

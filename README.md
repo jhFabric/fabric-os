@@ -219,6 +219,7 @@ and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 `streaming`, `firewall` (ufw in the menu), `commands` (Fabric's launcher
 commands), `translator` (the offline translator), `vm` (virtual machines
 on libvirt), `crash` (a notice when one of your programs crashes). An *add-on* is not installed by default: `wireguard`,
+[`presenter-cursor`](plugins/presenter-cursor/README.md) (META+SHIFT+P),
 `drives` (format USB sticks, flash images), `ollama` (local language
 models), `docker` (compose projects and containers, also on a host over SSH). The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.
