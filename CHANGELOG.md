@@ -7,7 +7,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
-- Presenter Cursor (add-on) brings a live magnifier and laser pointer on META+SHIFT+P.
+- Menu › Update › All installs Presenter Cursor automatically. This core plugin brings a live magnifier and laser pointer on META+SHIFT+P.
 
 ### Changed (2026-12-17, Keybindings)
 - Ctrl+N creates a shortcut even while filtering the list. Typing N searches.

@@ -45,7 +45,7 @@ install:
 	find $(SHARE) -type d -exec chmod 755 {} +
 	find $(SHARE) -type f -exec chmod 644 {} +
 	chmod 755 $(SHARE)/plymouth/make-images.py
-	jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), requires: (.requires // []), description}}) | from_entries' plugins/*/plugin.json >$(SHARE)/plugin-index.json
+	jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), installOnUpdate: (.installOnUpdate // false), requires: (.requires // []), description}}) | from_entries' plugins/*/plugin.json >$(SHARE)/plugin-index.json
 	chmod 644 $(SHARE)/plugin-index.json
 	install -d $(DESTDIR)/etc/xdg/quickshell
 	ln -sfn $(PREFIX)/share/fabric/shell $(DESTDIR)/etc/xdg/quickshell/fabric
@@ -82,7 +82,7 @@ install-plugin:
 
 check:
 	@for f in plugins/*/plugin.json; do jq -e '.id and .api' $$f >/dev/null || { echo "$$f: id and api required"; exit 1; }; done
-	@for f in plugins/*/plugin.json; do jq -e '(.tier // "addon") | IN("core", "addon")' $$f >/dev/null || { echo "$$f: tier is core or addon (ADR 0010)"; exit 1; }; \
+	@for f in plugins/*/plugin.json; do jq -e '((.tier // "addon") | IN("core", "addon")) and (.installOnUpdate == null or .installOnUpdate == false or (.installOnUpdate == true and .tier == "core"))' $$f >/dev/null || { echo "$$f: tier is core or addon (ADR 0010)"; exit 1; }; \
 	  for r in $$(jq -r '.requires // [] | .[]' $$f); do [ -f plugins/$$r/plugin.json ] || { echo "$$f: requires unknown plugin $$r"; exit 1; }; done; \
 	  h=$$(jq -r '.hypr // empty' $$f); [ -z "$$h" ] || [ -f "$$(dirname $$f)/$$h" ] || { echo "$$f: hypr file $$h missing"; exit 1; }; \
 	  jq -e '(.capture // []) | all(.id and .name and .command)' $$f >/dev/null || { echo "$$f: every capture mode needs id, name and command"; exit 1; }; \
@@ -98,6 +98,7 @@ check:
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
 	@bash tests/agents.sh
+	@FABRIC_SH=share/sh bash tests/plugin-adopt.sh
 	@python3 tests/keybindings.py
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \

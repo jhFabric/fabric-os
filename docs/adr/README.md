@@ -17,3 +17,4 @@ editing history away.
 | [0009](0009-updates-from-the-fabric-repository.md) | Updates from the signed `[fabric]` pacman repository, built from every push to main | accepted |
 | [0010](0010-core-plugins-add-ons-third-party-userspace.md) | Core, core plugins, add-ons, third party, userspace; applications out of the core; plugins bring key bindings; remove, fork, new | accepted |
 | [0011](0011-shared-shell-functions.md) | Shared shell functions: `/usr/share/fabric/sh/fabric.sh`, sourced by every bash command and plugin script | accepted |
+| [0012](0012-plugin-delivery.md) | Deliver a new core plugin once through Menu › Update › All | accepted |

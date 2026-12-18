@@ -218,8 +218,8 @@ and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 `webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
 `streaming`, `firewall` (ufw in the menu), `commands` (Fabric's launcher
 commands), `translator` (the offline translator), `vm` (virtual machines
-on libvirt), `crash` (a notice when one of your programs crashes). An *add-on* is not installed by default: `wireguard`,
-[`presenter-cursor`](plugins/presenter-cursor/README.md) (META+SHIFT+P),
+on libvirt), [`presenter-cursor`](plugins/presenter-cursor/README.md) (META+SHIFT+P),
+`crash` (a notice when one of your programs crashes). An *add-on* is not installed by default: `wireguard`,
 `drives` (format USB sticks, flash images), `ollama` (local language
 models), `docker` (compose projects and containers, also on a host over SSH). The outside programs a plugin wraps are its *third
 party*; the user's own and forked plugins are *userspace*.
@@ -233,7 +233,9 @@ user's own, `~/.local/share/fabric/plugins/` (same id wins).
 `./install.sh` installs the core plugins the first time and afterwards keeps
 the ones installed; a plugin cut out of the core later (`"fromCore"`) is
 added once, since the system had it before — by `install.sh`, and by
-`fabric-update` through `fabric-plugin adopt`. `--plugins weather,claude`
+`fabric-update` through `fabric-plugin adopt`. Menu › Update › All also installs a core
+plugin marked `installOnUpdate` once, even if it was previously listed as
+an add-on. Later removals persist (ADR 0012). `--plugins weather,claude`
 (or `all`, `none`) sets the list, `--plugins +wireguard,-weather` changes
 it; a plugin brings the plugins it `requires`.
 
