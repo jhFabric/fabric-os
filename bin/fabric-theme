@@ -12,7 +12,7 @@ wins. The choice is ~/.config/fabric/theme.conf (theme=… and mode=…).
 Applying a theme writes the chosen variant to ~/.config/fabric/palette.yaml
 (the shell reads it live) and generates every app's colours from it into
 ~/.local/state/fabric/theme/: Hyprland borders, foot (both variants, so foot
-follows the light/dark switch live), btop, Neovim, GTK 3/4, Qt (qt6ct and
+follows the light/dark switch live), btop, Fastfetch, fzf, eza, bat, Neovim, GTK 3/4, Qt (qt6ct and
 KDE's kdeglobals), and the editor theme "Fabric" for KWrite and Kate. Then it runs ~/.config/fabric/hooks/theme.d/* (other
 repositories theme their apps there: Firefox, VS Code, …) and recolours the
 boot splash through the one sudo rule for fabric-plymouth-theme.
@@ -28,7 +28,9 @@ boot splash through the one sudo rule for fabric-plymouth-theme.
                                     in the editor (the dark variant first)
   fabric-theme remove SLUG          remove a user theme
 """
+import hashlib
 import json
+import plistlib
 import os
 import re
 import shutil
@@ -228,6 +230,83 @@ def t_foot(slug, mode):
         text = re.sub(r"^\[main\]\n", "[main]\n" + line + "\n", text, count=1, flags=re.M) \
             if re.search(r"^\[main\]", text, re.M) else line + "\n" + text
         write(ini, text)
+
+
+def app_default(relative, text):
+    """Update an unmodified generated file only. A personal config wins."""
+    path = CONFIG / relative
+    stamp = OUT / "defaults" / (relative + ".sha256")
+    if path.is_symlink():
+        return False
+    if path.exists():
+        if not stamp.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != stamp.read_text():
+            return False
+        if path.read_text() == text:
+            return True
+    write(path, text)
+    write(stamp, hashlib.sha256(text.encode()).hexdigest())
+    return True
+
+
+def t_fastfetch(s, mode):
+    if (CONFIG / "fastfetch/config.json").exists():
+        return
+    teal, accent = "#" + s["base0B"], "#" + s["base09"]
+    colors = dict(keys=teal, title=accent, output="#" + s["base06"],
+                  separator="#" + mix(s["base06"], s["base00"], .30))
+    data = {"logo": {"color": {"1": teal, "2": accent}}, "display": {"color": colors}}
+    app_default("fastfetch/config.jsonc", json.dumps(data, indent=2) + "\n")
+
+
+def t_fzf(s, mode):
+    colors = {"bg": "0", "fg": "6", "bg+": "1", "fg+": "7", "hl": "B", "hl+": "B",
+              "pointer": "9", "marker": "E", "prompt": "9", "border": "B", "spinner": "C"}
+    values = [key + ":#" + s["base0" + slot] for key, slot in colors.items()]
+    values.append("info:#" + mix(s["base06"], s["base00"], .30))
+    write(OUT / "fzf", "--color=" + ",".join(values) + "\n")
+
+
+def t_eza(s, mode):
+    if (CONFIG / "eza/theme.yaml").exists():
+        return
+    groups = {
+        "filekinds": dict(normal="6", directory="C", symlink="B", executable="B", broken_symlink="8"),
+        "perms": dict(user_read="A", user_write="9", user_execute_file="B"),
+        "git": dict(new="B", modified="A", deleted="8", renamed="E", conflicted="8"),
+        "file_type": dict(image="E", video="F", music="B", compressed="9", document="6"),
+    }
+    lines = ["# Fabric OS :: eza colours (fabric-theme)"]
+    for group, items in groups.items():
+        lines.append(group + ":")
+        for key, slot in items.items():
+            lines.append(f'  {key}: {{foreground: "#{s["base0" + slot]}"}}')
+    app_default("eza/theme.yml", "\n".join(lines) + "\n")
+
+
+def t_bat(s, mode):
+    # TextMate scopes use the same syntax roles as the graphical editors.
+    settings = [{"settings": {"background": "#" + s["base00"], "foreground": "#" + s["base06"],
+                              "selection": "#" + s["base02"]}}]
+    for scope, slot in (
+        ("comment", "03"), ("string", "0B"), ("constant.numeric, constant.language", "09"),
+        ("keyword, storage.modifier", "0F"), ("entity.name.type, storage.type, support.type", "0A"),
+        ("entity.name.function, variable.function, meta.function-call.function, keyword.operator", "0D"),
+        ("support.function, support.class, variable.language", "0C"),
+        ("entity.name.tag, markup.heading", "0E"), ("entity.other.attribute-name", "0A"),
+        ("invalid, markup.deleted", "08"), ("markup.inserted", "0B"), ("markup.changed", "09"),
+    ):
+        settings.append({"scope": scope, "settings": {"foreground": "#" + s["base" + slot]}})
+    data = plistlib.dumps({"name": "Fabric", "settings": settings}, sort_keys=False)
+    if not app_default("bat/themes/Fabric.tmTheme", data.decode()):
+        return
+    # Record success only after bat accepted the theme. A cache clear or
+    # failed build must be retried even when the palette did not change.
+    stamp = OUT / "bat-cache"
+    digest = hashlib.sha256(data).hexdigest()
+    if not (stamp.exists() and stamp.read_text() == digest and (CACHE / "bat/themes.bin").exists()):
+        subprocess.run(["bat", "cache", "--build"], stdout=subprocess.DEVNULL, check=True, timeout=30)
+        write(stamp, digest)
+    app_default("bat/config", "# Fabric OS :: bat colours (fabric-theme)\n--theme=Fabric\n")
 
 
 def t_btop(s, mode):
@@ -500,7 +579,8 @@ def apply(reload=True):
     slug, mode = choice()
     s = scheme(slug, mode)
     OUT.mkdir(parents=True, exist_ok=True)
-    for target in (t_palette, t_hyprland, t_btop, t_neovim, t_gtk, t_qt, t_kate):
+    for target in (t_palette, t_hyprland, t_btop, t_fastfetch, t_fzf, t_eza, t_bat,
+                   t_neovim, t_gtk, t_qt, t_kate):
         try:
             target(s, mode)
         except Exception as e:      # one broken target must not stop the others

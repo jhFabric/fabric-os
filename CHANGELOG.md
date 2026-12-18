@@ -6,6 +6,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-18
+
+### Added
+- Fastfetch, fzf, eza and bat follow the selected colour scheme in both modes.
+  Log in again after updating to generate the colours and start a new shell.
+  Existing personal configuration files and edits take precedence.
+
 ### Changed
 - Presenter Cursor starts with the laser. Tab switches to the small lens, then the large lens and back to the laser.
 - Update › All now downloads every packaged plugin, including optional ones. Setup › Plugins controls which are installed and active.

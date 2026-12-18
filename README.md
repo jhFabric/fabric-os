@@ -3,11 +3,11 @@
 A desktop on **Arch Linux, Hyprland and Quickshell** that changes only when
 its user decides it should.
 
-> Status: v0.1 in progress — the architecture release (see `CHANGELOG.md`
-> and `docs/adr/`). Not yet published.
-
 ## Principles
 
+- **One system palette.** Applications shipped by default should follow
+  the active Base16 scheme and mode automatically. The core provides any
+  required colour integration. See [ADR 0014](docs/adr/0014-default-application-colours.md).
 - **Nothing changes unless the user decides it.** No unattended migrations,
   no packages installed or removed by an update, no swapped display manager
   or boot splash. Updates only add; what they may change is the update

@@ -16,6 +16,10 @@ fi
 # A shell restarted by an update in here (fabric-update) kept it, and every
 # fabric-dialog it started ran without a window from then on.
 unset FABRIC_DIALOG_INNER
+# Read fresh colours on every invocation, including the fzf Bash bindings.
+if [[ ! -v FZF_DEFAULT_OPTS_FILE && -r ${XDG_STATE_HOME:-$HOME/.local/state}/fabric/theme/fzf ]]; then
+  export FZF_DEFAULT_OPTS_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/fabric/theme/fzf"
+fi
 "$@"
 status=$?
 # 130: cancelled (Esc in fzf, Ctrl+C) — nothing to read, close at once.

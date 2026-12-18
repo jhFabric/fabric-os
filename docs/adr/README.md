@@ -19,3 +19,4 @@ editing history away.
 | [0011](0011-shared-shell-functions.md) | Shared shell functions: `/usr/share/fabric/sh/fabric.sh`, sourced by every bash command and plugin script | accepted |
 | [0012](0012-plugin-delivery.md) | Deliver a new core plugin once through Menu › Update › All | accepted |
 | [0013](0013-plugin-updates.md) | Update all packaged plugins and keep selection in Setup | accepted |
+| [0014](0014-default-application-colours.md) | Default applications follow the selected Base16 palette through the core | accepted |

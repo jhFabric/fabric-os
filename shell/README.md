@@ -397,6 +397,17 @@ qt5ct (Fusion with the palette; `QT_QPA_PLATFORMTHEME=qt6ct` in
 `hyprland.lua`), KDE's `kdeglobals`, and the editor theme "Fabric" for KWrite
 and Kate (`~/.local/share/org.kde.syntax-highlighting/themes/fabric.theme`,
 chosen in `kwriterc` and `katerc`; same slots as the Plateau VS Code theme).
+
+Fastfetch reads logo and display colours from `fastfetch/config.jsonc`,
+eza reads `eza/theme.yml` and bat uses `bat/config` and
+`bat/themes/Fabric.tmTheme` under the XDG config directory. The generator
+records a checksum for each file under `$XDG_STATE_HOME/fabric/theme/defaults`.
+It leaves existing personal files, symlinks and later edits alone. Removing
+a generated file lets the next apply recreate it. bat rebuilds its cache
+when its theme changes. Bash and menu dialogs point fzf at the current
+`fabric/theme/fzf` in the XDG state directory unless the user has set
+`FZF_DEFAULT_OPTS_FILE`. New invocations read the new colours.
+
 Then `~/.config/fabric/hooks/theme.d/*`
 run with `FABRIC_THEME`, `FABRIC_THEME_MODE` and `FABRIC_PALETTE` set
 (Fabric-Userspace-Jonas themes Firefox, Thunderbird, VS Code, Claude Code and an

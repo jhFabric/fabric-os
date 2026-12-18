@@ -25,6 +25,10 @@ if command -v eza >/dev/null; then
   alias lt='eza --tree --level=2'
 fi
 command -v zoxide >/dev/null && eval "$(zoxide init bash)"
+# Read fresh colours on every invocation, including the fzf Bash bindings.
+if [[ ! -v FZF_DEFAULT_OPTS_FILE && -r ${XDG_STATE_HOME:-$HOME/.local/state}/fabric/theme/fzf ]]; then
+  export FZF_DEFAULT_OPTS_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/fabric/theme/fzf"
+fi
 [[ -r /usr/share/fzf/key-bindings.bash ]] && . /usr/share/fzf/key-bindings.bash
 [[ -r /usr/share/fzf/completion.bash ]] && . /usr/share/fzf/completion.bash
 command -v starship >/dev/null && eval "$(starship init bash)"
