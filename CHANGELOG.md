@@ -6,6 +6,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ## Unreleased
 
+### Added
+- Automated tests now cover a personal plugin fork and disabled key bindings
+  alongside another user who follows the packaged defaults.
+
 ### Changed
 - Bluetooth panel: a × on a paired device removes its pairing; a right click
   no longer forgets the device.

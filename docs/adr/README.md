@@ -20,3 +20,4 @@ editing history away.
 | [0012](0012-plugin-delivery.md) | Deliver a new core plugin once through Menu › Update › All | accepted |
 | [0013](0013-plugin-updates.md) | Update all packaged plugins and keep selection in Setup | accepted |
 | [0014](0014-default-application-colours.md) | Default applications follow the selected Base16 palette through the core | accepted |
+| [0015](0015-one-desktop.md) | One desktop, first-session guidance and personal choices across updates | accepted |
