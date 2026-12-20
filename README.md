@@ -8,19 +8,24 @@ its user decides it should.
 - **One system palette.** Applications shipped by default should follow
   the active Base16 scheme and mode automatically. The core provides any
   required colour integration. See [ADR 0014](docs/adr/0014-default-application-colours.md).
-- **Nothing changes unless the user decides it.** No unattended migrations,
-  no packages installed or removed by an update, no swapped display manager
-  or boot splash. Updates only add; what they may change is the update
-  contract (`docs/adr/0003-configuration-layers-and-the-update-contract.md`).
+- **Updates preserve personal choices.** See the [update contract](docs/adr/0003-configuration-layers-and-the-update-contract.md)
+  and [machine delivery rules](docs/delivery-safety.md) for default plugins,
+  explicit package removals and migration from earlier releases.
 - **Defaults are read, not copied.** Fabric OS's defaults live in
   `/usr/share/fabric`; the user's files hold only what the user changed.
 - **Plain Arch.** A pacman package on an ordinary Arch install; Arch
-  repositories and the AUR only, no third-party package repository.
+  repositories, the AUR and the signed Fabric repository.
 - **Proven before it ships.** `make check` passes; install, setup, login,
   lock, firewall and boot changes are tested in the VM (`vm/`) first.
 - **One place for every change.** Core, plugin, dependency, `fabric-setup`,
   the user's layer or the user's dotfiles — decided by
   `docs/adr/0007-where-a-change-goes.md`.
+
+## Data recovery
+
+See [personal configuration](docs/config-safety.md) for validation and recovery,
+[plugin delivery](docs/delivery-safety.md) for upgrades across accounts and
+[file backups](docs/backup-safety.md) for setup, boot and PAM recovery.
 
 ## Install
 
@@ -235,7 +240,8 @@ the ones installed; a plugin cut out of the core later (`"fromCore"`) is
 added once, since the system had it before — by `install.sh`, and by
 `fabric-update` through `fabric-plugin adopt`. Menu › Update › All also installs a core
 plugin marked `installOnUpdate` once, even if it was previously listed as
-an add-on. Later removals persist (ADR 0012). `--plugins weather,claude`
+an add-on on a machine with reliable removal history. Migration treats
+ambiguous absences as deliberate. Later removals persist across accounts. `--plugins weather,claude`
 (or `all`, `none`) sets the list, `--plugins +wireguard,-weather` changes
 it; a plugin brings the plugins it `requires`.
 

@@ -12,20 +12,11 @@ import Quickshell.Io
 Singleton {
   id: features
 
-  property var values: ({})
+  readonly property bool available: source.value !== null
+  readonly property var values: source.value || ({})
 
-  FileView {
-    path: Quickshell.env("HOME") + "/.config/fabric/features.json"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: features.apply(text())
-    onLoadFailed: features.apply("{}")
-  }
-
-  function apply(json) {
-    let f = {}
-    try { f = JSON.parse(json) || {} } catch (e) {}
-    values = (f && typeof f === "object") ? f : {}
+  JsonFile {
+    id: source
+    domain: "features"
   }
 }

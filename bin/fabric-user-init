@@ -44,9 +44,11 @@ mark() { grep -qx "$1" "$DONE" || echo "$1" >>"$DONE"; }
 # Move a file or folder aside, never delete it.
 aside() {
   local dest
-  dest="$STATE/pre-v0.1/$(date +%Y%m%d-%H%M%S)/${1#"$HOME"/}"
+  mkdir -p "$STATE/pre-v0.1"
+  dest=$(mktemp -d "$STATE/pre-v0.1/$(date +%Y%m%d-%H%M%S).XXXXXXXX")
+  dest="$dest/${1#"$HOME"/}"
   mkdir -p "$(dirname "$dest")"
-  mv "$1" "$dest"
+  mv -T --update=none-fail -- "$1" "$dest"
   say "moved aside: ${1/#$HOME/\~} → ${dest/#$HOME/\~}"
 }
 
@@ -56,11 +58,10 @@ if [[ ! -e $hypr && ! -L $hypr ]]; then
   install -Dm644 "$SKEL/.config/hypr/hyprland.lua" "$hypr"
   say "~/.config/hypr/hyprland.lua (loads $SHARE/hypr/hyprland.lua)"
 elif [[ -f $hypr && ! -L $hypr && $(head -1 "$hypr") == '-- Fabric OS :: Hyprland defaults'* ]]; then
-  # A full copy from an install before v0.1. Written in place: Hyprland
+  # A full copy from an install before v0.1. Replaced atomically: Hyprland
   # reloads the moment the file changes and errors if it is briefly missing.
-  cp -a "$hypr" "$hypr.pre-fabric"
-  cat "$SKEL/.config/hypr/hyprland.lua" >"$hypr"
-  say "~/.config/hypr/hyprland.lua: now a stub (the old copy is hyprland.lua.pre-fabric)"
+  /usr/lib/fabric/fabric-host-files put "$SKEL/.config/hypr/hyprland.lua" "$hypr"
+  say "~/.config/hypr/hyprland.lua: now a stub (saved as hyprland.lua.pre-fabric*)"
 fi
 
 # --- bash: one line in ~/.bashrc loads Fabric's defaults ---------------------
@@ -69,14 +70,17 @@ rc=$HOME/.bashrc
 if [[ -L $rc ]]; then
   : # A link belongs to whoever placed it (a dotfiles repository): left alone.
 elif ! grep -qsF '/usr/share/fabric/bash/bashrc' "$rc"; then
-  if [[ -f $rc && $(head -1 "$rc") == '# ~/.bashrc :: Fabric OS'* ]]; then
-    # A full copy from an install before v0.1: back to Arch's own ~/.bashrc.
-    cp -a "$rc" "$rc.pre-fabric"
-    cp /etc/skel/.bashrc "$rc"
-  elif [[ ! -e $rc ]]; then
-    cp /etc/skel/.bashrc "$rc"
+  source_rc=$rc
+  if [[ ! -e $rc || $(head -1 "$rc") == '# ~/.bashrc :: Fabric OS'* ]]; then
+    source_rc=$SKEL/.bashrc
   fi
-  printf '\n%s\n' "$line" >>"$rc"
+  (
+    tmp=$(mktemp)
+    trap 'rm -f "$tmp"' EXIT
+    cat "$source_rc" >"$tmp"
+    printf '\n%s\n' "$line" >>"$tmp"
+    /usr/lib/fabric/fabric-host-files put "$tmp" "$rc"
+  )
   say "~/.bashrc: loads $SHARE/bash/bashrc"
 fi
 
@@ -135,21 +139,13 @@ fi
 # A plugin package installed or removed since the last login (or an update)
 # changes which hypr files Hyprland should load; rewrite the list and reload
 # Hyprland when it changed.
-# Plugins an update cut out of the core are installed here as well: the
-# fabric-update that brought this version may still be the old script
-# (bash keeps reading the file it started with), which does not know
-# `fabric-plugin adopt`, but it runs this fabric-user-init. At login there
-# is no terminal for sudo: a notification asks for an update instead.
+# Only an update or explicit adopt may install machine packages.
 if command -v fabric-plugin >/dev/null; then
-  if pending=$(fabric-plugin adopt --check 2>/dev/null); then
-    if (( quiet )); then
-      notify-send -a "Fabric OS" "Plugins to install" \
-        "Fabric OS moved apps into plugins: $pending. Run Menu › Update › All." 2>/dev/null || true
-    else
-      fabric-plugin adopt || say "plugins: 'fabric-plugin adopt' failed; run it again"
-    fi
+  if (( quiet )) && pending=$(fabric-plugin adopt --check); then
+    notify-send -a "Fabric OS" "Plugins to install" \
+      "Fabric OS moved apps into plugins: $pending. Run Menu › Update › All." 2>/dev/null || true
   fi
-  fabric-plugin hypr --reload 2>/dev/null || true
+  fabric-plugin hypr --reload || { echo "Fabric plugin bindings unavailable" >&2; exit 1; }
 fi
 
 # --- Desktop settings: once, so the user's own choices stay ----------------

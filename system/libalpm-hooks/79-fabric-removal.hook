@@ -1,0 +1,12 @@
+# A removal before first delivery is still an explicit machine decision.
+[Trigger]
+Type = Package
+Operation = Remove
+Target = fabric-plugin-*
+
+[Action]
+Description = Preserving Fabric plugin removals...
+When = PreTransaction
+Exec = /usr/lib/fabric/fabric-delivery remove
+NeedsTargets
+AbortOnFail

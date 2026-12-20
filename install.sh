@@ -14,7 +14,7 @@
 #   --plugins LIST                 Fabric's plugins: ids ("weather,claude"), "all"
 #                                  or "none" set the list, plugins left out are
 #                                  removed; "+id" adds, "-id" removes. Default:
-#                                  all on a first install, else the ones
+#                                  core on a first install, else the ones
 #                                  installed (a removed one stays removed)
 #   --yes                          no questions from pacman and yay
 #
@@ -81,36 +81,34 @@ fab_step "Fabric OS packages"
 srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
 mapfile -t available < <(for f in "$REPO"/plugins/*/plugin.json; do basename "$(dirname "$f")"; done)
 
-# Which plugins. A first install gets the core plugins ("tier": "core", ADR
-# 0010); add-ons are named and come with --plugins +<id>. An update keeps the ones
-# installed, so a plugin its user removed stays removed; a plugin this
-# system has not seen before is added only when it was cut out of the core
-# ("fromCore" in its plugin.json: the system had it as part of fabric-os),
-# other new ones are only named. --plugins sets the list (ids, "all",
-# "none") or changes it (+id adds, -id removes).
-state=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
-known_file=$state/plugins-known
-[[ -f $known_file || ! -f $state/plugins-chosen ]] || known_file=$state/plugins-chosen   # before 0.2
-installed_plugins() { pacman -Qq 2>/dev/null | sed -n 's/^fabric-plugin-//p'; }
+# Detect first installation from the package database. A second account
+# without any user state is still upgrading the same machine.
 has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
-from_core() { [[ $(jq -r '.fromCore // false' "$REPO/plugins/$1/plugin.json" 2>/dev/null) == true ]]; }
-
+packages=$(pacman -Qq) || fab_die "cannot read installed packages"
 want=() new=()
-tier() { jq -r '.tier // "addon"' "$REPO/plugins/$1/plugin.json" 2>/dev/null; }
-if ! pacman -Q fabric-os >/dev/null 2>&1 || [[ ! -f $known_file ]]; then
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+if ! grep -Fxq fabric-os <<<"$packages" && (( ! update )) && [[ ! -e /var/lib/fabric/plugin-delivery.json ]]; then
   for p in "${available[@]}"; do
-    if [[ $(tier "$p") == core ]]; then want+=("$p"); else new+=("$p"); fi
+    if [[ $(jq -r '.tier // "addon"' "$REPO/plugins/$p/plugin.json") == core ]]; then
+      want+=("$p")
+    else
+      new+=("$p")
+    fi
   done
 else
-  mapfile -t known <"$known_file"
-  # plugins-chosen (before 0.2) lists the plugins chosen, not those seen: a
-  # system that has it saw the first four, including any its user removed.
-  [[ $known_file != */plugins-chosen ]] || known+=(obsidian weather claude wireguard)
-  mapfile -t want < <(installed_plugins)
-  for p in "${available[@]}"; do
-    has "$p" "${known[@]}" && continue
-    if from_core "$p"; then has "$p" "${want[@]}" || want+=("$p"); else new+=("$p"); fi
-  done
+  mapfile -t want < <(sed -n 's/^fabric-plugin-//p' <<<"$packages")
+  if [[ -z $plugins ]]; then
+    # The uninstalled checkout's catalogue is read only by this account.
+    jq -s 'map({key:.id, value:.}) | from_entries' "$REPO"/plugins/*/plugin.json >"$build/index.json"
+    if pending=$(FABRIC_PLUGIN_INDEX="$build/index.json" FABRIC_DELIVERY="$REPO/libexec/fabric-delivery" \
+                 FABRIC_SH="$REPO/share/sh" "$REPO/bin/fabric-plugin" adopt --check); then
+      read -ra additions <<<"$pending"
+      want+=("${additions[@]}")
+    else
+      [[ $? == 1 ]] || fab_die "cannot check plugin choices"
+    fi
+  fi
 fi
 explicit=0
 case $plugins in
@@ -133,7 +131,11 @@ done
 # A plugin brings the plugins it requires (webapps needs browser).
 for p in "${want[@]}"; do
   for r in $(jq -r '.requires // [] | .[]' "$REPO/plugins/$p/plugin.json"); do
-    has "$r" "${want[@]}" || { want+=("$r"); echo "  $p requires $r: added"; }
+    if ! has "$r" "${want[@]}"; then
+      (( explicit )) || fab_die "$p requires absent plugin $r; review the system selection"
+      want+=("$r")
+      echo "  $p requires $r: added"
+    fi
   done
 done
 echo "  plugins: ${want[*]:-none}"
@@ -157,19 +159,19 @@ fi
 
 # makepkg's work folders and the built packages go to a temporary folder, so
 # the checkout stays clean. The packages hold the working tree as it is.
-build=$(mktemp -d)
-trap 'rm -rf "$build"' EXIT
 "$REPO/pkg/build.sh" "$build" "${want[@]}"
 files=("$build"/fabric-os-[0-9]*.pkg.tar.*)
 for p in "${want[@]}"; do files+=("$build"/fabric-plugin-"$p"-[0-9]*.pkg.tar.*); done
 sudo pacman -U "${yes[@]}" "${files[@]}"
 if (( explicit )); then
   drop=()
-  for p in $(installed_plugins); do [[ " ${want[*]} " == *" $p "* ]] || drop+=("fabric-plugin-$p"); done
+  packages=$(pacman -Qq) || fab_die "cannot read installed packages"
+  mapfile -t installed < <(sed -n 's/^fabric-plugin-//p' <<<"$packages")
+  for p in "${installed[@]}"; do [[ " ${want[*]} " == *" $p "* ]] || drop+=("fabric-plugin-$p"); done
   ((${#drop[@]})) && sudo pacman -R "${yes[@]}" "${drop[@]}"
 fi
-# Every plugin this system has now seen, chosen or not.
-mkdir -p "$state" && printf '%s\n' "${available[@]}" >"$state/plugins-known" && rm -f "$state/plugins-chosen"
+# Make an explicit selection durable even if a default is not installed.
+if (( explicit )); then sudo /usr/lib/fabric/fabric-delivery selected; fi
 
 if (( ! update )); then
   if [[ $autologin == auto ]]; then
@@ -192,12 +194,10 @@ if ! fabric-quickshell-rebuild --check >/dev/null 2>&1; then
   fabric-quickshell-rebuild --no-restart || echo "  rebuild failed: run fabric-quickshell-rebuild later" >&2
 fi
 
-# A shell already running in this session is restarted from the new files.
-# (Not while the screen is locked: fabric-shell-restart then waits for the
-# unlock.)
-if pgrep -f '^(/usr/bin/)?qs -c fabric$' >/dev/null; then
-  fabric-shell-restart --if-running && echo "  shell restarted"
-  hyprctl reload >/dev/null 2>&1 && echo "  Hyprland reloaded"
+# The restart command handles ownership, pending locks and older shells.
+fabric-shell-restart --if-running || fab_die "shell restart deferred or failed"
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  timeout -k 1 5 hyprctl reload >/dev/null || fab_die "Hyprland reload failed"
 fi
 
 echo

@@ -17,35 +17,13 @@
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-PAM_FILES=(/etc/pam.d/sudo /etc/pam.d/polkit-1)
-FIDO2_FILE=/etc/fido2/fido2
+files=/usr/lib/fabric/fabric-host-files
 SSH_AGENT_ENV=$HOME/.config/environment.d/60-fabric-ssh-agent.conf
 
-
-# Adds `auth sufficient <module…>` at the top of each PAM file, once.
-pam_add() {
-  local module=$1 line="auth      sufficient $*" f
-  for f in "${PAM_FILES[@]}"; do
-    if [[ ! -f $f ]]; then
-      [[ $f == */polkit-1 ]] || continue
-      # polkit's own file; Arch ships it under /usr/lib/pam.d.
-      if [[ -f /usr/lib/pam.d/polkit-1 ]]; then sudo cp /usr/lib/pam.d/polkit-1 "$f"
-      else printf '%s\n' 'auth      include system-auth' 'account   include system-auth' \
-        'password  include system-auth' 'session   include system-auth' | sudo tee "$f" >/dev/null
-      fi
-    fi
-    sudo grep -q "$module" "$f" || sudo sed -i "1i $line" "$f"
-  done
+pam_has() {
+  awk -v module="$1" '$1 == "auth" && $2 == "sufficient" && $3 == module { found=1 }
+                        END { exit !found }' /etc/pam.d/sudo
 }
-
-pam_remove() {
-  local f
-  for f in "${PAM_FILES[@]}"; do
-    [[ -f $f ]] && sudo sed -i "/^auth[[:space:]]\+sufficient[[:space:]]\+$1/d" "$f"
-  done
-}
-
-pam_has() { grep -qs "^auth[[:space:]]\+sufficient[[:space:]]\+$1" /etc/pam.d/sudo; }
 
 # USB vendors that make fingerprint readers (Synaptics, Goodix, Validity,
 # FPC, Elan's fingerprint line, AuthenTec, Upek, LighTuning, Egis, FocalTech).
@@ -81,8 +59,8 @@ fingerprint() {
         enrol_finger || exit $?
         echo "Added."; fprintd-verify "$USER" || true ;;
       "Remove all"*)
-        fprintd-delete "$USER" || true
-        pam_remove pam_fprintd.so
+        sudo "$files" pam remove pam_fprintd.so || exit 1
+        fprintd-delete "$USER" || exit 1
         echo "Removed." ;;
       *) exit 130 ;;
     esac
@@ -90,7 +68,7 @@ fingerprint() {
   fi
   fab_pkg_install --noconfirm fprintd
   enrol_finger || { echo "Enrolling failed; nothing changed."; exit 1; }
-  pam_add pam_fprintd.so
+  sudo "$files" pam add pam_fprintd.so || exit 1
   echo
   echo "Done: sudo, polkit and the lock screen now accept the fingerprint; the password still works."
   echo "Menu › Setup › User › Fingerprint again adds more fingers."
@@ -101,8 +79,7 @@ fido2() {
   if pam_has pam_u2f.so; then
     echo "A FIDO2 key is set up: sudo and polkit accept it."
     if fab_confirm "Remove all registered keys (password only)?"; then
-      pam_remove pam_u2f.so
-      sudo rm -f "$FIDO2_FILE"
+      sudo "$files" pam remove pam_u2f.so || exit 1
       echo "Removed."
     else
       exit 130
@@ -117,9 +94,7 @@ fido2() {
   echo "Touch the key when it blinks."
   local entry
   entry=$(pamu2fcfg -u "$USER") || { echo "Registering failed; nothing changed."; exit 1; }
-  sudo install -d -m755 "$(dirname "$FIDO2_FILE")"
-  echo "$entry" | sudo tee -a "$FIDO2_FILE" >/dev/null
-  pam_add pam_u2f.so cue "authfile=$FIDO2_FILE"
+  printf '%s\n' "$entry" | sudo "$files" pam add pam_u2f.so || exit 1
   echo
   echo "Done: sudo and polkit now accept the key; the password still works."
 }
@@ -137,14 +112,14 @@ is_on() {
 
 ssh_agent() {
   if [[ $1 == on ]]; then
-    systemctl --user enable --now gcr-ssh-agent.socket
-    mkdir -p "$(dirname "$SSH_AGENT_ENV")"
-    echo 'SSH_AUTH_SOCK=${XDG_RUNTIME_DIR}/gcr/ssh' >"$SSH_AGENT_ENV"
+    printf '%s\n' 'SSH_AUTH_SOCK=${XDG_RUNTIME_DIR}/gcr/ssh' | "$files" put /dev/stdin "$SSH_AGENT_ENV" || exit 1
+    systemctl --user enable --now gcr-ssh-agent.socket || exit 1
     echo "SSH agent on. It reaches every program after the next login; a key's"
     echo "passphrase is asked once and can be kept in the keyring."
   else
-    systemctl --user disable --now gcr-ssh-agent.socket
-    rm -f "$SSH_AGENT_ENV"
+    "$files" backup "$SSH_AGENT_ENV" || exit 1
+    systemctl --user disable --now gcr-ssh-agent.socket || exit 1
+    rm -f "$SSH_AGENT_ENV" || exit 1
     echo "SSH agent off (after the next login)."
   fi
 }

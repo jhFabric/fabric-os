@@ -24,8 +24,12 @@ ok "die exits 1 with prefix" '[[ "$( ( fab_die boom ) 2>&1 )" == "fabric-sh.sh: 
 ok "write atomic" 'echo hi | fab_write "$T/a/b.txt" && [[ $(cat "$T/a/b.txt") == hi ]] && [[ -z $(ls "$T/a" | grep -v b.txt) ]]'
 ok "json_set missing" 'fab_json_set "$T/j.json" ". + {a: \$v}" --arg v 1 && [[ $(jq -r .a "$T/j.json") == 1 ]]'
 ok "json_set merge" 'fab_json_set "$T/j.json" ". + {b: 2}" && [[ $(jq -c . "$T/j.json") == "{\"a\":\"1\",\"b\":2}" ]]'
-ok "json_set broken" 'echo "{oops" > "$T/k.json"; fab_json_set "$T/k.json" ". + {c: 3}" && [[ $(jq -c . "$T/k.json") == "{\"c\":3}" ]]'
-ok "json_set array -> {}" 'echo "[1]" > "$T/l.json"; fab_json_set "$T/l.json" ". + {d: 4}" && [[ $(jq -c . "$T/l.json") == "{\"d\":4}" ]]'
+for invalid in '{oops' '[1]' '' '{} {}'; do
+  printf '%s' "$invalid" >"$T/k.json"
+  if fab_json_set "$T/k.json" ". + {c: 3}" || [[ $(<"$T/k.json") != "$invalid" ]]; then
+    echo "FAIL invalid configuration replaced"; fail=1
+  fi
+done
 ok "installed bash" 'fab_installed bash'
 ok "not installed" '! fab_installed no-such-package-xyz'
 ok "pkg_install nothing missing" 'fab_pkg_install bash'

@@ -8,6 +8,26 @@
 
 -- Reference: https://wiki.hypr.land/configuring/
 
+-- Optional layers are trusted Lua. Keep failures local and leave arbitrary
+-- error payloads (which may contain private data) out of the journal.
+local function layer(path, expects_table)
+  local file, _, code = io.open(path)
+  if file then
+    file:close()
+    local chunk = loadfile(path)
+    if chunk then
+      local ok, value = pcall(chunk)
+      if ok and (not expects_table or type(value) == "table") then return value end
+      print("Fabric: runtime or structure error in " .. path)
+    else
+      print("Fabric: syntax or read error in " .. path)
+    end
+  elseif code ~= 2 then
+    print("Fabric: cannot open " .. path)
+  end
+  if expects_table then return {} end
+end
+
 ------------------
 ---- MONITORS ----
 ------------------
@@ -26,20 +46,15 @@
 local apply_saved_scales = function() end
 do
   local entries = {}
-  local load = loadfile(os.getenv("HOME") .. "/.config/fabric/hypr/scales.lua")
-  if load then
-    local ok, t = pcall(load)
-    if ok and type(t) == "table" then
-      for output, v in pairs(t) do
-        if type(v) == "number" then v = { scale = v } end
-        if type(output) == "string" and type(v) == "table" then
-          local e = { output = output,
-                      scale = type(v.scale) == "number" and v.scale or nil,
-                      mode = type(v.mode) == "string" and v.mode or nil,
-                      desc = type(v.desc) == "string" and v.desc ~= "" and v.desc or nil }
-          if e.scale or e.mode then entries[#entries + 1] = e end
-        end
-      end
+  local t = layer(os.getenv("HOME") .. "/.config/fabric/hypr/scales.lua", true)
+  for output, v in pairs(t) do
+    if type(v) == "number" then v = { scale = v } end
+    if type(output) == "string" and type(v) == "table" then
+      local e = { output = output,
+                  scale = type(v.scale) == "number" and v.scale or nil,
+                  mode = type(v.mode) == "string" and v.mode or nil,
+                  desc = type(v.desc) == "string" and v.desc ~= "" and v.desc or nil }
+      if e.scale or e.mode then entries[#entries + 1] = e end
     end
   end
   -- Does a rule's output name this saved screen?
@@ -367,8 +382,16 @@ end)
 -- the desktop. Keep the original callbacks and their options on re-enable.
 local finish_bindings = function() end
 do
-  local load = loadfile(os.getenv("HOME") .. "/.config/fabric/hypr/keybindings.lua")
-  local overrides = load and load() or {}
+  local overrides = {}
+  local path = os.getenv("HOME") .. "/.config/fabric/hypr/keybindings.lua"
+  for i, row in ipairs(layer(path, true)) do
+    if type(row) == "table" and type(row.description) == "string" and type(row.combo) == "string"
+       and (not row.run or type(row.run) == "string") then
+      overrides[#overrides + 1] = row
+    else
+      print("Fabric: invalid keybindings.lua row " .. i)
+    end
+  end
   local bind = hl.bind
   local paired, universal, paused = {}, {}, {}
   local function register(keys, action, opts)
@@ -998,11 +1021,7 @@ hl.window_rule({
 do
   local dir = os.getenv("HOME") .. "/.config/fabric/hypr/"
   for _, name in ipairs({ "keyboard", "numlock", "theme", "cursor" }) do
-    local f = io.open(dir .. name .. ".lua")
-    if f then
-      f:close()
-      dofile(dir .. name .. ".lua")
-    end
+    layer(dir .. name .. ".lua")
   end
 end
 
@@ -1016,11 +1035,7 @@ end
 -- user.lua, so the user's own file still has the last word.
 do
   local path = os.getenv("HOME") .. "/.config/fabric/hypr/plugins.lua"
-  local f = io.open(path)
-  if f then
-    f:close()
-    dofile(path)
-  end
+  layer(path)
 end
 
 -------------------------
@@ -1034,24 +1049,16 @@ do
   local config = os.getenv("HOME") .. "/.config"
   package.path = config .. "/?.lua;" .. config .. "/?/init.lua;" .. package.path
   local path = config .. "/hypr/user.lua"
-  local f = io.open(path)
-  if f then
-    f:close()
-    dofile(path)
-  end
+  layer(path)
 end
 
-finish_bindings()
+if not pcall(finish_bindings) then print("Fabric: keybindings.lua apply failed") end
 
 -- The display mode chosen in the Displays panel (fabric-display-mode: mirror
 -- or external screen only), then saved panel scales for outputs no rule named
 -- (see MONITORS). In this order, so a saved scale never undoes a mirror.
 do
   local path = os.getenv("HOME") .. "/.config/fabric/hypr/display-mode.lua"
-  local f = io.open(path)
-  if f then
-    f:close()
-    dofile(path)
-  end
+  layer(path)
 end
-apply_saved_scales()
+if not pcall(apply_saved_scales) then print("Fabric: scales.lua apply failed") end

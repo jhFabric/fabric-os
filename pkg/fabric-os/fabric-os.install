@@ -1,8 +1,8 @@
-# Fabric OS :: pacman install script. Prints what to do; changes nothing
-# itself (a package update never touches the users' homes or enables
-# anything).
+# Fabric OS :: pacman install script. Initialise machine delivery history.
+# A package update never touches homes or enables anything.
 
 post_install() {
+  /usr/lib/fabric/fabric-delivery fresh || return 1
   cat <<'EOF'
 ==> Fabric OS is installed. To switch the system over to it, run once:
       sudo fabric-setup [--autologin USER]
@@ -12,7 +12,5 @@ EOF
 }
 
 post_upgrade() {
-  # Hyprland and the shell read the new defaults at the next login;
-  # `hyprctl reload` and a shell restart apply them at once.
-  :
+  /usr/lib/fabric/fabric-delivery init
 }

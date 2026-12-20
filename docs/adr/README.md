@@ -21,3 +21,4 @@ editing history away.
 | [0013](0013-plugin-updates.md) | Update all packaged plugins and keep selection in Setup | accepted |
 | [0014](0014-default-application-colours.md) | Default applications follow the selected Base16 palette through the core | accepted |
 | [0015](0015-one-desktop.md) | One desktop, first-session guidance and personal choices across updates | accepted |
+| [0016](0016-phase-zero-recovery.md) | Configuration recovery, machine delivery records and confirmed sleep | pending VM acceptance |

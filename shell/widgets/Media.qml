@@ -38,6 +38,7 @@ BarButton {
     for (const id of Object.keys(reg).sort()) {
       const m = reg[id].enabled && reg[id].media
       if (!m || !m.command || !(m.services || []).length) continue
+      if (m.setting && !Features.available) continue
       const pick = m.setting ? Features.values[m.setting] : ""
       const s = m.services.find(x => x.id === pick) || m.services[0]
       out.push({ name: s.name, command: m.command + " " + s.id,

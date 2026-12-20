@@ -42,6 +42,8 @@ install:
 	install -d $(SHARE)
 	cp -r --no-preserve=ownership shell $(SHARE)/shell
 	for d in $(DATA); do cp -r --no-preserve=ownership share/$$d $(SHARE)/$$d; done
+	find $(SHARE) -name "*.pyc" -delete
+	find $(SHARE) -type d -name __pycache__ -empty -delete
 	find $(SHARE) -type d -exec chmod 755 {} +
 	find $(SHARE) -type f -exec chmod 644 {} +
 	chmod 755 $(SHARE)/plymouth/make-images.py
@@ -94,13 +96,15 @@ check:
 	@for f in bin/* libexec/* install.sh pkg/build.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
-	  shellcheck -S warning share/sh/fabric.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
+	  shellcheck -S warning share/sh/*.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
 	@bash tests/agents.sh
 	@FABRIC_SH=share/sh bash tests/plugin-adopt.sh
 	@python3 tests/keybindings.py
 	@python3 tests/theme.py
+	@python3 tests/config.py
+	@bash tests/backups.sh
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \
 	    $(QMLLINT) -I shell $$f >/dev/null 2>&1 || { $(QMLLINT) -I shell $$f 2>&1 | grep -E '^Error' ; echo "qmllint: $$f"; exit 1; }; done; \

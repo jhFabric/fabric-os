@@ -43,9 +43,11 @@ fabric_applied() {
   fabric-plugin adopt || failed+=("Fabric plugins")
   [[ $(fabric_version) != "$fabric_before" ]] || return 0
   echo; echo "==> Fabric OS: $(fabric_version | cut -d' ' -f2)"
-  fabric-user-init
-  hyprctl reload >/dev/null 2>&1 || true
-  fabric-shell-restart --if-running
+  fabric-user-init || failed+=("Fabric user setup")
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    timeout -k 1 5 hyprctl reload >/dev/null || failed+=("Hyprland reload")
+  fi
+  fabric-shell-restart --if-running || failed+=("Fabric shell restart")
   echo "  What changed: /usr/share/doc/fabric-os/CHANGELOG.md"
 }
 
@@ -77,7 +79,7 @@ case ${1:-all} in
       echo; echo "==> Flatpak"
       flatpak update || failed+=("Flatpak")
     fi
-    quickshell
+    quickshell || failed+=("Quickshell")
     fabric_applied
     kernel_note
     summary ;;
@@ -85,7 +87,7 @@ case ${1:-all} in
     snapshot
     echo "==> Arch repositories"
     sudo pacman -Syu || exit
-    quickshell
+    quickshell || failed+=("Quickshell")
     fabric_applied
     kernel_note
     summary ;;

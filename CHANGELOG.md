@@ -15,6 +15,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Damaged personal configuration keeps the last validated choices where
+  available. Settings writers and `fab_json_set` refuse damaged originals.
+  Invalid plugin contributions and Lua errors have narrower failure boundaries.
+- Package removals survive another user's update. Earlier installations keep
+  their installed set when personal delivery histories disagree or are absent.
+- Setup preserves original backups across repeated changes. Boot edits check
+  ownership and PAM setup refuses ambiguous rules.
 - Bluetooth panel: a removed device can be paired again after Scan. The
   adapter is now made pairable before scanning and pairing.
 - Fastfetch shows its full system summary alongside the themed logo again,

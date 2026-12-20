@@ -14,39 +14,16 @@
 set -euo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-FILE="${XDG_CONFIG_HOME:-$HOME/.config}/fabric/features.json"
-
-# Settings and their defaults, from the installed plugins; values outside
-# the list are refused.
-declare -A DEFAULT=() VALUES=()
-while IFS=$'\t' read -r k d v; do DEFAULT[$k]=$d; VALUES[$k]=$v; done < <(
-  fabric-plugin list --json 2>/dev/null | jq -r '[.[] | .settings // {} | to_entries[]] | .[]
-    | [.key, (.value.default // .value.values[0]), (.value.values | join(" "))] | @tsv' 2>/dev/null || true)
-
-
-get() {
-  local v=""
-  [[ -f $FILE ]] && v="$(jq -r --arg k "$1" '.[$k] // empty' "$FILE" 2>/dev/null || true)"
-  printf '%s\n' "${v:-${DEFAULT[$1]:-}}"
-}
+config() { python3 "${FABRIC_SH:-/usr/share/fabric/sh}/../python/fabric_config.py" "$@"; }
 
 cmd="${1:-}"
 name="${2:-}"
 case "$cmd" in
-  get)
-    [[ -n ${DEFAULT[$name]+x} ]] || fab_die "unknown feature '$name'"
-    get "$name"
-    ;;
+  get) config get features "$name" ;;
   is)
-    [[ "$(get "$name")" == "${3:-}" ]]
+    setting=$(config get features "$name")
+    [[ $setting == "${3:-}" ]]
     ;;
-  set)
-    value="${3:-}"
-    [[ -n ${VALUES[$name]+x} ]] || fab_die "unknown feature '$name'"
-    [[ " ${VALUES[$name]} " == *" $value "* ]] || fab_die "$name: one of ${VALUES[$name]}"
-    fab_json_set "$FILE" '. + {($k): $v}' --arg k "$name" --arg v "$value"
-    ;;
-  *)
-    fab_usage 2
-    ;;
+  set) config set features "$name" "${3:-}" ;;
+  *) fab_usage 2 ;;
 esac

@@ -47,13 +47,8 @@ Singleton {
   // ---------------------------------------------------------------- data
 
   readonly property string basePath: Qt.resolvedUrl("menu.json").toString().replace(/^file:\/\//, "")
-  readonly property string userPath: Quickshell.env("HOME") + "/.config/fabric/menu.json"
-
   FileView { id: baseFile; path: menu.basePath; watchChanges: true; onFileChanged: reload(); onLoaded: menu.rebuild() }
-  FileView {
-    id: userFile; path: menu.userPath; watchChanges: true; printErrors: false
-    onFileChanged: reload(); onLoaded: menu.rebuild(); onLoadFailed: menu.rebuild()
-  }
+  JsonFile { id: userFile; domain: "menu"; onUpdated: menu.rebuild() }
 
   function parse(file) {
     try { return JSON.parse(file.text()) } catch (e) { return null }
@@ -69,6 +64,7 @@ Singleton {
       for (const e of extra.items) {
         const i = items.findIndex(x => x.id === e.id)
         if (i >= 0) { items[i] = merge(items[i], e); continue }
+        if (!e.label) continue // A partial override without a matching base row.
         const at = e.after ? items.findIndex(x => x.id === e.after)
                  : e.before ? items.findIndex(x => x.id === e.before) : -1
         if (at < 0) items.push(e)
@@ -137,13 +133,17 @@ Singleton {
     let t = parse(baseFile)
     if (!t) return
     const reg = Plugins.registry
-    for (const id of Object.keys(reg).sort()) {
+    if (userFile.value) for (const id of Object.keys(reg).sort()) {
       const p = reg[id]
       if (!p.enabled || !p.menu) continue
-      t = merge(t, p.setup && p.setup.ready ? gate(p.menu, readyCondition(p.setup)) : p.menu)
+      try { t = merge(t, p.setup && p.setup.ready ? gate(p.menu, readyCondition(p.setup)) : p.menu) }
+      catch (e) { console.warn("Plugin", id, "invalid menu") }
     }
-    for (const s of setups()) if (s.menu) t = addSetupRows(t, s.menu, s)
-    const user = userFile.loaded ? parse(userFile) : null
+    const user = userFile.value
+    if (user) for (const s of setups()) if (s.menu) {
+      try { t = addSetupRows(t, s.menu, s) }
+      catch (e) { console.warn("Plugin", s.id, "invalid setup menu") }
+    }
     tree = user ? merge(t, user) : t
     stack = []
   }
@@ -194,7 +194,10 @@ Singleton {
     for (const c of commands) if (c.when && conds.indexOf(c.when) < 0) conds.push(c.when)
     if (!conds.length) return
     guards.conds = conds
-    guards.command = ["bash", "-c", conds.map((c, i) => `{ if (${c}) >/dev/null 2>&1; then echo ${i}; fi; } &`).join("\n") + "\nwait"]
+    // Keep syntax errors and hangs in one condition out of its neighbours.
+    guards.command = ["bash", "-c",
+      'i=0; for c do (timeout -k 1 4 bash -c "$c" >/dev/null 2>&1 && echo "$i") & ((i++)); done; wait',
+      "fabric-guards"].concat(conds)
     guards.running = true
   }
 
@@ -229,18 +232,20 @@ Singleton {
   // ("hidden": true removes a shipped one); a new id of the user's is
   // *theirs* in the launcher. They are found by typing in the launcher
   // (tapping META), not in the menu's search.
-  readonly property string commandsUserPath: Quickshell.env("HOME") + "/.config/fabric/commands.json"
   property var commands: []
-
-  FileView {
-    id: cmdUser; path: menu.commandsUserPath; watchChanges: true; printErrors: false
-    onFileChanged: reload(); onLoaded: menu.rebuildCommands(); onLoadFailed: menu.rebuildCommands()
-  }
+  JsonFile { id: cmdUser; domain: "commands"; onUpdated: menu.rebuildCommands() }
 
   function rebuildCommands() {
-    const user = cmdUser.loaded ? parse(cmdUser) : null
+    const user = cmdUser.value
+    if (!user) { commands = []; return }
     const list = []
-    for (const cs of pluginParts("commands")) for (const c of cs) if (!list.some(x => x.id === c.id)) list.push(c)
+    const reg = Plugins.registry
+    for (const id of Object.keys(reg).sort()) {
+      if (!reg[id].enabled || !reg[id].commands) continue
+      try {
+        for (const c of reg[id].commands) if (!list.some(x => x.id === c.id)) list.push(c)
+      } catch (e) { console.warn("Plugin", id, "invalid commands") }
+    }
     for (const st of setups()) if (!list.some(x => x.id === st.id + "-setup"))
       list.push({ id: st.id + "-setup", name: st.name + ": set up", icon: "󰏗",
                   command: "fabric-dialog " + st.run, when: `! (${st.ready})` })
@@ -640,7 +645,7 @@ Singleton {
         menu.cursor = 0
       }
       menu.loadProvider(menu.current)
-      if (prompt && prompt.action === "fabric-command --save") cmdUser.reload()
+      if (prompt && prompt.action === "fabric-command --save") cmdUser.refresh()
       if (offerKeybind && stayResult.text.trim()) menu.commandSaved(JSON.parse(stayResult.text))
     }
   }

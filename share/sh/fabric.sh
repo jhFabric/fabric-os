@@ -36,7 +36,7 @@
 #                           folder, then mv; the folder is made)
 #   fab_json_set FILE FILTER [jq arguments…]
 #                           FILTER over FILE's object ({} when the file is
-#                           missing or not a JSON object), written atomically
+#                           missing), refusing invalid input and unsafe links
 #
 # Packages and privileges:
 #   fab_installed PKG…      true when every package is installed
@@ -150,8 +150,15 @@ fab_write() {
 fab_json_set() {
   local file=$1 filter=$2 old='{}'
   shift 2
-  [[ -s $file ]] && old=$(jq -ce 'objects' "$file" 2>/dev/null) || old='{}'
-  jq "$@" "$filter" <<<"$old" | fab_write "$file"
+  local result
+  [[ ! -L $file ]] || return 1
+  if [[ -e $file ]]; then
+    [[ -f $file ]] || return 1
+    old=$(jq -ces 'select(length == 1) | .[0] | objects' "$file" 2>/dev/null) || return 1
+  fi
+  result=$(jq -e "$@" "$filter" <<<"$old" 2>/dev/null) || return 1
+  result=$(jq -es 'select(length == 1) | .[0] | objects' <<<"$result") || return 1
+  printf '%s\n' "$result" | fab_write "$file"
 }
 
 # --- packages and privileges ------------------------------------------------

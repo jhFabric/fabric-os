@@ -16,7 +16,9 @@ Singleton {
   property var indicators: ({})
 
   property var shipped: ({})
-  property var user: ({})
+  // No plugin widgets while the user's layout cannot be established.
+  readonly property var user: personal.value || ({left:["menu","workspaces"], center:["clock"],
+                                                  right:["tray","audio","network","power"], indicators:{}})
 
   // null for a file that is not valid JSON (yet: an editor or a copy may be
   // half-way through writing it); the last valid state then stays in use.
@@ -44,12 +46,9 @@ Singleton {
     onFileChanged: reload()
     onLoaded: { const v = layout.parse(text(), path); if (v !== null) { layout.shipped = v; layout.apply() } }
   }
-  FileView {
-    path: Quickshell.env("HOME") + "/.config/fabric/bar.json"
-    watchChanges: true
-    printErrors: false
-    onFileChanged: reload()
-    onLoaded: { const v = layout.parse(text(), path); if (v !== null) { layout.user = v; layout.apply() } }
-    onLoadFailed: { layout.user = {}; layout.apply() }
+  JsonFile {
+    id: personal
+    domain: "bar"
+    onUpdated: layout.apply()
   }
 }

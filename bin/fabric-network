@@ -15,6 +15,7 @@
 # reaches systemd-resolved; removing the file returns to DHCP.
 set -uo pipefail
 
+files=/usr/lib/fabric/fabric-host-files
 CONF=/etc/NetworkManager/conf.d/20-fabric-dns.conf
 
 dns_now() {
@@ -41,12 +42,12 @@ reload_nm() { sudo systemctl reload NetworkManager && echo "DNS: $(dns_now)."; }
 
 dns_set() {
   case $1 in
-    dhcp) sudo rm -f "$CONF"; reload_nm ;;
+    dhcp) sudo "$files" dns dhcp && reload_nm ;;
     custom)
       dns_check "$2" >/dev/null || { dns_check "$2"; exit 1; }
-      local list; list=$(echo ${2//,/ } | tr ' ' ',')
+      local list; list=$(printf '%s\n' "${2//,/ }" | tr ' ' ',')
       printf '%s\n' '# Fabric OS: Menu › Setup › Control Center › Network › DNS' '[global-dns-domain-*]' "servers=$list" \
-        | sudo tee "$CONF" >/dev/null
+        | sudo "$files" dns custom || exit 1
       reload_nm ;;
   esac
 }
@@ -63,11 +64,8 @@ host_set() {
   local new=$1 old
   host_check "$new" >/dev/null || { host_check "$new"; exit 1; }
   old=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname)
-  sudo hostnamectl hostname "$new" || exit 1
-  # /etc/hosts may name the machine (127.0.1.1 old): follow the rename.
-  if [[ -n $old ]] && grep -qw -- "$old" /etc/hosts; then
-    sudo sed -i -E "s/(\s)${old//./\\.}(\s|\$)/\1$new\2/g" /etc/hosts
-  fi
+  [[ $new != "$old" ]] || return 0
+  sudo "$files" hostname "$old" "$new" || exit 1
   echo "Host name: $new. Programs started from now on see it; some only after a reboot."
 }
 

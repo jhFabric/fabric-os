@@ -1,0 +1,340 @@
+"""One JSON boundary for Fabric commands and the shell. Never log file contents."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+
+HOME = Path.home()
+CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or HOME / ".config") / "fabric"
+STATE = Path(os.getenv("XDG_STATE_HOME") or HOME / ".local/state") / "fabric/config"
+# One state home may serve several profiles. Never recover one into another.
+STATE /= hashlib.sha256(os.fsencode(CONFIG.absolute())).hexdigest()
+SYSTEM = Path(os.getenv("FABRIC_PLUGIN_SYSTEM") or "/usr/share/fabric/plugins")
+OWN = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share") / "fabric/plugins"
+FRESH = {"plugins": {"disabled": []}, "features": {}, "menu": {"items": []},
+         "commands": {"commands": []}, "bar": {}}
+INVALID = (OSError, ValueError, RecursionError)
+
+
+def warn(source, message):
+    print(f"fabric-config: {source}: {message}", file=sys.stderr)
+
+
+def require(ok):
+    if not ok:
+        raise ValueError()
+
+
+def text(v):
+    return isinstance(v, str) and v.strip() and "\0" not in v
+
+
+def identifier(v):
+    return text(v) and re.fullmatch("[a-z0-9][a-z0-9-]{0,39}", v)
+
+
+def unique(pairs):
+    obj = dict(pairs)
+    require(len(pairs) == len(obj) and "__proto__" not in obj)
+    return obj
+
+
+def load(path):
+    if not path.is_file():
+        raise ValueError()
+    v = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique)
+    json.dumps(v, allow_nan=False, ensure_ascii=False).encode()
+    return v
+
+
+def strings(item, fields):
+    return isinstance(item, dict) and all(text(item.get(k)) for k in fields.split())
+
+
+def command(item, patch=False):
+    return (strings(item, "id" if patch else "id name command")
+            and all(isinstance(item[k], str) for k in
+                    ("name", "command", "when", "suggest", "argument", "icon") if k in item)
+            and isinstance(item.get("hidden", False), bool)
+            and isinstance(item.get("aliases", []), list)
+            and all(text(a) for a in item.get("aliases", [])))
+
+
+def menu(node, source=None, depth=0):
+    require(depth < 40 and isinstance(node, dict) and isinstance(node.get("items"), list))
+    valid = []
+    for i, row in enumerate(node["items"]):
+        try:
+            require(strings(row, "id"))
+            for k, v in row.items():
+                if k in ("hidden", "stay", "needsSetup", "pluginMenus"):
+                    require(isinstance(v, bool))
+                elif k == "edit":
+                    require(strings(v, "provider action preview"))
+                    require(all(isinstance(value, bool if key == "stay" else str)
+                                for key, value in v.items()))
+                elif k == "open":
+                    menu(v, source, depth + 1)
+                elif k != "items":
+                    require(isinstance(v, str))
+            if "items" in row:
+                menu(row, source, depth + 1)
+            elif source:
+                require(strings(row, "label") and (text(row.get("action")) or text(row.get("provider"))))
+            valid.append(row)
+        except ValueError:
+            if not source:
+                raise
+            warn(source, f"invalid menu row at depth {depth}, index {i}")
+    node["items"] = valid
+
+
+def validate(name, v, settings):
+    require(isinstance(v, dict))
+    if name == "plugins":
+        require(isinstance(v.get("disabled"), list) and all(map(identifier, v["disabled"])))
+    elif name == "features":
+        require(v and all(text(value) and (k not in settings or value in settings[k]["values"])
+                          for k, value in v.items()))
+    elif name == "commands":
+        require(isinstance(v.get("commands"), list) and all(command(c, True) for c in v["commands"]))
+    elif name == "menu":
+        for key in ("label", "action", "provider", "when", "checked"):
+            require(key not in v or isinstance(v[key], str))
+        menu(v)
+    elif name == "bar":
+        require(any(k in v for k in ("left", "center", "right", "indicators", "_doc")))
+        require(isinstance(v.get("indicators", {}), dict))
+        require(isinstance(v.get("indicators", {}).get("lidAwake", ""), str))
+        for section in ("left", "center", "right"):
+            entries = v.get(section, [])
+            require(isinstance(entries, list))
+            for e in entries:
+                require(text(e) or strings(e, "id") or isinstance(e, dict) and e.get("type") == "button")
+    return v
+
+
+def atomic(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    require(not path.is_symlink())
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        try:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+            os.replace(f.name, path)
+        finally:
+            Path(f.name).unlink(missing_ok=True)
+
+
+def save(path, v):
+    atomic(path, (json.dumps(v, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode())
+
+
+def read(name, strict=False, settings=None, audit=False):
+    """Missing is fresh only until a file has been observed, even a broken one."""
+    path = CONFIG / (name + ".json")
+    backup = STATE / path.name
+    try:
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            if not backup.exists() and not path.is_symlink():
+                return FRESH[name].copy()
+            raise
+        v = validate(name, load(path), settings or {})
+        if name == "features" and backup.is_file():
+            try:
+                previous = load(backup)
+            except INVALID:
+                previous = None
+            if isinstance(previous, dict):
+                # The feature editor only sets values. Removing a known key
+                # is ambiguous and can silently activate another provider.
+                require(previous.keys() <= v.keys())
+    except INVALID:
+        warn(path.name, "missing or invalid, refusing writes")
+        if not audit and not backup.exists():
+            save(backup, None)
+        if not strict:
+            try:
+                v = validate(name, load(backup), settings or {})
+                warn(path.name, "using last valid configuration")
+                return v
+            except INVALID:
+                warn(path.name, "no valid fallback")
+        return None
+    if audit:
+        return v
+    try:
+        if load(backup) == v:
+            return v
+    except INVALID:
+        pass
+    save(backup, v)
+    return v
+
+
+def asset(folder, value, suffix):
+    return (text(value) and value.endswith(suffix) and not Path(value).is_absolute()
+            and ".." not in Path(value).parts and (folder / value).is_file())
+
+
+def manifest(folder, own):
+    p = load(folder / "plugin.json")
+    require(strings(p, "id name version") and p["id"] == folder.name and identifier(p["id"]))
+    require(type(p.get("api")) is int)
+    require(isinstance(p.get("description", ""), str))
+    require(isinstance(p.get("thirdParty", []), list)
+            and all(strings(dep, "name") for dep in p.get("thirdParty", [])))
+    require(isinstance(p.get("requires", []), list) and all(map(identifier, p.get("requires", []))))
+    p.update(own=own, dir=str(folder), requires=p.get("requires", []), enabled=True,
+             tier="core" if p.get("tier") == "core" else "addon")
+    if p["api"] != 1:
+        warn(folder.name, "unsupported plugin API")
+        p.pop("settings", None)
+        return p
+    for key in ("widgets", "overlays"):
+        parts = p.get(key, {})
+        p[key] = {}
+        if not isinstance(parts, dict):
+            warn(folder.name, "invalid " + key)
+            continue
+        for k, v in parts.items():
+            if asset(folder, v, ".qml"):
+                p[key][k] = str(folder / v)
+            else:
+                warn(folder.name, "invalid or missing " + key + " file")
+    if "hypr" in p and not asset(folder, p["hypr"], ".lua"):
+        warn(folder.name, "invalid or missing hypr file")
+        del p["hypr"]
+    for key in ("commands", "capture"):
+        if key not in p:
+            continue
+        items = p[key]
+        p[key] = []
+        if not isinstance(items, list):
+            warn(folder.name, "invalid " + key)
+            continue
+        for i, c in enumerate(items):
+            if command(c):
+                p[key].append(c)
+            else:
+                warn(folder.name, f"invalid {key}[{i}]")
+    for key in ("menu", "setupMenu", "setup", "media", "settings"):
+        if key not in p:
+            continue
+        v = p[key]
+        try:
+            require(isinstance(v, dict))
+            if key == "setup":
+                require(strings(v, "ready run") and all(isinstance(s, str) for s in v.values()))
+            elif key == "media":
+                require(strings(v, "command") and isinstance(v.get("services"), list))
+                require(all(strings(s, "id name") and isinstance(s.get("identity", ""), str)
+                            for s in v["services"]))
+            elif key == "settings":
+                for k, s in v.items():
+                    require(text(k) and isinstance(s, dict) and isinstance(s.get("values"), list)
+                            and s["values"] and all(map(text, s["values"]))
+                            and s.get("default", s["values"][0]) in s["values"])
+            else:
+                menu(v, folder.name)
+        except ValueError:
+            warn(folder.name, "invalid " + key)
+            del p[key]
+            if key in ("settings", "setup"):
+                p["enabled"] = False
+    return p
+
+
+def registry():
+    plugins = {}
+    for folder in (SYSTEM, OWN):
+        if not folder.exists():
+            continue
+        for d in sorted(folder.iterdir()):
+            if not identifier(d.name) or not (d.is_dir() or d.is_symlink()):
+                continue
+            # A damaged personal fork must never reveal the packaged default.
+            plugins.pop(d.name, None)
+            try:
+                plugins[d.name] = manifest(d, folder == OWN)
+            except INVALID:
+                warn(d.name, "invalid or missing plugin.json")
+    return plugins
+
+
+def main(action, name="", *args):
+    require(name in FRESH or action == "registry")
+    reg = registry() if action == "registry" or name == "features" else {}
+    settings = {k: v for p in reg.values() for k, v in p.get("settings", {}).items()}
+    if action == "audit":
+        require(read(name, strict=True, settings=settings, audit=True) is not None)
+        return
+    if action == "registry":
+        choices = read("plugins")
+        features = read("features", settings=settings)
+        for k, p in reg.items():
+            p["enabled"] = (choices is not None and k not in choices["disabled"] and p["api"] == 1
+                            and p.get("enabled") is not False and (features is not None or not p.get("settings")))
+        return reg
+    v = read(name, strict=action not in ("read", "get"), settings=settings)
+    require(v is not None)
+    if action in ("strict", "read"):
+        return v
+    if action == "get" and name == "features":
+        key, = args
+        require(key in settings)
+        option = settings[key]
+        return v.get(key, option.get("default", option["values"][0]))
+    if name == "plugins":
+        require(action in ("enable", "disable") and all(map(identifier, args)))
+        ids = set(v["disabled"])
+        v["disabled"] = sorted(ids.union(args) if action == "disable" else ids.difference(args))
+    elif action == "set" and name == "features":
+        key, value = args
+        require(key in settings and value in settings[key]["values"])
+        v[key] = value
+    elif name == "commands" and action in ("set", "hide", "remove"):
+        key, = args
+        current = v["commands"]
+        if action == "set":
+            patch = json.load(sys.stdin)
+            require(command(patch) and patch["id"] == key)
+            for item in current:
+                if item["id"] == key:
+                    item.update(patch)
+                    item.pop("hidden", None)
+                    break
+            else:
+                current.append(patch)
+        else:
+            v["commands"] = [c for c in current if c["id"] != key]
+            if action == "hide":
+                v["commands"].append({"id": key, "hidden": True})
+    else:
+        raise ValueError()
+    validate(name, v, settings)
+    save(CONFIG / (name + ".json"), v)
+    save(STATE / (name + ".json"), v)
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:2] == ["audit"]:
+            main(*sys.argv[1:])
+            sys.exit(0)
+        STATE.mkdir(parents=True, mode=0o700, exist_ok=True)
+        with (STATE / ".lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            result = main(*sys.argv[1:])
+            if result is not None:
+                print(result if isinstance(result, str) else json.dumps(result))
+    except INVALID:
+        warn("configuration", "operation refused")
+        sys.exit(1)

@@ -7,7 +7,7 @@
 # The package only puts files in place; it enables nothing (Arch's rule).
 # This command is the one deliberate fab_step that does: ./install.sh runs it
 # once, a package update never does. Running it again changes nothing that
-# is already set up. Every file it replaces is kept as <file>.pre-fabric.
+# is already set up. See docs/backup-safety.md for versioned file backups and recovery limits.
 #
 #   --autologin USER   greetd signs USER in after boot (meant for a system
 #                      whose disk is encrypted: the disk password is the
@@ -39,11 +39,10 @@ done
 (( EUID == 0 )) || { echo "fabric-setup: run as root (sudo fabric-setup)" >&2; exit 1; }
 [[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
 
-# put SRC DEST: copy, keeping a differing existing file as DEST.pre-fabric.
-put() {
-  if [[ -f $2 ]] && ! cmp -s "$1" "$2"; then cp -a "$2" "$2.pre-fabric"; fi
-  if ! cmp -s "$1" "$2"; then install -Dm644 "$1" "$2" && echo "  $2"; fi
-}
+files=/usr/lib/fabric/fabric-host-files
+put() { "$files" put "$1" "$2"; }
+exec 9>/run/fabric-setup.lock
+flock -n 9 || { echo "fabric-setup already running" >&2; exit 1; }
 
 fab_step "Login: greetd into Hyprland (through uwsm)"
 tmp=$(mktemp)
@@ -66,13 +65,16 @@ else
 fi
 # greetd reads its configuration once, when it starts; restarting it would end
 # the running session, so a change waits for the next boot.
-changed=$(put "$tmp" /etc/greetd/config.toml)
-if [[ -n $changed ]]; then
-  echo "$changed"
+if ! cmp -s "$tmp" /etc/greetd/config.toml; then
+  put "$tmp" /etc/greetd/config.toml
   systemctl is-active -q greetd.service && echo "  greetd reads it at the next boot (the running greetd keeps the old one)"
 fi
 systemctl enable -q greetd.service
-systemctl set-default -q graphical.target 2>/dev/null || systemctl set-default graphical.target >/dev/null
+previous=$(systemctl get-default)
+if [[ $previous != graphical.target ]]; then
+  "$files" backup /etc/systemd/system/default.target
+  systemctl set-default graphical.target
+fi
 echo "  greetd enabled${autologin:+, autologin: $autologin}"
 
 fab_step "System services"
@@ -86,8 +88,10 @@ for u in cups.socket avahi-daemon.service systemd-resolved.service power-profile
          fabric-hardware.service; do
   if systemctl cat "$u" >/dev/null 2>&1; then systemctl enable --now -q "$u" && echo "  $u"; fi
 done
-[[ $(readlink /etc/resolv.conf) == *stub-resolv.conf ]] ||
-  { ln -sf ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf && echo "  /etc/resolv.conf → systemd-resolved"; }
+if [[ $(readlink /etc/resolv.conf) != *stub-resolv.conf ]]; then
+  "$files" backup /etc/resolv.conf
+  ln -sfT ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+fi
 
 fab_step "Name resolution: one mDNS stack (Avahi), no LLMNR"
 # Avahi and systemd-resolved both answered mDNS: Avahi warned about "another
@@ -108,7 +112,8 @@ if ! grep -Eq '^hosts:.*mdns' /etc/nsswitch.conf; then
   else
     sed -E '/^hosts:/ s/^hosts:[[:space:]]*/hosts: mdns_minimal [NOTFOUND=return] /' /etc/nsswitch.conf >"$tmp"
   fi
-  put "$tmp" /etc/nsswitch.conf && changed=1
+  put "$tmp" /etc/nsswitch.conf
+  changed=1
 fi
 (( changed )) && systemctl try-restart systemd-resolved.service && echo "  systemd-resolved restarted"
 
@@ -130,10 +135,10 @@ if (( firewall )) && command -v ufw >/dev/null; then
            /etc/ufw/after6.rules:ufw6:"-d ff00::/8"; do
     file=${f%%:*} rest=${f#*:}; chain=${rest%%:*} match=${rest#*:}
     [[ -f $file ]] && ! grep -q 'Fabric OS: no log for multicast' "$file" || continue
-    cp -a "$file" "$file.pre-fabric"
     awk -v line="-A $chain-after-input $match -j $chain-skip-to-policy-input" '
       /^COMMIT$/ && !done { print "# Fabric OS: no log for multicast (fabric-setup)"; print line; done = 1 }
-      { print }' "$file.pre-fabric" >"$file"
+      { print }' "$file" >"$tmp"
+    put "$tmp" "$file"
     echo "  $file: multicast dropped without logging"
   done
   ufw --force enable >/dev/null
@@ -147,7 +152,6 @@ fab_step "pacman: colour and the Pac-Man progress bar"
 # /etc/pacman.conf itself: Color uncommented, ILoveCandy added after it.
 conf=/etc/pacman.conf
 if [[ -f $conf ]] && ! { grep -qE '^Color([[:space:]]|$)' "$conf" && grep -qE '^ILoveCandy([[:space:]]|$)' "$conf"; }; then
-  cp -a "$conf" "$conf.pre-fabric"
   awk '
     /^\[/ { if (opts && !done) { print "Color"; print "ILoveCandy"; done = 1 }
             opts = ($0 == "[options]") }
@@ -155,7 +159,8 @@ if [[ -f $conf ]] && ! { grep -qE '^Color([[:space:]]|$)' "$conf" && grep -qE '^
     opts && /^ILoveCandy([[:space:]]|$)/ { next }
     { print }
     opts && /^\[options\]$/ { print "Color"; print "ILoveCandy"; done = 1 }
-  ' "$conf.pre-fabric" > "$conf"
+  ' "$conf" > "$tmp"
+  put "$tmp" "$conf"
   echo "  $conf: Color, ILoveCandy"
 fi
 
@@ -172,9 +177,10 @@ if (( repo )); then
     echo "  pacman keyring: Fabric OS repository key $fpr"
   fi
   if ! grep -qx '\[fabric\]' "$conf"; then
-    cp -a "$conf" "$conf.pre-fabric"
+    cat "$conf" >"$tmp"
     printf '\n[fabric]\nSigLevel = Required DatabaseRequired\nServer = %s\n' \
-      https://github.com/jhFabric/fabric-os/releases/download/repo >>"$conf"
+      https://github.com/jhFabric/fabric-os/releases/download/repo >>"$tmp"
+    put "$tmp" "$conf"
     echo "  $conf: [fabric]"
   fi
 fi
@@ -192,36 +198,27 @@ if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
   # Here it gets the shipped colours the first time.
   theme=/usr/share/plymouth/themes/fabric
   for f in fabric.plymouth fabric.script logo.png entry.png bullet.png; do
-    [[ -e $theme/$f ]] || { install -Dm644 "$SHARE/plymouth/$f" "$theme/$f" && echo "  $theme/$f" && rebuild=1; }
+    [[ -e $theme/$f ]] || { put "$SHARE/plymouth/$f" "$theme/$f"; rebuild=1; }
   done
   if [[ $(plymouth-set-default-theme) != fabric ]]; then
-    plymouth-set-default-theme fabric && echo "  default theme: fabric" && rebuild=1
+    "$files" backup /etc/plymouth/plymouthd.conf
+    "$files" backup /usr/share/plymouth/themes/default.plymouth
+    plymouth-set-default-theme fabric
+    rebuild=1
   fi
   dropin=/etc/mkinitcpio.conf.d/zz-fabric-plymouth.conf
   if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"; then
-    install -Dm644 "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin" && echo "  $dropin" && rebuild=1
+    put "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"
+    rebuild=1
   fi
   # No text between the disk password and the desktop: Plymouth leaves its
   # last frame when it quits, and tty1's text cursor is hidden.
   dropin=/etc/systemd/system/plymouth-quit.service.d/fabric-retain-splash.conf
   if ! cmp -s "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin"; then
-    install -Dm644 "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin" && echo "  $dropin"
+    put "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin"
     systemctl daemon-reload
   fi
-  # "quiet splash" on systemd-boot's Linux entries. Other boot loaders: add
-  # the two words to the kernel command line by hand.
-  if [[ -d /boot/loader/entries ]]; then
-    while IFS= read -r entry; do
-      grep -qE '^linux[[:space:]]' "$entry" || continue
-      for word in quiet splash; do
-        if ! grep -qE "^options[[:space:]].*[[:space:]]$word([[:space:]]|\$)" "$entry"; then
-          sed -i "/^options[[:space:]]/ s/\$/ $word/" "$entry" && echo "  $entry: $word"
-        fi
-      done
-    done < <(find /boot/loader/entries -name '*.conf')
-  else
-    echo "  not systemd-boot: add 'quiet splash' to the kernel command line yourself"
-  fi
+  "$files" splash
 fi
 
 fab_step "Num lock at the boot's password prompt (on a desktop chassis)"
@@ -231,12 +228,14 @@ placed=$(/usr/lib/fabric/fabric-initcpio-sync fabric-numlock)
 [[ -z $placed ]] || { echo "$placed"; rebuild=1; }
 dropin=/etc/mkinitcpio.conf.d/zz-fabric-numlock.conf
 if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"; then
-  install -Dm644 "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin" && echo "  $dropin" && rebuild=1
+  put "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"
+  rebuild=1
 fi
 
 if (( rebuild )); then
   fab_step "Boot images"
-  mkinitcpio -P >/dev/null && echo "  rebuilt"
+  mkinitcpio -P >/dev/null
+  echo "  rebuilt"
 fi
 
 echo

@@ -44,8 +44,18 @@ Item {
   Loader {
     id: slot
     x: cell.gap / 2
-    sourceComponent: builtin[kind] || (pluginUrl !== "" ? Qt.createComponent(pluginUrl) : null)
+    sourceComponent: {
+      if (builtin[kind]) return builtin[kind]
+      if (!pluginUrl) return null
+      const component = Qt.createComponent(pluginUrl)
+      if (component.status === Component.Error) {
+        console.warn("Widget component failed", kind, pluginUrl)
+        return null
+      }
+      return component
+    }
 
+    onStatusChanged: if (status === Loader.Error) console.warn("Widget load failed", cell.kind)
     onLoaded: {
       // Plugin widgets get the screen as a plain property when they have one.
       if (!builtin[kind] && "screen" in slot.item) slot.item.screen = cell.screen
@@ -59,8 +69,10 @@ Item {
           value = Qt.resolvedUrl("icons/" + value)
         else if (kind === "button" && key === "icon")
           value = "file://" + value
-        if (prop in slot.item) slot.item[prop] = value
-        else console.warn("bar.json:", kind, "has no setting", key)
+        try {
+          if (prop in slot.item) slot.item[prop] = value
+          else console.warn("bar.json:", kind, "unknown setting")
+        } catch (e) { console.warn("bar.json:", kind, "invalid setting") }
       }
     }
 

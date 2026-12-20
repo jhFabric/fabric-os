@@ -21,7 +21,8 @@ place() {   # $1: hook name; prints the files written
   for kind in install hooks; do
     [[ -f $SRC/$kind/$1 ]] || continue
     cmp -s "$SRC/$kind/$1" "$DST/$kind/$1" && continue
-    install -Dm644 "$SRC/$kind/$1" "$DST/$kind/$1" && echo "  $DST/$kind/$1"
+    /usr/lib/fabric/fabric-host-files put "$SRC/$kind/$1" "$DST/$kind/$1" || return 1
+    echo "  $DST/$kind/$1"
   done
 }
 

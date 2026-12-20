@@ -27,10 +27,8 @@ SERVICES=(tidal spotify)
 
 chosen() {
   local s
-  s=$(fabric-feature get streaming 2>/dev/null)
-  # A service Fabric no longer offers (YouTube Music, Apple Music until
-  # 2026-12-16) falls back to TIDAL.
-  [[ " ${SERVICES[*]} " == *" $s "* ]] || s=tidal
+  s=$(fabric-feature get streaming) || return 1
+  [[ " ${SERVICES[*]} " == *" $s "* ]] || return 1
   echo "$s"
 }
 
@@ -120,7 +118,9 @@ web_class() {
 }
 
 toggle() {
-  describe "${1:-$(chosen)}"
+  local service=$1
+  [[ -n $service ]] || service=$(chosen) || return 1
+  describe "$service"
   [[ -n $APP ]] || web_class
   local addr
   addr=$(window)
@@ -148,9 +148,13 @@ toggle() {
 
 case ${1:-} in
   toggle) toggle "${2:-}" ;;
-  name) describe "${2:-$(chosen)}"; echo "$NAME" ;;
+  name)
+    service=${2:-}
+    [[ -n $service ]] || service=$(chosen) || exit 1
+    describe "$service"
+    echo "$NAME" ;;
   choices)
-    now=$(chosen)
+    now=$(chosen) || exit 1
     for s in "${SERVICES[@]}"; do
       describe "$s"
       how=${APP:+app}; how=${how:-web app}

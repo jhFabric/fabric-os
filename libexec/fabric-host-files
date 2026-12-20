@@ -1,0 +1,208 @@
+#!/usr/bin/python3 -I
+"""Internal file operations. Never grant this helper passwordless sudo."""
+from contextlib import ExitStack
+from pathlib import Path
+import fcntl
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def sync(path):
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def backup(path):
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    if not path.is_symlink() and not path.is_file():
+        raise ValueError(f"{path}: expected a regular file or link")
+    target = Path(f"{path}.pre-fabric")
+    if os.path.lexists(target):
+        target = Path(f"{target}.{time.time_ns()}")
+    # No hardlinks required on the ESP. Never follow or replace a prior copy.
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        staged = Path(tmp)/"backup"
+        subprocess.run(["cp", "-aT", "--", path, staged], check=True)
+        a, b = path.lstat(), staged.lstat()
+        if (a.st_uid, a.st_gid, a.st_mode) != (b.st_uid, b.st_gid, b.st_mode):
+            raise ValueError(f"{path}: backup metadata mismatch")
+        if not path.is_symlink():
+            sync(staged)
+        subprocess.run(["mv", "-T", "--update=none-fail", "--", staged, target], check=True)
+        sync(path.parent)
+
+
+def regular(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(info.st_mode):
+        raise ValueError(f"{path}: expected a regular file")
+    return path.read_bytes()
+
+
+def commit(changes):
+    # Stage and back up *all* changes before publishing the first file.
+    pending = []
+    with ExitStack() as stack:
+        for path, data in changes.items():
+            previous = regular(path)
+            if previous == data:
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            directory = stack.enter_context(tempfile.TemporaryDirectory(dir=path.parent))
+            staged = Path(directory)/"new"
+            if data is not None:
+                staged.write_bytes(data)
+                if previous is not None:
+                    subprocess.run(["cp", "--attributes-only", "--preserve=mode,ownership,xattr",
+                                    "--", path, staged], check=True)
+                else:
+                    staged.chmod(0o600 if path.name == "fido2" else 0o644)
+                sync(staged)
+            backup(path)
+            pending.append((path, staged if data is not None else None, previous))
+        for path, staged, previous in pending:
+            if regular(path) != previous:
+                raise ValueError(f"{path}: concurrent change")
+            if staged is not None:
+                os.replace(staged, path)
+            else:
+                path.unlink()
+            sync(path.parent)
+            print(f"  {path}", file=sys.stderr)
+
+
+def update(path, data):
+    commit({path: data})
+
+
+MODULES = {"pam_fprintd.so": "", "pam_u2f.so": " cue authfile=/etc/fido2/fido2"}
+
+
+def pam(action, module, directory=Path("/etc/pam.d")):
+    marker = f"# Fabric OS: fabric-security {module}\n".encode()
+    rule = f"auth      sufficient {module}{MODULES[module]}\n".encode()
+    changes = {}
+    for service in ("sudo", "polkit-1"):
+        path = directory/service
+        data = regular(path)
+        if data is None:
+            if action == "remove":
+                continue
+            data = (Path("/usr/lib/pam.d")/service).read_bytes()
+        if not data.strip() or b"\0" in data:
+            raise ValueError(f"{path}: invalid PAM configuration")
+        lines = data.splitlines(keepends=True)
+        if marker in lines:
+            i = lines.index(marker)
+            if lines.count(marker) != 1 or lines[i+1:i+2] != [rule]:
+                raise ValueError(f"{path}: changed Fabric PAM block, review manually")
+            del lines[i:i+2]
+            if action == "add":
+                continue
+        for line in lines:
+            fields = line.partition(b"#")[0].split()
+            if fields and fields[0] in (b"auth", b"-auth") and any(
+                    f.rsplit(b"/", 1)[-1] == module.encode() for f in fields[2:]):
+                raise ValueError(f"{path}: unmanaged {module}, review manually")
+        changes[path] = (marker + rule if action == "add" else b"") + b"".join(lines)
+    if module == "pam_u2f.so":
+        path = directory.parent/"fido2/fido2"
+        previous = regular(path) or b""
+        user = os.environ["SUDO_USER"].encode() + b":"
+        if any(not row.startswith(user) for row in previous.splitlines()):
+            raise ValueError(f"{path}: shared or unmanaged mappings, review manually")
+        if action == "add":
+            row = sys.stdin.buffer.read().strip()
+            if not row.startswith(user) or b"\n" in row or b"\r" in row:
+                raise ValueError("invalid FIDO2 mapping")
+            if row not in previous.splitlines():
+                changes = {path: previous.rstrip() + (b"\n" if previous else b"") + row + b"\n",
+                           **changes}
+        else:
+            changes[path] = None
+    commit(changes)
+
+
+def splash(directory, cmdline):
+    # Only the two templates in contrib/install-base, on this encrypted root.
+    for suffix, title in (("", "Fabric OS"), ("-lts", "Fabric OS (LTS kernel)")):
+        path = directory/f"fabric{suffix}.conf"
+        if path.is_symlink() or not path.is_file():
+            continue
+        lines = path.read_bytes().splitlines(keepends=True)
+        fields = [line.split(maxsplit=1) for line in lines]
+        def values(key):
+            return [row[1].strip() for row in fields if len(row) == 2 and row[0] == key]
+        if (values(b"title") != [title.encode()] or
+                values(b"linux") != [f"/vmlinuz-linux{suffix}".encode()] or
+                len(values(b"options")) != 1):
+            continue
+        options = values(b"options")[0].split()
+        disks = [v for v in options if v.startswith(b"cryptdevice=UUID=")]
+        if (len(disks) != 1 or disks[0] not in cmdline.encode().split() or
+                b"root=/dev/mapper/root" not in options):
+            continue
+        extra = b"".join(b" " + v for v in (b"quiet", b"splash") if v not in options)
+        if extra:
+            i = next(i for i, row in enumerate(fields) if row[:1] == [b"options"])
+            lines[i] = lines[i].rstrip() + extra + b"\n"
+            update(path, b"".join(lines))
+
+
+def main(args):
+    match args:
+        case ["backup", path]:
+            backup(Path(path))
+        case ["put", source, path]:
+            update(Path(path), Path(source).read_bytes())
+        case ["pam", ("add" | "remove") as action, module] if module in MODULES:
+            with open("/run/fabric-pam.lock", "a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                pam(action, module)
+        case ["splash"]:
+            splash(Path("/boot/loader/entries"), Path("/proc/cmdline").read_text())
+        case ["hostname", old, new]:
+            if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", new):
+                raise ValueError("invalid hostname")
+            hosts = Path("/etc/hosts")
+            data = regular(hosts)
+            backup(Path("/etc/hostname"))
+            if old and data:
+                name = re.compile(rb"(?<=\s)" + re.escape(old.encode()) + rb"(?=\s|$)")
+                result = []
+                for line in data.splitlines(keepends=True):
+                    body, sep, comment = line.partition(b"#")
+                    if body.split()[:1] == [b"127.0.1.1"]:
+                        body = name.sub(new.encode(), body)
+                    result.append(body + sep + comment)
+                update(hosts, b"".join(result))
+            subprocess.run(["hostnamectl", "hostname", new], check=True)
+        case ["dns", ("dhcp" | "custom") as mode]:
+            path = Path("/etc/NetworkManager/conf.d/20-fabric-dns.conf")
+            header = "# Fabric OS: Menu › Setup › Control Center › Network › DNS\n".encode()
+            if path.exists() and not regular(path).startswith(header):
+                raise ValueError(f"{path}: unmanaged DNS file")
+            update(path, sys.stdin.buffer.read() if mode == "custom" else None)
+        case _:
+            raise ValueError("invalid operation")
+
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (OSError, ValueError, subprocess.CalledProcessError) as error:
+        sys.exit(f"fabric-host-files: {error}")

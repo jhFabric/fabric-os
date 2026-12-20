@@ -38,22 +38,36 @@ Singleton {
     return out
   }
 
-  function refresh() { if (!list.running) list.running = true }
+  property bool pending: false
+  function refresh() {
+    if (list.running) pending = true
+    else list.running = true
+  }
 
   Process {
     id: list
     command: ["fabric-plugin", "list", "--json"]
     running: true
+    onExited: if (plugins.pending) { plugins.pending = false; Qt.callLater(plugins.refresh) }
     stdout: StdioCollector {
       onStreamFinished: {
         try { plugins.registry = text.trim() === "" ? {} : (JSON.parse(text) || {}) }
-        catch (e) { console.warn("fabric-plugin list:", e); plugins.registry = {} }
+        catch (e) { console.warn("fabric-plugin list: invalid response"); plugins.registry = {} }
       }
     }
   }
 
   FileView {
-    path: Quickshell.env("HOME") + "/.config/fabric/plugins.json"
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config")
+          + "/fabric/plugins.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: plugins.refresh()
+  }
+
+  FileView {
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config")
+          + "/fabric/features.json"
     watchChanges: true
     printErrors: false
     onFileChanged: plugins.refresh()

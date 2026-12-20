@@ -28,7 +28,8 @@ plugin_base() {
     jq -c '[.[] | select(.enabled) | (.commands // [])[]]' 2>/dev/null || echo '[]'
 }
 base() { plugin_base; }
-user() { [[ -r $USER_FILE ]] && jq -c '.commands // []' "$USER_FILE" 2>/dev/null || echo '[]'; }
+config() { python3 "${FABRIC_SH:-/usr/share/fabric/sh}/../python/fabric_config.py" "$@"; }
+user() { config read commands | jq -c '.commands'; }
 
 # Shipped and user commands merged by id, hidden ones dropped, by name.
 merged() {
@@ -97,22 +98,6 @@ new_id() {
   echo "$id"
 }
 
-# Write the user file with .commands replaced by the JSON on stdin; keeps its
-# other fields. Atomic, so the shell never reads half a file.
-write_user() {
-  local list tmp
-  list=$(cat)
-  mkdir -p "$(dirname "$USER_FILE")"
-  tmp=$(mktemp "$USER_FILE.XXXXXX") || return 1
-  if [[ -r $USER_FILE ]] && jq -e . "$USER_FILE" >/dev/null 2>&1; then
-    jq --argjson l "$list" '.commands = $l' "$USER_FILE" >"$tmp"
-  else
-    jq -n --argjson l "$list" '{
-      _doc: "Your launcher commands, merged on top of Fabric OS'"'"'s: an existing id changes that command, a new id adds one, \"hidden\": true removes a shipped one. Menu › Toolbox › Commands edits this file.",
-      commands: $l }' >"$tmp"
-  fi && mv "$tmp" "$USER_FILE" || { rm -f "$tmp"; return 1; }
-}
-
 notify() { notify-send -a "Fabric OS" -i system-run "$@" 2>/dev/null || true; }
 
 save() {
@@ -122,10 +107,9 @@ save() {
   [[ -z $other ]] || { notify "Command not saved" "\"$other\" already uses one of these words"; return 1; }
   [[ -n $id ]] || id=$(new_id)
   # Only what the line defines; a shipped command's icon stays as it is.
-  user | jq -c --arg id "$id" --arg n "$name" --argjson a "$aliases" --arg c "$cmd" '
-    ({id: $id, name: $n, aliases: $a, command: $c}) as $new
-    | if any(.[]; .id == $id) then map(if .id == $id then (. + $new | del(.hidden)) else . end)
-      else . + [$new] end' | write_user || { notify "Command not saved" "Could not write $USER_FILE"; return 1; }
+  jq -cn --arg id "$id" --arg n "$name" --argjson a "$aliases" --arg c "$cmd" \
+    '{id: $id, name: $n, aliases: $a, command: $c}' |
+    config set commands "$id" || { notify "Command not saved" "Could not write $USER_FILE"; return 1; }
   notify "Command saved" "$name"
   jq -cn --arg id "$id" --arg name "$name" '{id: $id, name: $name}'
 }
@@ -136,9 +120,9 @@ delete() {
   [[ -n $name ]] || { echo "no command with id $id" >&2; return 1; }
   if base | jq -e --arg id "$id" 'any(.[]; .id == $id)' >/dev/null; then
     # A shipped command cannot be deleted, only hidden by the user's file.
-    user | jq -c --arg id "$id" 'map(select(.id != $id)) + [{id: $id, hidden: true}]' | write_user
+    config hide commands "$id"
   else
-    user | jq -c --arg id "$id" 'map(select(.id != $id))' | write_user
+    config remove commands "$id"
   fi || { notify "Command not deleted" "Could not write $USER_FILE"; return 1; }
   notify "Command deleted" "$name"
 }
