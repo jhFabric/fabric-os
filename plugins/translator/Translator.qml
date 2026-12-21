@@ -9,7 +9,7 @@ import qs.osd
 // The translator: a centred overlay card with the function bar on top. An
 // overlay of the translator plugin (plugin.json "overlays"): Fabric's shell
 // makes it once while the plugin is on; `fabric-translator` toggles it over
-// IPC (qs -c fabric ipc call translator toggle | open | hide; not "show",
+// IPC (fabric-ipc translator toggle | open | hide; not "show",
 // which the qs command line takes as its own subcommand).
 //   tab 1  "DE → EN"  input field (focused on open) over the output field
 //   tab 2  "EN → DE"  the same the other way round; switching between the

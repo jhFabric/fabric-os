@@ -21,9 +21,9 @@ set -uo pipefail
 # Send a key to the focused window as Hyprland's META+V does: synthetic, with
 # its own modifiers, so a META still held down does not reach the window.
 send_key() {  # <mods> <key>
-  hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$1\", key = \"$2\", state = \"down\" })" >/dev/null
+  fabric-hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$1\", key = \"$2\", state = \"down\" })" >/dev/null
   sleep 0.05
-  hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$1\", key = \"$2\", state = \"up\" })" >/dev/null
+  fabric-hyprctl dispatch "hl.dsp.send_key_state({ mods = \"$1\", key = \"$2\", state = \"up\" })" >/dev/null
 }
 
 # The ssh process running somewhere below <pid>, if any.
@@ -71,7 +71,7 @@ ssh_paste() {  # <ssh-pid> <window-pid>
 
   # Paste the path through the clipboard, then give the image back to it.
   wl-copy -- "$remote " >/dev/null 2>&1
-  if [[ $(hyprctl activewindow -j | jq -r '.pid // 0') != "$winpid" ]]; then
+  if [[ $(fabric-hyprctl activewindow -j | jq -r '.pid // 0') != "$winpid" ]]; then
     fab_notify "Image paste" "Uploaded to $dest:$remote — the path is on the clipboard."
     rm -f "$saved"; return 0
   fi
@@ -92,7 +92,7 @@ case ${1:-} in
     # app-ids, e.g. fabric.claude, fabric.dialog). A terminal pastes only
     # text, so an image goes in with Ctrl+V for the program inside to read,
     # or, in an SSH session, as the path of an uploaded copy.
-    read -r class pid < <(hyprctl activewindow -j | jq -r '"\(.class // "-") \(.pid // 0)"')
+    read -r class pid < <(fabric-hyprctl activewindow -j | jq -r '"\(.class // "-") \(.pid // 0)"')
     comm=$(cat "/proc/$pid/comm" 2>/dev/null)
     types=$(wl-paste --list-types 2>/dev/null)
     image_only=false

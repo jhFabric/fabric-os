@@ -56,12 +56,10 @@ BarButton {
     }
   }
 
-  Process {
-    running: true
-    command: ["nmcli", "monitor"]
-    stdout: SplitParser { onRead: debounce.restart() }
+  Connections {
+    target: NetworkEvents
+    function onChanged() { root.refresh() }
   }
-  Timer { id: debounce; interval: 400; onTriggered: root.refresh() }
   // nmcli monitor reports changes; the timer is only a fallback.
   Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
 

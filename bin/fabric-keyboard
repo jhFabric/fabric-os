@@ -16,8 +16,8 @@ OUT=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/keyboard.lua
 
 current() {
   local l v
-  l=$(hyprctl getoption input:kb_layout 2>/dev/null | sed -n 's/^str: //p')
-  v=$(hyprctl getoption input:kb_variant 2>/dev/null | sed -n 's/^str: //p')
+  l=$(fabric-hyprctl getoption input:kb_layout 2>/dev/null | sed -n 's/^str: //p')
+  v=$(fabric-hyprctl getoption input:kb_variant 2>/dev/null | sed -n 's/^str: //p')
   echo "$l${v:+ $v}"
 }
 
@@ -55,7 +55,7 @@ set_layout() {
 -- Written by Fabric OS (Menu › Setup › Control Center › Keyboard › Layout); changed there.
 hl.config({ input = { kb_layout = "$layouts", kb_variant = "${variants:-}" } })
 EOF
-  hyprctl reload >/dev/null
+  fabric-hyprctl reload >/dev/null
   notify-send -a "Fabric OS" "Keyboard layout" "$(check "$1")" 2>/dev/null || true
 }
 

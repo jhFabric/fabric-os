@@ -32,7 +32,7 @@
         "Sperren",
         "Bildschirm sperren"
       ],
-      "command": "qs -c fabric ipc call lock lock",
+      "command": "fabric-ipc lock lock",
       "icon": "󰌾"
     },
     {
@@ -44,7 +44,7 @@
         "Energie sparen",
         "Sleep"
       ],
-      "command": "systemctl suspend",
+      "command": "fabric-sleep suspend",
       "icon": "󰒲"
     },
     {
@@ -53,7 +53,7 @@
       "aliases": [
         "Ruhezustand"
       ],
-      "command": "systemctl hibernate",
+      "command": "fabric-sleep hibernate",
       "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
       "icon": "󰜗"
     },
@@ -154,7 +154,7 @@
         "DND",
         "Benachrichtigungen aus"
       ],
-      "command": "qs -c fabric ipc call notifications toggleDnd",
+      "command": "fabric-ipc notifications toggleDnd",
       "icon": "󰂛"
     },
     {
@@ -178,7 +178,7 @@
         "Hintergrundbild",
         "Hintergrund"
       ],
-      "command": "qs -c fabric ipc call wallpaper pick",
+      "command": "fabric-ipc wallpaper pick",
       "icon": "󰸉"
     }
   ],

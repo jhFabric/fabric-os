@@ -62,14 +62,14 @@ BarButton {
   // Right: the display layout (extend, mirror, one screen), as META+P.
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
-    else if (button === Qt.RightButton) { Popups.close(); Run.cmd("qs -c fabric ipc call menu toggle displays") }
+    else if (button === Qt.RightButton) { Popups.close(); Run.cmd("fabric-ipc menu toggle displays") }
   }
 
   function refresh() { if (!read.running) read.running = true }
 
   Process {
     id: read
-    command: ["bash", "-c", "hyprctl monitors -j; echo '#'; fabric-scale list; echo '#'; fabric-display-mode status; echo '#'; fabric-display-mode names"]
+    command: ["bash", "-c", "fabric-hyprctl monitors -j; echo '#'; fabric-scale list; echo '#'; fabric-display-mode status; echo '#'; fabric-display-mode names"]
     stdout: StdioCollector {
       onStreamFinished: {
         const [mons, sv, md, nm] = text.split("\n#\n")

@@ -9,6 +9,7 @@
 #   packages whose files differ from what pacman installed (--deep)
 #
 #   fabric-doctor           the check; exit status 0 when everything is clean
+#   fabric-doctor --session check IPC, supervisor, monitors and configuration without journal contents
 #   fabric-doctor --deep    also verify every package's files (slow, minutes;
 #                           with sudo it can read root-only files too)
 #   fabric-doctor --all     print every journal line instead of the summary
@@ -23,6 +24,9 @@
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
+if [[ ${1:-} == --session ]]; then
+  exec python3 -IB "${FABRIC_SH:-/usr/share/fabric/sh}/../python/fabric_session.py"
+fi
 deep=0 all=0
 for a in "$@"; do
   case $a in
@@ -109,8 +113,10 @@ rt=/run/user/$uid
 if ls "$rt"/hypr/*/.socket.sock >/dev/null 2>&1; then
   export XDG_RUNTIME_DIR=$rt
   export HYPRLAND_INSTANCE_SIGNATURE=${HYPRLAND_INSTANCE_SIGNATURE:-$(ls -t "$rt"/hypr | head -1)}
-  errs=$(hyprctl configerrors 2>/dev/null | grep -v -x -E '[[:space:]]*')
-  if [[ -z $errs ]]; then fine "no config errors"; else fail "config errors:"; show <<<"$errs"; fi
+  if ! errs=$(timeout -k 1 3 hyprctl configerrors 2>/dev/null); then
+    fail "compositor IPC unavailable"
+  elif [[ -z ${errs//[[:space:]]/} ]]; then fine "no config errors"
+  else fail "config errors (inspect locally with hyprctl configerrors)"; fi
 else
   printf '  %s– not running in a Hyprland session%s\n' "$dim" "$off"
 fi

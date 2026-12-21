@@ -9,5 +9,5 @@ mkdir -p "$dir"
 rm -f "$dir"/*.png
 while read -r name; do
   grim -o "$name" "$dir/$name.png" || exit 1
-done < <(hyprctl monitors -j | jq -r '.[].name')
-exec qs -c fabric ipc call pipette open "$dir"
+done < <(fabric-hyprctl monitors -j | jq -r '.[].name')
+exec fabric-ipc pipette open "$dir"

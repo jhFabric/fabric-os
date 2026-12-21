@@ -11,7 +11,7 @@ local close = hl.dsp.global("fabric:presenter-close")
 
 hl.layer_rule({ name = "fabric-presenter", match = { namespace = "^fabric-presenter-.*$" },
                 no_anim = true, order = 100 })
-hl.bind(fabric.mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("qs -c fabric ipc call presenter open"),
+hl.bind(fabric.mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("fabric-ipc presenter open"),
         { description = "Pointermouse" })
 
 local escape = hl.bind("ESCAPE", close)

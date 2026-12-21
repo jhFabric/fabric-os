@@ -73,7 +73,7 @@ set_cursor() {
 hl.env("XCURSOR_THEME", "$n")
 hl.env("XCURSOR_SIZE", "$SIZE")
 EOF
-  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl setcursor "$n" "$SIZE" >/dev/null 2>&1
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && fabric-hyprctl setcursor "$n" "$SIZE" >/dev/null 2>&1
   # XWayland and toolkits that only read the "default" theme.
   mkdir -p "$HOME/.icons/default"
   printf '[Icon Theme]\nName=Default\nInherits=%s\n' "$n" >"$HOME/.icons/default/index.theme"

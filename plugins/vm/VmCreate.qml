@@ -9,7 +9,7 @@ import qs.osd
 // A new virtual machine: a centred overlay card with the function bar on
 // top, an overlay of the vm plugin (plugin.json "overlays"). Fabric's shell
 // makes it once while the plugin is on; `fabric-vm new` opens it over IPC
-// (qs -c fabric ipc call vmcreate open | hide).
+// (fabric-ipc vmcreate open | hide).
 //   ISO     a path; the ISOs under your home below it while it has the focus
 //           (newest first; typing filters, Up/Down chooses)
 //   Name    from the ISO's name until it is typed in

@@ -11,7 +11,7 @@ import qs.components
 // The capture modes while a region is picked (bin/fabric-screenshot): a key
 // hint at the bottom left of the focused monitor with every mode, the
 // current one marked, and the keys; drawn by components/LegendBox.qml. fabric-screenshot calls
-//   qs -c fabric ipc call capture modes "<icon TAB name, one line each>" <index>
+//   fabric-ipc capture modes "<icon TAB name, one line each>" <index>
 // when the picker opens and on every Tab, and `capture hide` when it ends
 // (qs ipc splits arguments at commas, so the list is lines, not JSON).
 // The bar takes no clicks: the picker under it gets them.

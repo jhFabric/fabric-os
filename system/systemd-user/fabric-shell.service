@@ -1,0 +1,20 @@
+[Unit]
+Description=Fabric desktop shell
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+StartLimitIntervalSec=60
+StartLimitBurst=5
+Wants=fabric-lock-on-sleep.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/fabric/fabric-shell-session
+ExecStopPost=/usr/lib/fabric/fabric-shell-session stopped
+SuccessExitStatus=75
+Restart=always
+RestartSec=1s
+KillMode=control-group
+TimeoutStopSec=5s

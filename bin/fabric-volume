@@ -14,4 +14,4 @@ case ${1:-} in
   mic-mute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; kind=microphone ;;
   *) echo "usage: fabric-volume up|down [step] | mute | mic-mute" >&2; exit 2 ;;
 esac
-qs -c fabric ipc call osd level "$kind" 0 >/dev/null 2>&1 || true
+fabric-ipc osd level "$kind" 0 >/dev/null 2>&1 || true

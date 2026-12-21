@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Bound compositor IPC without changing arguments or streaming output.
+set -eu
+limit=3
+if [[ ${1:-} == reload ]]; then limit=5; fi
+exec timeout -k 1 "$limit" hyprctl "$@"

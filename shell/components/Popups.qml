@@ -6,12 +6,12 @@ import Quickshell.Hyprland
 
 // Which bar panel is open. Only one at a time: opening one closes the other.
 // Panels with a name can also be opened by IPC, on the focused monitor's bar:
-//   qs -c fabric ipc call bar toggle calendar
+//   fabric-ipc bar toggle calendar
 // Tab / Shift+Tab in an open panel moves to the next widget's panel.
 // The bars can be hidden and shown again (SUPER+SHIFT+SPACE):
-//   qs -c fabric ipc call bar toggleVisible
+//   fabric-ipc bar toggleVisible
 // fabric-screenshot holds an open panel while it picks and takes the shot:
-//   qs -c fabric ipc call bar hold true   (and false afterwards)
+//   fabric-ipc bar hold true   (and false afterwards)
 Singleton {
   id: popups
 

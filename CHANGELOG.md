@@ -15,6 +15,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Shell and compositor calls have deadlines. `fab_ipc` now returns errors
+  to callers. `fabric-doctor --session` checks service and IPC health without
+  printing private journal or configuration contents.
+- The shell runs under the graphical user session and defers unsafe restarts.
+  Bar widgets share one NetworkManager monitor. A legacy unmanaged shell
+  transitions at the next login.
 - Damaged personal configuration keeps the last validated choices where
   available. Settings writers and `fab_json_set` refuse damaged originals.
   Invalid plugin contributions and Lua errors have narrower failure boundaries.

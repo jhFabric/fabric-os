@@ -12,7 +12,7 @@ import qs
 //   Esc / right click   close
 //
 // fabric-pipette saves a screenshot of every monitor (grim -o, full
-// resolution) and calls `qs -c fabric ipc call pipette open <dir>`. Each
+// resolution) and calls `fabric-ipc pipette open <dir>`. Each
 // monitor shows its picture; a Canvas holding the same picture answers the
 // pixel under the pointer. Deliberately slim: no lens, no history, two
 // formats.

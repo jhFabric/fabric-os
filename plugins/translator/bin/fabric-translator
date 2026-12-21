@@ -64,7 +64,7 @@ case "$cmd" in
       fab_fail "Not set up yet: the launcher command Translator: set up."
     fi
     # "show" is a subcommand of qs itself; the card's IPC calls it "open".
-    qs -c fabric ipc call translator "${cmd/#show/open}" >/dev/null 2>&1 \
+    fabric-ipc translator "${cmd/#show/open}" >/dev/null 2>&1 \
       || [[ $cmd == hide ]] \
       || fab_fail "Fabric's shell does not answer, or the translator plugin is off."
     ;;
@@ -75,7 +75,7 @@ case "$cmd" in
     installed
     ;;
   uninstall)
-    qs -c fabric ipc call translator hide >/dev/null 2>&1 || true
+    fabric-ipc translator hide >/dev/null 2>&1 || true
     rm -rf "${DATA:?}/venv"
     echo "Translator environment removed; downloaded languages stay in $DATA."
     ;;

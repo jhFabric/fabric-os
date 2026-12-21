@@ -36,7 +36,7 @@ RE=${FABRIC_DISPLAY_INTERNAL:+^${FABRIC_DISPLAY_INTERNAL}\$}
 RE=${RE:-^(eDP|LVDS|DSI)-}
 
 
-all=$(hyprctl monitors all -j)
+all=$(fabric-hyprctl monitors all -j)
 mapfile -t OUTPUTS < <(jq -r '.[] | select(.name != "FALLBACK") | .name' <<<"$all")
 mapfile -t ENABLED < <(jq -r '.[] | select(.name != "FALLBACK" and (.disabled | not)) | .name' <<<"$all")
 INTERNAL=$(jq -r --arg re "$RE" '[.[] | select(.name | test($re))][0].name // ""' <<<"$all")
@@ -82,7 +82,7 @@ save() {   # $1 = Lua lines, or empty to drop the file
     mkdir -p "${FILE%/*}"
     printf -- '-- Written by fabric-display-mode (META+P, the Displays panel).\n%s\n' "$1" > "$FILE"
   fi
-  hyprctl reload >/dev/null
+  fabric-hyprctl reload >/dev/null
   sleep 0.3
 }
 
@@ -106,7 +106,7 @@ only() {
     # Not saved: a reload or a new plug lights the others again.
     save ""
     for o in "${OUTPUTS[@]}"; do
-      [[ $o == "$keep" ]] || hyprctl eval "hl.monitor({ output = \"$o\", disabled = true })" >/dev/null
+      [[ $o == "$keep" ]] || fabric-hyprctl eval "hl.monitor({ output = \"$o\", disabled = true })" >/dev/null
     done
     fab_notify "Laptop screen only"
     return
@@ -131,11 +131,11 @@ case ${1:-} in
     if ((PAIR)); then
       # Pin the layout: laptop at 0x0, the external flush right of it
       # (logical width = pixels / scale). Partial rules keep mode and scale.
-      read -r w s < <(hyprctl monitors -j | jq -r --arg n "$INTERNAL" '.[] | select(.name == $n) | "\(.width) \(.scale)"')
+      read -r w s < <(fabric-hyprctl monitors -j | jq -r --arg n "$INTERNAL" '.[] | select(.name == $n) | "\(.width) \(.scale)"')
       if [[ -n ${w:-} ]]; then
         x=$(awk -v w="$w" -v s="$s" 'BEGIN { printf "%d", w / s + 0.5 }')
-        hyprctl eval "hl.monitor({ output = \"$INTERNAL\", position = \"0x0\" })" >/dev/null
-        hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", position = \"${x}x0\" })" >/dev/null
+        fabric-hyprctl eval "hl.monitor({ output = \"$INTERNAL\", position = \"0x0\" })" >/dev/null
+        fabric-hyprctl eval "hl.monitor({ output = \"$EXTERNAL\", position = \"${x}x0\" })" >/dev/null
       fi
     fi
     fab_notify "Extended: every screen on" ;;

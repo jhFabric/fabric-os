@@ -290,10 +290,12 @@ fab_launch() {
   fi
 }
 
-# qs prints a locale warning first under some locales: the answer is the
-# last line.
-fab_ipc() { LANG=C.UTF-8 qs -c fabric ipc call "$@" 2>/dev/null | tail -n 1; }
+fab_ipc() {
+  local answer
+  answer=$(fabric-ipc "$@") || return "$?"
+  [[ -z $answer ]] || printf '%s\n' "${answer##*$'\n'}"
+}
 
-fab_hypr_reload() { hyprctl reload >/dev/null 2>&1 || true; }
+fab_hypr_reload() { timeout -k 1 5 hyprctl reload >/dev/null 2>&1 || true; }
 
-fab_focused_monitor() { hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name'; }
+fab_focused_monitor() { timeout -k 1 2 hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name'; }

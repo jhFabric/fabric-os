@@ -27,7 +27,7 @@ import "Calc.js" as Calc
 // Escape closes it — it never goes back into the menu.
 //
 // Opened from the bar's menu icon and by IPC, for key bindings:
-//   qs -c fabric ipc call menu toggle root|apps|apps.install|update|onoff|…
+//   fabric-ipc menu toggle root|apps|apps.install|update|onoff|…
 //   (a dotted path of ids; `apps` alone is the launcher; paths from before
 //   the regrouping of 2026-12-15 still work, see `renamed`)
 Singleton {
@@ -734,7 +734,7 @@ Singleton {
     if (!row || row.kind !== "listitem" || !row.delLabel) return false
     const run = ["bash", "-c", row.node.del + ' "$1"', "fabric-menu", row.value]
     if (row.node.stay) runStaying(run)
-    else { close(); Quickshell.execDetached(run) }
+    else { close(); Run.app(run) }
     return true
   }
 
@@ -957,7 +957,7 @@ Singleton {
       const run = ["bash", "-c", row.node.action + ' "$@"'].concat(promptArgs(filter.trim()))
       if (row.node.stay) { runStaying(run); return }
       close()
-      Quickshell.execDetached(run)
+      Run.app(run)
     } else if (row.kind === "complete") {
       filter = row.fill          // "ssh " — now type the argument
       cursor = 0
@@ -974,7 +974,7 @@ Singleton {
       Quickshell.execDetached(["fabric-clipboard", "paste", row.clip.id])
     } else if (row.kind === "file") {
       close()
-      Quickshell.execDetached(["xdg-open", row.path])
+      Run.app(["xdg-open", row.path])
     } else if (row.kind === "app") {
       close()
       // uwsm refuses desktop IDs with spaces ("Home Space.desktop", Steam's
@@ -1002,7 +1002,7 @@ Singleton {
       const run = ["bash", "-c", row.node.action + ' "$1"', "fabric-menu", row.value]
       if (row.node.stay) { runStaying(run); return }
       close()
-      Quickshell.execDetached(run)
+      Run.app(run)
     } else if (row.kind === "binding") {
       if (row.reserved) return
       if (row.binding.disabled) changeBind("enable", row.binding)
@@ -1053,7 +1053,7 @@ Singleton {
     function open(path: string): void { menu.open(path) }
     function close(): void { menu.close() }
     // Opens a menu with a search already typed in (scripts, tests):
-    //   qs -c fabric ipc call menu search apps "19% of 240"
+    //   fabric-ipc menu search apps "19% of 240"
     function search(path: string, text: string): void { menu.open(path); menu.filter = text; menu.prefilled() }
   }
 

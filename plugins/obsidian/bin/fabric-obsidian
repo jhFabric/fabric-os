@@ -34,7 +34,7 @@ registry() {
 
 # The window of vault $1: "address<TAB>workspace name", or nothing.
 window_of() {
-  hyprctl clients -j 2>/dev/null | jq -r --arg v "$1 - Obsidian" '
+  fabric-hyprctl clients -j 2>/dev/null | jq -r --arg v "$1 - Obsidian" '
     first(.[] | select(.class == "md.obsidian.Obsidian")
               | select((.title | startswith($v)) or (.title | contains(" - " + $v))
                        or (.initialTitle | contains($v)))
@@ -42,7 +42,7 @@ window_of() {
 }
 
 special_visible() {
-  hyprctl monitors -j | jq -e --arg w "$1" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
+  fabric-hyprctl monitors -j | jq -e --arg w "$1" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
 }
 
 # Bring the window here as a normal window: out of an overlay (special
@@ -50,17 +50,17 @@ special_visible() {
 bring() {
   local addr=$1 ws=$2 here
   if [[ $ws == special:* ]]; then
-    special_visible "$ws" && hyprctl dispatch "hl.dsp.workspace.toggle_special(\"${ws#special:}\")" >/dev/null
-    here="$(hyprctl activeworkspace -j | jq -r .id)"
-    hyprctl dispatch "hl.dsp.window.move({ workspace = \"$here\", window = \"address:$addr\", follow = false })" >/dev/null
+    special_visible "$ws" && fabric-hyprctl dispatch "hl.dsp.workspace.toggle_special(\"${ws#special:}\")" >/dev/null
+    here="$(fabric-hyprctl activeworkspace -j | jq -r .id)"
+    fabric-hyprctl dispatch "hl.dsp.window.move({ workspace = \"$here\", window = \"address:$addr\", follow = false })" >/dev/null
   fi
-  hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
+  fabric-hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null
 }
 
 cmd="${1:-pick}"
 case "$cmd" in
   vaults)
-    clients="$(hyprctl clients -j 2>/dev/null || echo '[]')"
+    clients="$(fabric-hyprctl clients -j 2>/dev/null || echo '[]')"
     while IFS=$'\t' read -r name path; do
       [[ -n $name ]] || continue
       state="$(jq -r --arg v "$name - Obsidian" '
@@ -111,8 +111,8 @@ case "$cmd" in
 
   pick)
     # The bar's picker; the same list in the menu when the bar has none.
-    qs -c fabric ipc call bar toggle obsidian >/dev/null 2>&1 ||
-      qs -c fabric ipc call menu toggle obsidian >/dev/null
+    fabric-ipc bar toggle obsidian >/dev/null 2>&1 ||
+      fabric-ipc menu toggle obsidian >/dev/null
     ;;
 
   *)

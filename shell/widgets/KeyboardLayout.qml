@@ -17,7 +17,7 @@ BarButton {
 
   Process {
     id: read
-    command: ["hyprctl", "devices", "-j"]
+    command: ["fabric-hyprctl", "devices", "-j"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {
@@ -36,5 +36,5 @@ BarButton {
     function onRawEvent(event) { if (event.name === "activelayout" || event.name === "configreloaded") read.running = true }
   }
 
-  onClicked: Run.cmd("hyprctl switchxkblayout all next")
+  onClicked: Run.cmd("fabric-hyprctl switchxkblayout all next")
 }

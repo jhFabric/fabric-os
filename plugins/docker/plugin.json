@@ -20,7 +20,7 @@
         "compose",
         "Container"
       ],
-      "command": "qs -c fabric ipc call menu open toolbox.docker.stacks",
+      "command": "fabric-ipc menu open toolbox.docker.stacks",
       "icon": "󰡨",
       "when": "command -v docker"
     }

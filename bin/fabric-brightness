@@ -15,14 +15,14 @@ set -uo pipefail
 mon="" quiet=0
 while [[ ${1:-} == --* ]]; do
   case $1 in
-    --monitor) mon=${2:-}; shift 2 ;;
+    --monitor) [[ -n ${2:-} ]] || fab_usage 2; mon=$2; shift 2 ;;
     --quiet) quiet=1; shift ;;
     *) break ;;
   esac
 done
 cmd=${1:-}
 
-[[ -n $mon ]] || mon=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' | head -1)
+[[ -n $mon ]] || mon=$(timeout -k 1 2 hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' | head -1)
 
 RUN=${XDG_RUNTIME_DIR:-/tmp}
 CACHE=$RUN/fabric-ddc-buses
@@ -65,7 +65,7 @@ set_to() {   # $1 = percent, kept within 1..100
     local bus; bus=$(bus_for "$mon") || return 1
     ddcutil --bus "$bus" --noverify setvcp 10 "$p" 2>/dev/null || return 1
   fi
-  (( quiet )) || qs -c fabric ipc call osd level brightness "$p" >/dev/null 2>&1
+  (( quiet )) || fabric-ipc osd level brightness "$p" >/dev/null 2>&1
   true
 }
 

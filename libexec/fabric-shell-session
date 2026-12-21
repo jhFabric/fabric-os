@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The runtime marker survives a service restart within this compositor only.
+set -eu
+marker=$XDG_RUNTIME_DIR/fabric-recover-${HYPRLAND_INSTANCE_SIGNATURE:?}
+if [[ ${1:-} == stopped ]]; then
+  if [[ ${SERVICE_RESULT:-} != success || ${EXIT_CODE:-} != exited || ${EXIT_STATUS:-} != 75 ]]; then touch "$marker"; fi
+  exit 0
+fi
+unset FABRIC_RECOVER_LOCK
+if [[ -f $marker ]]; then
+  export FABRIC_RECOVER_LOCK=1
+  rm -- "$marker"
+fi
+exec qs -n -c fabric

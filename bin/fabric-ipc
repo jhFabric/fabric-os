@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -IB
+"""Call a Fabric IPC method with a deadline."""
+import sys
+from pathlib import Path
+base = Path(__file__).resolve().parents[1] / "share"
+sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
+from fabric_session import confirmed_lock, ipc, main
+main(lambda *args: confirmed_lock() if args == ("lock", "cover") else ipc(*args))

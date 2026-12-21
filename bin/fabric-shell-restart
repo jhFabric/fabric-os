@@ -1,70 +1,98 @@
-#!/usr/bin/env bash
-#
-# fabric-shell-restart — start Fabric's shell (qs -c fabric) again, so it runs
-# the files and the Quickshell build installed now.
-#
-#   fabric-shell-restart              restart it (start it when it is not running)
-#   fabric-shell-restart --if-running only when it runs (install.sh, updates)
-#   fabric-shell-restart --pending    the restart deferred by a lock, if any
-#                                     (the lock screen runs this on unlock)
-#
-# The lock screen is part of the shell: stopping the shell while the screen is
-# locked leaves Hyprland's "lock screen app died" screen. So while it is
-# locked nothing is stopped; the restart is noted in
-# ~/.local/state/fabric/shell-restart and happens at the next unlock.
-#
-# The shell is stopped with SIGTERM, not `qs kill`: an IPC quit runs
-# Quickshell's teardown, which can crash (0.3.2). The new shell starts once
-# the old one is gone, and this waits until it runs, so two restarts in a row
-# never leave two shells. From outside the session (a TTY, SSH, a timer) the
-# session's variables come from the systemd user manager, where uwsm keeps them.
-set -uo pipefail
-. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+#!/usr/bin/python3 -IB
+"""Request a cooperative restart. Never signal a process on an IPC failure."""
+import fcntl
+import os
+from pathlib import Path
+import sys
+import time
 
-PENDING=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/shell-restart
-PATTERN='^(/usr/bin/)?qs -c fabric$'
+base = Path(__file__).resolve().parents[1] / "share"
+sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
+from fabric_session import Failure, ipc, main, run
 
-mode=always
-case ${1:-} in
-  "") ;;
-  --if-running) mode=if-running ;;
-  --pending) mode=pending ;;
-  *) fab_usage 2 ;;
-esac
+UNIT = "fabric-shell.service"
 
-if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
-  while IFS='=' read -r k v; do
-    case $k in WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|XDG_CURRENT_DESKTOP) export "$k=$v" ;; esac
-  done < <(systemctl --user show-environment 2>/dev/null)
-fi
-[[ -n ${WAYLAND_DISPLAY:-} ]] || { echo "fabric-shell-restart: no Wayland session" >&2; exit 1; }
 
-running() { pgrep -f "$PATTERN" >/dev/null; }
+def manager(*args):
+    return run("systemctl", "--user", *args)
 
-case $mode in
-  pending) [[ -e $PENDING ]] || exit 0; rm -f "$PENDING" ;;
-  if-running) running || exit 0 ;;
-esac
 
-locked() { [[ $(fab_ipc lock isLocked) == true ]]; }
+def restart(mode=""):
+    if mode not in ("", "--if-running", "--pending"):
+        raise Failure("expected --if-running or --pending", 2)
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if not runtime:
+        if mode == "--if-running":
+            return
+        raise Failure("missing user runtime")
+    marker = Path(os.environ.get("XDG_STATE_HOME") or Path.home()/".local/state")/"fabric/shell-restart"
+    if mode == "--pending" and not marker.exists():
+        return
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    guard = open(Path(runtime)/"fabric-restart.lock", "a")
+    try:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        marker.touch()
+        raise Failure("restart already pending", 75)
+    if mode == "--pending" and not marker.exists():
+        return
+    existing = marker.exists()
+    marker.touch()
+    generation = marker.stat().st_mtime_ns
+    def complete():
+        if marker.exists() and marker.stat().st_mtime_ns == generation:
+            marker.unlink()
+    env = dict(line.split("=", 1) for line in manager("show-environment").splitlines()
+               if line.startswith(("WAYLAND_DISPLAY=", "HYPRLAND_INSTANCE_SIGNATURE=")))
+    if not env.get("WAYLAND_DISPLAY") or not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        if mode == "--if-running":
+            if not existing:
+                complete()
+            return
+        raise Failure("no Hyprland session")
+    for key, value in env.items():
+        if os.getenv(key, value) != value:
+            raise Failure("different graphical session")
+        os.environ[key] = value
+    manager("is-active", "graphical-session.target")
+    old = manager("show", "-p", "MainPID", "--value", UNIT)
+    if not old.isdecimal():
+        raise Failure("unknown service state")
+    if old == "0":
+        try:
+            ipc("lock", "state")
+        except Failure as e:
+            if e.code != 69:
+                raise Failure("unmanaged or unreachable shell, retry after login", 75) from e
+        else:
+            raise Failure("unmanaged shell, retry after login", 75)
+        if mode == "--if-running":
+            if not existing:
+                complete()
+            return
+        manager("start", "--no-block", UNIT)
+    else:
+        if ipc("lock", "state") != "unlocked":
+            raise Failure("lock not clear, restart deferred", 75)
+        if run("busctl", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1",
+               "org.freedesktop.login1.Manager", "PreparingForSleep") != "b false":
+            raise Failure("sleep transition, restart deferred", 75)
+        if ipc("lock", "restart", old) != "accepted":
+            raise Failure("restart deferred", 75)
+    # A new PID alone could still be loading or in a crash loop.
+    deadline = time.monotonic() + 7
+    while time.monotonic() < deadline:
+        time.sleep(0.2)
+        pid = manager("show", "-p", "MainPID", "--value", UNIT)
+        if pid.isdecimal() and pid not in ("0", old):
+            try:
+                if ipc("lock", "health", pid) == "ready":
+                    complete()
+                    return
+            except Failure:
+                pass
+    raise Failure("no healthy successor, request retained", 124)
 
-if running && locked; then
-  mkdir -p "${PENDING%/*}" && touch "$PENDING"
-  echo "fabric-shell-restart: the screen is locked; the shell restarts at the next unlock"
-  exit 0
-fi
 
-pkill -f "$PATTERN"
-for _ in {1..50}; do running || break; sleep 0.1; done
-running && { pkill -KILL -f "$PATTERN"; sleep 0.2; }
-
-# From $HOME, not from wherever this runs (install.sh in the checkout): every
-# program the bar and the menu start inherits the shell's working folder.
-cd "$HOME" || exit 1
-# Without the caller's terminal: a restart from a terminal or a fabric-dialog
-# (an update) must not hand TERM or the dialog's marker on to every command
-# the menu starts.
-setsid env -u FABRIC_DIALOG_INNER -u TERM -u COLORTERM uwsm app -- qs -c fabric >/dev/null 2>&1 </dev/null &
-for _ in {1..50}; do running && exit 0; sleep 0.1; done
-echo "fabric-shell-restart: the shell did not start (see: qs -c fabric log)" >&2
-exit 1
+main(restart)

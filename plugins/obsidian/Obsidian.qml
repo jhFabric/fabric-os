@@ -44,7 +44,7 @@ BarButton {
   function open(v) {
     if (!v) return
     Popups.close()
-    Quickshell.execDetached(["fabric-obsidian", "open", v.name])
+    Run.app(["fabric-obsidian", "open", v.name])
   }
 
   Process {

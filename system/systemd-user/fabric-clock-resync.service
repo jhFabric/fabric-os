@@ -6,4 +6,6 @@ Description=Fabric OS: the shell's clock after the system clock jumped
 
 [Service]
 Type=oneshot
-ExecStart=-/usr/bin/qs -c fabric ipc call clock resync
+TimeoutStartSec=3s
+SuccessExitStatus=69
+ExecStart=/usr/bin/fabric-ipc clock resync

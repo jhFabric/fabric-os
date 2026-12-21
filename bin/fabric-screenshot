@@ -29,7 +29,7 @@ file=$dir/screenshot-$(date +%Y-%m-%d_%H-%M-%S).png
 
 # An open bar panel would close when the region picker takes the focus:
 # hold it until the shot is taken.
-hold() { qs -c fabric ipc call bar hold "$1" >/dev/null 2>&1; }
+hold() { fabric-ipc bar hold "$1" >/dev/null 2>&1; }
 hold true
 trap 'hold false' EXIT
 
@@ -37,11 +37,11 @@ trap 'hold false' EXIT
 # a special workspace open over it. Logical coordinates, as grim wants them.
 boxes() {
   local mons
-  mons=$(hyprctl monitors -j)
+  mons=$(fabric-hyprctl monitors -j)
   jq -r '.[] | select(.disabled | not)
     | (if (.transform % 2) == 1 then [.height, .width] else [.width, .height] end) as $s
     | "\(.x),\(.y) \(($s[0] / .scale) | floor)x\(($s[1] / .scale) | floor)"' <<<"$mons"
-  hyprctl clients -j | jq -r --argjson mons "$mons" '
+  fabric-hyprctl clients -j | jq -r --argjson mons "$mons" '
     ([$mons[] | .activeWorkspace.name, .specialWorkspace.name] | map(select(. != null and . != ""))) as $shown
     | .[] | select(.mapped and (.hidden | not) and (.workspace.name as $w | $shown | index([$w])))
     | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"'
@@ -60,9 +60,9 @@ modes() {
 # One line per mode, "icon<TAB>name": qs ipc splits its arguments at commas,
 # so there is no JSON and no comma here.
 show() {   # $1: index
-  qs -c fabric ipc call capture modes "$(awk -F'\t' '{ print $3 "\t" $2 }' "$STATE/modes" | tr ',' ' ')" "$1" >/dev/null 2>&1
+  fabric-ipc capture modes "$(awk -F'\t' '{ print $3 "\t" $2 }' "$STATE/modes" | tr ',' ' ')" "$1" >/dev/null 2>&1
 }
-submap() { hyprctl dispatch "hl.dsp.submap(\"$1\")" >/dev/null 2>&1; }
+submap() { fabric-hyprctl dispatch "hl.dsp.submap(\"$1\")" >/dev/null 2>&1; }
 
 case ${1:-region} in
   modes) modes; exit 0 ;;
@@ -77,7 +77,7 @@ case ${1:-region} in
         # if the script that started it is gone.
         submap reset
         [[ -f $STATE/slurp ]] && kill "$(cat "$STATE/slurp")" 2>/dev/null
-        qs -c fabric ipc call capture hide >/dev/null 2>&1
+        fabric-ipc capture hide >/dev/null 2>&1
         exit 0 ;;
       *) echo "usage: fabric-screenshot mode next|prev|cancel" >&2; exit 2 ;;
     esac
@@ -96,7 +96,7 @@ case ${1:-region} in
     many=$(( $(wc -l <"$STATE/modes") > 1 ))
     if (( many )); then
       submap fabric-capture
-      trap 'submap reset; qs -c fabric ipc call capture hide >/dev/null 2>&1; rm -f "$STATE/slurp"; hold false' EXIT
+      trap 'submap reset; fabric-ipc capture hide >/dev/null 2>&1; rm -f "$STATE/slurp"; hold false' EXIT
       # After slurp's surface, so the hint is drawn on top of its shade.
       (sleep 0.15; show "$i") &
     fi
@@ -108,7 +108,7 @@ case ${1:-region} in
     [[ -n $geometry ]] || exit 0
     if (( many )); then
       submap reset
-      qs -c fabric ipc call capture hide >/dev/null 2>&1
+      fabric-ipc capture hide >/dev/null 2>&1
       i=$(cat "$STATE/index")
       command=$(sed -n "$((i + 1))p" "$STATE/modes" | cut -f4)
       if [[ -n $command ]]; then
@@ -119,8 +119,8 @@ case ${1:-region} in
         exec "${cmd[@]}" "$geometry"
       fi
     fi ;;
-  window) geometry=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') ;;
-  screen) geometry=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"') ;;
+  window) geometry=$(fabric-hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"') ;;
+  screen) geometry=$(fabric-hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.x),\(.y) \((.width / .scale) | floor)x\((.height / .scale) | floor)"') ;;
   *) echo "usage: fabric-screenshot [region|window|screen]" >&2; exit 2 ;;
 esac
 

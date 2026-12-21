@@ -8,9 +8,9 @@ tab, among the apps.
 |---|---|---|
 | Screenshot |  | `fabric-screenshot region` |
 | Pipette | color-picker, farbwähler | `fabric-pipette` |
-| Lock | Sperren, Bildschirm sperren | `qs -c fabric ipc call lock lock` |
-| Suspend | Standby, Bereitschaft, Energie sparen, Sleep | `systemctl suspend` |
-| Hibernate | Ruhezustand | `systemctl hibernate` |
+| Lock | Sperren, Bildschirm sperren | `fabric-ipc lock lock` |
+| Suspend | Standby, Bereitschaft, Energie sparen, Sleep | `fabric-sleep suspend` |
+| Hibernate | Ruhezustand | `fabric-sleep hibernate` |
 | Logout | Abmelden, Log out, Sign out | `uwsm stop` |
 | Reboot | Neustart, Neu starten, Restart | `systemctl reboot` |
 | Shutdown | Herunterfahren, Ausschalten, Power off | `systemctl poweroff` |
@@ -19,9 +19,9 @@ tab, among the apps.
 | SSH | SSH-Verbindung | `fabric-ssh` |
 | Night Light | Nachtlicht, Nachtmodus, Blaulichtfilter | `fabric-toggle nightlight` |
 | Stay Awake | Wach bleiben, Koffein, caffeine, Nicht schlafen | `fabric-toggle stay-awake` |
-| Do Not Disturb | Nicht stören, DND, Benachrichtigungen aus | `qs -c fabric ipc call notifications toggleDnd` |
+| Do Not Disturb | Nicht stören, DND, Benachrichtigungen aus | `fabric-ipc notifications toggleDnd` |
 | Light / Dark | Dark mode, Light mode, Dunkelmodus, Hellmodus, Hell, Dunkel | `fabric-theme mode toggle` |
-| Wallpaper | Hintergrundbild, Hintergrund | `qs -c fabric ipc call wallpaper pick` |
+| Wallpaper | Hintergrundbild, Hintergrund | `fabric-ipc wallpaper pick` |
 
 ## How commands work
 

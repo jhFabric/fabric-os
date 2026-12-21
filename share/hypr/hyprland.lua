@@ -106,7 +106,7 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal    = "foot"
-local menu        = "qs -c fabric ipc call menu toggle"   -- for scripts
+local menu        = "fabric-ipc menu toggle"   -- for scripts
 -- Keys open the menu through Hyprland's global shortcuts, which the shell
 -- registers as fabric:menu-<path> (shell/menu/Menu.qml): no qs process per
 -- key press, the card shows about 30 ms sooner.
@@ -121,14 +121,12 @@ local function menu_key(path) return hl.dsp.global("fabric:menu-" .. path) end
 -- Fabric OS shell: the bar, menu, notifications and lock screen, from
 -- /usr/share/fabric/shell (`qs -c fabric` finds it through
 -- /etc/xdg/quickshell/fabric; a copy in ~/.config/quickshell/fabric is the
--- user's own fork and wins). uwsm app runs it as its own unit. Before it,
+-- user's own fork and wins). UWSM supplies the service environment. Before it,
 -- fabric-user-init gives a new user Fabric's per-user defaults once (it
 -- returns at once when they are there).
 hl.on("hyprland.start", function ()
   hl.exec_cmd("fabric-user-init --login")
-  hl.exec_cmd("uwsm app -- qs -c fabric")
-  -- Lock the screen before every sleep and on `loginctl lock-session`.
-  hl.exec_cmd("uwsm app -- fabric-lock-on-sleep")
+  hl.exec_cmd("systemctl --user start --no-block fabric-shell.service")
   -- Clipboard history: every copied text and image goes to cliphist.
   hl.exec_cmd("uwsm app -- wl-paste --watch cliphist store")
   -- The MIME types of the current clipboard, one per line, for META+V in a
@@ -547,14 +545,14 @@ hl.bind(mainMod .. " + ESCAPE", menu_key("onoff"), { description = "On/Off menu"
 hl.bind("XF86PowerOff", menu_key("onoff"), { locked = true, description = "Power menu" })
 
 -- Lock now (shell/lock/Lock.qml).
-hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("qs -c fabric ipc call lock lock"), { description = "Lock" })
+hl.bind(mainMod .. " + SHIFT + L", hl.dsp.exec_cmd("fabric-ipc lock lock"), { description = "Lock" })
 
 -- META+SHIFT+SPACE hides and shows the bar.
-hl.bind(mainMod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("qs -c fabric ipc call bar toggleVisible"), { description = "Hide or show the bar" })
+hl.bind(mainMod .. " + SHIFT + SPACE", hl.dsp.exec_cmd("fabric-ipc bar toggleVisible"), { description = "Hide or show the bar" })
 
 -- Keyboard layouts set in Menu › Setup › Control Center › Keyboard: next and previous.
-hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })
-hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("hyprctl switchxkblayout all prev"), { description = "Previous keyboard layout" })
+hl.bind(mainMod .. " + I", hl.dsp.exec_cmd("fabric-hyprctl switchxkblayout all next"), { description = "Next keyboard layout" })
+hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd("fabric-hyprctl switchxkblayout all prev"), { description = "Previous keyboard layout" })
 
 -- Universal clipboard: META+C/V/X/A send the app's own shortcut,
 -- CTRL+SHIFT+C/V in a terminal. Down and up are sent apart, which keeps
@@ -887,7 +885,7 @@ hl.bind("XF86KbdLightOnOff", hl.dsp.exec_cmd([[d='*::kbd_backlight'; if [ "$(bri
 
 -- Media keys act on the player that last started playing (shell/Players.qml,
 -- the same one as the bar's media buttons).
-local media = "qs -c fabric ipc call media "
+local media = "fabric-ipc media "
 hl.bind("XF86AudioPlay", hl.dsp.exec_cmd(media .. "playPause"), { locked = true, description = "Play or pause" })
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd(media .. "playPause"), { locked = true, description = "Play or pause" })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd(media .. "next"),      { locked = true, description = "Next track" })
@@ -895,7 +893,7 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd(media .. "previous"),  { locked = true,
 
 -- Notifications: META+COMMA runs or dismisses the newest, META+SHIFT+COMMA
 -- dismisses all. History and do-not-disturb are in the bar.
-local notify = "qs -c fabric ipc call notifications "
+local notify = "fabric-ipc notifications "
 hl.bind(mainMod .. " + COMMA", hl.dsp.exec_cmd(notify .. "act"), { description = "Act on newest notification" })
 hl.bind(mainMod .. " + SHIFT + COMMA", hl.dsp.exec_cmd(notify .. "dismissAll"), { description = "Dismiss all notifications" })
 

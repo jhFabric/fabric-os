@@ -8,18 +8,23 @@ import Quickshell
 // not contain ~/.local/bin.
 Singleton {
   function cmd(command) {
-    Quickshell.execDetached(["bash", "-lc", command])
+    app(["bash", "-lc", command])
+  }
+
+  // Applications outlive the shell service in their own UWSM unit.
+  function app(argv) {
+    Quickshell.execDetached(["uwsm", "app", "--"].concat(argv))
   }
 
   // Hyprland 0.57 takes Lua dispatch expressions, e.g.
   // hl.dsp.focus({ workspace = 3 }).
   function hypr(expression) {
-    Quickshell.execDetached(["hyprctl", "dispatch", expression])
+    Quickshell.execDetached(["timeout", "-k", "1", "3", "hyprctl", "dispatch", expression])
   }
 
   // Runs Lua in Hyprland, e.g. a function of Fabric's hyprland.lua:
   // fabric.focus_workspace(3).
   function lua(code) {
-    Quickshell.execDetached(["hyprctl", "eval", code])
+    Quickshell.execDetached(["timeout", "-k", "1", "3", "hyprctl", "eval", code])
   }
 }

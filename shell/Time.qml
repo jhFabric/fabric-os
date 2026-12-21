@@ -13,7 +13,7 @@ import Quickshell.Io
 // the old time for up to a minute, on the lock screen exactly when it is
 // looked at. The user timer fabric-clock-resync.timer
 // (system/systemd-user/) fires on every such jump and calls
-// `qs -c fabric ipc call clock resync`, which starts the clock afresh.
+// `fabric-ipc clock resync`, which starts the clock afresh.
 Singleton {
   id: time
 

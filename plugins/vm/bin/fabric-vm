@@ -111,7 +111,7 @@ exists() { virsh dominfo "$1" >/dev/null 2>&1; }
 
 # Its window, by the title virt-viewer gives it ("NAME (1)"): an address.
 viewer_window() {
-  hyprctl clients -j 2>/dev/null | jq -r --arg n "$1" '.[] | select(.class == "virt-viewer" or .class == "remote-viewer")
+  fabric-hyprctl clients -j 2>/dev/null | jq -r --arg n "$1" '.[] | select(.class == "virt-viewer" or .class == "remote-viewer")
     | select(.title == $n or (.title | startswith($n + " "))) | .address' | head -1
 }
 
@@ -121,7 +121,7 @@ open() {
   # Its window is open already: bring it up instead of a second one.
   addr=$(viewer_window "$name")
   if [[ -n $addr ]]; then
-    hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
+    fabric-hyprctl dispatch "hl.dsp.focus({ window = \"address:$addr\" })" >/dev/null 2>&1
     return 0
   fi
   # No window, but its unit still runs: the window was closed and the
@@ -491,8 +491,8 @@ make() {
 # shell, the questions in a terminal.
 new() {
   # qs answers "Target not found." with status 0: ask for the target first.
-  if grep -qx 'target vmcreate' < <(qs -c fabric ipc show 2>/dev/null); then
-    qs -c fabric ipc call vmcreate open >/dev/null 2>&1 && return 0
+  if grep -qx 'target vmcreate' < <(fabric-ipc --show 2>/dev/null); then
+    fabric-ipc vmcreate open >/dev/null 2>&1 && return 0
   fi
   exec fabric-dialog "$(readlink -f "$0")" create
 }

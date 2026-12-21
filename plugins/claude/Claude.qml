@@ -23,7 +23,7 @@ BarButton {
     watchChanges: true
     printErrors: false
     onSaveFailed: (error) => {
-      Quickshell.execDetached(["notify-send", "Agents", "Could not save the selected provider."])
+      Run.app(["notify-send", "Agents", "Could not save the selected provider."])
       reload()
     }
     onFileChanged: reload()
@@ -37,7 +37,7 @@ BarButton {
 
   function launch(option) {
     if (!selection.initialized || option === undefined) return
-    Quickshell.execDetached(option ? [provider.command, option] : [provider.command])
+    Run.app(option ? [provider.command, option] : [provider.command])
     Popups.close()
   }
 
@@ -199,7 +199,7 @@ BarButton {
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
           spacing: 6
-          IconButton { visible: !!root.provider.page; glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Quickshell.execDetached(["xdg-open", root.provider.page]); Popups.close() } }
+          IconButton { visible: !!root.provider.page; glyph: Theme.glyph(0xF03CC); tooltip: "Usage page on claude.ai"; onClicked: { Run.app(["xdg-open", root.provider.page]); Popups.close() } }
           IconButton { visible: !!root.provider.picker; glyph: Theme.glyph(0xF07C); tooltip: "Browse sessions"; onClicked: root.launch(root.provider.picker) }
           IconButton { visible: !!root.provider.latest; glyph: Theme.glyph(0xF489); tooltip: "Continue the last session"; onClicked: root.launch(root.provider.latest) }
           IconButton { glyph: "+"; tooltip: "New session"; onClicked: root.launch("") }

@@ -50,18 +50,18 @@ describe() {
 }
 
 window() {
-  hyprctl clients -j | jq -r --arg c "$CLASS" 'first(.[] | select(.class | test($c)) | .address) // empty'
+  fabric-hyprctl clients -j | jq -r --arg c "$CLASS" 'first(.[] | select(.class | test($c)) | .address) // empty'
 }
 workspace_of() {
-  hyprctl clients -j | jq -r --arg a "$1" 'first(.[] | select(.address == $a) | .workspace.name) // empty'
+  fabric-hyprctl clients -j | jq -r --arg a "$1" 'first(.[] | select(.address == $a) | .workspace.name) // empty'
 }
 shown() {
-  hyprctl monitors -j | jq -e --arg w "special:$WS" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
+  fabric-hyprctl monitors -j | jq -e --arg w "special:$WS" 'any(.[]; .specialWorkspace.name == $w)' >/dev/null 2>&1
 }
 park() {
-  hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:$WS\", window = \"address:$1\", follow = false })" >/dev/null
+  fabric-hyprctl dispatch "hl.dsp.window.move({ workspace = \"special:$WS\", window = \"address:$1\", follow = false })" >/dev/null
 }
-reveal() { shown || hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$WS\")" >/dev/null; }
+reveal() { shown || fabric-hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$WS\")" >/dev/null; }
 
 # Web apps hand pages of another site to the browser (the webapps plugin's
 # choice); a service's login and consent pages must stay in the app. They
@@ -139,7 +139,7 @@ toggle() {
     return
   fi
   if [[ $(workspace_of "$addr") == "special:$WS" ]]; then
-    hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$WS\")" >/dev/null
+    fabric-hyprctl dispatch "hl.dsp.workspace.toggle_special(\"$WS\")" >/dev/null
   else
     park "$addr"
     reveal

@@ -53,5 +53,5 @@ rm -rf "$BUILD"
 # the screen is locked; fabric-shell-restart then waits for the unlock).
 # Only Fabric's shell: Voxtype runs its own Quickshell (qs -p ...), which
 # picks up the new build at its next start.
-[[ $mode == --no-restart ]] || fabric-shell-restart --if-running
+[[ $mode == --no-restart ]] || fabric-shell-restart --if-running || exit 1
 echo "Quickshell rebuilt against Qt $qt."

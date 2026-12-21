@@ -40,7 +40,7 @@ others() { entries | awk -F'\t' -v o="$1" '$1 != o'; }
 lua_escape() { tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
 
 # The monitor's description, Lua-escaped.
-describe() { hyprctl monitors -j | jq -r --arg o "$1" '.[] | select(.name == $o) | .description' | lua_escape; }
+describe() { fabric-hyprctl monitors -j | jq -r --arg o "$1" '.[] | select(.name == $o) | .description' | lua_escape; }
 
 write() {   # reads "output<TAB>scale<TAB>mode<TAB>description" lines on stdin
   local tmp
@@ -73,7 +73,7 @@ PRESETS="1 1.25 1.5 1.6 2 3"
 
 case ${1:-} in
   up|down)
-    read -r out cur w h < <(hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.name) \(.scale) \(.width) \(.height)"')
+    read -r out cur w h < <(fabric-hyprctl monitors -j | jq -r '.[] | select(.focused) | "\(.name) \(.scale) \(.width) \(.height)"')
     [[ -n ${out:-} ]] || fab_die "no focused monitor"
     # The usable presets for this mode, then the next one past the current.
     next=$(for p in $PRESETS; do clean "$p" "$w" "$h"; done | sort -un |
@@ -95,34 +95,34 @@ case ${1:-} in
     out=${2:-} want=${3:-}
     [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || fab_die "not an output name: $out"
     [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || fab_die "not a scale: $want"
-    read -r w h < <(hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width) \(.height)"')
+    read -r w h < <(fabric-hyprctl monitors -j | jq -r --arg o "$out" '.[] | select(.name == $o) | "\(.width) \(.height)"')
     [[ -n ${w:-} ]] || fab_die "no monitor $out"
     s=$(clean "$want" "$w" "$h")
     mode=$(entry "$out" | cut -f3)
     { others "$out"; printf '%s\t%s\t%s\t%s\n' "$out" "$s" "$mode" "$(describe "$out")"; } | write
-    hyprctl reload >/dev/null
+    fabric-hyprctl reload >/dev/null
     echo "$out: scale $s"
     ;;
   rate)
     out=${2:-} want=${3:-}
     [[ $out =~ ^[A-Za-z0-9._-]+$ ]] || fab_die "not an output name: $out"
     [[ $want =~ ^[0-9]+(\.[0-9]+)?$ ]] || fab_die "not a refresh rate: $want"
-    hyprctl monitors -j | jq -e --arg o "$out" 'any(.[]; .name == $o)' >/dev/null || fab_die "no monitor $out"
+    fabric-hyprctl monitors -j | jq -e --arg o "$out" 'any(.[]; .name == $o)' >/dev/null || fab_die "no monitor $out"
     # Of the modes at the current resolution, the one nearest the wanted rate.
-    mode=$(hyprctl monitors -j | jq -r --arg o "$out" --argjson hz "$want" '
+    mode=$(fabric-hyprctl monitors -j | jq -r --arg o "$out" --argjson hz "$want" '
       .[] | select(.name == $o) | "\(.width)x\(.height)@" as $p
       | [.availableModes[] | select(startswith($p)) | sub("Hz$"; "")]
       | min_by((split("@")[1] | tonumber) - $hz | fabs) // empty')
     [[ $mode =~ ^[0-9]+x[0-9]+@[0-9.]+$ ]] || fab_die "no mode for $out at its resolution"
     scale=$(entry "$out" | cut -f2)
     { others "$out"; printf '%s\t%s\t%s\t%s\n' "$out" "$scale" "$mode" "$(describe "$out")"; } | write
-    hyprctl reload >/dev/null
+    fabric-hyprctl reload >/dev/null
     echo "$out: $mode"
     ;;
   forget)
     out=${2:-}
     others "$out" | write
-    hyprctl reload >/dev/null
+    fabric-hyprctl reload >/dev/null
     ;;
   *) fab_usage 2 ;;
 esac

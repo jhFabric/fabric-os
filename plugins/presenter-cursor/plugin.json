@@ -13,7 +13,7 @@
       "id": "pointermouse",
       "name": "Pointermouse",
       "aliases": ["Zeiger", "Lupe", "Magnifier"],
-      "command": "qs -c fabric ipc call presenter open",
+      "command": "fabric-ipc presenter open",
       "icon": "󰍉"
     }
   ],

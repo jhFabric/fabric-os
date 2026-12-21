@@ -19,7 +19,7 @@ NAMES = {"mouse:272": "left drag", "mouse:273": "right drag", "mouse_down": "scr
 
 
 def hypr(*args):
-    return subprocess.check_output(["hyprctl", *args], text=True).strip()
+    return subprocess.check_output(["hyprctl", *args], text=True, timeout=4).strip()
 
 
 def live():

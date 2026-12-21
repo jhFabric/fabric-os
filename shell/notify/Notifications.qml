@@ -15,7 +15,7 @@ import qs
 // DND survives a restart (~/.local/state/fabric/dnd).
 //
 // IPC, for the key bindings (META+COMMA family):
-//   qs -c fabric ipc call notifications act|dismissOne|dismissAll|history|toggleDnd
+//   fabric-ipc notifications act|dismissOne|dismissAll|history|toggleDnd
 Singleton {
   id: root
 

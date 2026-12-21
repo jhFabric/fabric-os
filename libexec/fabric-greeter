@@ -42,7 +42,7 @@ case ${1:-} in
     # Quickshell ends with 0 only after greetd took the session
     # (Greetd.launch); a crash or a broken config ends otherwise.
     if qs -p "$SHELL_QML" >"$RUN/greeter.log" 2>&1; then : >"$RUN/launched"; fi
-    hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 ;;
+    timeout -k 1 3 hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 ;;
   "")
     rm -rf "$RUN"
     mkdir -p "$RUN"/{cache,config,data,state}

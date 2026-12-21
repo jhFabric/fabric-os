@@ -11,9 +11,9 @@ import qs
 // The on-screen display for the volume, microphone and brightness keys: a
 // short bar at the bottom of the focused monitor, gone after 1.2 s. The keys
 // run bin/fabric-volume and bin/fabric-brightness, which change the level and
-// then call `qs -c fabric ipc call osd level <kind> <percent>`.
+// then call `fabric-ipc osd level <kind> <percent>`.
 //
-// Also the media keys: `qs -c fabric ipc call media playPause|next|previous`
+// Also the media keys: `fabric-ipc media playPause|next|previous`
 // act on the player that last started playing (Players.qml, the same one as
 // the bar's media buttons).
 Singleton {

@@ -45,7 +45,7 @@ def handle(action, params, owner):
         Gio.bus_unown_name(owner)
         subprocess.Popen(["gnome-control-center"] + ([panel] if panel else []), start_new_session=True)
     elif panel in PAGES:
-        subprocess.Popen(["qs", "-c", "fabric", "ipc", "call", "menu", "open", PAGES[panel]],
+        subprocess.Popen(["fabric-ipc", "menu", "open", PAGES[panel]],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     else:
         what = f" ({panel})" if panel else ""
