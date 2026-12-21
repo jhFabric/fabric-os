@@ -34,6 +34,15 @@ PopupWindow {
   readonly property int pad: 16
   default property alias content: body.data
 
+  // Keys reach the panel through whichever window the compositor focuses:
+  // the bar's key item forwards to popup.key, and this popup itself when
+  // follow_mouse focuses its surface while the pointer crosses the card
+  // (Hyprland hit-tests a layer's popups as that layer and focuses the
+  // popup surface). The body takes focus at open so the popup window can
+  // receive keys on its own; a field focused later keeps it, because
+  // activeFocus also covers focused descendants.
+  onOpenedChanged: if (opened) Qt.callLater(() => { if (!body.activeFocus) body.forceActiveFocus() })
+
   signal aboutToOpen()
 
   Component.onCompleted: {
