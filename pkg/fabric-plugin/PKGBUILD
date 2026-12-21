@@ -3,8 +3,8 @@
 #   FABRIC_PLUGIN=weather makepkg      (pkg/build.sh does this for every plugin)
 #
 # Everything a package needs comes from plugins/<id>/plugin.json, so a plugin
-# is one folder: "package": {"description", "depends", "optdepends"}; the
-# package always depends on fabric-os.
+# is one folder: "package": {"description", "depends", "optdepends",
+# "replaces"}; the package always depends on fabric-os.
 #
 # The version is the plugin's own ("version" in plugin.json) plus the
 # commits that touched its folder, so an update brings a plugin only when it
@@ -29,6 +29,11 @@ license=(MIT)
 makedepends=(jq)
 mapfile -t depends < <(jq -r '["fabric-os"] + (.package.depends // []) | .[]' "$_json")
 mapfile -t optdepends < <(jq -r '.package.optdepends // [] | .[]' "$_json")
+# A renamed plugin names its old package in "package": {"replaces": [ … ]};
+# pacman then replaces it on update instead of failing on the files both
+# packages ship.
+mapfile -t replaces < <(jq -r '.package.replaces // [] | .[]' "$_json")
+[[ ${#replaces[@]} -eq 0 ]] || { replaces=("${replaces[@]}"); conflicts=("${replaces[@]}"); }
 
 pkgver() {
   cd "$_root"

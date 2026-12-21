@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: Claude Code in a terminal window of its own (class fabric.claude),
 # the apps menu
-# ("Claude Code") and the buttons in the bar's Claude panel start it.
+# ("Claude Code") and the buttons in the bar's Agents panel start it.
 #
 #   fabric-claude                    a new session
 #   fabric-claude --continue         continue the latest session in that folder
@@ -11,7 +11,7 @@
 #   fabric-claude --prompt "<text>"  start with this prompt
 #   fabric-claude --inline [...]     in this terminal instead of a new window
 #
-# New windows always use ~/Claude. Inline calls keep project directories.
+# New windows always use ~/Agents/Claude. Inline calls keep project directories.
 # Anything after -- goes to claude unchanged.
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
@@ -35,7 +35,7 @@ done
 [[ -n ${prompt:-} ]] && args+=(-- "$prompt")
 
 if [[ $inline == false || $PWD == "$HOME" ]]; then
-  mkdir -p "$HOME/Claude" && cd "$HOME/Claude" || exit
+  mkdir -p "$HOME/Agents/Claude" && cd "$HOME/Agents/Claude" || exit
 fi
 
 if ! command -v claude >/dev/null; then

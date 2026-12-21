@@ -5,13 +5,13 @@ import Quickshell.Io
 import qs
 import qs.components
 
-// Keep the widget ID for existing bar layouts.
+// The Agents panel: one bar button for the AI CLIs.
 BarButton {
   id: root
 
   readonly property var providers: [
-    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: "fabric-claude-usage", force: "--force", page: "https://claude.ai/settings/usage", workspace: "~/Claude", glyph: 0xF06A9 },
-    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Codex", usage: "fabric-codex-usage", logo: Qt.resolvedUrl("openai-light.svg") }
+    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: "fabric-claude-usage", force: "--force", page: "https://claude.ai/settings/usage", workspace: "~/Agents/Claude", glyph: 0xF06A9 },
+    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Agents/Codex", usage: "fabric-codex-usage", logo: Qt.resolvedUrl("openai-light.svg") }
   ]
   property var provider: providers[0]
   readonly property bool showUsage: selection.initialized && !!provider.usage
@@ -114,7 +114,7 @@ BarButton {
   Popup {
     id: popup
     owner: root
-    name: "claude"
+    name: "agents"
     contentWidth: 330
     legendKeys: ["Tab Provider", "↑↓ Navigate", "Enter Select", "Ctrl+Tab Panel", "Esc Close"]
     cycleOption: direction => {

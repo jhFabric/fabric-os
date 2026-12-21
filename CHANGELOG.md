@@ -11,6 +11,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   alongside another user who follows the packaged defaults.
 
 ### Changed
+- The `claude` plugin is now `agents` (package fabric-plugin-agents replaces
+  fabric-plugin-claude), and every provider opens in its workspace under
+  `~/Agents/` (`~/Agents/Claude`, `~/Agents/Codex`), so personal launcher
+  overrides for the old `~/Claude` and `~/Codex` paths are no longer needed.
+  Bar layouts that listed the widget id `claude` must rename it to `agents`.
 - Bluetooth panel: a × on a paired device removes its pairing; a right click
   no longer forgets the device.
 

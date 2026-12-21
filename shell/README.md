@@ -34,7 +34,7 @@ any of its keys (`left`, `center`, `right`, `indicators`) and follows live.
 An entry is:
 
 - a built-in widget id: `menu`, `workspaces`, `obsidian`, `clock`, `weather`,
-  `tray`, `keyboard`, `media`, `claude`, `wireguard`, `bluetooth`,
+  `tray`, `keyboard`, `media`, `agents`, `wireguard`, `bluetooth`,
   `displays`, `audio`, `network`, `power`;
 - an object with an `id` and settings, e.g.
   `{"id": "clock", "calendarCommand": "~/bin/my-cal"}` or
@@ -213,7 +213,7 @@ Neovim as the default editor.
 
 Every panel opens from its button and by IPC on the focused monitor:
 `qs -c fabric ipc call bar toggle <name>` with `calendar`, `weather`,
-`claude`, `bluetooth`, `wireguard`, `network`, `audio`, `displays`, `power`.
+`agents`, `bluetooth`, `wireguard`, `network`, `audio`, `displays`, `power`.
 One panel is open at a time; a click outside or Escape closes it. While a
 panel is open its bar holds the keyboard (that is how Escape reaches it), and
 passes the arrows and Enter on: Up/Down move a key cursor (a lighter ground)
@@ -243,7 +243,7 @@ pointer input at all.
 | Weather (plugin) | Open-Meteo; places in `~/.config/fabric/weather.json` (none until one is added), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; bar.json's `hidden` ids never show | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
-| Agents (`claude` plugin) | `fabric-claude`, `fabric-codex` | Left-click to switch providers, browse, continue or start a session. Right-click browses sessions. Tab cycles providers, Ctrl+Tab changes panels. Middle-click refreshes usage. |
+| Agents (`agents` plugin) | `fabric-claude`, `fabric-codex` | Left-click to switch providers, browse, continue or start a session. Right-click browses sessions. Tab cycles providers, Ctrl+Tab changes panels. Middle-click refreshes usage. |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |
 | WireGuard (plugin) | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |

@@ -215,7 +215,7 @@ its own; applications are *plugins*, one package each, built with
 and may be removed: `browser` (Firefox), `files` (Nautilus), `editor`
 (Pad, Fabric's own editor), `screenshot-edit` (Satty), `calculator` (Qalculate!),
 `screenrecord`, `ocr`, `printing` (CUPS), `dictation` (Voxtype),
-`webapps`, `todo`, `reminders`, `weather`, `claude`, `obsidian`,
+`webapps`, `todo`, `reminders`, `weather`, `agents`, `obsidian`,
 `streaming`, `firewall` (ufw in the menu), `commands` (Fabric's launcher
 commands), `translator` (the offline translator), `vm` (virtual machines
 on libvirt), [`presenter-cursor`](plugins/presenter-cursor/README.md) (META+SHIFT+P),
@@ -235,7 +235,7 @@ the ones installed; a plugin cut out of the core later (`"fromCore"`) is
 added once, since the system had it before — by `install.sh`, and by
 `fabric-update` through `fabric-plugin adopt`. Menu › Update › All also installs a core
 plugin marked `installOnUpdate` once, even if it was previously listed as
-an add-on. Later removals persist (ADR 0012). `--plugins weather,claude`
+an add-on. Later removals persist (ADR 0012). `--plugins weather,agents`
 (or `all`, `none`) sets the list, `--plugins +wireguard,-weather` changes
 it; a plugin brings the plugins it `requires`.
 
@@ -301,7 +301,7 @@ loads `/usr/share/fabric/bash/bashrc`; own settings go below it or into
 
 ## Agents
 
-The [Agents panel](plugins/claude/README.md) remembers the selected CLI. Switching leaves running sessions open. Codex opens in `~/Codex` via `fabric-codex` (optional package `openai-codex`).
+The [Agents panel](plugins/agents/README.md) remembers the selected CLI. Switching leaves running sessions open. Every provider opens in its own workspace under `~/Agents/`: Claude Code in `~/Agents/Claude` via `fabric-claude`, Codex in `~/Agents/Codex` via `fabric-codex` (optional package `openai-codex`).
 
 ### Claude Code
 
@@ -309,7 +309,7 @@ The apps menu
 (*Claude Code*, with *Continue last session* and *Choose a past session*) and
 the Agents panel (*+* for a new session, the terminal button to continue) open Claude Code in a terminal
 window of its own (`fabric-claude`, class `fabric.claude`), with
-`--permission-mode auto`. New windows open in `~/Claude`,
+`--permission-mode auto`. New windows open in `~/Agents/Claude`,
 Claude Code's working folder (created when missing), since Claude Code does
 not remember trust for `$HOME`. `fabric-claude --inline`
 runs it in the current terminal; `--prompt "<text>"` starts with a prompt.

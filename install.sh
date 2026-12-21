@@ -11,7 +11,7 @@
 #   --autologin / --no-autologin   sign this user in after boot (default: only
 #                                  when the root file system is encrypted, so
 #                                  the disk password is the login)
-#   --plugins LIST                 Fabric's plugins: ids ("weather,claude"), "all"
+#   --plugins LIST                 Fabric's plugins: ids ("weather,agents"), "all"
 #                                  or "none" set the list, plugins left out are
 #                                  removed; "+id" adds, "-id" removes. Default:
 #                                  all on a first install, else the ones

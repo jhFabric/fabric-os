@@ -1,13 +1,13 @@
 {
-  "id": "claude",
+  "id": "agents",
   "name": "Agents",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
   "description": "Start and resume Claude Code and Codex sessions from the bar.",
   "widgets": {
-    "claude": "Claude.qml"
+    "agents": "Agents.qml"
   },
   "thirdParty": [
     {
@@ -30,6 +30,9 @@
     "optdepends": [
       "claude-code: Claude Code itself (AUR)",
       "openai-codex: Codex CLI"
+    ],
+    "replaces": [
+      "fabric-plugin-claude"
     ]
   }
 }

@@ -77,7 +77,8 @@
 #     "thirdParty": [ {"name", "package", "url"} ]   the programs it wraps
 #     "systemUnits": [ "cups.socket" ]   system units enabled when it is
 #                                  installed through fabric-plugin
-#     "package": {"description", "depends": [ … ], "optdepends": [ … ]}
+#     "package": {"description", "depends": [ … ], "optdepends": [ … ],
+#                                  "replaces": [ old package names, for a renamed plugin ]}
 #                                  Fabric's own plugins: the pacman package
 #                                  fabric-plugin-<id> (pkg/fabric-plugin)
 #   }
