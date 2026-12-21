@@ -23,10 +23,10 @@ import qs.wallpaper
 // Hyprland keeps the screens locked; so fabric-shell-restart defers a restart
 // asked for while locked, and the unlock runs it (`--pending`).
 //
-//   qs -c fabric ipc call lock lock        lock now (SUPER+SHIFT+L, the menu,
+//   fabric-ipc lock lock        lock now (SUPER+SHIFT+L, the menu,
 //                                          fabric-lock-on-sleep)
-//   qs -c fabric ipc call lock isLocked    true | false
-//   qs -c fabric ipc call lock toggleIdle  idle lock off / on
+//   fabric-ipc lock isLocked    true | false
+//   fabric-ipc lock toggleIdle  idle lock off / on
 //
 // FABRIC_IDLE_LOCK_SECONDS and FABRIC_IDLE_DPMS_SECONDS override the
 // timeouts (for tests).
@@ -42,10 +42,53 @@ Scope {
   property string pending: ""
   property bool screensOff: false
 
+  // Authentication cannot tear down coverage between confirmation and sleep.
+  property bool sleepPending: false
+  property bool passwordValid: false
+  property bool fingerValid: false
+  property bool requested: false
+  property bool failed: false
+  function stateName() {
+    if (sessionLock.locked && sessionLock.secure) return "secure"
+    if (failed) return "failed"
+    if (requested || sessionLock.locked) return "requested"
+    return sessionLock.secure ? "unknown" : "unlocked"
+  }
+  Timer {
+    id: confirmation
+    interval: 6000
+    onTriggered: if (!sessionLock.secure) {
+      root.failed = true
+      console.warn("Fabric lock coverage unconfirmed")
+    }
+  }
+  // Recover input after an aborted transition or a lost watcher. This timer
+  // never acknowledges a lock or unlocks a session.
+  Timer {
+    id: recovery
+    interval: 24000
+    onTriggered: sleepCheck.running = true
+  }
+  Process {
+    id: sleepCheck
+    command: ["timeout", "2", "flock", "-n", Quickshell.env("XDG_RUNTIME_DIR") + "/fabric-sleep.lock",
+              "busctl", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1",
+              "org.freedesktop.login1.Manager", "PreparingForSleep"]
+    stdout: StdioCollector {
+      onStreamFinished: if (root.sleepPending && text.trim() === "b false") root.woke()
+    }
+  }
+  Component.onCompleted: {
+    if (Quickshell.env("FABRIC_RECOVER_LOCK") === "1") lock()
+  }
+
   function lock() {
     if (sessionLock.locked) return
     error = ""
     busy = false
+    requested = true
+    failed = false
+    confirmation.restart()
     sessionLock.locked = true
     fingerCheck.running = false
     fingerCheck.running = true
@@ -53,12 +96,19 @@ Scope {
 
   function unlocked() {
     error = ""
+    pending = ""
+    if (sleepPending || !sessionLock.secure) return
+    passwordValid = false
+    fingerValid = false
+    requested = false
+    failed = false
+    confirmation.stop()
     sessionLock.locked = false
     fingerprint = false
     fingerRestart.stop()
     if (fprint.active) fprint.abort()
     if (pam.active) pam.abort()
-    Quickshell.execDetached(["fabric-shell-restart", "--pending"])
+    Quickshell.execDetached(["uwsm", "app", "--", "fabric-shell-restart", "--pending"])
   }
 
   // Fingerprint: on when fabric-security set it up (pam_fprintd in sudo's
@@ -76,7 +126,8 @@ Scope {
     }
   }
   function startFinger() {
-    if (!fingerprint || !sessionLock.locked || fprint.active || fingerWake.running) return
+    if (sleepPending || !fingerprint || !sessionLock.locked || fprint.active || fingerWake.running) return
+    fingerValid = true
     fingerStartedAt = Date.now()
     if (!fprint.start()) fingerprint = false
   }
@@ -88,6 +139,8 @@ Scope {
   // fail at once, which switched the finger off for this lock. Stop that run,
   // give the reader a few seconds, then check and start afresh.
   function woke() {
+    recovery.stop()
+    sleepPending = false
     if (!sessionLock.locked) return
     fingerRestart.stop()
     fingerWake.restart()
@@ -101,7 +154,9 @@ Scope {
   }
 
   function submit(text) {
-    if (busy || text === "") return
+    if (sleepPending) { if (!recovery.running) sleepCheck.running = true; return }
+    if (busy || pam.active || text === "") return
+    passwordValid = true
     error = ""
     busy = true
     pending = text
@@ -116,14 +171,21 @@ Scope {
 
   function screens(on) {
     screensOff = !on
-    dpms.command = ["hyprctl", "dispatch", "hl.dsp.dpms({ action = \"" + (on ? "on" : "off") + "\" })"]
+    dpms.command = ["fabric-hyprctl", "dispatch", "hl.dsp.dpms({ action = \"" + (on ? "on" : "off") + "\" })"]
     dpms.running = true
   }
   Process { id: dpms }
 
   WlSessionLock {
     id: sessionLock
-    locked: false
+    onSecureStateChanged: {
+      if (secure) {
+        root.failed = false
+        confirmation.stop()
+        api.confirmed()
+      }
+    }
+    onLockStateChanged: if (!locked && root.requested) root.failed = true
 
     WlSessionLockSurface {
       id: surface
@@ -208,6 +270,7 @@ Scope {
     onCompleted: (result) => {
       root.busy = false
       root.pending = ""
+      if (!root.passwordValid) return
       if (result === PamResult.Success) {
         root.unlocked()
       } else {
@@ -231,6 +294,7 @@ Scope {
       if (messageIsError && sessionLock.locked && !root.busy && !fingerWake.running) root.error = message
     }
     onCompleted: (result) => {
+      if (!root.fingerValid) return
       if (result === PamResult.Success) { root.unlocked(); return }
       if (!sessionLock.locked || fingerWake.running) return
       // A run that ends at once (no reader, fprintd gone) more than a few
@@ -252,7 +316,7 @@ Scope {
   property string idleAction: ""
   Process {
     id: inhibited
-    command: ["busctl", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1",
+    command: ["timeout", "2", "busctl", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1",
               "org.freedesktop.login1.Manager", "BlockInhibited"]
     stdout: StdioCollector {
       onStreamFinished: {
@@ -286,9 +350,37 @@ Scope {
   }
 
   IpcHandler {
+    id: api
     target: "lock"
+    signal confirmed()
+    function state(): string { return root.stateName() }
+    function request(): string { root.lock(); return root.stateName() }
+    function held(): string { return root.sleepPending ? root.stateName() : "unknown" }
+    function prepareSleep(): string {
+      root.passwordValid = false
+      root.fingerValid = false
+      root.pending = ""
+      root.busy = false
+      if (pam.active) pam.abort()
+      if (fprint.active) fprint.abort()
+      fingerRestart.stop()
+      root.sleepPending = true
+      recovery.restart()
+      root.lock()
+      return root.stateName()
+    }
+    function health(pid: string): string {
+      return String(Quickshell.processId) === pid && ["unlocked", "secure"].includes(root.stateName()) ? "ready" : "unknown"
+    }
+    function restart(pid: string): string {
+      // Check and quit in the same event. Never authorize a later external kill.
+      if (String(Quickshell.processId) !== pid || root.sleepPending || root.stateName() !== "unlocked")
+        return "deferred"
+      Qt.exit(75)
+      return "accepted"
+    }
     function lock(): void { root.lock() }
-    function isLocked(): string { return sessionLock.locked ? "true" : "false" }
+    function isLocked(): string { return root.stateName() === "unlocked" ? "false" : "true" }
     function woke(): void { root.woke() }
     function toggleIdle(): void {
       root.idleLock = !root.idleLock

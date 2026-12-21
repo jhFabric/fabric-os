@@ -1,0 +1,17 @@
+[Unit]
+Description=Fabric sleep delay and session lock monitor
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+StartLimitIntervalSec=60
+StartLimitBurst=8
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/fabric-lock-on-sleep
+Restart=always
+RestartSec=2s
+KillMode=control-group
+TimeoutStopSec=5s

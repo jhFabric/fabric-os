@@ -22,7 +22,7 @@ from the repo with `qs -p shell`.
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
-| `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; META+SHIFT+L locks, Menu › Toggles switches the idle lock off and on; `bin/fabric-lock-on-sleep` locks before every sleep |
+| `lock/` | Lock screen and idle: Wayland session lock with the wallpaper, time and a password field (PAM, `lock/pam/fabric-lock`); locks after 300 s idle, switches the screens off (DPMS) after 3600 s; apps that inhibit idle and Stay awake hold both off; META+SHIFT+L locks, Menu › Toggles switches the idle lock off and on; [confirmed sleep and the limits of external requests](../docs/session-safety.md) |
 | `polkit/` | The polkit agent: password card on the focused monitor when an app asks for admin rights (pkexec, Nautilus admin mounts, printer dialogs); Enter, Escape, retry after a wrong password; a fingerprint or FIDO2 message from PAM shows under the field |
 | `widgets/` | The built-in bar widgets: `MenuButton`, `Workspaces`, `Clock`, `Tray`, `KeyboardLayout`, `Media`, `Bluetooth`, `Displays`, `Audio`, `Network`, `Power`, `Indicators`, `ScriptButton` (command buttons). Obsidian, Weather, Agents and WireGuard are plugins (`plugins/` in the repository) |
 | `icons/` | The shell's icons; a command button's `"icon": "<name>"` is looked up here |
@@ -66,7 +66,7 @@ Sections (regrouped 2026-12-15):
 | **Update** | All, Fabric OS — planned, Arch, AUR, Flatpak, Firmware |
 | **On/Off** | Session (Lock, Logout), Sleep (Suspend, Hibernate), Reboot (Into Windows, Into BIOS, Into a device, Reboot), Shutdown |
 
-`qs -c fabric ipc call menu toggle <path>` opens it (`root`, a dotted path such
+`fabric-ipc menu toggle <path>` opens it (`root`, a dotted path such
 as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher).
 Paths from before the regrouping (`system`, `tools.…`, `wiki`,
 `setup.cosmetics`, …) still open their new place (`renamed` in `Menu.qml`). Keys do
@@ -125,7 +125,7 @@ a new kernel does not boot (`fabric-snapshot`).
 Launcher commands (the plugins' `"commands"` — Fabric's own in the
 `commands` plugin — merged with `~/.config/fabric/commands.json`) are searchable rows in the launcher (not in
 the menu's search), and `= <math>` shows one result row there
-(see the main README). `qs -c fabric ipc call menu search <path> <text>` opens a
+(see the main README). `fabric-ipc menu search <path> <text>` opens a
 menu with a search typed in. A `list` menu can carry `stay` (back to the
 list after its action) and `edit` (Enter opens a prompt filled with the row's
 fourth field); *Toolbox › Commands* is built from both. `del` gives its rows
@@ -212,7 +212,7 @@ Neovim as the default editor.
 ## Bar panels
 
 Every panel opens from its button and by IPC on the focused monitor:
-`qs -c fabric ipc call bar toggle <name>` with `calendar`, `weather`,
+`fabric-ipc bar toggle <name>` with `calendar`, `weather`,
 `claude`, `bluetooth`, `wireguard`, `network`, `audio`, `displays`, `power`.
 One panel is open at a time; a click outside or Escape closes it. While a
 panel is open its bar holds the keyboard (that is how Escape reaches it), and
@@ -350,7 +350,7 @@ A plugin may bring a card or panel of its own: `"overlays": {"<name>":
 plugin that is on, and `shell.qml` makes each once (`Variants` of
 `LazyLoader`); switching the plugin off or removing it takes it away. An
 overlay is usually a `Scope` with an `IpcHandler` and a hidden
-`PanelWindow` that the plugin's command opens (`qs -c fabric ipc call
+`PanelWindow` that the plugin's command opens (`fabric-ipc
 <target> toggle`; an IPC function cannot be called `show`, which the qs
 command line takes as its own subcommand). The translator is the first.
 An overlay that has the keyboard gives its root a `dismiss()` that closes

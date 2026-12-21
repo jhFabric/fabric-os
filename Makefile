@@ -103,6 +103,9 @@ check:
 	@FABRIC_SH=share/sh bash tests/plugin-adopt.sh
 	@python3 tests/keybindings.py
 	@python3 tests/theme.py
+	@python3 tests/session.py
+	@python3 tests/monitor.py
+	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py
 	@bash tests/backups.sh
 	@if [ -x $(QMLLINT) ]; then \

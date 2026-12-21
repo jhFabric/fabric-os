@@ -118,14 +118,14 @@
               "id": "audio",
               "label": "Audio",
               "icon": "󰕾",
-              "action": "qs -c fabric ipc call bar toggle audio",
+              "action": "fabric-ipc bar toggle audio",
               "description": "Outputs, inputs and volumes"
             },
             {
               "id": "bluetooth",
               "label": "Bluetooth",
               "icon": "󰂯",
-              "action": "qs -c fabric ipc call bar toggle bluetooth",
+              "action": "fabric-ipc bar toggle bluetooth",
               "description": "Pair and connect devices",
               "when": "compgen -G '/sys/class/bluetooth/*' >/dev/null"
             },
@@ -170,7 +170,7 @@
                   "id": "wifi",
                   "label": "Wi-Fi",
                   "icon": "󰖩",
-                  "action": "qs -c fabric ipc call bar toggle network",
+                  "action": "fabric-ipc bar toggle network",
                   "description": "Networks and connections",
                   "when": "nmcli -t -f TYPE device | grep -qx wifi"
                 },
@@ -224,7 +224,7 @@
               "id": "displays",
               "label": "Displays",
               "icon": "󰍹",
-              "action": "qs -c fabric ipc call bar toggle displays",
+              "action": "fabric-ipc bar toggle displays",
               "description": "Scale, brightness and arrangement"
             },
             {
@@ -345,7 +345,7 @@
                   "label": "Do Not Disturb",
                   "icon": "",
                   "description": "Notifications only to the history",
-                  "action": "qs -c fabric ipc call notifications toggleDnd"
+                  "action": "fabric-ipc notifications toggleDnd"
                 }
               ]
             }
@@ -549,7 +549,7 @@
               "label": "Wallpaper",
               "icon": "󰸉",
               "description": "Pictures in ~/Pictures/Wallpaper",
-              "action": "qs -c fabric ipc call wallpaper pick"
+              "action": "fabric-ipc wallpaper pick"
             },
             {
               "id": "fonts",
@@ -1362,7 +1362,7 @@
               "id": "lock",
               "label": "Lock",
               "icon": "",
-              "action": "qs -c fabric ipc call lock lock"
+              "action": "fabric-ipc lock lock"
             },
             {
               "id": "logout",
@@ -1381,14 +1381,14 @@
               "id": "suspend",
               "label": "Suspend",
               "icon": "",
-              "action": "systemctl suspend"
+              "action": "fabric-sleep suspend"
             },
             {
               "id": "hibernate",
               "label": "Hibernate",
               "icon": "󰒲",
               "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
-              "action": "systemctl hibernate"
+              "action": "fabric-sleep hibernate"
             }
           ]
         },

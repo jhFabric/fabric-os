@@ -11,13 +11,13 @@
 # (eDP, LVDS or DSI) is switched, so an external monitor stays on.
 set -uo pipefail
 
-internal=$(hyprctl monitors all -j | jq -r '[.[] | select(.name | test("^(eDP|LVDS|DSI)-"))][0].name // ""')
+internal=$(timeout -k 1 2 hyprctl monitors all -j | jq -r '[.[] | select(.name | test("^(eDP|LVDS|DSI)-"))][0].name // ""')
 [[ $internal =~ ^[A-Za-z0-9._-]+$ ]] || internal=""
 
-dpms() { [[ -n $internal ]] && hyprctl dispatch "hl.dsp.dpms({ action = \"$1\", monitor = \"$internal\" })" >/dev/null; }
+dpms() { [[ -n $internal ]] && timeout -k 1 2 hyprctl dispatch "hl.dsp.dpms({ action = \"$1\", monitor = \"$internal\" })" >/dev/null; }
 
 case ${1:-} in
-  close) loginctl lock-session; sleep 0.5; dpms off ;;
+  close) fabric-ipc lock cover && dpms off ;;
   open)  dpms on ;;
   *) echo "usage: fabric-lid close|open" >&2; exit 2 ;;
 esac

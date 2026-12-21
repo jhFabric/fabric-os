@@ -1,7 +1,7 @@
 # The Fabric shell
 
 The shell lives in `/usr/share/fabric/shell/` and runs as
-`qs -c fabric`, started by Hyprland at login. It draws:
+`qs -n -c fabric` in the session user service `fabric-shell.service`. It draws:
 
 - **the bar**, one per screen, with the widgets `bar.json` names;
 - **the menu** (META+SPACE) with its search over apps, commands and menu rows;
@@ -11,7 +11,9 @@ The shell lives in `/usr/share/fabric/shell/` and runs as
 - **the password card** when an app asks for admin rights (polkit);
 - **the wallpaper**.
 
-`fabric-shell-restart` restarts it. A copy in `~/.config/quickshell/fabric/`
+`fabric-shell-restart` requests a cooperative restart only when unlocked.
+Use `fabric-doctor --session` for bounded checks. Avoid sleep on an unknown
+lock state. External requests can exceed the logind delay budget. A copy in `~/.config/quickshell/fabric/`
 is your own fork of the whole shell and wins over the shipped one.
 
 ## The bar
@@ -44,13 +46,13 @@ and from `~/.config/fabric/commands.json`.
 
 ## Talking to it
 
-`qs -c fabric ipc call <target> <function>` drives the running shell from a
+`fabric-ipc <target> <function>` drives the running shell from a
 key or a script; targets include `menu`, `bar`, `lock`, `notifications`,
-`osd`, `media` and `wallpaper`. `qs -c fabric ipc show` lists them all.
+`osd`, `media` and `wallpaper`. `fabric-ipc --show` lists them all.
 
 ```bash
-qs -c fabric ipc call menu open setup.plugins   # a menu page; "." separates the levels
-qs -c fabric ipc call bar toggleVisible
+fabric-ipc menu open setup.plugins   # a menu page; "." separates the levels
+fabric-ipc bar toggleVisible
 ```
 
 Reference: <https://quickshell.org/docs/>.

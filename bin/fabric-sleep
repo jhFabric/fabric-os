@@ -1,0 +1,34 @@
+#!/usr/bin/python3 -IB
+"""Fabric-controlled suspend and hibernate require compositor confirmation."""
+import fcntl
+import os
+from pathlib import Path
+import sys
+
+base = Path(__file__).resolve().parents[1] / "share"
+sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
+from fabric_session import Failure, confirmed_lock, ipc, main, run
+
+
+def sleep(action=""):
+    if action not in ("suspend", "hibernate"):
+        raise Failure("expected suspend or hibernate", 2)
+    if not os.getenv("XDG_RUNTIME_DIR"):
+        raise Failure("no user session", 69)
+    runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+    guard = open(runtime/"fabric-sleep.lock", "a")
+    fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    pid = run("systemctl", "--user", "show", "-p", "MainPID", "--value", "fabric-lock-on-sleep.service")
+    ready = runtime/"fabric-sleep-ready"
+    if not pid.isdecimal() or pid == "0" or ready.read_text() != pid:
+        raise Failure("sleep monitor unavailable", 75)
+    confirmed_lock(sleep=True, budget=6)
+    if ready.read_text() != pid or run("systemctl", "--user", "show", "-p", "MainPID", "--value",
+                                       "fabric-lock-on-sleep.service") != pid:
+        raise Failure("sleep monitor changed", 75)
+    if ipc("lock", "held") != "secure":
+        raise Failure("sleep guard lost", 75)
+    run("systemctl", "--no-ask-password", action, timeout=15)
+
+
+main(sleep)

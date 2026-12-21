@@ -1,54 +1,102 @@
-#!/usr/bin/env bash
-# Fabric OS :: lock the screen before the machine sleeps (suspend, hibernate,
-# lid closed) and when logind asks for it (`loginctl lock-session`).
-# Started with the session (hyprland.lua); runs until the session ends.
-#
-# Its log lines ("locking (sleep)", "locked: true") go to the journal
-# (`journalctl -t fabric-lock-on-sleep`).
-# It holds a logind "delay" inhibitor, so logind waits for it before
-# sleeping: on PrepareForSleep it locks through the shell
-# (`qs -c fabric ipc call lock lock`), waits until the lock is on screen,
-# and only then releases the inhibitor. After the wake it takes a new one
-# and tells the lock (`lock woke`), which starts the fingerprint afresh.
-set -uo pipefail
-. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+#!/usr/bin/python3 -IB
+"""Hold logind's delay FD until the compositor confirms coverage or the budget expires."""
+import os
+from pathlib import Path
+import sys
+from gi.repository import Gio, GLib
 
-INHIBITOR=""
-log() { logger -t fabric-lock-on-sleep -- "$*" 2>/dev/null || echo "$*"; }
-take() {
-  systemd-inhibit --what=sleep --mode=delay --who="Fabric OS" \
-    --why="Lock the screen before sleeping" sleep infinity &
-  INHIBITOR=$!
-}
-release() {
-  [[ -n $INHIBITOR ]] && kill "$INHIBITOR" 2>/dev/null
-  INHIBITOR=""
-}
-lock_now() {
-  log "locking ($1)"
-  qs -c fabric ipc call lock lock >/dev/null 2>&1
-  for _ in $(seq 30); do
-    [[ $(fab_ipc lock isLocked) == true ]] && break
-    sleep 0.1
-  done
-  sleep 0.3   # one frame of the lock surface on every screen
-  log "locked: $(fab_ipc lock isLocked)"
-}
-trap 'release; pkill -P $$' EXIT   # also the gdbus monitor below
-trap 'exit 0' INT TERM
+base = Path(__file__).resolve().parents[1] / "share"
+sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
+from fabric_session import Failure, confirmed_lock, ipc
 
-# This graphical session's object path, for its Lock signal.
-id=$(loginctl show-user "$USER" -p Display --value 2>/dev/null)
-session=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
-  org.freedesktop.login1.Manager GetSession s "${XDG_SESSION_ID:-$id}" 2>/dev/null | awk '{ gsub(/"/, "", $2); print $2 }')
+NAME = "org.freedesktop.login1"
+MANAGER = NAME + ".Manager"
+ROOT = "/org/freedesktop/login1"
+runtime = Path(os.environ["XDG_RUNTIME_DIR"])
+failed = runtime/"fabric-sleep-unconfirmed"
+ready = runtime/"fabric-sleep-ready"
+bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+loop = GLib.MainLoop()
+fd = None
 
-take
-while read -r path signal args; do
-  case $signal in
-    org.freedesktop.login1.Manager.PrepareForSleep)
-      if [[ $args == "(true,)" ]]; then lock_now sleep; release
-      else take; qs -c fabric ipc call lock woke >/dev/null 2>&1; fi ;;
-    org.freedesktop.login1.Session.Lock)
-      [[ ${path%:} == "$session" ]] && lock_now lock-session ;;
-  esac
-done < <(gdbus monitor --system --dest org.freedesktop.login1)
+
+def call(method, args=None):
+    value, files = bus.call_with_unix_fd_list_sync(
+        NAME, ROOT, MANAGER, method, args, None, Gio.DBusCallFlags.NONE, 1500, None, None)
+    return value.unpack()[0], files
+
+
+def acquire():
+    global fd
+    if fd is None:
+        index, files = call("Inhibit", GLib.Variant("(ssss)", (
+            "sleep", "Fabric OS", "Confirm screen coverage", "delay")))
+        fd = files.get(index)
+    ready.write_text(str(os.getpid()))
+
+
+def signal(connection, sender, path, interface, member, args):
+    global fd
+    try:
+        if member == "Lock":
+            confirmed_lock()
+        elif args.unpack()[0]:
+            ready.unlink(missing_ok=True)
+            confirmed_lock(sleep=True, budget=budget)
+            print("sleep lock confirmed", file=sys.stderr)
+            failed.unlink(missing_ok=True)
+            if fd is not None:
+                os.close(fd)
+                fd = None
+        else:
+            acquire()
+            if failed.exists():
+                try:
+                    confirmed_lock()
+                except Failure:
+                    print("resume lock unavailable", file=sys.stderr)
+            ipc("lock", "woke")
+            ipc("updates", "woke")
+    except Failure as e:
+        # Keep the delay fd through logind's deadline when unconfirmed.
+        print(f"{member}: {e}", file=sys.stderr)
+        failed.touch()
+    except (GLib.Error, OSError):
+        loop.quit()
+
+
+def owner_changed(connection, sender, path, interface, member, args):
+    # Inhibitor FDs belong to a particular logind owner.
+    loop.quit()
+
+
+def watch():
+    global budget
+    bus.signal_subscribe("org.freedesktop.DBus", "org.freedesktop.DBus", "NameOwnerChanged",
+                         "/org/freedesktop/DBus", NAME, Gio.DBusSignalFlags.NONE, owner_changed)
+    user, _ = call(
+        "GetUser", GLib.Variant("(u)", (os.getuid(),)))
+    def prop(path, iface, name):
+        return bus.call_sync(NAME, path, "org.freedesktop.DBus.Properties", "Get",
+                             GLib.Variant("(ss)", (iface, name)), None,
+                             Gio.DBusCallFlags.NONE, 1500, None).unpack()[0]
+    display = prop(user, NAME + ".User", "Display")[1]
+    if display == "/":
+        raise Failure("no graphical session")
+    budget = max(.1, min(6, prop(ROOT, MANAGER, "InhibitDelayMaxUSec") / 1e6 - .35))
+    for interface, member, path in ((MANAGER, "PrepareForSleep", ROOT),
+                                    (NAME + ".Session", "Lock", display)):
+        bus.signal_subscribe(NAME, interface, member, path, None, Gio.DBusSignalFlags.NONE, signal)
+    acquire()
+    if prop(ROOT, MANAGER, "PreparingForSleep"):
+        signal(bus, NAME, ROOT, MANAGER, "PrepareForSleep", GLib.Variant("(b)", (True,)))
+    loop.run()
+
+
+try:
+    watch()
+except (GLib.Error, Failure, OSError):
+    pass
+finally:
+    ready.unlink(missing_ok=True)
+sys.exit("sleep monitor unavailable")

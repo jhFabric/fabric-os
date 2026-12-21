@@ -21,6 +21,12 @@ its user decides it should.
   the user's layer or the user's dotfiles — decided by
   `docs/adr/0007-where-a-change-goes.md`.
 
+## Session operations
+
+See [session safety](docs/session-safety.md) for user services, the IPC
+contract and controlled diagnosis of a hang. Use `fabric-doctor --session`
+for a status check without journal excerpts.
+
 ## Data recovery
 
 See [personal configuration](docs/config-safety.md) for validation and recovery,

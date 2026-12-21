@@ -1,0 +1,106 @@
+# Session safety and recovery
+
+## Process ownership
+
+The Hyprland start hook asks the UWSM user manager for
+`fabric-shell.service`. The user manager must have imported WAYLAND_DISPLAY
+and HYPRLAND_INSTANCE_SIGNATURE. Both services follow graphical-session.target
+and have no enablement in other desktops. One graphical session per user is
+assumed. Quickshell's no-duplicate flag protects a pre-existing instance.
+A legacy unmanaged shell or a fork without the new IPC methods cannot be
+automatically replaced. Complete the transition at the next normal login.
+
+The service uses [systemd restart and rate limits](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html).
+Restart=always covers a cooperative exit (75) as well as clean unexpected
+exits. Stopping the unit at logout suppresses automatic restart. Five starts
+per minute limit shell failures. A crash or signal leaves a compositor-specific
+recovery marker for the next start. This can lock a previously unlocked
+desktop. Recovery requires Hyprland's existing allow_session_lock_restore
+setting and a working new client. A wedged process stays in place.
+
+One NetworkEvents singleton shares nmcli monitor across Network and
+WireGuard widgets. UpdateNotice owns one session bus monitor. The sleep
+watcher forwards resume through IPC. The shell's control group contains
+the monitors and is cleaned up on exit. Use Run.app or uwsm app for an
+independent application. Custom plugins that start long-lived children
+directly need the same separation.
+
+## IPC inventory and return values
+
+- Hyprland uses global shortcuts for menu navigation and fabric-ipc for
+  media, notification, lock and bar actions. Presenter Cursor uses it too.
+- The bar, menu, launcher, Commands, Docker, Files, Obsidian, Translator
+  and VM integration use the same command. Capture, pipette, brightness,
+  volume, the lid and the clock timer also use it.
+- fabric-shell-restart, fabric-sleep, fabric-lock-on-sleep and
+  fabric-doctor --session share the Python implementation. fab_ipc keeps
+  the last response line and propagates errors. Use fabric-ipc --show to
+  list targets. Raw qs remains available to personal scripts.
+- A void method can succeed silently. State queries require exact replies.
+  Status 0 means success, 1 execution failure, 2 usage, 65 missing reply,
+  66 invalid reply, 69 no shell, 75 deferred or unconfirmed, 124 deadline
+  and 127 command unavailable. Interactive OSD, media, clock and lock
+  calls allow 600 ms by default. Other calls allow two seconds.
+- Other IPC includes Hyprland dispatch, the compositor's Wayland protocols,
+  PAM contexts, D-Bus notifications, logind and UWSM. They have their own
+  transports. fabric-hyprctl bounds compositor requests to three seconds
+  and reloads to five. Callers with their own deadlines use timeout or
+  subprocess timeouts directly. Persistent event subscriptions run until
+  stopped or disconnected.
+
+## Sleep sequence
+
+[WlSessionLock](https://quickshell.org/docs/v0.3.0/types/Quickshell.Wayland/WlSessionLock/)
+distinguishes a request (locked) from compositor acknowledgement (secure).
+Use `fabric-ipc lock state` for unlocked, requested, secure, failed or unknown.
+An IPC error also means unknown. The compatibility isLocked query represents
+a conservative request state. Never use it to authorize sleep.
+
+Menu and launcher call `fabric-sleep suspend` or `fabric-sleep hibernate`.
+The command checks the watcher, holds a per-user lock, requests coverage,
+waits for the confirmation signal if necessary and reads state again.
+Only the final secure reply with the authentication guard held allows
+systemctl. A lost signal can delay this until the final check. The guard
+invalidates outstanding password and fingerprint attempts. Resume enables
+new attempts. If the watcher disappears, a delayed check requires both
+an idle request lock and logind reporting no transition before restoring
+input. The check never unlocks the screen. After cancellation the first
+input may need to be repeated.
+
+The separate watcher subscribes to logind's display-session Lock signal
+and PrepareForSleep. It holds a [delay inhibitor](https://systemd.io/INHIBITOR_LOCKS/)
+and budgets against InhibitDelayMaxUSec. It releases the descriptor after
+confirmation and obtains another on resume. On failure it retains the
+descriptor and records fabric-sleep-unconfirmed in the user runtime directory.
+A logind owner change exits the watcher for a new subscription.
+
+**External limit.** The lid switch, loginctl, power-management policy and
+direct third-party power calls can bypass Fabric's gate. Logind can proceed
+at its deadline even with the descriptor open. If the watcher dies the
+descriptor closes immediately. External sleep may therefore resume unlocked.
+The lid binding requests confirmed lock before panel power-off. Idle requests
+a lock independently. Neither overrides logind. A client observation cannot
+guarantee physical display output or survive a compositor failure.
+
+## Triage
+
+1. Run `fabric-doctor --session` as the session user from a trusted terminal.
+   It reports unit PIDs, restart counts, monitor counts, state, pending
+   markers and failed validators. It omits raw replies, configuration values,
+   journal messages and process arguments. Ordinary doctor modes can show
+   private journal data. Keep them local.
+2. Record the time, whether outputs changed and the state before and after
+   wake. With a verified service PID use `ps -L -p PID -o tid,stat,pcpu,wchan`
+   for thread scheduling information. Compare the service restart count
+   and check for a surviving inhibitor. No debugger runs automatically.
+3. When unlocked, `fabric-shell-restart` requests a cooperative exit from
+   the current MainPID. It checks the successor by PID and IPC. A pending
+   marker in the user's Fabric state survives failure. Retry with
+   `fabric-shell-restart --pending` after resolving the cause. The lock
+   also requests this on unlock. Do not retry in a loop.
+4. For unknown state keep the machine physically protected. Avoid sleep,
+   process signals, service stops and compositor unlock overrides. Use a
+   trusted TTY or SSH for metadata only. If deeper inspection is essential,
+   obtain administrator approval for a local manual debugger session.
+   Never upload stacks, core dumps or unfiltered logs. Reproduce in a
+   disposable VM before changing recovery policy.
