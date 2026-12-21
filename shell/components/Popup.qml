@@ -21,6 +21,9 @@ PopupWindow {
   property string favourites: ""
   // Panels with an internal selector may consume Tab and advertise their keys.
   property var cycleOption: null
+  // Panels whose selector sits on the arrow keys instead: Left/Right cycle
+  // the option rather than moving the key cursor (the Agents provider).
+  property var cycleArrow: null
   property var legendKeys: favourites !== "" ? ["F Favourite"] : []
   readonly property bool legendOn: opened && legendKeys.length > 0
   onLegendOnChanged: if (legendOn) Legend.show(popup, legendKeys); else Legend.hide(popup)
@@ -30,6 +33,15 @@ PopupWindow {
   readonly property bool opened: Popups.current === popup
   readonly property int pad: 16
   default property alias content: body.data
+
+  // Keys reach the panel through whichever window the compositor focuses:
+  // the bar's key item forwards to popup.key, and this popup itself when
+  // follow_mouse focuses its surface while the pointer crosses the card
+  // (Hyprland hit-tests a layer's popups as that layer and focuses the
+  // popup surface). The body takes focus at open so the popup window can
+  // receive keys on its own; a field focused later keeps it, because
+  // activeFocus also covers focused descendants.
+  onOpenedChanged: if (opened) Qt.callLater(() => { if (!body.activeFocus) body.forceActiveFocus() })
 
   signal aboutToOpen()
 
@@ -137,7 +149,8 @@ PopupWindow {
       case Qt.Key_Up: move(-1); return true
       case Qt.Key_Left: case Qt.Key_Right: {
         const d = e.key === Qt.Key_Right ? 1 : -1
-        if (at >= 0 && typeof navItem.step === "function") navItem.step(d)
+        if (cycleArrow && !(e.modifiers & Qt.ControlModifier)) cycleArrow(d)
+        else if (at >= 0 && typeof navItem.step === "function") navItem.step(d)
         else move(d)
         return true
       }

@@ -7,7 +7,7 @@
     "widget's settings ({\"id\": \"clock\", \"calendar\": \"~/bin/my-cal\"}).",
     "Built-in ids: menu, workspaces, clock, tray, keyboard, media, bluetooth,",
     "displays, audio, network, power. Fabric's plugins add obsidian, weather,",
-    "claude and wireguard (packages fabric-plugin-<id>); a plugin that is not",
+    "agents and wireguard (packages fabric-plugin-<id>); a plugin that is not",
     "installed or switched off is left out.",
     "{\"type\": \"button\", \"icon\": …, \"tooltip\": …, \"left\": …, \"right\": …}",
     "is a button that runs a command per click; icon is a file path or a name",

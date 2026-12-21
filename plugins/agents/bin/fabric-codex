@@ -15,6 +15,6 @@ if ! command -v codex >/dev/null; then
   notify-send -u critical "Codex" "Install openai-codex to start a session."
   exit 1
 fi
-mkdir -p "$HOME/Codex"
+mkdir -p "$HOME/Agents/Codex"
 exec setsid uwsm app -- foot --app-id=fabric.codex --title=Codex \
-  --working-directory="$HOME/Codex" codex "${args[@]}" </dev/null >/dev/null 2>&1
+  --working-directory="$HOME/Agents/Codex" codex "${args[@]}" </dev/null >/dev/null 2>&1

@@ -5,13 +5,15 @@ import Quickshell.Io
 import qs
 import qs.components
 
-// Keep the widget ID for existing bar layouts.
+// The Agents panel: one bar button for every AI CLI, the active provider
+// between arrows in the popup (the arrow keys cycle the same way).
 BarButton {
   id: root
 
   readonly property var providers: [
-    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: "fabric-claude-usage", force: "--force", page: "https://claude.ai/settings/usage", workspace: "~/Claude", glyph: 0xF06A9 },
-    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Codex", usage: "fabric-codex-usage", logo: Qt.resolvedUrl("openai-light.svg") }
+    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: "fabric-claude-usage", force: "--force", page: "https://claude.ai/settings/usage", workspace: "~/Agents/Claude", glyph: 0xF06A9 },
+    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Agents/Codex", usage: "fabric-codex-usage", logo: Qt.resolvedUrl("openai-light.svg") },
+    { id: "vibe", label: "Mistral Vibe", command: "fabric-vibe", picker: "--resume", latest: "--continue", workspace: "~/Agents/Mistral", logo: Qt.resolvedUrl("mistral-light.svg") }
   ]
   property var provider: providers[0]
   readonly property bool showUsage: selection.initialized && !!provider.usage
@@ -58,10 +60,14 @@ BarButton {
   function choose(index) {
     const next = providers[index]
     if (!selection.initialized || !next) return
-    popup.setNav(choices.itemAt(index))
     if (provider.id === next.id) return
     provider = next
     selection.setText(next.id + "\n")
+  }
+
+  function cycle(direction) {
+    const current = providers.findIndex(p => p.id === provider.id)
+    choose((current + direction + providers.length) % providers.length)
   }
 
   onProviderChanged: {
@@ -114,35 +120,40 @@ BarButton {
   Popup {
     id: popup
     owner: root
-    name: "claude"
+    name: "agents"
     contentWidth: 330
-    legendKeys: ["Tab Provider", "↑↓ Navigate", "Enter Select", "Ctrl+Tab Panel", "Esc Close"]
-    cycleOption: direction => {
-      const current = root.providers.findIndex(p => p.id === root.provider.id)
-      root.choose((current + direction + root.providers.length) % root.providers.length)
-    }
+    legendKeys: ["←→ Provider", "↑↓ Navigate", "Enter Select", "Tab Panel", "Esc Close"]
+    cycleArrow: direction => root.cycle(direction)
     onAboutToOpen: root.refresh(false)
 
     Column {
       width: parent.width
       spacing: 10
 
-      Grid {
+      // The active provider between two arrows; Left/Right cycle the same way, Tab moves on to the next panel.
+      Row {
         width: parent.width
-        columns: 2
         spacing: 6
         enabled: selection.initialized
-        Repeater {
-          id: choices
-          model: root.providers
-          Row2 {
-            required property int index
-            required property var modelData
-            width: (parent.width - parent.spacing) / parent.columns
-            text: modelData.label
-            active: root.provider.id === modelData.id
-            onClicked: root.choose(index)
+        IconButton {
+          glyph: "\uF104"
+          tooltip: "Previous provider"
+          onClicked: root.cycle(-1)
+        }
+        Item {
+          width: parent.width - 2 * 28 - 2 * 6
+          height: 28
+          Label {
+            anchors.centerIn: parent
+            text: root.provider.label
+            color: Theme.selected
+            font.pixelSize: 14
           }
+        }
+        IconButton {
+          glyph: "\uF105"
+          tooltip: "Next provider"
+          onClicked: root.cycle(1)
         }
       }
 
@@ -163,6 +174,7 @@ BarButton {
           anchors.centerIn: robot
           width: 22; height: 22
           source: root.icon
+          fillMode: Image.PreserveAspectFit
           visible: false
           layer.enabled: true
         }
