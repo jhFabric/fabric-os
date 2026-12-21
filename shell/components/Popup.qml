@@ -21,6 +21,9 @@ PopupWindow {
   property string favourites: ""
   // Panels with an internal selector may consume Tab and advertise their keys.
   property var cycleOption: null
+  // Panels whose selector sits on the arrow keys instead: Left/Right cycle
+  // the option rather than moving the key cursor (the Agents provider).
+  property var cycleArrow: null
   property var legendKeys: favourites !== "" ? ["F Favourite"] : []
   readonly property bool legendOn: opened && legendKeys.length > 0
   onLegendOnChanged: if (legendOn) Legend.show(popup, legendKeys); else Legend.hide(popup)
@@ -137,7 +140,8 @@ PopupWindow {
       case Qt.Key_Up: move(-1); return true
       case Qt.Key_Left: case Qt.Key_Right: {
         const d = e.key === Qt.Key_Right ? 1 : -1
-        if (at >= 0 && typeof navItem.step === "function") navItem.step(d)
+        if (cycleArrow && !(e.modifiers & Qt.ControlModifier)) cycleArrow(d)
+        else if (at >= 0 && typeof navItem.step === "function") navItem.step(d)
         else move(d)
         return true
       }

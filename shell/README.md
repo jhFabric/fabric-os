@@ -243,7 +243,7 @@ pointer input at all.
 | Weather (plugin) | Open-Meteo; places in `~/.config/fabric/weather.json` (none until one is added), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; bar.json's `hidden` ids never show | chevron folds; left: activate, right: menu |
 | Keyboard layout | `hyprctl devices`; only with 2+ layouts | click: next layout |
-| Agents (`agents` plugin) | `fabric-claude`, `fabric-codex`, `fabric-vibe` | Left-click opens the panel: the active provider between arrows that cycle (Tab does the same), browse, continue or start a session. Right-click browses sessions. Ctrl+Tab changes panels. Middle-click refreshes usage. |
+| Agents (`agents` plugin) | `fabric-claude`, `fabric-codex`, `fabric-vibe` | Left-click opens the panel: the active provider between arrows that cycle (Left/Right do the same, Tab moves on), browse, continue or start a session. Right-click browses sessions. Tab changes panels. Middle-click refreshes usage. |
 | Bluetooth | BlueZ | left: devices, right: adapter on/off |
 | WireGuard (plugin) | NetworkManager profiles of type wireguard | left: tunnels, right: main tunnel on/off |
 | Network | NetworkManager | left: connection and Wi-Fi |
@@ -421,7 +421,8 @@ takes five checked colours and rebuilds the boot images in the background.
 ### Panel keyboard conventions
 
 Panels with a local selector can set `Popup.cycleOption` to a function
-taking +1 or -1 for Tab and Shift+Tab. Ctrl+Tab keeps panel navigation.
-Use `Popup.legendKeys` for bottom-left shortcut hints and `Row2.active`
-for the selected option. Panels without a selector keep Tab navigation
-between widgets.
+taking +1 or -1 for Tab and Shift+Tab (Ctrl+Tab keeps panel navigation),
+or `Popup.cycleArrow` to put the selector on Left/Right instead, leaving
+Tab for panel navigation. Use `Popup.legendKeys` for bottom-left shortcut
+hints and `Row2.active` for the selected option. Panels without a selector
+keep Tab navigation between widgets.

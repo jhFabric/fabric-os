@@ -6,7 +6,7 @@ import qs
 import qs.components
 
 // The Agents panel: one bar button for every AI CLI, the active provider
-// between arrows in the popup (Tab cycles the same way).
+// between arrows in the popup (the arrow keys cycle the same way).
 BarButton {
   id: root
 
@@ -122,15 +122,15 @@ BarButton {
     owner: root
     name: "agents"
     contentWidth: 330
-    legendKeys: ["Tab Provider", "↑↓ Navigate", "Enter Select", "Ctrl+Tab Panel", "Esc Close"]
-    cycleOption: direction => root.cycle(direction)
+    legendKeys: ["←→ Provider", "↑↓ Navigate", "Enter Select", "Tab Panel", "Esc Close"]
+    cycleArrow: direction => root.cycle(direction)
     onAboutToOpen: root.refresh(false)
 
     Column {
       width: parent.width
       spacing: 10
 
-      // The active provider between two arrows; Tab cycles the same way.
+      // The active provider between two arrows; Left/Right cycle the same way, Tab moves on to the next panel.
       Row {
         width: parent.width
         spacing: 6

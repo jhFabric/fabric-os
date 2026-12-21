@@ -2,7 +2,8 @@
 
 Left-click the bar icon to open the panel. The active provider stands between
 two arrows that cycle through Claude Code (default), Codex and Mistral Vibe;
-Tab and Shift+Tab cycle the same way. The choice is stored in
+Left and Right cycle the same way, and Tab moves on to the next widget's
+panel like in every other panel. The choice is stored in
 `~/.config/fabric/agent-provider`. Switching leaves open terminals alone.
 
 Use the folder to browse sessions, the terminal to continue the latest
@@ -21,7 +22,7 @@ provider opens in its own workspace under `~/Agents/`.
   `--continue` for the latest session. Vibe reports no usage limits, so the
   panel shows no bars for it.
 
-While the panel is open, Ctrl+Tab moves to the next panel. The bottom-left
+While the panel is open, Tab moves to the next widget's panel. The bottom-left
 legend shows the shortcuts. Arrow keys move the cursor and Enter activates a
 control.
 

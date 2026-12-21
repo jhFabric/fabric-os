@@ -301,7 +301,7 @@ loads `/usr/share/fabric/bash/bashrc`; own settings go below it or into
 
 ## Agents
 
-The [Agents panel](plugins/agents/README.md) remembers the selected CLI. Switching leaves running sessions open. Every provider opens in its own workspace under `~/Agents/`: Claude Code in `~/Agents/Claude` via `fabric-claude`, Codex in `~/Agents/Codex` via `fabric-codex` (optional package `openai-codex`), Mistral Vibe in `~/Agents/Mistral` via `fabric-vibe` (uv tool `mistral-vibe`). The panel shows the active provider between two arrows; Tab cycles through them.
+The [Agents panel](plugins/agents/README.md) remembers the selected CLI. Switching leaves running sessions open. Every provider opens in its own workspace under `~/Agents/`: Claude Code in `~/Agents/Claude` via `fabric-claude`, Codex in `~/Agents/Codex` via `fabric-codex` (optional package `openai-codex`), Mistral Vibe in `~/Agents/Mistral` via `fabric-vibe` (uv tool `mistral-vibe`). The panel shows the active provider between two arrows; Left/Right cycle through them and Tab moves on to the next widget's panel.
 
 ### Claude Code
 
