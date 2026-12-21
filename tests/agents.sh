@@ -9,7 +9,7 @@ export HOME="$tmp" PATH="$tmp:$PATH"
 cd "$tmp"
 mkdir project
 cd project
-for cmd in claude codex; do ln -s /usr/bin/false "$tmp/$cmd"; done
+for cmd in claude codex vibe; do ln -s /usr/bin/false "$tmp/$cmd"; done
 printf '%s\n' '#!/bin/bash' 'printf "%s\\n" "$@" > "$HOME/args"' > "$tmp/setsid"
 chmod +x "$tmp/setsid"
 check_launch() {
@@ -25,7 +25,11 @@ check_launch claude Agents/Claude --continue --permission-mode auto --continue
 check_launch codex Agents/Codex ''
 check_launch codex Agents/Codex --resume resume
 check_launch codex Agents/Codex --continue resume --last
+check_launch vibe Agents/Mistral ''
+check_launch vibe Agents/Mistral --resume --resume
+check_launch vibe Agents/Mistral --continue --continue
 if fabric-codex --resume extra 2>/dev/null; then exit 1; fi
+if fabric-vibe --resume extra 2>/dev/null; then exit 1; fi
 echo "agent launchers: ok"
 
 # Exercise the protocol offline, including an unsolicited notification.

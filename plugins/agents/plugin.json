@@ -5,7 +5,7 @@
   "api": 1,
   "tier": "core",
   "fromCore": true,
-  "description": "Start and resume Claude Code and Codex sessions from the bar.",
+  "description": "Start and resume Claude Code, Codex and Mistral Vibe sessions from the bar.",
   "widgets": {
     "agents": "Agents.qml"
   },
@@ -19,17 +19,23 @@
       "name": "Codex",
       "package": "openai-codex",
       "url": "https://github.com/openai/codex"
+    },
+    {
+      "name": "Mistral Vibe",
+      "package": "mistral-vibe (uv tool)",
+      "url": "https://github.com/mistralai/mistral-vibe"
     }
   ],
   "package": {
-    "description": "Fabric OS plugin: Claude Code and Codex session launcher",
+    "description": "Fabric OS plugin: Claude Code, Codex and Mistral Vibe session launcher",
     "depends": [
       "jq",
       "foot"
     ],
     "optdepends": [
       "claude-code: Claude Code itself (AUR)",
-      "openai-codex: Codex CLI"
+      "openai-codex: Codex CLI",
+      "mistral-vibe: Mistral Vibe CLI (uv tool)"
     ],
     "replaces": [
       "fabric-plugin-claude"

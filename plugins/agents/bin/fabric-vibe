@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Open Mistral Vibe in its own workspace regardless of the shell's working
+# directory.
+set -eu
+usage() { echo "Usage: fabric-vibe [--continue|--resume]"; }
+if (( $# > 1 )); then usage >&2; exit 2; fi
+args=()
+case ${1:-} in
+  --continue) args=(--continue) ;;
+  --resume) args=(--resume) ;;
+  '') ;;
+  -h|--help) usage; exit 0 ;;
+  *) usage >&2; exit 2 ;;
+esac
+if ! command -v vibe >/dev/null; then
+  notify-send -u critical "Mistral Vibe" "Install mistral-vibe (uv tool install mistral-vibe) to start a session."
+  exit 1
+fi
+mkdir -p "$HOME/Agents/Mistral"
+exec setsid uwsm app -- foot --app-id=fabric.vibe --title="Mistral Vibe" \
+  --working-directory="$HOME/Agents/Mistral" vibe "${args[@]}" </dev/null >/dev/null 2>&1

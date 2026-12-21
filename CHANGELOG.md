@@ -12,10 +12,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ### Changed
 - The `claude` plugin is now `agents` (package fabric-plugin-agents replaces
-  fabric-plugin-claude), and every provider opens in its workspace under
-  `~/Agents/` (`~/Agents/Claude`, `~/Agents/Codex`), so personal launcher
-  overrides for the old `~/Claude` and `~/Codex` paths are no longer needed.
-  Bar layouts that listed the widget id `claude` must rename it to `agents`.
+  fabric-plugin-claude): the panel shows the active provider between two
+  arrows instead of a list of all providers, and Tab cycles as before.
+  Mistral Vibe joins Claude Code and Codex as a third provider (`fabric-vibe`,
+  workspace `~/Agents/Mistral`, no usage bars). Every provider now opens in
+  its workspace under `~/Agents/` (`~/Agents/Claude`, `~/Agents/Codex`), so
+  personal launcher overrides for the old `~/Claude` and `~/Codex` paths are
+  no longer needed. Bar layouts that listed the widget id `claude` must
+  rename it to `agents`.
 - Bluetooth panel: a × on a paired device removes its pairing; a right click
   no longer forgets the device.
 
