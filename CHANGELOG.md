@@ -91,6 +91,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   network or signature failure leaves no incomplete database behind but names
   problem and remedy in one line while setup continues. `--no-repo` still
   changes nothing.
+- `install.sh` passes `--removemake` to `yay`, so make dependencies such as
+  meson and sassc are removed after the build instead of staying orphaned,
+  as `bin/fabric-yay` already does.
 
 ## 0.2.0 — 2026-12-18
 

@@ -210,7 +210,9 @@ deps() {   # fabric-os's depends plus those of the chosen plugins (plugin.json)
 mapfile -t all_deps < <(deps)
 mapfile -t need < <(pacman -T "${all_deps[@]}" | sed 's/[<>=].*//' || true)
 if ((${#need[@]})); then
-  yay -S --needed --asdeps "${yes[@]}" --answerdiff None --answerclean None "${need[@]}"
+  # --removemake drops the make dependencies (meson, sassc) after the build,
+  # as bin/fabric-yay does; without it they stay orphaned.
+  yay -S --needed --asdeps --removemake "${yes[@]}" --answerdiff None --answerclean None "${need[@]}"
 fi
 
 # makepkg's work folders and the built packages go to a temporary folder, so

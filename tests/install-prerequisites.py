@@ -46,6 +46,10 @@ if name == "pacman":
     if operation == "-Qqo":
         sys.exit(1)
     if operation == "-T":
+        missing = os.environ["FABRIC_TEST_MISSING_DEPS"]
+        if missing:
+            print(missing.replace(" ", "\n"))
+            sys.exit(1)
         sys.exit(0)
     if operation == "-S":
         if "jq" in args[1:]:
@@ -131,7 +135,7 @@ def assert_no_sy(case):
 
 @contextmanager
 def installer_case(name, *, with_yay, with_jq, packages=(), args=(), fail_jq=False,
-                   mutate=None):
+                   missing_deps=(), mutate=None):
     with tempfile.TemporaryDirectory(prefix=f"fabric-{name}-") as temporary:
         root = Path(temporary)
         fixture = root/"repo"
@@ -199,6 +203,7 @@ def installer_case(name, *, with_yay, with_jq, packages=(), args=(), fail_jq=Fal
             "FABRIC_TEST_LOG": str(log),
             "FABRIC_TEST_PACKAGES": str(packages_file),
             "FABRIC_TEST_FAIL_JQ": "1" if fail_jq else "0",
+            "FABRIC_TEST_MISSING_DEPS": " ".join(missing_deps),
             "FABRIC_TEST_JQ": JQ or "",
             "USER": "jonas",
             "LOGNAME": "jonas",
@@ -319,6 +324,18 @@ def main():
         assert calls(case, "build.sh")[0][-1] == "browser"
         assert_no_sy(case)
     print("ok - --update provides jq before renamedFrom and dependency handling")
+
+    with installer_case("removemake", with_yay=True, with_jq=True,
+                        missing_deps=("meson", "sassc"),
+                        args=("--no-autologin", "--yes")) as case:
+        assert_build(case)
+        transaction = [args for args in calls(case, "yay") if args and args[0] == "-S"]
+        assert len(transaction) == 1, output(case)
+        assert "--removemake" in transaction[0], output(case)
+        assert "--needed" in transaction[0] and "--asdeps" in transaction[0], output(case)
+        assert "meson" in transaction[0] and "sassc" in transaction[0], output(case)
+        assert_no_sy(case)
+    print("ok - yay receives --removemake, so make dependencies do not stay orphaned")
     print("installer prerequisites: ok")
 
 
