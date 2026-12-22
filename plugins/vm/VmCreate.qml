@@ -1,14 +1,12 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
+import QtQuick.Controls as Controls
 import qs
 import qs.components
 import qs.osd
 
-// A new virtual machine: a centred overlay card with the function bar on
-// top, an overlay of the vm plugin (plugin.json "overlays"). Fabric's shell
-// makes it once while the plugin is on; `fabric-vm new` opens it over IPC
+// A regular workspace window loaded through the plugin overlay registry.
 // (qs -c fabric ipc call vmcreate open | hide).
 //   ISO     a path; the ISOs under your home below it while it has the focus
 //           (newest first; typing filters, Up/Down chooses)
@@ -29,29 +27,17 @@ Scope {
     function open(): void { root.shown = true }
     function hide(): void { root.shown = false }
   }
-  // META+Q closes the card first (shell.qml's dismiss).
-  function dismiss() {
-    if (!shown) return false
-    shown = false
-    return true
-  }
-
-  PanelWindow {
+  Window {
     id: win
-
     visible: root.shown
-
-    WlrLayershell.namespace: "fabric-vm"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-    exclusionMode: ExclusionMode.Ignore
-    // Hung from a fixed point near the top: the ISO list below its field
-    // changes the card's height, and a vertically centred card would jump.
-    anchors.top: true
-    margins.top: Math.round((screen ? screen.height : 1080) * 0.16)
-    color: "transparent"
-    implicitWidth: 620
-    implicitHeight: column.implicitHeight
+    title: "New virtual machine"
+    color: Theme.background
+    width: 620
+    height: 680
+    onClosing: event => {
+      event.accepted = false
+      root.shown = false
+    }
 
     readonly property string bin: "fabric-vm"
     readonly property int labelWidth: 84
@@ -178,6 +164,7 @@ Scope {
       const next = f[((i < 0 ? 0 : i) + step + f.length) % f.length]
       next.takeFocus()
       if (next !== usbList) next.selectAll()
+      Qt.callLater(ensureVisible, next)
     }
     // Keys every field shares; true when taken.
     function keys(event, field) {
@@ -197,13 +184,15 @@ Scope {
       : ["Esc Close", "Tab Cycle", "⏎ Create"]
           .concat(isoField.focused && isoChoices.length > 1 ? ["↑↓ Choose"] : [])
           .concat(usbList.activeFocus ? ["Space Mark"] : [])
-    function showLegend() { if (visible) Legend.show(win, legendKeys); else Legend.hide(win) }
+    function showLegend() { if (visible && active) Legend.show(win, legendKeys); else Legend.hide(win) }
+    onActiveChanged: showLegend()
     onLegendKeysChanged: showLegend()
 
     // --- opening
     onVisibleChanged: { if (visible) opened(); showLegend() }
     function opened() {
       if (busy) return                     // still creating: show its progress
+      view.contentY = 0
       status = ""
       failed = false
       marked = ({})
@@ -214,167 +203,192 @@ Scope {
       loader.running = true
     }
 
+    function ensureVisible(field) {
+      const item = field === usbList ? usbColumn.children[usbCursor] : field
+      if (!item) return
+      const y = item.mapToItem(column, 0, 0).y
+      if (y < view.contentY) view.contentY = Math.max(0, y - 8)
+      else if (y + item.height > view.contentY + view.height)
+        view.contentY = y + item.height + 8 - view.height
+    }
+    onUsbCursorChanged: if (usbList.activeFocus) ensureVisible(usbList)
+    onStatusChanged: if (status) Qt.callLater(ensureVisible, result)
+
     // --- layout
-    Column {
-      id: column
-      width: parent.width
-      spacing: -fbar.overlap
+    Flickable {
+      id: view
+      anchors.fill: parent
+      contentWidth: width
+      contentHeight: column.implicitHeight
+      boundsBehavior: Flickable.StopAtBounds
+      Controls.ScrollBar.vertical: Controls.ScrollBar {}
 
-      FunctionBar {
-        id: fbar
-        tabs: [{ key: "new", icon: Theme.glyph(0xF0379), label: "New virtual machine" }]
-      }
-
-      Rectangle {
+      Column {
+        id: column
         width: parent.width
-        height: body.implicitHeight + 32
-        color: Theme.background
-        border.color: Theme.panelBorder
-        border.width: Theme.panelBorderWidth
+        spacing: -fbar.overlap
 
-        Column {
-          id: body
-          anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
-          spacing: 8
-          enabled: !win.busy
+        FunctionBar {
+          id: fbar
+          tabs: [{ key: "new", icon: Theme.glyph(0xF0379), label: "New virtual machine" }]
+        }
 
-          // ISO, with the ISOs found below it while it has the focus
-          FormRow {
-            label: "ISO"
-            Field {
-              id: isoField
-              width: parent.width
-              placeholder: "Path to an ISO file"
-              onKey: e => win.keys(e, isoField)
-              onTextChanged: win.nameFromIso()
-            }
-          }
+        Rectangle {
+          width: parent.width
+          height: body.implicitHeight + 32
+          color: Theme.background
+          border.color: Theme.panelBorder
+          border.width: Theme.panelBorderWidth
+
           Column {
-            x: win.labelWidth
-            width: parent.width - win.labelWidth
-            visible: isoField.focused && win.isoChoices.length > 0
-            Repeater {
-              model: win.isoChoices.slice(0, 5)
-              delegate: Row2 {
-                required property var modelData
+            id: body
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+            spacing: 8
+            enabled: !win.busy
+
+            // ISO, with the ISOs found below it while it has the focus
+            FormRow {
+              label: "ISO"
+              Field {
+                id: isoField
                 width: parent.width
-                icon: Theme.glyph(0xF0B38)
-                text: win.baseName(modelData.path)
-                detail: win.dirName(modelData.path)
-                value: win.gb(modelData.size)
-                active: modelData.path === isoField.text.trim()
-                onClicked: { isoField.text = modelData.path; isoField.takeFocus() }
+                placeholder: "Path to an ISO file"
+                onKey: e => win.keys(e, isoField)
+                onTextChanged: win.nameFromIso()
               }
             }
-          }
-
-          FormRow {
-            label: "Name"
-            Field {
-              id: nameField
-              width: parent.width
-              onKey: e => win.keys(e, nameField)
-              onTextChanged: if (!win.settingName && focused) win.nameTyped = true
+            Column {
+              x: win.labelWidth
+              width: parent.width - win.labelWidth
+              visible: isoField.focused && win.isoChoices.length > 0
+              Repeater {
+                model: win.isoChoices.slice(0, 5)
+                delegate: Row2 {
+                  required property var modelData
+                  width: parent.width
+                  icon: Theme.glyph(0xF0B38)
+                  text: win.baseName(modelData.path)
+                  detail: win.dirName(modelData.path)
+                  value: win.gb(modelData.size)
+                  active: modelData.path === isoField.text.trim()
+                  onClicked: { isoField.text = modelData.path; isoField.takeFocus() }
+                }
+              }
             }
-          }
-          FormRow {
-            label: "Memory"
-            suffix: "MB  of " + win.form.ramMb
-            Field { id: memField; width: 120; onKey: e => win.keys(e, memField) }
-          }
-          FormRow {
-            label: "CPUs"
-            suffix: "of " + win.form.nproc
-            Field { id: cpusField; width: 120; onKey: e => win.keys(e, cpusField) }
-          }
-          FormRow {
-            label: "Disk"
-            suffix: "GB  " + win.form.freeGb + " free"
-            Field { id: diskField; width: 120; onKey: e => win.keys(e, diskField) }
-          }
 
-          // USB devices to pass through
-          FormRow {
-            label: "USB"
-            visible: win.form.usb.length > 0
-            Item {
-              id: usbList
-              width: parent.width
-              height: usbColumn.implicitHeight
-              function takeFocus() { forceActiveFocus() }
-              Keys.onPressed: event => {
-                if (event.key === Qt.Key_Space) {
-                  win.toggleUsb(win.form.usb[win.usbCursor].id)
-                  event.accepted = true
-                } else if (event.key === Qt.Key_Up && win.usbCursor > 0) {
-                  win.usbCursor--
-                  event.accepted = true
-                } else if (event.key === Qt.Key_Down && win.usbCursor < win.form.usb.length - 1) {
-                  win.usbCursor++
-                  event.accepted = true
-                } else win.keys(event, usbList)
-              }
-              Rectangle {
-                anchors.fill: parent
-                color: "transparent"
-                border.width: 1
-                border.color: usbList.activeFocus ? Theme.accent : Theme.base02
-                radius: 4
-              }
-              Column {
-                id: usbColumn
+            FormRow {
+              label: "Name"
+              Field {
+                id: nameField
                 width: parent.width
-                Repeater {
-                  model: win.form.usb
-                  delegate: Item {
-                    id: usbRow
-                    required property var modelData
-                    required property int index
-                    width: usbColumn.width
-                    height: 30
-                    Row2 {
-                      anchors.fill: parent
-                      text: usbRow.modelData.name || usbRow.modelData.id
-                      keyFocus: usbList.activeFocus && win.usbCursor === usbRow.index
-                      onClicked: { win.usbCursor = usbRow.index; usbList.takeFocus(); win.toggleUsb(usbRow.modelData.id) }
-                    }
-                    Switch {
-                      anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
-                      checked: !!win.marked[usbRow.modelData.id]
-                      onToggled: { win.usbCursor = usbRow.index; win.toggleUsb(usbRow.modelData.id) }
+                onKey: e => win.keys(e, nameField)
+                onTextChanged: if (!win.settingName && focused) win.nameTyped = true
+              }
+            }
+            FormRow {
+              label: "Memory"
+              suffix: "MB  of " + win.form.ramMb
+              Field { id: memField; width: 120; onKey: e => win.keys(e, memField) }
+            }
+            FormRow {
+              label: "CPUs"
+              suffix: "of " + win.form.nproc
+              Field { id: cpusField; width: 120; onKey: e => win.keys(e, cpusField) }
+            }
+            FormRow {
+              label: "Disk"
+              suffix: "GB  " + win.form.freeGb + " free"
+              Field { id: diskField; width: 120; onKey: e => win.keys(e, diskField) }
+            }
+
+            // USB devices to pass through
+            FormRow {
+              label: "USB"
+              visible: win.form.usb.length > 0
+              Item {
+                id: usbList
+                width: parent.width
+                height: usbColumn.implicitHeight
+                function takeFocus() { forceActiveFocus() }
+                Keys.onPressed: event => {
+                  if (event.key === Qt.Key_Space) {
+                    win.toggleUsb(win.form.usb[win.usbCursor].id)
+                    event.accepted = true
+                  } else if (event.key === Qt.Key_Up && win.usbCursor > 0) {
+                    win.usbCursor--
+                    event.accepted = true
+                  } else if (event.key === Qt.Key_Down && win.usbCursor < win.form.usb.length - 1) {
+                    win.usbCursor++
+                    event.accepted = true
+                  } else win.keys(event, usbList)
+                }
+                Rectangle {
+                  anchors.fill: parent
+                  color: "transparent"
+                  border.width: 1
+                  border.color: usbList.activeFocus ? Theme.accent : Theme.base02
+                  radius: 4
+                }
+                Column {
+                  id: usbColumn
+                  width: parent.width
+                  Repeater {
+                    model: win.form.usb
+                    delegate: Item {
+                      id: usbRow
+                      required property var modelData
+                      required property int index
+                      width: usbColumn.width
+                      height: 30
+                      Row2 {
+                        anchors.fill: parent
+                        text: usbRow.modelData.name || usbRow.modelData.id
+                        keyFocus: usbList.activeFocus && win.usbCursor === usbRow.index
+                        onClicked: { win.usbCursor = usbRow.index; usbList.takeFocus(); win.toggleUsb(usbRow.modelData.id) }
+                      }
+                      Switch {
+                        anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                        checked: !!win.marked[usbRow.modelData.id]
+                        onToggled: { win.usbCursor = usbRow.index; win.toggleUsb(usbRow.modelData.id) }
+                      }
                     }
                   }
                 }
               }
             }
-          }
 
-          FormRow {
-            label: "Folder"
-            visible: win.form.share
-            Field {
-              id: folderField
+            FormRow {
+              label: "Folder"
+              visible: win.form.share
+              Field {
+                id: folderField
+                width: parent.width
+                placeholder: "none"
+                onKey: e => win.keys(e, folderField)
+              }
+            }
+
+            // the result of Create, and the buttons
+            Item {
+              id: result
               width: parent.width
-              placeholder: "none"
-              onKey: e => win.keys(e, folderField)
-            }
-          }
-
-          // the result of Create, and the buttons
-          Item {
-            width: parent.width
-            height: 30
-            Label {
-              anchors { left: parent.left; right: buttons.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
-              text: win.status
-              color: win.failed ? Theme.base08 : Theme.muted
-            }
-            Row {
-              id: buttons
-              anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-              spacing: 8
-              Button2 { text: "Cancel"; onClicked: root.shown = false }
-              Button2 { text: "Create"; active: true; enabled: !win.busy; onClicked: win.create() }
+              height: Math.max(30, message.implicitHeight)
+              Label {
+                id: message
+                textFormat: Text.PlainText
+                elide: Text.ElideNone
+                wrapMode: Text.Wrap
+                anchors { left: parent.left; right: buttons.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                text: win.status
+                color: win.failed ? Theme.base08 : Theme.muted
+              }
+              Row {
+                id: buttons
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                spacing: 8
+                Button2 { text: "Cancel"; onClicked: root.shown = false }
+                Button2 { text: "Create"; active: true; enabled: !win.busy; onClicked: win.create() }
+              }
             }
           }
         }

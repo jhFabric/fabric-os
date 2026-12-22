@@ -21,8 +21,9 @@ The launcher has *Virtual machine: create*.
 
 ## The dialog
 
-*New virtual machine* is a card of Fabric's shell (`VmCreate.qml`, an
-overlay of this plugin), opened by `fabric-vm new`:
+`fabric-vm new` opens *New virtual machine* as a regular, resizable
+workspace window. Switching focus keeps your entries. Scroll to reach fields
+in small tiles. Long errors wrap below the fields.
 
 | Field | |
 |---|---|
@@ -35,10 +36,10 @@ overlay of this plugin), opened by `fabric-vm new`:
 Tab and Shift+Tab move between the fields, Enter creates, Escape closes;
 the keys are in the legend. What is wrong (a name in use, memory over the
 limit) shows in red under the fields; once the machine runs in its window,
-the card closes. The start values come from `fabric-vm form` (JSON), and
+the form closes. The start values come from `fabric-vm form` (JSON), and
 the dialog runs `fabric-vm create --iso FILE --name … --memory … --cpus …
 --disk … [--usb VENDOR:PRODUCT]… [--share DIR]`, which also works in a
-terminal. Without Fabric's shell (or one that does not have the card yet),
+terminal. Without Fabric's shell (or one that does not have the form yet),
 `fabric-vm new` asks the same in a terminal (`fabric-vm create`).
 
 ## The window
@@ -92,6 +93,8 @@ A machine gets 3D graphics when this machine has a render node
 (`/dev/dri/by-path/*-render`): virtio-gpu with virgl (`--video
 virtio,accel3d=yes`), shown over SPICE with OpenGL and no network port
 (`listen=none`); the window takes it from libvirt (`virt-viewer --attach`).
+On multi-GPU hosts, Fabric prefers amdgpu, i915, xe or nouveau over the
+proprietary NVIDIA driver because QEMU can fail to initialize EGL on it.
 Without 3D the guest draws in software on QXL, and a Wayland desktop in it
 (Hyprland: Fabric OS, Omarchy) is so slow that its screen goes dark and
 comes back late. A Windows ISO keeps what osinfo gives it (Windows has no

@@ -145,9 +145,22 @@ open() {
 # (the window takes it from libvirt: virt-viewer --attach). Without it the
 # guest draws in software on QXL, and a Wayland desktop in it (Hyprland:
 # Fabric OS, Omarchy) is slow enough that its screen goes dark and comes
-# back late, and the window stays grey. The host's first render node; none,
-# none of this. Windows has no virgl driver and keeps what osinfo gives it.
-render_node() { find /dev/dri/by-path -name '*-render' 2>/dev/null | sort | head -1; }
+# back late, and the window stays grey.
+# Prefer Mesa drivers for virgl. The proprietary NVIDIA driver can fail
+# EGL initialization in QEMU even when its render node is first in PCI order.
+render_node() {
+  local node device driver fallback=
+  for node in /dev/dri/by-path/*-render; do
+    [[ -e $node ]] || continue
+    device=$(readlink -f "$node") || continue
+    driver=$(readlink "/sys/class/drm/${device##*/}/device/driver" 2>/dev/null)
+    case ${driver##*/} in
+      amdgpu|i915|xe|nouveau) echo "$node"; return 0 ;;
+    esac
+    fallback=${fallback:-$node}
+  done
+  echo "$fallback"
+}
 GL_VIDEO=virtio,accel3d=yes
 gl_spice() { printf 'spice,listen=none,gl.enable=yes,gl.rendernode=%s' "$1"; }
 # An older machine on QXL gets it at its next start from off (a device
@@ -479,7 +492,9 @@ make() {
   echo "Creating $name …"
   err=$(virt-install "${args[@]}" 2>&1 >/dev/null) || {
     virsh vol-delete --pool default "$name.iso" >/dev/null 2>&1
-    fab_die "$(grep -m1 '^ERROR' <<<"$err" | sed 's/^ERROR *//' || echo "virt-install failed")"
+    # SplitParser displays the last line, so keep the QEMU cause with the error.
+    err=$(sed -n '/^ERROR/,$p' <<<"$err" | sed '1s/^ERROR *//; /^Domain installation/d; /^If it was/d; /^you can restart/d' | paste -sd ' ')
+    fab_die "${err:-virt-install failed}"
   }
   keep_iso "$name" "$media"
   touch "${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$name"

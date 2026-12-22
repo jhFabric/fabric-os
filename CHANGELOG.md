@@ -26,6 +26,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Virtual machines 0.10.1 opens Create as a regular window, keeps the form
+  across workspace switches, wraps errors and prefers Mesa graphics for virgl.
 - Bluetooth panel: a removed device can be paired again after Scan. The
   adapter is now made pairable before scanning and pairing.
 - Fastfetch shows its full system summary alongside the themed logo again,
