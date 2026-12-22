@@ -38,8 +38,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   The supervised sleep watcher handles external requests within logind's
   delay limit. External sleep can still proceed once that limit expires.
 - The desktop locks again after a crash of the shell: Quickshell's own crash
-  handler restarted it unnoticed by systemd and without the lock. A lock
-  requested while the shell restarts is taken by its successor.
+  handler restarted it unnoticed by systemd and without the lock.
+- A lock requested while the shell restarts is no longer lost: the key, the
+  menu and the lid keep the request until a running shell takes it, also when
+  no shell answers at that moment.
 - A restart counts as finished only on a valid health reply of the new shell.
   A restart request that arrives while another one completes is kept.
 - A second suspend or hibernate request ends with status 75. The sleep

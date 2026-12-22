@@ -23,8 +23,8 @@ import qs.wallpaper
 // Hyprland keeps the screens locked; so fabric-shell-restart defers a restart
 // asked for while locked, and the unlock runs it (`--pending`).
 //
-//   fabric-ipc lock lock        lock now (SUPER+SHIFT+L, the menu,
-//                                          fabric-lock-on-sleep)
+//   fabric-ipc lock lock        lock now (SUPER+SHIFT+L, the menu); without
+//                               a shell the request waits for the next one
 //   fabric-ipc lock isLocked    true | false
 //   fabric-ipc lock toggleIdle  idle lock off / on
 //
@@ -96,8 +96,7 @@ Scope {
     if (restarting) {
       // A lock taken now would lose its client at once. The successor reads
       // this marker (libexec/fabric-shell-session) and locks as it starts.
-      Quickshell.execDetached(["touch", "--", Quickshell.env("XDG_RUNTIME_DIR") + "/fabric-recover-"
-                               + Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")])
+      handover.setText(Date.now() + "\n")   // an unchanged text would write nothing
       return
     }
     if (sessionLock.locked) return
@@ -109,6 +108,17 @@ Scope {
     sessionLock.locked = true
     fingerCheck.running = false
     fingerCheck.running = true
+  }
+
+  // Written before setText returns: a helper process could be killed with the
+  // service before it gets there.
+  FileView {
+    id: handover
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/fabric-recover-" + Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
+    preload: false
+    blockWrites: true
+    printErrors: false
+    onSaveFailed: console.warn("Fabric lock request could not be handed over")
   }
 
   function unlocked() {
@@ -399,7 +409,8 @@ Scope {
       return "accepted"
     }
     function lock(): void { root.lock() }
-    function isLocked(): string { return root.stateName() === "unlocked" ? "false" : "true" }
+    // An exiting shell holds no lock, whatever it was asked for.
+    function isLocked(): string { return root.restarting || root.stateName() === "unlocked" ? "false" : "true" }
     function woke(): void { root.woke() }
     function toggleIdle(): void {
       root.idleLock = !root.idleLock

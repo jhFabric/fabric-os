@@ -1,17 +1,25 @@
 #!/usr/bin/env bash
-# The runtime marker survives a service restart within this compositor only.
+# The runtime markers survive a service restart within this compositor only:
+# fabric-recover-INSTANCE from a crash or an exiting shell, and one
+# fabric-recover-INSTANCE.* per lock request no shell has accepted yet
+# (share/python/fabric_session.py).
 set -eu
 marker=$XDG_RUNTIME_DIR/fabric-recover-${HYPRLAND_INSTANCE_SIGNATURE:?}
 if [[ ${1:-} == stopped ]]; then
   if [[ ${SERVICE_RESULT:-} != success || ${EXIT_CODE:-} != exited || ${EXIT_STATUS:-} != 75 ]]; then touch "$marker"; fi
   exit 0
 fi
+# After the start: requests that came too late for the check below.
+if [[ ${1:-} == started ]]; then exec fabric-ipc lock adopt "${MAINPID:?}"; fi
 unset FABRIC_RECOVER_LOCK
 # Quickshell's own crash handler starts the shell again in the same process:
 # systemd would see no failure, and the new shell would not lock.
 export QS_DISABLE_CRASH_HANDLER=1
-if [[ -f $marker ]]; then
+# This shell locks for every request found here, so exactly these files go. A
+# file that cannot be removed costs one more lock, not the shell.
+for request in "$marker" "$marker".*; do
+  [[ -e $request ]] || continue
   export FABRIC_RECOVER_LOCK=1
-  rm -- "$marker"
-fi
+  rm -f -- "$request" || true
+done
 exec qs -n -c fabric

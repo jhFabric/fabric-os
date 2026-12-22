@@ -18,9 +18,9 @@ recovery marker for the next start. This can lock a previously unlocked
 desktop. Quickshell's own crash handler is switched off for the service
 (QS_DISABLE_CRASH_HANDLER): it starts the shell again in the same process,
 so systemd would see neither the failure nor a reason to lock. Crash
-evidence is systemd's core dump alone. A lock requested after a restart was
-accepted leaves the same marker, because the exiting shell cannot hold it. Recovery requires Hyprland's existing allow_session_lock_restore
-setting and a working new client. A wedged process stays in place.
+evidence is systemd's core dump alone. Recovery requires Hyprland's existing
+allow_session_lock_restore setting and a working new client. A wedged process
+stays in place.
 
 One NetworkEvents singleton shares nmcli monitor across Network and
 WireGuard widgets. UpdateNotice owns one session bus monitor. The sleep
@@ -28,6 +28,32 @@ watcher forwards resume through IPC. The shell's control group contains
 the monitors and is cleaned up on exit. Use Run.app or uwsm app for an
 independent application. Custom plugins that start long-lived children
 directly need the same separation.
+
+## Lock requests while the shell is replaced
+
+`fabric-ipc lock lock` (the key, the menu, the launcher) and `lock cover` (the
+lid) keep a request until a shell has taken it:
+
+1. The command writes `fabric-recover-INSTANCE.*` in the user runtime
+   directory, one file per request, before its first call.
+2. It repeats the call for six seconds. Only `requested` or `secure` counts as
+   taken, and only then does it remove its own file. From there on the shell
+   refuses a restart, and any other exit leaves the recovery marker. A shell
+   that has accepted a restart answers `unknown`.
+3. The start script locks for every file of its compositor instance and
+   removes exactly those.
+4. ExecStartPost waits until the new shell answers and then takes over files
+   written after that check. A request later than this reaches the shell
+   directly. The step ends with the shell or after 20 seconds.
+
+An exiting shell writes the recovery marker itself, before it replies, for
+callers without a file (the idle lock, raw qs). Status 0 of `lock lock` means
+that a running shell took the request, not that the screen is covered: use
+`lock cover` or `lock state` for that. Status 75 means that no shell took it
+and the file is kept. A shell that hangs and recovers later does not read the
+file, so ask again. The next start locks for it, even if the reason has
+passed. Without HYPRLAND_INSTANCE_SIGNATURE or a writable runtime directory
+nothing is kept and the status of the failed call is returned.
 
 ## IPC inventory and return values
 

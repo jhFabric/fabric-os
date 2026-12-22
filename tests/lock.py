@@ -29,6 +29,15 @@ STUBS = {
   signal exited(int code)
 }""",
         "StdioCollector": "QtObject { property string text; signal streamFinished() }",
+        "FileView": """QtObject {
+  property string path
+  property bool preload
+  property bool blockWrites
+  property bool printErrors
+  property int writes: 0
+  signal saveFailed()
+  function setText(text) { writes++ }
+}""",
         "IpcHandler": "QtObject { property string target }",
     },
     "Quickshell.Wayland": {
@@ -170,12 +179,16 @@ TestCase {
     compare(lock.testApi.restart("17"), "accepted")
     compare(Quickshell.exits, [75])
     for (const request of ["request", "prepareSleep", "lock"]) {
-      Quickshell.detached = []
+      const writes = lock.testHandover.writes
       const reply = lock.testApi[request]()
       if (request !== "lock") compare(reply, "unknown", request)
       compare(lock.testLock.locked, false, request)
-      compare(Quickshell.detached, ["touch -- /run/test/fabric-recover-mock"], request)
+      compare(lock.testHandover.writes, writes + 1, request)
+      compare(lock.testApi.isLocked(), "false", request)
     }
+    compare(lock.testHandover.path, "/run/test/fabric-recover-mock")
+    compare(lock.testHandover.blockWrites, true)
+    compare(Quickshell.detached, [])
     compare(lock.testApi.state(), "unknown")
     compare(lock.testApi.held(), "unknown")
     compare(lock.testApi.restart("17"), "deferred")
@@ -227,7 +240,8 @@ with tempfile.TemporaryDirectory() as tmp:
                      ("  id: root\n", "  id: root\n  readonly property alias testApi: api\n"
                       "  readonly property alias testLock: sessionLock\n  readonly property alias testPam: pam\n"
                       "  readonly property alias testFinger: fprint\n  readonly property alias testRecovery: recovery\n"
-                      "  readonly property alias testSleepCheck: sleepCheck\n")):
+                      "  readonly property alias testSleepCheck: sleepCheck\n"
+                      "  readonly property alias testHandover: handover\n")):
         assert source.count(old) == 1, old
         source = source.replace(old, new)
     (root/"Lock.qml").write_text(source)

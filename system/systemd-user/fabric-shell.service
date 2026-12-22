@@ -12,6 +12,7 @@ Wants=fabric-lock-on-sleep.service
 [Service]
 Type=exec
 ExecStart=/usr/lib/fabric/fabric-shell-session
+ExecStartPost=-/usr/lib/fabric/fabric-shell-session started
 ExecStopPost=/usr/lib/fabric/fabric-shell-session stopped
 SuccessExitStatus=75
 Restart=always

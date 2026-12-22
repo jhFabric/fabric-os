@@ -1,7 +1,9 @@
 """Bounded Fabric IPC. Never put payloads, arguments or raw replies in diagnostics."""
+import glob
 import os
 import subprocess
 import sys
+import tempfile
 import time
 
 STATES = {"unlocked", "requested", "secure", "failed", "unknown"}
@@ -69,6 +71,107 @@ def main(fn):
     except OSError as e:
         print(f"session operation failed (errno {e.errno})", file=sys.stderr)
         sys.exit(1)
+
+
+def recovery_marker():
+    """The start script's marker (libexec/fabric-shell-session), None outside a session."""
+    runtime, instance = (os.environ.get(k, "") for k in ("XDG_RUNTIME_DIR", "HYPRLAND_INSTANCE_SIGNATURE"))
+    if runtime and instance and "/" not in instance:
+        return f"{runtime}/fabric-recover-{instance}"
+
+
+def discard(paths):
+    for path in paths:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass    # gone, or one lock too many at the next start
+
+
+def keep_request():
+    """One file per request, so that nobody can clear a newer one along with their own."""
+    marker = recovery_marker()
+    if marker:
+        try:
+            fd, path = tempfile.mkstemp(prefix=os.path.basename(marker) + ".", dir=os.path.dirname(marker))
+            os.close(fd)
+            return [path]
+        except OSError:
+            pass
+    return []
+
+
+def lock_accepted():
+    """True once a shell that will stay has taken the request. Coverage is another matter."""
+    try:
+        return ipc("lock", "request") in ("requested", "secure")
+    except Failure as e:
+        if e.code != 66:
+            raise
+    # A shell from before `request`, still running until the next login.
+    ipc("lock", "lock")
+    return ipc("lock", "isLocked") == "true"
+
+
+def running(pid):
+    try:
+        os.kill(int(pid), 0)    # existence only, no signal is sent
+    except OSError:
+        return False
+    return True
+
+
+def deliver_lock(kept, budget, pid=None):
+    deadline = time.monotonic() + budget
+    while True:
+        try:
+            if lock_accepted():
+                discard(kept)
+                return
+            failure = Failure("lock request not accepted", 75)
+        except Failure as e:
+            failure = e
+        if time.monotonic() >= deadline or (pid and not running(pid)):
+            raise failure
+        time.sleep(.1)
+
+
+def request_lock(budget=6):
+    """Lock now, or leave the request to the next shell when none can take it.
+
+    The file is written before the first call. Until a shell accepts, either
+    this process, the start script or adopt_requests() still holds the request."""
+    kept = keep_request()
+    try:
+        deliver_lock(kept, budget)
+    except Failure:
+        if kept:
+            raise Failure("no shell accepted the lock, request kept for the next one", 75) from None
+        raise
+
+
+def adopt_requests(pid, budget=20):
+    """Take over requests made after a new shell's start script looked for them.
+
+    Only looks once the shell answers: a later request reaches it directly.
+    Ends with the shell, because systemd starts the next one only after this."""
+    marker = recovery_marker()
+    if not marker or not pid.isdecimal():
+        raise Failure("no shell to serve", 2)
+    deadline = time.monotonic() + budget
+    while time.monotonic() < deadline:
+        if not running(pid):
+            return    # the next start reads the files
+        try:
+            ipc("lock", "state")
+            break
+        except Failure:
+            time.sleep(.1)
+    else:
+        raise Failure("shell not ready, lock requests kept", 124)
+    kept = [p for p in [marker, *glob.glob(glob.escape(marker) + ".*")] if os.path.exists(p)]
+    if kept:
+        deliver_lock(kept, deadline - time.monotonic(), pid)
 
 
 def confirmed_lock(sleep=False, budget=4):

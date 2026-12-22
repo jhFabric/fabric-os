@@ -486,6 +486,221 @@ esac""")
         self.invoke("fabric-shell-restart", test="absent")
         self.assertTrue((self.d/"restarted").exists())
 
+    def lock_fixture(self):
+        """A shell of one word: absent, exiting, hung, or the lock's state."""
+        self.env["HYPRLAND_INSTANCE_SIGNATURE"] = "mock"
+        self.fake("qs", """
+if [[ $1 == -n ]]; then echo "${FABRIC_RECOVER_LOCK:-0}"; exit; fi
+case "$(cat "$HOME/shell")" in
+  absent) echo 'No running instances' >&2; exit 255 ;;
+  hung) exec sleep 15 ;;
+  exiting) echo unknown ;;
+  private) echo PRIVATE_REPLY; echo PRIVATE_ERROR >&2 ;;
+  old) case "$*" in *request) echo 'Function not found.' ;; *isLocked) echo true ;; esac ;;
+  *) echo requested ;;
+esac""")
+        self.shell("absent")
+
+    def shell(self, state):
+        (self.d/"next").write_text(state)
+        os.replace(self.d/"next", self.d/"shell")
+
+    def requests(self, instance="mock"):
+        return sorted(p.name for p in self.d.glob(f"fabric-recover-{instance}*"))
+
+    def test_lock_request_survives_a_missing_shell(self):
+        self.lock_fixture()
+        for state in ("absent", "hung", "exiting", "private"):
+            self.shell(state)
+            if state in ("absent", "hung"):
+                start = time.monotonic()
+                p = self.result("fabric-ipc", "lock", "lock")
+                self.assertEqual((p.returncode, p.stdout), (75, ""), state)
+                self.assertLess(time.monotonic() - start, 12)
+            else:
+                code, message = self.refused()
+                self.assertEqual(code, 75, state)
+                self.assertNotIn("PRIVATE", message)
+            self.assertEqual(len(self.requests()), 1, state)
+            # The next start takes the request over, however late it comes.
+            self.assertEqual(self.invoke("libexec/fabric-shell-session"), "1")
+            self.assertEqual(self.requests(), [])
+            self.assertEqual(self.invoke("libexec/fabric-shell-session"), "0")
+
+    def refused(self, **env):
+        """An unanswered request whose deadline passes without waiting."""
+        with mock.patch.object(fabric_session, "time", Clock()), \
+                mock.patch.dict(os.environ, dict(self.env, **env), clear=True), \
+                self.assertRaises(fabric_session.Failure) as raised:
+            fabric_session.request_lock()
+        return raised.exception.code, str(raised.exception)
+
+    def test_lock_request_reaches_a_shell(self):
+        self.lock_fixture()
+        for state in ("unlocked", "old"):
+            self.shell(state)
+            self.assertEqual(self.invoke("fabric-ipc", "lock", "lock"), "")
+            self.assertEqual(self.requests(), [])
+        # An accepted request is no proof of coverage.
+        self.shell("unlocked")
+        self.fake("qs", 'case "$*" in *wait*) exec sleep .05 ;; *) echo requested ;; esac')
+        self.invoke("fabric-ipc", "lock", "cover", status=75)
+
+    def test_parallel_lock_requests(self):
+        self.lock_fixture()
+        callers = [subprocess.Popen(["fabric-ipc", "lock", "lock"], env=self.env, stderr=subprocess.DEVNULL)
+                   for _ in range(5)]
+        try:
+            self.until(lambda: len(self.requests()) == 5)
+            # One more arrives while the start script clears what it has read.
+            self.fake("rm", ': >"$HOME/fabric-recover-mock.late"; exec /usr/bin/rm "$@"')
+            self.assertEqual(self.invoke("libexec/fabric-shell-session"), "1")
+            self.assertEqual(self.requests(), ["fabric-recover-mock.late"])
+            self.shell("unlocked")
+            self.assertEqual([p.wait(10) for p in callers], [0] * 5)
+        finally:
+            for p in callers:
+                if p.poll() is None:
+                    p.kill()
+                    p.wait()
+        # Accepted requests clear their own files only.
+        self.assertEqual(self.requests(), ["fabric-recover-mock.late"])
+        self.invoke("libexec/fabric-shell-session", "started", env=dict(self.env, MAINPID=str(os.getpid())))
+        self.assertEqual(self.requests(), [])
+
+    def test_lock_request_belongs_to_its_session(self):
+        self.lock_fixture()
+        foreign = ["fabric-recover-mock2", "fabric-recover-mock2.a", "fabric-recover-other.b"]
+        for name in foreign:
+            (self.d/name).touch()
+        self.assertEqual(self.invoke("libexec/fabric-shell-session"), "0")
+        self.shell("unlocked")
+        self.invoke("libexec/fabric-shell-session", "started", env=dict(self.env, MAINPID=str(os.getpid())))
+        self.assertFalse((self.d/"calls").read_text().count("lock request"))
+        self.assertEqual(sorted(p.name for p in self.d.glob("fabric-recover-*")), foreign)
+        # Outside a session, or with an odd instance, nothing is stored and
+        # nothing is claimed.
+        self.shell("absent")
+        for instance in ("", "../mock"):
+            self.assertEqual(self.refused(HYPRLAND_INSTANCE_SIGNATURE=instance), (69, "shell unavailable"))
+        self.assertEqual(sorted(p.name for p in self.d.glob("fabric-recover-*")), foreign)
+
+    def test_unusable_lock_request_storage(self):
+        self.lock_fixture()
+        env = dict(self.env, XDG_RUNTIME_DIR=str(self.d/"nowhere"))
+        self.assertEqual(self.refused(**env), (69, "shell unavailable"))
+        self.shell("unlocked")
+        self.invoke("fabric-ipc", "lock", "lock", env=env)
+        # A marker that cannot be removed locks again but never stops the shell.
+        (self.d/"fabric-recover-mock.a").touch()
+        self.fake("rm", "exit 1")
+        self.assertEqual(self.invoke("libexec/fabric-shell-session"), "1")
+        self.assertEqual(self.requests(), ["fabric-recover-mock.a"])
+
+    def test_adoption_ends_with_its_shell(self):
+        self.lock_fixture()
+        (self.d/"fabric-recover-mock.a").touch()
+        gone = subprocess.Popen(["true"])
+        gone.wait()
+        # Neither a shell that never answered nor one that is exiting may keep
+        # systemd from starting the next.
+        for state, code in (("absent", 0), ("exiting", 0)):
+            self.shell(state)
+            start = time.monotonic()
+            self.invoke("libexec/fabric-shell-session", "started", env=dict(self.env, MAINPID=str(gone.pid)), status=code)
+            self.assertLess(time.monotonic() - start, 5)
+            self.assertEqual(self.requests(), ["fabric-recover-mock.a"])
+        shell = subprocess.Popen(["sleep", "30"])
+        self.addCleanup(lambda: (shell.kill(), shell.wait()))
+        adopt = subprocess.Popen(["libexec/fabric-shell-session", "started"], stderr=subprocess.DEVNULL,
+                                 env=dict(self.env, MAINPID=str(shell.pid)))
+        self.until(lambda: (self.d/"calls").exists() and "lock request" in (self.d/"calls").read_text())
+        shell.kill()
+        shell.wait()
+        self.assertEqual(adopt.wait(5), 75)
+        self.assertEqual(self.requests(), ["fabric-recover-mock.a"])
+        unit = Path("system/systemd-user/fabric-shell.service").read_text()
+        self.assertIn("ExecStartPost=-/usr/lib/fabric/fabric-shell-session started\n", unit)
+
+    def test_every_order_of_request_and_start_locks(self):
+        """The steps of a start fall before any step of a request: file, calls, pauses."""
+        tested = 0
+        for budget in (.15, 1):
+            for check in range(6):
+                for ready in range(check, 9):
+                    for adopt in range(ready, 11):
+                        with self.subTest(budget=budget, check=check, ready=ready, adopt=adopt):
+                            self.assertTrue(self.order(budget, check, ready, adopt))
+                            tested += 1
+        self.assertGreater(tested, 300)
+
+    def order(self, budget, *when):
+        shell = dict(ready=False, locked=False, recover=False)
+        marker = self.d/"fabric-recover-mock"
+        clock = Clock()
+        keep = fabric_session.keep_request
+        step, busy = 0, False
+
+        def check():
+            # The start script's loop, which test_parallel_lock_requests runs for real.
+            for path in self.d.glob("fabric-recover-mock*"):
+                shell["recover"] = True
+                path.unlink()
+
+        def ready():
+            shell.update(ready=True, locked=shell["recover"])
+
+        def adopt():
+            fabric_session.adopt_requests(str(os.getpid()))
+
+        events = list(zip(when, (check, ready, adopt)))
+
+        def tick(last=False):
+            nonlocal step, busy
+            if busy:
+                return
+            busy = True
+            while events and (last or events[0][0] <= step):
+                events.pop(0)[1]()
+            step += 1
+            busy = False
+
+        def run(*args, timeout=2):
+            tick()
+            if not shell["ready"]:
+                raise fabric_session.Failure("shell unavailable", 69)
+            if args[-1] == "request":
+                shell["locked"] = True
+            return "requested" if shell["locked"] else "unlocked"
+
+        def kept():
+            tick()
+            files = keep()
+            tick()
+            return files
+
+        def pause(seconds):
+            tick()
+            clock.now += seconds
+
+        env = dict(self.env, HYPRLAND_INSTANCE_SIGNATURE="mock")
+        with mock.patch.multiple(fabric_session, run=run, keep_request=kept,
+                                 time=mock.Mock(monotonic=clock.monotonic, sleep=pause)), \
+                mock.patch.dict(os.environ, env, clear=True):
+            try:
+                fabric_session.request_lock(budget)
+                self.assertTrue(shell["locked"], "accepted without a lock")
+            except fabric_session.Failure as e:
+                self.assertEqual(e.code, 75)
+            tick(last=True)
+        return shell["locked"] and not marker.exists() and not self.requests()
+
+    def test_lock_callers_use_the_kept_request(self):
+        call = "fabric-ipc lock lock"
+        self.assertIn(f'" + SHIFT + L", hl.dsp.exec_cmd("{call}")', Path("share/hypr/hyprland.lua").read_text())
+        for path in ("shell/menu/menu.json", "plugins/commands/plugin.json"):
+            self.assertIn(f'"{call}"', Path(path).read_text())
+
     def test_private_diagnostics(self):
         self.doctor_fixture()
         self.process(123, "nmcli")
