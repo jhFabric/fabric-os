@@ -196,5 +196,240 @@ class Config(unittest.TestCase):
         self.assertEqual(reg["weather"]["overlays"], {})
 
 
+class PluginRenameRegression(unittest.TestCase):
+    """Exercise the claude-to-agents rename through real offline interfaces."""
+
+    repo = Path(__file__).resolve().parents[1]
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.home = self.root / "home"
+        self.xdg_config = self.root / "config"
+        self.xdg_data = self.root / "data"
+        self.xdg_state = self.root / "state"
+        self.conf = self.xdg_config / "fabric"
+        self.system = self.root / "system"
+        self.own = self.xdg_data / "fabric/plugins"
+        for directory in (self.home, self.conf, self.system, self.own, self.xdg_state):
+            directory.mkdir(parents=True, exist_ok=True)
+        stubs = self.root / "stubs"
+        stubs.mkdir()
+        for name in ("pacman", "sudo", "hyprctl"):
+            path = stubs / name
+            path.write_text("#!/bin/sh\nexit 99\n")
+            path.chmod(0o755)
+        self.delivery = self.root / "delivery-stub"
+        self.delivery.write_text("#!/bin/sh\nexit 99\n")
+        self.delivery.chmod(0o755)
+        self.index = self.root / "index.json"
+        self.index.write_text("{}\n")
+        self.env = dict(
+            HOME=str(self.home),
+            XDG_CONFIG_HOME=str(self.xdg_config),
+            XDG_DATA_HOME=str(self.xdg_data),
+            XDG_STATE_HOME=str(self.xdg_state),
+            FABRIC_SH=str(self.repo / "share/sh"),
+            FABRIC_PLUGIN_SYSTEM=str(self.system),
+            FABRIC_PLUGIN_INDEX=str(self.index),
+            FABRIC_DELIVERY=str(self.delivery),
+            PATH=f"{stubs}:{self.repo}/bin:/usr/bin",
+        )
+        self.helper = ["python3", str(self.repo / "share/python/fabric_config.py")]
+
+    def call(self, *args, ok=True, env=None, **kwargs):
+        p = subprocess.run(args, cwd=self.repo, env=self.env if env is None else env,
+                           capture_output=True, text=True, timeout=8, **kwargs)
+        self.assertEqual(p.returncode == 0, ok,
+                         f"{args}: stdout={p.stdout!r}, stderr={p.stderr!r}")
+        return p
+
+    def registry(self, env=None):
+        p = self.call("fabric-plugin", "list", "--json", env=env)
+        self.assertFalse(p.stderr, p.stderr)
+        return json.loads(p.stdout)
+
+    def other_env(self):
+        other = self.root / "other"
+        for directory in (other / "home", other / "config/fabric",
+                          other / "data", other / "state"):
+            directory.mkdir(parents=True, exist_ok=True)
+        env = dict(self.env)
+        env.update(HOME=str(other / "home"), XDG_CONFIG_HOME=str(other / "config"),
+                   XDG_DATA_HOME=str(other / "data"), XDG_STATE_HOME=str(other / "state"))
+        return env
+
+    def make_plugin(self, plugin_id, root=None, widget=None, version="1.0.0", hypr=False):
+        root = self.system if root is None else root
+        widget = widget or plugin_id
+        qml = widget[:1].upper() + widget[1:] + ".qml"
+        directory = root / plugin_id
+        directory.mkdir(parents=True, exist_ok=True)
+        manifest = dict(id=plugin_id,
+                        name="Agents" if plugin_id in ("claude", "agents") else plugin_id,
+                        version=version, api=1, tier="core", fromCore=True,
+                        widgets={widget: qml})
+        if hypr:
+            manifest["hypr"] = "keys.lua"
+            (directory / "keys.lua").write_text("-- synthetic fixture\n")
+        (directory / "plugin.json").write_text(json.dumps(manifest))
+        (directory / qml).write_text("import QtQuick\nItem {}\n")
+        return directory
+
+    def write_choices(self, disabled, env=None):
+        config = Path((env or self.env)["XDG_CONFIG_HOME"]) / "fabric"
+        config.mkdir(parents=True, exist_ok=True)
+        (config / "plugins.json").write_text(json.dumps({"disabled": disabled}))
+
+    def read_bar(self):
+        return json.loads(self.call(*self.helper, "read", "bar").stdout)
+
+    @staticmethod
+    def entry_ids(entries):
+        return [entry if isinstance(entry, str) else entry.get("id", "") for entry in entries]
+
+    def test_t01_old_disabled_id_does_not_activate_renamed_plugin(self):
+        self.make_plugin("agents", version="0.5.0")
+        self.write_choices(["claude"])
+        registry = self.registry()
+        self.assertIn("agents", registry, "the updated plugin must be present in the registry")
+        self.assertNotIn("claude", registry, "the fixture models the completed package rename")
+        self.assertFalse(registry["agents"]["enabled"],
+                         "disabled claude must not become enabled agents after the rename")
+
+    def test_t02_old_active_id_keeps_the_function_available(self):
+        old = self.make_plugin("claude", version="0.4.0")
+        self.assertTrue(self.registry()["claude"]["enabled"])
+        old.rename(self.root / "retired-claude")
+        self.make_plugin("agents", version="0.5.0")
+        registry = self.registry()
+        self.assertTrue(registry["agents"]["enabled"])
+        self.call("fabric-plugin", "on", "agents")
+        self.assertTrue(Path(registry["agents"]["widgets"]["agents"]).is_file())
+
+    def test_t03_new_id_explicit_disable_and_enable_remain_effective(self):
+        self.make_plugin("agents")
+        self.write_choices(["agents"])
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        self.call("fabric-plugin", "enable", "agents")
+        self.assertTrue(self.registry()["agents"]["enabled"])
+        self.assertEqual(json.loads((self.conf / "plugins.json").read_text()), {"disabled": []})
+        self.call("fabric-plugin", "disable", "agents")
+        self.assertFalse(self.registry()["agents"]["enabled"])
+
+    def test_t04_mixed_disabled_ids_are_idempotent(self):
+        self.make_plugin("agents")
+        self.write_choices(["claude", "agents"])
+        before = (self.conf / "plugins.json").read_bytes()
+        first = self.registry()
+        second = self.registry()
+        self.assertFalse(first["agents"]["enabled"])
+        self.assertFalse(second["agents"]["enabled"])
+        self.assertEqual(first, second)
+        self.assertEqual((self.conf / "plugins.json").read_bytes(), before)
+
+    def test_t05_new_personal_fork_keeps_priority_and_contents(self):
+        self.make_plugin("agents", hypr=True)
+        self.call("fabric-plugin", "fork", "agents")
+        fork = self.own / "agents"
+        (fork / "keys.lua").write_text("-- personal fork marker\n")
+        before = {p.relative_to(fork): p.read_bytes() for p in fork.rglob("*") if p.is_file()}
+        self.make_plugin("agents", version="0.6.0", hypr=True)
+        self.call("fabric-plugin", "hypr")
+        after = {p.relative_to(fork): p.read_bytes() for p in fork.rglob("*") if p.is_file()}
+        self.assertEqual(after, before)
+        registry = self.registry()
+        self.assertTrue(registry["agents"]["own"])
+        self.assertTrue(registry["agents"]["enabled"])
+        self.assertEqual(registry["agents"]["dir"], str(fork))
+        bindings = (self.conf / "hypr/plugins.lua").read_text()
+        self.assertIn(str(fork / "keys.lua"), bindings)
+        self.assertNotIn(str(self.system / "agents/keys.lua"), bindings)
+
+    def test_t07_old_bar_layout_preserves_independent_entries(self):
+        old = self.make_plugin("claude", version="0.4.0")
+        original = {"left": ["claude", {"id": "clock", "calendar": "~/bin/cal"}, "weather"],
+                    "right": ["tray"], "indicators": {"lidAwake": "~/bin/lid"}}
+        (self.conf / "bar.json").write_text(json.dumps(original))
+        old_registry = self.registry()
+        self.assertTrue(Path(old_registry["claude"]["widgets"]["claude"]).is_file())
+        old.rename(self.root / "retired-claude")
+        self.make_plugin("agents", version="0.5.0")
+        registry = self.registry()
+        self.assertTrue(registry["agents"]["enabled"])
+        self.assertTrue(Path(registry["agents"]["widgets"]["agents"]).is_file())
+        layout = self.read_bar()
+        def independent(entries):
+            return [entry for entry in entries
+                    if self.entry_ids([entry])[0] not in ("claude", "agents")]
+        self.assertEqual(independent(layout["left"]), independent(original["left"]))
+        self.assertEqual(layout["right"], original["right"])
+        self.assertEqual(layout["indicators"], original["indicators"])
+        # Do not emulate Plugins.widget: QML component loading remains a VM check.
+
+    def test_t07_existing_new_bar_reference_keeps_settings(self):
+        self.make_plugin("agents")
+        original = {"left": [{"id": "agents", "custom": "keep"}, "clock"],
+                    "center": ["weather"], "right": ["tray"]}
+        (self.conf / "bar.json").write_text(json.dumps(original))
+        registry = self.registry()
+        layout = self.read_bar()
+        self.assertEqual(layout, original)
+        self.assertEqual(self.entry_ids(layout["left"]).count("agents"), 1)
+        self.assertEqual(layout["left"][0]["custom"], "keep")
+        self.assertTrue(Path(registry["agents"]["widgets"]["agents"]).is_file())
+
+    def test_t07_intentionally_absent_bar_reference_is_not_reinserted(self):
+        self.make_plugin("agents")
+        original = {"left": ["clock", {"id": "weather", "units": "metric"}],
+                    "right": ["tray"], "indicators": {"lidAwake": "~/bin/lid"}}
+        bar = self.conf / "bar.json"
+        bar.write_text(json.dumps(original))
+        before = bar.read_bytes()
+        self.registry()
+        self.call("fabric-plugin", "hypr")
+        self.assertEqual(self.read_bar(), original)
+        self.assertEqual(bar.read_bytes(), before)
+        self.assertNotIn("claude", self.entry_ids(self.read_bar()["left"]))
+        self.assertNotIn("agents", self.entry_ids(self.read_bar()["left"]))
+
+    def test_t08_explicit_later_enable_and_disable_survive_registry_reruns(self):
+        self.make_plugin("agents")
+        self.write_choices(["claude"])
+        self.assertIn("agents", self.registry())
+        self.call("fabric-plugin", "enable", "agents")
+        choices = json.loads((self.conf / "plugins.json").read_text())
+        self.assertIn("claude", choices["disabled"])
+        self.assertNotIn("agents", choices["disabled"])
+        self.assertTrue(self.registry()["agents"]["enabled"])
+        self.assertTrue(self.registry()["agents"]["enabled"])
+        self.call("fabric-plugin", "disable", "agents")
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        self.assertFalse(self.registry()["agents"]["enabled"])
+
+    def test_t09_fresh_state_and_user_decisions_are_isolated(self):
+        self.make_plugin("agents")
+        self.make_plugin("independent")
+        fresh = self.registry()
+        self.assertTrue(fresh["agents"]["enabled"])
+        self.assertTrue(fresh["independent"]["enabled"])
+        self.write_choices(["agents"])
+        own = self.registry()
+        self.assertFalse(own["agents"]["enabled"])
+        self.assertTrue(own["independent"]["enabled"])
+        other = self.other_env()
+        other_fresh = self.registry(other)
+        self.assertTrue(other_fresh["agents"]["enabled"])
+        self.assertTrue(other_fresh["independent"]["enabled"])
+        self.write_choices(["independent"], env=other)
+        other_choices = self.registry(other)
+        self.assertTrue(other_choices["agents"]["enabled"])
+        self.assertFalse(other_choices["independent"]["enabled"])
+        own_again = self.registry()
+        self.assertFalse(own_again["agents"]["enabled"])
+        self.assertTrue(own_again["independent"]["enabled"])
+
+
 if __name__ == "__main__":
     unittest.main()
