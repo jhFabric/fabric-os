@@ -15,7 +15,11 @@ Restart=always covers a cooperative exit (75) as well as clean unexpected
 exits. Stopping the unit at logout suppresses automatic restart. Five starts
 per minute limit shell failures. A crash or signal leaves a compositor-specific
 recovery marker for the next start. This can lock a previously unlocked
-desktop. Recovery requires Hyprland's existing allow_session_lock_restore
+desktop. Quickshell's own crash handler is switched off for the service
+(QS_DISABLE_CRASH_HANDLER): it starts the shell again in the same process,
+so systemd would see neither the failure nor a reason to lock. Crash
+evidence is systemd's core dump alone. A lock requested after a restart was
+accepted leaves the same marker, because the exiting shell cannot hold it. Recovery requires Hyprland's existing allow_session_lock_restore
 setting and a working new client. A wedged process stays in place.
 
 One NetworkEvents singleton shares nmcli monitor across Network and
@@ -36,7 +40,8 @@ directly need the same separation.
   fabric-doctor --session share the Python implementation. fab_ipc keeps
   the last response line and propagates errors. Use fabric-ipc --show to
   list targets. Raw qs remains available to personal scripts.
-- A void method can succeed silently. State queries require exact replies.
+- A void method can succeed silently. State queries, including lock health,
+  require exact replies.
   Status 0 means success, 1 execution failure, 2 usage, 65 missing reply,
   66 invalid reply, 69 no shell, 75 deferred or unconfirmed, 124 deadline
   and 127 command unavailable. Interactive OSD, media, clock and lock
@@ -57,7 +62,8 @@ An IPC error also means unknown. The compatibility isLocked query represents
 a conservative request state. Never use it to authorize sleep.
 
 Menu and launcher call `fabric-sleep suspend` or `fabric-sleep hibernate`.
-The command checks the watcher, holds a per-user lock, requests coverage,
+The command checks the watcher, holds a per-user lock (a second request
+ends with 75 and sends nothing), requests coverage,
 waits for the confirmation signal if necessary and reads state again.
 Only the final secure reply with the authentication guard held allows
 systemctl. A lost signal can delay this until the final check. The guard
@@ -70,9 +76,15 @@ input may need to be repeated.
 The separate watcher subscribes to logind's display-session Lock signal
 and PrepareForSleep. It holds a [delay inhibitor](https://systemd.io/INHIBITOR_LOCKS/)
 and budgets against InhibitDelayMaxUSec. It releases the descriptor after
-confirmation and obtains another on resume. On failure it retains the
-descriptor and records fabric-sleep-unconfirmed in the user runtime directory.
-A logind owner change exits the watcher for a new subscription.
+confirmation and obtains another on resume. It repeats a failed lock request
+within the budget, so a shell that is restarting still receives it. On
+failure it retains the descriptor and records fabric-sleep-unconfirmed in the
+user runtime directory. It announces readiness for the next request only
+after the wake has reset the lock's sleep guard. A logind owner change or a
+lost bus exits the watcher for a new subscription. Logind refuses a new
+descriptor during a transition. A watcher that starts then requests the lock
+without one and acquires it on resume. A readiness file that names another
+PID than the service's is void.
 
 **External limit.** The lid switch, loginctl, power-management policy and
 direct third-party power calls can bypass Fabric's gate. Logind can proceed
@@ -96,7 +108,8 @@ guarantee physical display output or survive a compositor failure.
    and check for a surviving inhibitor. No debugger runs automatically.
 3. When unlocked, `fabric-shell-restart` requests a cooperative exit from
    the current MainPID. It checks the successor by PID and IPC. A pending
-   marker in the user's Fabric state survives failure. Retry with
+   marker in the user's Fabric state survives failure. A request during
+   another restart ends with 75 and keeps the marker, too. Retry with
    `fabric-shell-restart --pending` after resolving the cause. The lock
    also requests this on unlock. Do not retry in a loop.
 4. For unknown state keep the machine physically protected. Avoid sleep,

@@ -7,6 +7,9 @@ if [[ ${1:-} == stopped ]]; then
   exit 0
 fi
 unset FABRIC_RECOVER_LOCK
+# Quickshell's own crash handler starts the shell again in the same process:
+# systemd would see no failure, and the new shell would not lock.
+export QS_DISABLE_CRASH_HANDLER=1
 if [[ -f $marker ]]; then
   export FABRIC_RECOVER_LOCK=1
   rm -- "$marker"

@@ -41,8 +41,16 @@ def restart(mode=""):
     marker.touch()
     generation = marker.stat().st_mtime_ns
     def complete():
-        if marker.exists() and marker.stat().st_mtime_ns == generation:
-            marker.unlink()
+        # Claim the marker before looking at it: a request that arrives later
+        # makes a new one, a request that came in between shows in its time.
+        claimed = marker.with_name("shell-restart.done")
+        try:
+            os.replace(marker, claimed)
+        except FileNotFoundError:
+            return
+        if claimed.stat().st_mtime_ns != generation:
+            marker.touch()
+        claimed.unlink()
     env = dict(line.split("=", 1) for line in manager("show-environment").splitlines()
                if line.startswith(("WAYLAND_DISPLAY=", "HYPRLAND_INSTANCE_SIGNATURE=")))
     if not env.get("WAYLAND_DISPLAY") or not env.get("HYPRLAND_INSTANCE_SIGNATURE"):
@@ -84,14 +92,13 @@ def restart(mode=""):
     deadline = time.monotonic() + 7
     while time.monotonic() < deadline:
         time.sleep(0.2)
-        pid = manager("show", "-p", "MainPID", "--value", UNIT)
-        if pid.isdecimal() and pid not in ("0", old):
-            try:
-                if ipc("lock", "health", pid) == "ready":
-                    complete()
-                    return
-            except Failure:
-                pass
+        try:
+            pid = manager("show", "-p", "MainPID", "--value", UNIT)
+            if pid.isdecimal() and pid not in ("0", old) and ipc("lock", "health", pid) == "ready":
+                complete()
+                return
+        except Failure:
+            pass
     raise Failure("no healthy successor, request retained", 124)
 
 

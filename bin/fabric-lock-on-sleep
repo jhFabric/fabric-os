@@ -3,6 +3,7 @@
 import os
 from pathlib import Path
 import sys
+import time
 from gi.repository import Gio, GLib
 
 base = Path(__file__).resolve().parents[1] / "share"
@@ -32,17 +33,32 @@ def acquire():
         index, files = call("Inhibit", GLib.Variant("(ssss)", (
             "sleep", "Fabric OS", "Confirm screen coverage", "delay")))
         fd = files.get(index)
+
+
+def announce():
     ready.write_text(str(os.getpid()))
+
+
+def cover(sleep, limit):
+    """A restarting shell misses requests: repeat them until the limit."""
+    deadline = time.monotonic() + limit
+    while True:
+        try:
+            return confirmed_lock(sleep=sleep, budget=deadline - time.monotonic())
+        except Failure:
+            if deadline - time.monotonic() < .5:
+                raise
+            time.sleep(.2)
 
 
 def signal(connection, sender, path, interface, member, args):
     global fd
     try:
         if member == "Lock":
-            confirmed_lock()
+            cover(False, 4)
         elif args.unpack()[0]:
             ready.unlink(missing_ok=True)
-            confirmed_lock(sleep=True, budget=budget)
+            cover(True, budget)
             print("sleep lock confirmed", file=sys.stderr)
             failed.unlink(missing_ok=True)
             if fd is not None:
@@ -55,8 +71,15 @@ def signal(connection, sender, path, interface, member, args):
                     confirmed_lock()
                 except Failure:
                     print("resume lock unavailable", file=sys.stderr)
-            ipc("lock", "woke")
-            ipc("updates", "woke")
+            try:
+                ipc("lock", "woke")
+            finally:
+                # Only now: the reset above must not hit a new request's guard.
+                announce()
+            try:
+                ipc("updates", "woke")
+            except Failure:
+                print("update check unavailable", file=sys.stderr)
     except Failure as e:
         # Keep the delay fd through logind's deadline when unconfirmed.
         print(f"{member}: {e}", file=sys.stderr)
@@ -87,9 +110,19 @@ def watch():
     for interface, member, path in ((MANAGER, "PrepareForSleep", ROOT),
                                     (NAME + ".Session", "Lock", display)):
         bus.signal_subscribe(NAME, interface, member, path, None, Gio.DBusSignalFlags.NONE, signal)
-    acquire()
+    refused = None
+    try:
+        acquire()
+    except GLib.Error as e:
+        refused = e
     if prop(ROOT, MANAGER, "PreparingForSleep"):
+        # Started inside a transition: logind refuses a delay now. Lock as far
+        # as time allows, the wake acquires the inhibitor.
         signal(bus, NAME, ROOT, MANAGER, "PrepareForSleep", GLib.Variant("(b)", (True,)))
+    elif refused:
+        raise refused
+    else:
+        announce()
     loop.run()
 
 

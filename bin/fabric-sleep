@@ -10,6 +10,13 @@ sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_di
 from fabric_session import Failure, confirmed_lock, ipc, main, run
 
 
+def watched(ready, pid):
+    try:
+        return ready.read_text() == pid
+    except OSError:
+        return False
+
+
 def sleep(action=""):
     if action not in ("suspend", "hibernate"):
         raise Failure("expected suspend or hibernate", 2)
@@ -17,13 +24,16 @@ def sleep(action=""):
         raise Failure("no user session", 69)
     runtime = Path(os.environ["XDG_RUNTIME_DIR"])
     guard = open(runtime/"fabric-sleep.lock", "a")
-    fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise Failure("sleep request already pending", 75) from None
     pid = run("systemctl", "--user", "show", "-p", "MainPID", "--value", "fabric-lock-on-sleep.service")
     ready = runtime/"fabric-sleep-ready"
-    if not pid.isdecimal() or pid == "0" or ready.read_text() != pid:
+    if not pid.isdecimal() or pid == "0" or not watched(ready, pid):
         raise Failure("sleep monitor unavailable", 75)
     confirmed_lock(sleep=True, budget=6)
-    if ready.read_text() != pid or run("systemctl", "--user", "show", "-p", "MainPID", "--value",
+    if not watched(ready, pid) or run("systemctl", "--user", "show", "-p", "MainPID", "--value",
                                        "fabric-lock-on-sleep.service") != pid:
         raise Failure("sleep monitor changed", 75)
     if ipc("lock", "held") != "secure":

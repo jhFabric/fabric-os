@@ -48,7 +48,10 @@ Scope {
   property bool fingerValid: false
   property bool requested: false
   property bool failed: false
+  // A restart was accepted and this process is about to exit.
+  property bool restarting: false
   function stateName() {
+    if (restarting) return "unknown"
     if (sessionLock.locked && sessionLock.secure) return "secure"
     if (failed) return "failed"
     if (requested || sessionLock.locked) return "requested"
@@ -67,15 +70,22 @@ Scope {
   Timer {
     id: recovery
     interval: 24000
-    onTriggered: sleepCheck.running = true
+    onTriggered: root.checkSleep()
+  }
+  property int sleepRequest: 0
+  function checkSleep() {
+    if (sleepCheck.running) return
+    sleepCheck.request = sleepRequest
+    sleepCheck.running = true
   }
   Process {
     id: sleepCheck
+    property int request: 0   // an answer from before a newer request says nothing about it
     command: ["timeout", "2", "flock", "-n", Quickshell.env("XDG_RUNTIME_DIR") + "/fabric-sleep.lock",
               "busctl", "get-property", "org.freedesktop.login1", "/org/freedesktop/login1",
               "org.freedesktop.login1.Manager", "PreparingForSleep"]
     stdout: StdioCollector {
-      onStreamFinished: if (root.sleepPending && text.trim() === "b false") root.woke()
+      onStreamFinished: if (root.sleepPending && sleepCheck.request === root.sleepRequest && text.trim() === "b false") root.woke()
     }
   }
   Component.onCompleted: {
@@ -83,6 +93,13 @@ Scope {
   }
 
   function lock() {
+    if (restarting) {
+      // A lock taken now would lose its client at once. The successor reads
+      // this marker (libexec/fabric-shell-session) and locks as it starts.
+      Quickshell.execDetached(["touch", "--", Quickshell.env("XDG_RUNTIME_DIR") + "/fabric-recover-"
+                               + Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")])
+      return
+    }
     if (sessionLock.locked) return
     error = ""
     busy = false
@@ -154,7 +171,7 @@ Scope {
   }
 
   function submit(text) {
-    if (sleepPending) { if (!recovery.running) sleepCheck.running = true; return }
+    if (sleepPending) { if (!recovery.running) checkSleep(); return }
     if (busy || pam.active || text === "") return
     passwordValid = true
     error = ""
@@ -365,6 +382,7 @@ Scope {
       if (fprint.active) fprint.abort()
       fingerRestart.stop()
       root.sleepPending = true
+      root.sleepRequest++
       recovery.restart()
       root.lock()
       return root.stateName()
@@ -374,8 +392,9 @@ Scope {
     }
     function restart(pid: string): string {
       // Check and quit in the same event. Never authorize a later external kill.
-      if (String(Quickshell.processId) !== pid || root.sleepPending || root.stateName() !== "unlocked")
+      if (root.restarting || String(Quickshell.processId) !== pid || root.sleepPending || root.stateName() !== "unlocked")
         return "deferred"
+      root.restarting = true
       Qt.exit(75)
       return "accepted"
     }

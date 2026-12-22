@@ -11,6 +11,7 @@ REPLIES = {
     ("lock", "request"): STATES,
     ("lock", "prepareSleep"): STATES,
     ("lock", "restart"): {"accepted", "deferred"},
+    ("lock", "health"): {"ready", "unknown"},
     ("lock", "isLocked"): {"true", "false"},
     ("notifications", "dndOn"): {"true", "false"},
 }

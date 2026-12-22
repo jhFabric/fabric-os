@@ -117,6 +117,7 @@ check:
 	@python3 tests/keybindings.py
 	@python3 tests/theme.py
 	@python3 tests/session.py
+	@python3 tests/lock.py
 	@python3 tests/monitor.py
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py

@@ -37,6 +37,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - Fabric suspend and hibernate requests require confirmed lock coverage.
   The supervised sleep watcher handles external requests within logind's
   delay limit. External sleep can still proceed once that limit expires.
+- The desktop locks again after a crash of the shell: Quickshell's own crash
+  handler restarted it unnoticed by systemd and without the lock. A lock
+  requested while the shell restarts is taken by its successor.
+- A restart counts as finished only on a valid health reply of the new shell.
+  A restart request that arrives while another one completes is kept.
+- A second suspend or hibernate request ends with status 75. The sleep
+  watcher repeats its lock request while the shell restarts, also locks when
+  it starts during a sleep transition and accepts new requests only after the
+  wake is handled.
 - Damaged personal configuration keeps the last validated choices where
   available. Settings writers and `fab_json_set` refuse damaged originals.
   Invalid plugin contributions and Lua errors have narrower failure boundaries.

@@ -3,12 +3,37 @@ import importlib.util
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
+import warnings
 from unittest import mock
 
+sys.path.insert(0, str(Path("share/python").absolute()))
+import fabric_session
+
 BIN = Path("bin").absolute()
+
+
+def command(name):
+    """The globals of a session command, loaded without running it."""
+    names = dict(__file__=str(BIN/name), __name__=name)
+    with mock.patch.object(fabric_session, "main"):
+        exec(compile((BIN/name).read_text(), name, "exec"), names)
+    return names
+
+
+class Clock:
+    """Deadlines pass without waiting."""
+    def __init__(self):
+        self.now = 0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
 
 
 class Session(unittest.TestCase):
@@ -102,6 +127,12 @@ esac""")
                 self.assertEqual(self.invoke("fabric-ipc", *target, test=value), value)
             self.invoke("fabric-ipc", *target, test="", status=65)
             self.invoke("fabric-ipc", *target, test="junk", status=66)
+
+    def test_health_replies(self):
+        self.fake("qs", 'printf "%s" "$TEST"')
+        for value, code in (("ready", 0), ("unknown", 0), ("", 65), ("junk", 66),
+                            ("ready\njunk", 66), ("junk\nready", 66), ("ready ", 66)):
+            self.invoke("fabric-ipc", "lock", "health", "23", test=value, status=code)
 
     def test_fab_ipc_propagates_errors_and_last_line(self):
         script = '. "$FABRIC_SH/fabric.sh"; fab_ipc lock state'
@@ -200,6 +231,76 @@ esac""")
         self.invoke("fabric-sleep", "suspend", status=75)
         self.assertFalse((self.d/"slept").exists())
 
+    def test_sleep_contention(self):
+        import fcntl
+        self.power()
+        with (self.d/"fabric-sleep.lock").open("a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX)
+            p = self.result("fabric-sleep", "suspend", test="secure")
+        self.assertEqual(p.returncode, 75, p.stderr)
+        self.assertNotIn("errno", p.stderr)
+        self.assertFalse((self.d/"slept").exists())
+        self.assertFalse((self.d/"calls").exists())
+
+    def test_parallel_sleep_submits_once(self):
+        self.power()
+        os.mkfifo(self.d/"gate")
+        self.fake("systemctl", """
+case "$*" in
+  *MainPID*) echo 17 ;;
+  *suspend|*hibernate) echo x >>"$HOME/slept"; read -r <"$HOME/gate" ;;
+esac""")
+        first = subprocess.Popen(["fabric-sleep", "suspend"], env=dict(self.env, TEST="secure"))
+        try:
+            self.until(lambda: (self.d/"slept").exists())
+            for action in ("suspend", "hibernate"):
+                self.invoke("fabric-sleep", action, test="secure", status=75)
+            with (self.d/"gate").open("w") as gate:
+                gate.write("\n")
+            self.assertEqual(first.wait(10), 0)
+        finally:
+            if first.poll() is None:
+                first.kill()
+                first.wait()
+        self.assertEqual((self.d/"slept").read_text(), "x\n")
+
+    def test_sleep_watcher_loss(self):
+        self.power()
+        (self.d/"fabric-sleep-ready").unlink()
+        self.invoke("fabric-sleep", "suspend", test="secure", status=75)
+        # Another watcher took over while the lock was being confirmed.
+        (self.d/"fabric-sleep-ready").write_text("17")
+        self.fake("systemctl", """
+case "$*" in
+  *MainPID*) [[ ! -e $HOME/asked ]] || { echo 18; exit; }; touch "$HOME/asked"; echo 17 ;;
+  *) touch "$HOME/slept" ;;
+esac""")
+        self.invoke("fabric-sleep", "suspend", test="secure", status=75)
+        # The marker vanished instead: the watcher began a transition.
+        self.power()
+        self.fake("qs", 'rm -f "$HOME/fabric-sleep-ready"; echo secure')
+        self.invoke("fabric-sleep", "suspend", test="secure", status=75)
+        self.assertFalse((self.d/"slept").exists())
+
+    def test_sleep_ipc_loss_and_refused_request(self):
+        for lost in ("prepareSleep", "wait lock confirmed", "lock state", "lock held"):
+            self.power()
+            body = (self.d/"qs").read_text().split("\n", 2)[2]
+            self.fake("qs", f"if [[ $* == *'{lost}' ]]; then echo 'No running instances' >&2; exit 255; fi\n" + body)
+            self.invoke("fabric-sleep", "suspend", test="secure", status=69)
+            self.assertFalse((self.d/"slept").exists(), lost)
+        self.power()
+        self.fake("systemctl", 'case "$*" in *MainPID*) echo 17 ;; *) echo PRIVATE_REFUSAL >&2; exit 1 ;; esac')
+        p = self.result("fabric-sleep", "hibernate", test="secure")
+        self.assertEqual(p.returncode, 1)
+        self.assertNotIn("PRIVATE_REFUSAL", p.stdout + p.stderr)
+
+    def until(self, predicate):
+        deadline = time.monotonic() + 10
+        while not predicate():
+            self.assertLess(time.monotonic(), deadline)
+            time.sleep(.01)
+
     def manager(self):
         self.fake("systemctl", """
 case "$*" in
@@ -241,6 +342,100 @@ esac""")
         self.assertFalse(marker.exists())
         self.assertIn("lock health 23", (self.d/"calls").read_text())
 
+    def restarted(self, health, pids=("17", "17", "23")):
+        """Run a restart in process. Returns its failure code and whether the request was kept."""
+        names = command("fabric-shell-restart")
+        names["time"] = Clock()
+        self.asked = []
+        sequence = list(pids)
+
+        def run(*args, timeout=2):
+            if "show-environment" in args:
+                return "WAYLAND_DISPLAY=test\nHYPRLAND_INSTANCE_SIGNATURE=fixture"
+            if "MainPID" in args:
+                pid = sequence.pop(0) if len(sequence) > 1 else sequence[0]
+                if pid == "error":
+                    raise fabric_session.Failure("timeout", 124)
+                return pid
+            if args[0] == "busctl":
+                return "b false"
+            if "is-active" in args:
+                return "active"
+            if args[-2:-1] == ("health",):
+                self.asked.append(args[-1])
+                return health(args[-1])
+            if args[-2:-1] == ("restart",):
+                self.asked.append("restart " + args[-1])
+                return "accepted"
+            if args[-2:] == ("lock", "state"):
+                return "unlocked"
+            raise AssertionError(args)
+
+        names["run"] = run
+        code = 0
+        with mock.patch.object(fabric_session, "run", run), mock.patch.dict(os.environ, self.env, clear=True), \
+                warnings.catch_warnings():
+            # The process usually ends here and closes its lock file.
+            warnings.simplefilter("ignore", ResourceWarning)
+            try:
+                names["restart"]()
+            except fabric_session.Failure as e:
+                code = e.code
+        return code, (self.d/".local/state/fabric/shell-restart").exists()
+
+    def test_only_a_healthy_successor_completes_a_restart(self):
+        self.assertEqual(self.restarted(lambda pid: "ready"), (0, False))
+        self.assertEqual(self.asked, ["restart 17", "23"])
+        for reply in ("", "junk", "unknown", "ready\njunk"):
+            self.assertEqual(self.restarted(lambda pid: reply), (124, True), reply)
+        # The old process never confirms itself, even while it still answers.
+        self.assertEqual(self.restarted(lambda pid: "ready", pids=("17",)), (124, True))
+        self.assertEqual(self.asked, ["restart 17"])
+
+    def test_restart_follows_a_changing_main_pid(self):
+        pids = ("17", "17", "0", "23", "error", "24")
+        self.assertEqual(self.restarted(lambda pid: "ready" if pid == "24" else "unknown", pids), (0, False))
+        self.assertEqual(self.asked, ["restart 17", "23", "24"])
+
+    def test_request_during_completion_is_kept(self):
+        marker = self.d/".local/state/fabric/shell-restart"
+        unlink, replace = Path.unlink, os.replace
+
+        def request():
+            if marker.exists():
+                os.utime(marker, ns=(1, 1))
+            else:
+                marker.touch()
+
+        def late_unlink(path, *args, **kwargs):
+            request()
+            unlink(path, *args, **kwargs)
+
+        def late_replace(*args):
+            request()
+            replace(*args)
+
+        with mock.patch.object(Path, "unlink", late_unlink), mock.patch.object(os, "replace", late_replace):
+            self.assertEqual(self.restarted(lambda pid: "ready"), (0, True))
+        self.assertEqual([p.name for p in marker.parent.iterdir()], ["shell-restart"])
+
+    def test_parallel_restart_keeps_the_second_request(self):
+        marker = self.manager()
+        body = (self.d/"qs").read_text().split("\n", 2)[2]
+        self.fake("qs", 'if [[ $* == *health* && ! -e $HOME/release ]]; then exit 1; fi\n' + body)
+        first = subprocess.Popen(["fabric-shell-restart"], env=dict(self.env, TEST="unlocked"))
+        try:
+            self.until(lambda: (self.d/"calls").exists() and "health 23" in (self.d/"calls").read_text())
+            self.invoke("fabric-shell-restart", test="unlocked", status=75)
+            (self.d/"release").touch()
+            self.assertEqual(first.wait(15), 0)
+        finally:
+            if first.poll() is None:
+                first.kill()
+                first.wait()
+        self.assertTrue(marker.exists())
+        self.assertEqual((self.d/"calls").read_text().count("lock restart 17"), 1)
+
     def test_recovery_marker(self):
         self.env["HYPRLAND_INSTANCE_SIGNATURE"] = "mock"
         self.fake("qs", 'echo "${FABRIC_RECOVER_LOCK:-0}"')
@@ -250,6 +445,13 @@ esac""")
             self.invoke(helper, "stopped")
             self.assertEqual(self.invoke(helper), result)
             self.assertEqual(self.invoke(helper), "0")
+        self.env.update(SERVICE_RESULT="signal", EXIT_CODE="killed", EXIT_STATUS="SEGV")
+        self.invoke(helper, "stopped")
+        self.assertEqual(self.invoke(helper), "1")
+        # Quickshell would restart itself in the same process: no exit for
+        # systemd to see, no marker and no lock after a crash.
+        self.fake("qs", 'echo "$QS_DISABLE_CRASH_HANDLER"')
+        self.assertEqual(self.invoke(helper), "1")
 
     def test_absence_and_parallel(self):
         import fcntl
