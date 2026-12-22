@@ -141,34 +141,11 @@ open() {
     notify-send -a "Virtual machines" -u critical "$name" "Its window did not open (virt-viewer)"
 }
 
-# 3D for the guest: virtio-gpu with virgl, shown over SPICE with OpenGL
-# (the window takes it from libvirt: virt-viewer --attach). Without it the
-# guest draws in software on QXL, and a Wayland desktop in it (Hyprland:
-# Fabric OS, Omarchy) is slow enough that its screen goes dark and comes
-# back late, and the window stays grey. The host's first render node; none,
-# none of this. Windows has no virgl driver and keeps what osinfo gives it.
-render_node() { find /dev/dri/by-path -name '*-render' 2>/dev/null | sort | head -1; }
-GL_VIDEO=virtio,accel3d=yes
-gl_spice() { printf 'spice,listen=none,gl.enable=yes,gl.rendernode=%s' "$1"; }
-# An older machine on QXL gets it at its next start from off (a device
-# change needs a cold boot; a saved state would not fit any more).
+# Only modify inactive guests on a cold boot. A saved state needs its
+# original devices. Submit both graphics and video changes atomically.
 gl_graphics() {
-  local xml node
-  node=$(render_node)
-  [[ -n $node ]] || return 0
-  xml=$(virsh dumpxml --inactive "$1" 2>/dev/null)
-  grep -q "<model type=['\"]qxl['\"]" <<<"$xml" || return 0
-  grep -qi 'libosinfo:os id="[^"]*win' <<<"$xml" && return 0
-  # Two changes (virt-xml takes one at a time); either fails, the machine
-  # gets its old definition back: a 3D card without OpenGL would not start.
-  local back
-  back=$(mktemp) && printf '%s\n' "$xml" >"$back" || return 0
-  if ! { virt-xml "$1" --edit --graphics "listen=none,gl.enable=yes,gl.rendernode=$node" >/dev/null 2>&1 &&
-         virt-xml "$1" --edit --video "$GL_VIDEO" >/dev/null 2>&1; }; then
-    virsh define "$back" >/dev/null 2>&1
-    echo "(${1}: no 3D, it keeps its graphics)" >&2
-  fi
-  rm -f "$back"
+  python3 "$(plugin_file graphics.py)" upgrade "$1" >/dev/null ||
+    fab_warn "$1: unable to update graphics, keeping the previous definition"
 }
 
 saved() { grep -q '^Managed save: *yes' <<<"$(virsh dominfo "$1" 2>/dev/null)"; }
@@ -312,9 +289,9 @@ guest_exec() {   # $1 name, $2 shell script, $3 seconds to wait (60)
   return "$(jq -r '.return.exitcode // 1' <<<"$st")"
 }
 
-# The files the guest gets: next to plugin.json (the package), or in the
+# Plugin files: next to plugin.json (the package), or in the
 # checkout this command runs from.
-guest_file() {
+plugin_file() {
   local here
   here=$(dirname "$(dirname "$(readlink -f "$0")")")
   [[ -f $here/$1 ]] && { echo "$here/$1"; return; }
@@ -330,7 +307,7 @@ guest() {
   exists "$name" || fab_die "no machine named $name"
   [[ $(virsh domstate "$name") == running ]] || fab_die "$name is not running: open it and log in first"
   agent_up "$name" || fab_die "no guest agent in $name: in it, sudo pacman -S qemu-guest-agent, then restart it"
-  bridge=$(guest_file fabric-clip-bridge) unit=$(guest_file fabric-clip-bridge.service)
+  bridge=$(plugin_file fabric-clip-bridge) unit=$(plugin_file fabric-clip-bridge.service)
   [[ -f $bridge && -f $unit ]] || fab_die "fabric-clip-bridge is missing ($bridge)"
   echo "Shared clipboard in $name"
   script=$(cat <<EOF
@@ -464,22 +441,22 @@ make() {
   fi
   # Windows 11 wants a TPM; swtpm gives one (osinfo adds it for known ISOs).
   # Everything else gets 3D graphics when the host has a render node.
-  local node
-  node=$(render_node)
   if [[ ${iso,,} == *win* ]]; then
-    args+=(--tpm emulator)
-  fi
-  if [[ -n $node && ${iso,,} != *win* ]]; then
-    args+=(--video "$GL_VIDEO" --graphics "$(gl_spice "$node")")
+    args+=(--tpm emulator --graphics spice)
   else
-    args+=(--graphics spice)
+    local graphics graphics_args
+    graphics=$(python3 "$(plugin_file graphics.py)" create) || fab_die "Could not select graphics"
+    mapfile -t graphics_args <<<"$graphics"
+    args+=("${graphics_args[@]}")
   fi
   media=$(stage_iso "$iso" "$name") || exit 1
   args+=(--cdrom "$media")
   echo "Creating $name …"
   err=$(virt-install "${args[@]}" 2>&1 >/dev/null) || {
     virsh vol-delete --pool default "$name.iso" >/dev/null 2>&1
-    fab_die "$(grep -m1 '^ERROR' <<<"$err" | sed 's/^ERROR *//' || echo "virt-install failed")"
+    # SplitParser displays the last line, so keep the QEMU cause with the error.
+    err=$(sed -n '/^ERROR/,$p' <<<"$err" | sed '1s/^ERROR *//; /^Domain installation/d; /^If it was/d; /^you can restart/d' | paste -sd ' ')
+    fab_die "${err:-virt-install failed}"
   }
   keep_iso "$name" "$media"
   touch "${XDG_RUNTIME_DIR:-/tmp}/fabric-vm-installing-$name"

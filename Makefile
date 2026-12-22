@@ -117,6 +117,7 @@ check:
 	@FABRIC_SH=share/sh bash tests/plugin-adopt.sh
 	@python3 tests/keybindings.py
 	@python3 tests/theme.py
+	@python3 -B tests/vm-graphics.py
 	@python3 tests/session.py
 	@python3 tests/lock.py
 	@python3 tests/handover.py

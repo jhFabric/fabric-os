@@ -26,6 +26,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Virtual machines 0.10.2 keeps virgl acceleration while displaying the
+  installer on mixed NVIDIA and Mesa hosts. Open upgrades previous local
+  SPICE GL guests at cold start.
+- Virtual machines 0.10.1 opens Create as a regular window, keeps the form
+  across workspace switches, wraps errors and prefers Mesa graphics for virgl.
 - New public system directories are mode 755 even under a restrictive sudo
   umask. Existing directory modes, user-home umask behavior, private temporary
   directories, backups and the mode 600 FIDO2 mapping remain unchanged.
