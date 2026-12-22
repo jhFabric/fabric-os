@@ -46,6 +46,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   watcher repeats its lock request while the shell restarts, also locks when
   it starts during a sleep transition and accepts new requests only after the
   wake is handled.
+- A hung notification server or an unresponsive external monitor no longer
+  blocks `fab_notify`, track notes and the brightness keys for good.
 - Damaged personal configuration keeps the last validated choices where
   available. Settings writers and `fab_json_set` refuse damaged originals.
   Invalid plugin contributions and Lua errors have narrower failure boundaries.

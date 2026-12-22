@@ -25,7 +25,8 @@
 #   fab_dim MSG…            a dimmed line on a terminal
 #   fab_notify [notify-send options] TITLE [BODY]
 #                           a notification from "Fabric OS" (FABRIC_APP, or an
-#                           -a of the caller's, names another); never fails
+#                           -a of the caller's, names another); never fails,
+#                           waits 2 s at most (so no -A and no --wait)
 #   fab_say TITLE BODY      on a terminal: printed; else a notification
 #   fab_usage [CODE]        the script's header comment as its help; with
 #                           CODE, exits with it (CODE ≠ 0: on stderr)
@@ -99,7 +100,7 @@ fab_die() {
 
 fab_notify() {
   command -v notify-send >/dev/null || return 0
-  notify-send -a "${FABRIC_APP:-Fabric OS}" "$@" >/dev/null 2>&1 || true
+  timeout -k 1 2 notify-send -a "${FABRIC_APP:-Fabric OS}" "$@" >/dev/null 2>&1 || true
 }
 
 fab_fail() {

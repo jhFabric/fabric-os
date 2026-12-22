@@ -9,6 +9,8 @@
 #
 # Never goes below 1 %. The I2C bus of each connector comes from
 # `ddcutil detect` once per session ($XDG_RUNTIME_DIR/fabric-ddc-buses).
+# ddcutil has generous limits (detect 30 s, one value 10 s): a monitor that
+# stops answering must not hold the lock below, and with it the keys, for good.
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
@@ -32,7 +34,7 @@ bus_for() {   # $1 = connector, e.g. DP-1
   b=$(awk -v m="$1" '$1 == m {print $2}' "$CACHE" 2>/dev/null)
   if [[ -z $b ]]; then
     # "I2C bus: /dev/i2c-4" comes before "DRM connector: card1-DP-1".
-    ddcutil detect --brief 2>/dev/null | awk '
+    timeout -k 1 30 ddcutil detect --brief 2>/dev/null | awk '
       /I2C bus:/ { n = $NF; sub(".*i2c-", "", n) }
       /DRM connector:/ { c = $NF; sub("^card[0-9]+-", "", c); print c, n }' > "$CACHE.tmp" &&
       mv "$CACHE.tmp" "$CACHE"
@@ -50,7 +52,7 @@ get() {
     local bus v
     bus=$(bus_for "$mon") || return 1
     # "VCP 10 C <current> <max>"
-    v=$(ddcutil --bus "$bus" getvcp 10 --terse 2>/dev/null) || return 1
+    v=$(timeout -k 1 10 ddcutil --bus "$bus" getvcp 10 --terse 2>/dev/null) || return 1
     awk '$1 == "VCP" && $5 > 0 { printf "%d\n", $4 * 100 / $5 + 0.5 }' <<<"$v" | grep .
   fi
 }
@@ -63,7 +65,7 @@ set_to() {   # $1 = percent, kept within 1..100
     brightnessctl -q -c backlight set "${p}%" || return 1
   else
     local bus; bus=$(bus_for "$mon") || return 1
-    ddcutil --bus "$bus" --noverify setvcp 10 "$p" 2>/dev/null || return 1
+    timeout -k 1 10 ddcutil --bus "$bus" --noverify setvcp 10 "$p" 2>/dev/null || return 1
   fi
   (( quiet )) || fabric-ipc osd level brightness "$p" >/dev/null 2>&1
   true

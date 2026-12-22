@@ -182,6 +182,26 @@ esac""")
         self.assertIn("osd level volume", calls)
         self.assertIn("osd level brightness", calls)
 
+    def test_notifications_and_ddc_are_bounded(self):
+        # The double shortens the caller's own limit, an unbounded call would hang.
+        self.fake("timeout", '[[ $1 == -k ]] || exit 99; shift 3; exec /usr/bin/timeout -k 1 1 "$@"')
+        self.fake("notify-send", "exec sleep 30")
+        self.fake("hyprctl", """echo '[{"name":"DP-1","focused":true}]'""")
+        self.invoke("/bin/bash", "-c", '. "$FABRIC_SH/fabric.sh"; fab_notify title body', timeout=6)
+        self.invoke("fabric-media-note", "", "title", "artist", status=124, timeout=6)
+        # A hung detection must not leave a cache without the monitor's bus.
+        self.fake("ddcutil", "exec sleep 30")
+        self.invoke("fabric-brightness", "up", status=1, timeout=6)
+        self.assertFalse((self.d/"fabric-ddc-buses").exists())
+        (self.d/"fabric-ddc-buses").write_text("DP-1 4\n")
+        for args in (("get",), ("set", "40"), ("up",)):
+            self.invoke("fabric-brightness", *args, status=1, timeout=6)
+        # The lock is free again, so the next key press works.
+        self.fake("ddcutil", '[[ $* == *getvcp* ]] && echo "VCP 10 C 50 100"; exit 0')
+        self.fake("qs", "exit 0")
+        self.invoke("fabric-brightness", "up")
+        self.assertIn("setvcp 10 55", (self.d/"calls").read_text())
+
     def test_clock_resync_unit(self):
         self.invoke("fabric-ipc", "clock", "resync", test="empty")
         self.invoke("fabric-ipc", "clock", "resync", test="missing", status=69)

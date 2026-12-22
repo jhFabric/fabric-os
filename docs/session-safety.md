@@ -48,7 +48,12 @@ directly need the same separation.
   calls allow 600 ms by default. Other calls allow two seconds.
 - Other IPC includes Hyprland dispatch, the compositor's Wayland protocols,
   PAM contexts, D-Bus notifications, logind and UWSM. They have their own
-  transports. fabric-hyprctl bounds compositor requests to three seconds
+  transports. A stopped notification server keeps notify-send waiting for
+  close to a minute or longer. fab_notify and fabric-media-note give up after
+  two seconds. Other notify-send callers have no limit of their own, those
+  with an action button wait by design. ddcutil may take 30 seconds to
+  detect monitors and 10 for one value, so a silent monitor releases the
+  brightness lock again. fabric-hyprctl bounds compositor requests to three seconds
   and reloads to five. Callers with their own deadlines use timeout or
   subprocess timeouts directly. Persistent event subscriptions run until
   stopped or disconnected.
