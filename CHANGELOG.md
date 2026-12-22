@@ -26,6 +26,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- New public system directories are mode 755 even under a restrictive sudo
+  umask. Existing directory modes, user-home umask behavior, private temporary
+  directories, backups and the mode 600 FIDO2 mapping remain unchanged.
 - `install.sh` provides `jq` before reading any plugin manifest, with or without
   `yay` and on updates. Provisioning failures and invalid manifests stop before
   package build or installation; the default selection remains 22 core plugins

@@ -125,6 +125,7 @@ check:
 	@python3 tests/config.py
 	@python3 tests/bar.py
 	@bash tests/backups.sh
+	@python3 tests/directory-umask.py
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \
 	    $(QMLLINT) -I shell $$f >/dev/null 2>&1 || { $(QMLLINT) -I shell $$f 2>&1 | grep -E '^Error' ; echo "qmllint: $$f"; exit 1; }; done; \

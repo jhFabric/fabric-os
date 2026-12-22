@@ -148,7 +148,11 @@ def main(action, *args):
         print(" ".join(plan(index, carry(index, read(index), present), ids(list(args[1:])), present)))
         return
     require(os.geteuid() == OWNER, "administrator required")
-    BASE.mkdir(mode=0o755, exist_ok=True)
+    previous_umask = os.umask(0o022)
+    try:
+        BASE.mkdir(mode=0o755, exist_ok=True)
+    finally:
+        os.umask(previous_umask)
     trusted(BASE, stat.S_ISDIR)
     directory = os.open(BASE, os.O_DIRECTORY | os.O_NOFOLLOW)
     # Never wait inside an ALPM transaction while an adopter is starting pacman.

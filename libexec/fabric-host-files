@@ -61,7 +61,14 @@ def commit(changes):
             previous = regular(path)
             if previous == data:
                 continue
-            path.parent.mkdir(parents=True, exist_ok=True)
+            previous_umask = None
+            if os.geteuid() == 0:
+                previous_umask = os.umask(0o022)
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+            finally:
+                if previous_umask is not None:
+                    os.umask(previous_umask)
             directory = stack.enter_context(tempfile.TemporaryDirectory(dir=path.parent))
             staged = Path(directory)/"new"
             if data is not None:

@@ -37,6 +37,7 @@ while (( $# )); do
   shift
 done
 (( EUID == 0 )) || { echo "fabric-setup: run as root (sudo fabric-setup)" >&2; exit 1; }
+umask 022
 [[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
 
 files=/usr/lib/fabric/fabric-host-files
