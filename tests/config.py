@@ -198,6 +198,275 @@ class Config(unittest.TestCase):
         self.assertEqual(reg["weather"]["commands"], [cmd])
         self.assertEqual(reg["weather"]["overlays"], {})
 
+    # --- Configuration integrity across all five domains (phase 0, A1/R18) ---
+
+    GOOD = {"features": {"streaming": "spotify"},
+            "bar": {"center": ["clock"]},
+            "menu": {"items": [{"id": "apps", "hidden": True}]},
+            "commands": {"commands": [{"id": "test", "hidden": True}]}}
+
+    def state_dir(self):
+        # The one private state directory of this test's config home.
+        base = self.root / ".local/state/fabric/config"
+        entries = list(base.iterdir())
+        self.assertEqual(len(entries), 1, entries)
+        return entries[0]
+
+    def test_fresh_state_all_domains(self):
+        # No file and no history: every domain selects its shipped default.
+        fresh = {"plugins": {"disabled": []}, "features": {}, "menu": {"items": []},
+                 "commands": {"commands": []}, "bar": {}}
+        for name, value in fresh.items():
+            with self.subTest(domain=name):
+                self.assertFalse((self.conf / (name + ".json")).exists())
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+        self.assertTrue(all(p["enabled"] for p in self.registry().values()))
+        self.assertEqual(self.call("fabric-feature", "get", "streaming").stdout.strip(), "tidal")
+
+    def test_missing_after_valid_all_domains(self):
+        # Once observed, a missing file keeps serving its last valid state.
+        for name, value in self.GOOD.items():
+            with self.subTest(domain=name):
+                f = self.conf / (name + ".json")
+                f.write_text(json.dumps(value))
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+                f.unlink()
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+                self.call(*self.helper, "strict", name, ok=False)
+                self.assertFalse(f.exists(), "a fallback read must not recreate the file")
+        self.assertEqual(self.call("fabric-feature", "get", "streaming").stdout.strip(), "spotify")
+
+    def test_empty_and_truncated_all_domains(self):
+        for name, value in self.GOOD.items():
+            f = self.conf / (name + ".json")
+            f.write_text(json.dumps(value))
+            self.call(*self.helper, "read", name)
+            for raw in ("", "{"):
+                with self.subTest(domain=name, raw=raw):
+                    f.write_text(raw)
+                    self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+                    self.call(*self.helper, "strict", name, ok=False)
+                    self.assertEqual(f.read_text(), raw, "the damaged original is kept")
+
+    def test_duplicate_keys_all_domains(self):
+        duplicate = {"features": '{"streaming":"spotify","streaming":"tidal"}',
+                     "bar": '{"center":["clock"],"center":[]}',
+                     "menu": '{"items":[],"items":[]}',
+                     "commands": '{"commands":[],"commands":[]}'}
+        for name, value in self.GOOD.items():
+            f = self.conf / (name + ".json")
+            f.write_text(json.dumps(value))
+            self.call(*self.helper, "read", name)
+            with self.subTest(domain=name):
+                f.write_text(duplicate[name])
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+                self.call(*self.helper, "strict", name, ok=False)
+                self.assertEqual(f.read_text(), duplicate[name])
+
+    def test_damaged_snapshot_and_repair(self):
+        # No usable last-good state: nothing is activated, nothing is overwritten.
+        f = self.conf / "plugins.json"
+        f.write_text('{"disabled":["weather"]}')
+        self.assertFalse(self.registry()["weather"]["enabled"])
+        snapshot = self.state_dir() / "plugins.json"
+        self.assertTrue(snapshot.is_file())
+        f.write_text("{")
+        snapshot.write_text("{")
+        p = self.call("fabric-plugin", "list", "--json")
+        self.assertFalse(any(plugin["enabled"] for plugin in json.loads(p.stdout).values()))
+        self.call("fabric-plugin", "enable", "weather", ok=False)
+        self.assertEqual(f.read_text(), "{", "the damaged original is kept")
+        self.assertEqual(snapshot.read_text(), "{", "the damaged snapshot is kept")
+        # Repair: a valid file is read again, refreshes the snapshot, writes work again.
+        f.write_text('{"disabled":["weather"]}')
+        self.assertFalse(self.registry()["weather"]["enabled"])
+        self.assertEqual(json.loads(snapshot.read_text()), {"disabled": ["weather"]})
+        self.call("fabric-plugin", "enable", "weather")
+        self.assertTrue(self.registry()["weather"]["enabled"])
+        self.call("fabric-plugin", "disable", "weather")
+        self.assertFalse(self.registry()["weather"]["enabled"])
+
+    def test_broken_first_read_then_repair(self):
+        # A broken first read records a null snapshot; a later repair counts.
+        f = self.conf / "bar.json"
+        f.write_text("{")
+        self.call(*self.helper, "read", "bar", ok=False)
+        snapshot = self.state_dir() / "bar.json"
+        self.assertIsNone(json.loads(snapshot.read_text()), "a null snapshot records the broken first read")
+        self.call(*self.helper, "strict", "bar", ok=False)
+        self.assertEqual(f.read_text(), "{")
+        good = {"right": ["tray"]}
+        f.write_text(json.dumps(good))
+        self.assertEqual(json.loads(self.call(*self.helper, "read", "bar").stdout), good)
+        self.assertEqual(json.loads(snapshot.read_text()), good)
+        # Damaged again after the repair: the repaired state is the fallback.
+        f.write_text("")
+        self.assertEqual(json.loads(self.call(*self.helper, "read", "bar").stdout), good)
+        self.assertEqual(f.read_text(), "")
+
+    def test_independent_domains(self):
+        for name, value in self.GOOD.items():
+            (self.conf / (name + ".json")).write_text(json.dumps(value))
+            self.call(*self.helper, "read", name)
+        # A damaged plugins.json changes nothing in the other domains.
+        (self.conf / "plugins.json").write_text("{")
+        self.assertFalse(any(p["enabled"] for p in self.registry().values()))
+        for name, value in self.GOOD.items():
+            with self.subTest(domain=name):
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+        self.assertEqual(self.call("fabric-feature", "get", "streaming").stdout.strip(), "spotify")
+        # A damaged features.json disables only the plugins that declare settings.
+        (self.conf / "plugins.json").write_text('{"disabled":[]}')
+        (self.state_dir() / "features.json").unlink()
+        (self.conf / "features.json").write_text("{")
+        reg = self.registry()
+        self.assertFalse(reg["streaming"]["enabled"])
+        self.assertFalse(reg["obsidian"]["enabled"])
+        self.assertTrue(reg["weather"]["enabled"])
+        self.assertEqual(json.loads(self.call(*self.helper, "read", "bar").stdout),
+                         self.GOOD["bar"])
+
+    def test_explicit_empty_menu_and_commands(self):
+        # A syntactically valid empty configuration is an explicit choice.
+        for name, value in (("menu", {"items": []}), ("commands", {"commands": []})):
+            with self.subTest(domain=name):
+                f = self.conf / (name + ".json")
+                f.write_text(json.dumps(value))
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+                self.assertEqual(json.loads(self.call(*self.helper, "strict", name).stdout), value)
+                self.assertEqual(json.loads(f.read_text()), value)
+
+    # --- Plugin isolation beside working neighbours (phase 0, A2/R19) ---
+
+    def test_bad_plugin_neighbour_unaffected(self):
+        own = self.root / ".local/share/fabric/plugins"
+        broken = own / "broken"
+        broken.mkdir(parents=True)
+        (broken / "plugin.json").write_text("{")   # no executable fallback
+        good = own / "good"
+        good.mkdir(parents=True)
+        row = {"id": "ok", "label": "OK", "action": "true"}
+        cmd = {"id": "ok", "name": "OK", "command": "true"}
+        (good / "plugin.json").write_text(json.dumps(dict(id="good", name="Good", version="1.0.0",
+            api=1, menu={"items": [row]}, commands=[cmd])))
+        p = self.call("fabric-plugin", "list", "--json")
+        self.assertIn("broken", p.stderr, "the diagnosis names the plugin")
+        reg = json.loads(p.stdout)
+        self.assertNotIn("broken", reg)
+        self.assertTrue(reg["good"]["enabled"])
+        self.assertEqual(reg["good"]["menu"]["items"], [row])
+        self.assertEqual(reg["good"]["commands"], [cmd])
+
+    def test_qml_loader_neighbour(self):
+        # A broken widget component does not take down a neighbouring plugin.
+        self.env.update(QT_QPA_PLATFORM="offscreen", XDG_RUNTIME_DIR=str(self.root))
+        own = self.root / ".local/share/fabric/plugins"
+        for plugin, widgets in (("weather", {"broken": "Broken.qml", "valid": "Valid.qml"}),
+                                ("neighbour", {"fine": "Fine.qml"})):
+            d = own / plugin
+            d.mkdir(parents=True)
+            (d / "plugin.json").write_text(json.dumps(dict(id=plugin, name=plugin, version="1.0.0",
+                api=1, widgets=widgets)))
+            for widget, qml in widgets.items():
+                (d / qml).write_text("invalid syntax {" if widget == "broken"
+                                     else "import QtQuick\nItem {}")
+        reg = self.registry()
+        self.assertEqual(reg["weather"]["widgets"]["valid"], str(own / "weather/Valid.qml"))
+        self.assertEqual(reg["neighbour"]["widgets"]["fine"], str(own / "neighbour/Fine.qml"))
+        probe = self.root / "Probe.qml"
+        probe.write_text("""
+            import QtQuick
+            Item {
+                Loader { id: broken; sourceComponent: Qt.createComponent("file://%s") }
+                Loader { id: valid; sourceComponent: Qt.createComponent("file://%s") }
+                Loader { id: neighbour; sourceComponent: Qt.createComponent("file://%s") }
+                Timer {
+                    running: true
+                    interval: 300
+                    onTriggered: {
+                        if (!valid.item) Qt.exit(7)
+                        else if (!neighbour.item) Qt.exit(6)
+                        else if (broken.item) Qt.exit(8)
+                        else if (!broken.sourceComponent) Qt.exit(20)
+                        else if (broken.sourceComponent.status === Component.Error) {
+                            // The naked qml runner swallows console.log, so the
+                            // exit code carries whether Qt's diagnosis names the
+                            // broken component's own file: 9 yes, 11 no.
+                            const e = broken.sourceComponent.errorString()
+                            Qt.exit(e.indexOf("Broken.qml") >= 0 ? 9 : 11)
+                        }
+                        else Qt.exit(10)
+                    }
+                }
+            }
+        """ % (own / "weather/Broken.qml", own / "weather/Valid.qml", own / "neighbour/Fine.qml"))
+        p = self.call("/usr/lib/qt6/bin/qml", str(probe), ok=False)
+        self.assertEqual(p.returncode, 9, p.stdout + p.stderr)
+
+    # --- Lua layer and generated plugin-load isolation (phase 0, A3/R20) ---
+
+    LUA_MOCK = """
+        local stub = {}
+        setmetatable(stub, { __index = function() return stub end, __call = function() end })
+        hl = setmetatable({ monitor = function(r)
+          if r.output == "TEST" then print("scale applied") end
+        end }, { __index = stub })
+    """
+
+    def lua_layers(self):
+        d = self.conf / "hypr"
+        d.mkdir(exist_ok=True)
+        (d / "display-mode.lua").write_text('print("display applied")')
+        (d / "scales.lua").write_text('return { TEST = 1.5 }')
+        personal = self.root / ".config/hypr"
+        personal.mkdir(exist_ok=True)
+        (personal / "user.lua").write_text('print("user applied")')
+        return self.call("lua", "-e", self.LUA_MOCK, "share/hypr/hyprland.lua")
+
+    def test_lua_plugins_file_broken(self):
+        # A broken generated plugins.lua does not stop the later layers.
+        d = self.conf / "hypr"
+        d.mkdir()
+        (d / "plugins.lua").write_text("syntax error")
+        p = self.lua_layers()
+        self.assertIn("plugins.lua", p.stdout)
+        applied = [s for s in p.stdout.splitlines() if s.endswith("applied")]
+        self.assertEqual(applied, ["user applied", "display applied", "scale applied"])
+
+    def test_lua_plugin_modules_isolated(self):
+        # The generated plugins.lua protects each plugin module on its own:
+        # a throwing module neither leaks its payload nor stops the next one.
+        system = self.root / "sysplugins"
+        for name, body in (("broken", 'error("private runtime value")'),
+                           ("good", 'print("good applied")')):
+            d = system / name
+            d.mkdir(parents=True)
+            (d / "plugin.json").write_text(json.dumps(dict(id=name, name=name, version="1.0.0",
+                                                           api=1, hypr="keys.lua")))
+            (d / "keys.lua").write_text(body)
+        index = self.root / "sysplugins-index.json"
+        subprocess.run(["make", "-s", "plugin-index", f"OUT={index}", f"PLUGINS={system}"],
+                       check=True)
+        env = dict(self.env, FABRIC_PLUGIN_SYSTEM=str(system), FABRIC_PLUGIN_INDEX=str(index))
+        p = subprocess.run(["fabric-plugin", "hypr"], env=env, capture_output=True, text=True, timeout=8)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        generated = (self.conf / "hypr/plugins.lua").read_text()
+        self.assertIn("broken", generated)
+        self.assertIn("good", generated)
+        d = self.conf / "hypr"
+        (d / "display-mode.lua").write_text('print("display applied")')
+        (d / "scales.lua").write_text('return { TEST = 1.5 }')
+        personal = self.root / ".config/hypr"
+        personal.mkdir()
+        (personal / "user.lua").write_text('print("user applied")')
+        p = subprocess.run(["lua", "-e", self.LUA_MOCK, "share/hypr/hyprland.lua"],
+                           env=env, capture_output=True, text=True, timeout=8)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("private runtime value", p.stdout + p.stderr)
+        self.assertRegex(p.stdout, r"fabric plugin .*broken.*: load failed")
+        applied = [s for s in p.stdout.splitlines() if s.endswith("applied")]
+        self.assertEqual(applied, ["good applied", "user applied", "display applied", "scale applied"])
+
 
 class PluginRenameRegression(unittest.TestCase):
     """Exercise the claude-to-agents rename through real offline interfaces."""
