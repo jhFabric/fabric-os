@@ -98,6 +98,11 @@ if ! grep -Fxq fabric-os <<<"$packages" && (( ! update )) && [[ ! -e /var/lib/fa
   done
 else
   mapfile -t want < <(sed -n 's/^fabric-plugin-//p' <<<"$packages")
+  # An installed plugin this checkout has renamed goes on under its new id.
+  for i in "${!want[@]}"; do
+    new_id=$(jq -r --arg id "${want[i]}" 'select((.renamedFrom // []) | index($id)) | .id' "$REPO"/plugins/*/plugin.json)
+    want[i]=${new_id:-${want[i]}}
+  done
   if [[ -z $plugins ]]; then
     # The uninstalled checkout's catalogue is read only by this account.
     jq -s 'map({key:.id, value:.}) | from_entries' "$REPO"/plugins/*/plugin.json >"$build/index.json"

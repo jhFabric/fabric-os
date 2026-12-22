@@ -41,6 +41,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - A renamed plugin keeps its history: one that was switched off or removed
   under its old id stays off or removed, your own copy under the old id is
   used instead of the packaged plugin, and bar entries keep working.
+- `install.sh` continues an installed plugin under its new id instead of
+  stopping at the old one.
 - Package removals survive another user's update. Earlier installations keep
   their installed set when personal delivery histories disagree or are absent.
 - Setup preserves original backups across repeated changes. Boot edits check
