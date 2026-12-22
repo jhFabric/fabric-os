@@ -31,6 +31,29 @@ packages and Setup can explicitly install a removed package. The record
 only suppresses unattended reinstallation. The existing stamp hook
 continues to notify running shells.
 
+## Renamed plugins
+
+A plugin that changes its ID lists every former one in `renamedFrom` in its
+`plugin.json`. `make plugin-index` copies the list into the packaged
+catalogue, the only source the helper and the accounts read it from. A
+manifest in a home folder cannot declare a rename. `package.replaces` stays
+a pacman relation: it lets the upgrade swap the packages and says nothing
+about identity. `make check` requires both to agree. A former ID has one
+successor and is not in use any more, which rules out chains and cycles.
+A catalogue that breaks this stops adoption.
+
+The successor continues the machine history of its former IDs. An ID seen,
+offered or removed before counts as seen, offered or removed under the new
+one, so a rename alone never installs anything. pacman runs the removal hook
+for a replaced package too. An installed successor therefore clears the
+recorded removal of its former ID. An installed former package is left to
+pacman's upgrade. If a transaction dies after the old package went and
+before the new one arrived, the journal cannot tell this from a removal and
+nothing is installed. Install the plugin through Setup in that case.
+
+What an account chose carries over as described in
+[configuration recovery](config-safety.md#renamed-plugins).
+
 ## Updates
 
 - Repository updates upgrade installed packages, including disabled ones.

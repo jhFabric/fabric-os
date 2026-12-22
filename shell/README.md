@@ -41,7 +41,8 @@ An entry is:
   `{"id": "obsidian", "overlay": "~/bin/notebook"}`;
 - a command button: `{"type": "button", "icon": "todo.svg" or a path,
   "tooltip": "…", "left": "<command>", "right": "<command>"}`;
-- a plugin's widget, `"<plugin>.<widget>"` (`fabric-plugin list`).
+- a plugin's widget, `"<plugin>.<widget>"` (`fabric-plugin list`); a former
+  id of a renamed plugin works too.
 
 `indicators` holds the indicator group's settings, e.g.
 `{"lidAwake": "<command on|off|status>"}`. A leading `~/` in a setting is the

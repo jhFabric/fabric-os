@@ -32,9 +32,9 @@ Item {
     "button": buttonC
   })
 
-  readonly property string pluginUrl: builtin[kind] ? "" : Plugins.widget(kind)
+  readonly property string pluginUrl: builtin[kind] || BarLayout.redundant(kind) ? "" : Plugins.widget(kind)
   // Warn once the plugin list is in and the id is still unknown.
-  readonly property bool unknown: kind !== "" && !builtin[kind] && pluginUrl === ""
+  readonly property bool unknown: kind !== "" && !builtin[kind] && pluginUrl === "" && !BarLayout.redundant(kind)
                                   && Object.keys(Plugins.registry).length > 0
   // Information, not a warning: the shipped layout names Fabric's plugins,
   // which a system may leave out.

@@ -23,6 +23,28 @@ uses built-in controls, the menu keeps the core tree and a damaged
 launcher command list suppresses contributed commands. Installed
 applications remain searchable.
 
+## Renamed plugins
+
+The registry reads renames from the packaged plugin index (see
+[delivery](delivery-safety.md#renamed-plugins)) and applies them while
+reading. No personal file or folder is rewritten.
+
+- A former ID in `disabled` keeps the renamed plugin off. `fabric-plugin
+  enable` then records the current ID in an additional list, `enabled`,
+  because the disabled list alone cannot tell an old disable from a later
+  choice. Without that record the plugin stays off, also for someone who
+  enabled it before this record existed. An ID in both lists is off.
+- A personal plugin under a former ID replaces the packaged successor, even
+  when it is damaged. `enable` refuses the successor while the copy is on.
+  Once the copy is disabled, enabling the successor uses the packaged one.
+  Of two decisions about the two IDs the later one counts.
+- Personal plugins under both IDs are both the user's. Neither is preferred.
+  While both are on, the registry reports it on stderr until one is disabled.
+- A bar entry finds its widget under either ID. If a layout names both, the
+  widget shows once, at the entry with the ID in use.
+- Without a valid index, renames are unknown. All plugins stay off, as with
+  damaged plugin choices, and choices cannot be written.
+
 ## Repair
 
 1. Inspect stderr or the shell journal for the file name or plugin ID.

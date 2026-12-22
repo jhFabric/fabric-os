@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -12,7 +13,9 @@ class Config(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        self.env = dict(HOME=tmp.name, FABRIC_SH="share/sh",
+        index = self.root / "index.json"
+        subprocess.run(["make", "-s", "plugin-index", f"OUT={index}"], check=True)
+        self.env = dict(HOME=tmp.name, FABRIC_SH="share/sh", FABRIC_PLUGIN_INDEX=str(index),
                         FABRIC_PLUGIN_SYSTEM="plugins", PATH=f"{Path.cwd()}/bin:/usr/bin")
         self.conf = self.root / ".config/fabric"
         self.conf.mkdir(parents=True)
@@ -224,7 +227,8 @@ class PluginRenameRegression(unittest.TestCase):
         self.delivery.write_text("#!/bin/sh\nexit 99\n")
         self.delivery.chmod(0o755)
         self.index = self.root / "index.json"
-        self.index.write_text("{}\n")
+        self.catalogue = self.root / "catalogue"
+        self.publish(agents=["claude"], independent=[])
         self.env = dict(
             HOME=str(self.home),
             XDG_CONFIG_HOME=str(self.xdg_config),
@@ -259,6 +263,27 @@ class PluginRenameRegression(unittest.TestCase):
         env.update(HOME=str(other / "home"), XDG_CONFIG_HOME=str(other / "config"),
                    XDG_DATA_HOME=str(other / "data"), XDG_STATE_HOME=str(other / "state"))
         return env
+
+    def publish(self, **plugins):
+        """Generate the index from {id: former ids} with the packaged rule."""
+        shutil.rmtree(self.catalogue, ignore_errors=True)
+        for name, former in plugins.items():
+            (self.catalogue / name).mkdir(parents=True)
+            (self.catalogue / name / "plugin.json").write_text(json.dumps(dict(
+                id=name, name=name, version="1.0.0", api=1, tier="core", fromCore=True,
+                **(dict(renamedFrom=former) if former else {}))))
+        subprocess.run(["make", "-s", "plugin-index", f"OUT={self.index}", f"PLUGINS={self.catalogue}"],
+                       cwd=self.repo, check=True)
+
+    def choices(self):
+        return json.loads((self.conf / "plugins.json").read_text())
+
+    def bindings(self):
+        self.call("fabric-plugin", "hypr")
+        return (self.conf / "hypr/plugins.lua").read_text()
+
+    def files(self, directory):
+        return {p.relative_to(directory): p.read_bytes() for p in directory.rglob("*") if p.is_file()}
 
     def make_plugin(self, plugin_id, root=None, widget=None, version="1.0.0", hypr=False):
         root = self.system if root is None else root
@@ -299,9 +324,11 @@ class PluginRenameRegression(unittest.TestCase):
                          "disabled claude must not become enabled agents after the rename")
 
     def test_t02_old_active_id_keeps_the_function_available(self):
+        self.publish(claude=[])
         old = self.make_plugin("claude", version="0.4.0")
         self.assertTrue(self.registry()["claude"]["enabled"])
         old.rename(self.root / "retired-claude")
+        self.publish(agents=["claude"])
         self.make_plugin("agents", version="0.5.0")
         registry = self.registry()
         self.assertTrue(registry["agents"]["enabled"])
@@ -348,6 +375,7 @@ class PluginRenameRegression(unittest.TestCase):
         self.assertNotIn(str(self.system / "agents/keys.lua"), bindings)
 
     def test_t07_old_bar_layout_preserves_independent_entries(self):
+        self.publish(claude=[])
         old = self.make_plugin("claude", version="0.4.0")
         original = {"left": ["claude", {"id": "clock", "calendar": "~/bin/cal"}, "weather"],
                     "right": ["tray"], "indicators": {"lidAwake": "~/bin/lid"}}
@@ -355,6 +383,7 @@ class PluginRenameRegression(unittest.TestCase):
         old_registry = self.registry()
         self.assertTrue(Path(old_registry["claude"]["widgets"]["claude"]).is_file())
         old.rename(self.root / "retired-claude")
+        self.publish(agents=["claude"])
         self.make_plugin("agents", version="0.5.0")
         registry = self.registry()
         self.assertTrue(registry["agents"]["enabled"])
@@ -366,7 +395,8 @@ class PluginRenameRegression(unittest.TestCase):
         self.assertEqual(independent(layout["left"]), independent(original["left"]))
         self.assertEqual(layout["right"], original["right"])
         self.assertEqual(layout["indicators"], original["indicators"])
-        # Do not emulate Plugins.widget: QML component loading remains a VM check.
+        self.assertEqual(layout, original)
+        # tests/bar.py resolves these references with the shell's own QML.
 
     def test_t07_existing_new_bar_reference_keeps_settings(self):
         self.make_plugin("agents")
@@ -429,6 +459,159 @@ class PluginRenameRegression(unittest.TestCase):
         own_again = self.registry()
         self.assertFalse(own_again["agents"]["enabled"])
         self.assertTrue(own_again["independent"]["enabled"])
+
+    def test_m01_old_disable_leaves_independent_plugins_alone(self):
+        self.make_plugin("agents", hypr=True)
+        self.make_plugin("independent", hypr=True)
+        self.write_choices(["claude"])
+        before = (self.conf / "plugins.json").read_bytes()
+        for _ in range(3):
+            registry = self.registry()
+            self.assertFalse(registry["agents"]["enabled"])
+            self.assertTrue(registry["independent"]["enabled"])
+        self.assertNotIn("agents/", self.bindings())
+        self.assertEqual((self.conf / "plugins.json").read_bytes(), before)
+
+    def test_m02_only_recorded_evidence_counts_as_a_later_enable(self):
+        self.make_plugin("agents")
+        self.write_choices(["claude", "agents"])
+        # Taking the new id off the list is no proof of an explicit choice.
+        self.write_choices(["claude"])
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        self.call("fabric-plugin", "toggle", "agents")
+        self.assertEqual(self.choices(), {"disabled": ["claude"], "enabled": ["agents"]})
+        self.assertTrue(self.registry()["agents"]["enabled"])
+        self.call("fabric-plugin", "disable", "agents")
+        self.assertEqual(self.choices(), {"disabled": ["agents", "claude"]})
+        self.call("fabric-plugin", "enable", "agents")
+        self.assertTrue(self.registry()["agents"]["enabled"])
+        # A hand-written contradiction stays off.
+        (self.conf / "plugins.json").write_text('{"disabled":["agents","claude"],"enabled":["agents"],"mine":1}')
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        self.call("fabric-plugin", "enable", "agents")
+        self.assertEqual(self.choices()["mine"], 1)
+        for raw in ('{"disabled":["claude"],"enabled":"agents"}', '{"disabled":["claude"],"enabled":[1]}'):
+            (self.conf / "plugins.json").write_text(raw)
+            self.call("fabric-plugin", "disable", "agents", ok=False)
+            self.assertEqual((self.conf / "plugins.json").read_text(), raw)
+
+    def test_m03_old_fork_replaces_the_packaged_plugin(self):
+        fork = self.make_plugin("claude", root=self.own, hypr=True)
+        self.make_plugin("agents", hypr=True)
+        before = self.files(fork)
+        registry = self.registry()
+        self.assertTrue(registry["claude"]["enabled"])
+        self.assertFalse(registry["agents"]["enabled"])
+        self.assertEqual(registry["agents"]["supersededBy"], "claude")
+        self.assertEqual(self.bindings().count("/keys.lua"), 1)
+        # Both at once would be two copies. The refusal names the way out.
+        for command in ("enable", "toggle", "fork"):
+            p = self.call("fabric-plugin", command, "agents", ok=False)
+            self.assertIn("claude", p.stderr)
+        self.assertFalse((self.conf / "plugins.json").exists())
+        # A switched off copy does not bring the packaged plugin back by itself.
+        self.call("fabric-plugin", "disable", "claude")
+        self.assertFalse(any(p["enabled"] for p in self.registry().values()))
+        self.assertNotIn("keys.lua", self.bindings())
+        self.call("fabric-plugin", "enable", "agents")
+        registry = self.registry()
+        self.assertEqual((registry["claude"]["enabled"], registry["agents"]["enabled"]), (False, True))
+        self.assertEqual(self.bindings().count("/keys.lua"), 1)
+        # The last decision wins, and an earlier one does not return later.
+        self.call("fabric-plugin", "enable", "claude")
+        registry = self.registry()
+        self.assertEqual((registry["claude"]["enabled"], registry["agents"]["enabled"]), (True, False))
+        self.call("fabric-plugin", "disable", "claude")
+        self.assertFalse(any(p["enabled"] for p in self.registry().values()))
+        self.assertEqual(self.files(fork), before)
+
+    def test_m03_damaged_old_fork_does_not_reveal_the_packaged_plugin(self):
+        fork = self.make_plugin("claude", root=self.own)
+        self.make_plugin("agents", hypr=True)
+        (fork / "plugin.json").write_text("{")
+        registry = json.loads(self.call("fabric-plugin", "list", "--json").stdout)
+        self.assertFalse(registry["agents"]["enabled"])
+        shutil.rmtree(fork)
+        fork.symlink_to(self.root / "unmounted")
+        registry = json.loads(self.call("fabric-plugin", "list", "--json").stdout)
+        self.assertFalse(registry["agents"]["enabled"])
+        fork.unlink()
+        self.assertTrue(self.registry()["agents"]["enabled"])
+
+    def test_m03_two_personal_copies_are_reported_and_left_to_the_user(self):
+        self.make_plugin("agents")
+        forks = [self.make_plugin(name, root=self.own) for name in ("claude", "agents")]
+        before = [self.files(f) for f in forks]
+        p = self.call("fabric-plugin", "list", "--json")
+        self.assertIn("both are on; disable one", p.stderr)
+        self.assertTrue(all(p["enabled"] and p["own"] for p in json.loads(p.stdout).values()))
+        self.call("fabric-plugin", "disable", "claude")
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        self.call("fabric-plugin", "enable", "agents")
+        registry = self.registry()   # no longer ambiguous, so no warning
+        self.assertEqual((registry["claude"]["enabled"], registry["agents"]["enabled"]), (False, True))
+        self.assertEqual([self.files(f) for f in forks], before)
+
+    def test_m03_a_former_id_is_not_offered_for_a_new_plugin(self):
+        self.call("fabric-plugin", "new", "claude", ok=False)
+        self.assertFalse((self.own / "claude").exists())
+        self.call("fabric-plugin", "new", "unrelated")
+
+    def test_m08_personal_manifests_declare_no_renames(self):
+        self.make_plugin("agents")
+        self.make_plugin("independent")
+        mine = self.make_plugin("mine", root=self.own)
+        manifest = json.loads((mine / "plugin.json").read_text())
+        manifest.update(renamedFrom=["independent"], renamedTo="agents", supersededBy="agents")
+        (mine / "plugin.json").write_text(json.dumps(manifest))
+        self.write_choices(["mine"])
+        registry = self.registry()
+        self.assertTrue(registry["agents"]["enabled"])
+        self.assertTrue(registry["independent"]["enabled"])
+        self.assertFalse({"renamedFrom", "renamedTo", "supersededBy"} & registry["mine"].keys())
+        self.assertNotIn("renamedFrom", registry["independent"])
+
+    def test_m08_untrustworthy_index_activates_nothing(self):
+        self.make_plugin("agents")
+        self.write_choices(["claude"])
+        good = self.index.read_text()
+        for bad in ("", "[]", '{"agents":{"renamedFrom":"claude"}}', '{"agents":{"renamedFrom":["../x"]}}',
+                    '{"agents":{"renamedFrom":["agents"]}}',                                   # itself
+                    '{"agents":{"renamedFrom":["claude"]},"other":{"renamedFrom":["claude"]}}',  # two successors
+                    '{"agents":{"renamedFrom":["other"]},"other":{"renamedFrom":["agents"]}}'):  # a cycle
+            self.index.write_text(bad)
+            p = self.call("fabric-plugin", "list", "--json")
+            self.assertIn("plugin renames unknown", p.stderr)
+            self.assertFalse(json.loads(p.stdout)["agents"]["enabled"])
+            self.call("fabric-plugin", "enable", "agents", ok=False)
+            self.assertEqual(self.choices(), {"disabled": ["claude"]})
+        self.index.write_text(good)
+        self.assertFalse(self.registry()["agents"]["enabled"])
+
+    def test_m08_shipped_rename_reaches_the_generated_index(self):
+        index = self.root / "shipped.json"
+        subprocess.run(["make", "-s", "plugin-index", f"OUT={index}"], cwd=self.repo, check=True)
+        shipped = json.loads(index.read_text())
+        self.assertEqual({k: v["renamedFrom"] for k, v in shipped.items() if v["renamedFrom"]},
+                         {"agents": ["claude"]})
+        manifest = json.loads((self.repo / "plugins/agents/plugin.json").read_text())
+        self.assertIn("fabric-plugin-claude", manifest["package"]["replaces"])
+
+    def test_m09_damaged_choices_keep_the_carried_disable(self):
+        self.make_plugin("agents")
+        self.write_choices(["claude"])
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        file = self.conf / "plugins.json"
+        file.write_text('{"disabled":["cl')
+        registry = json.loads(self.call("fabric-plugin", "list", "--json").stdout)
+        self.assertFalse(registry["agents"]["enabled"])
+        self.call("fabric-plugin", "enable", "agents", ok=False)
+        self.assertEqual(file.read_text(), '{"disabled":["cl')
+        self.write_choices(["claude"])
+        self.call("fabric-plugin", "enable", "agents")
+        file.unlink()
+        registry = json.loads(self.call("fabric-plugin", "list", "--json").stdout)
+        self.assertTrue(registry["agents"]["enabled"])
 
 
 if __name__ == "__main__":

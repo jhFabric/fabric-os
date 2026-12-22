@@ -14,6 +14,7 @@ STATE = Path(os.getenv("XDG_STATE_HOME") or HOME / ".local/state") / "fabric/con
 # One state home may serve several profiles. Never recover one into another.
 STATE /= hashlib.sha256(os.fsencode(CONFIG.absolute())).hexdigest()
 SYSTEM = Path(os.getenv("FABRIC_PLUGIN_SYSTEM") or "/usr/share/fabric/plugins")
+INDEX = Path(os.getenv("FABRIC_PLUGIN_INDEX") or "/usr/share/fabric/plugin-index.json")
 OWN = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share") / "fabric/plugins"
 FRESH = {"plugins": {"disabled": []}, "features": {}, "menu": {"items": []},
          "commands": {"commands": []}, "bar": {}}
@@ -96,7 +97,8 @@ def menu(node, source=None, depth=0):
 def validate(name, v, settings):
     require(isinstance(v, dict))
     if name == "plugins":
-        require(isinstance(v.get("disabled"), list) and all(map(identifier, v["disabled"])))
+        for ids in (v.get("disabled"), v.get("enabled", [])):
+            require(isinstance(ids, list) and all(map(identifier, ids)))
     elif name == "features":
         require(v and all(text(value) and (k not in settings or value in settings[k]["values"])
                           for k, value in v.items()))
@@ -252,6 +254,76 @@ def manifest(folder, own):
     return p
 
 
+def renames():
+    """{current id: [former ids]} from the packaged index. Manifests, which a
+    user can write, are never asked. None when the index cannot be trusted."""
+    try:
+        index = load(INDEX)
+        require(isinstance(index, dict))
+        names, seen = {}, set(index)
+        for k, p in index.items():
+            require(isinstance(p, dict))
+            former = p.get("renamedFrom", [])
+            require(isinstance(former, list) and all(map(identifier, former)))
+            # One successor per former id, and never one that is still in use.
+            require(len(set(former)) == len(former) and not seen.intersection(former))
+            seen.update(former)
+            if former:
+                names[k] = former
+        return names
+    except INVALID:
+        warn(INDEX.name, "missing or invalid, plugin renames unknown")
+        return None
+
+
+def is_off(plugin, choices, names):
+    """A disable outlives a rename until the current id was enabled explicitly."""
+    disabled = choices["disabled"]
+    return plugin in disabled or (plugin not in choices.get("enabled", [])
+                                  and any(old in disabled for old in names.get(plugin, [])))
+
+
+def owned(plugin):
+    folder = OWN / plugin
+    return folder.is_dir() or folder.is_symlink()
+
+
+def stand_in(plugin, choices, names):
+    """The personal copy under a former id that replaces this packaged plugin.
+    Even a damaged one counts, as it does under an unchanged id. It steps back
+    only when it is switched off and the current id was enabled explicitly."""
+    if owned(plugin):
+        return None
+    for old in names.get(plugin, []):
+        if owned(old) and not (old in choices["disabled"] and plugin in choices.get("enabled", [])):
+            return old
+    return None
+
+
+def choose(choices, names, enable, ids):
+    """Record explicit decisions, newest wins. "enabled" only holds a current
+    id whose former id stays disabled: the evidence that tells a deliberate
+    choice from an old disable."""
+    disabled, enabled = set(choices["disabled"]), set(choices.get("enabled", []))
+    # A decision about a former id (a personal copy) replaces its successor's.
+    enabled -= {k for k, former in names.items() if set(former).intersection(ids)}
+    if enable:
+        disabled.difference_update(ids)
+        enabled.update(k for k in ids if disabled.intersection(names.get(k, [])))
+    else:
+        disabled.update(ids)
+        enabled.difference_update(ids)
+    choices["disabled"] = sorted(disabled)
+    choices.pop("enabled", None)
+    if enabled:
+        choices["enabled"] = sorted(enabled)
+    for k in ids if enable else ():
+        old = stand_in(k, choices, names)
+        if old:
+            warn(k, f"your own plugin '{old}' is used in its place; disable or remove '{old}' first")
+            raise ValueError()
+
+
 def registry():
     plugins = {}
     for folder in (SYSTEM, OWN):
@@ -279,14 +351,38 @@ def main(action, name="", *args):
     if action == "registry":
         choices = read("plugins")
         features = read("features", settings=settings)
+        names = renames()
+        known = choices is not None and names is not None
         for k, p in reg.items():
-            p["enabled"] = (choices is not None and k not in choices["disabled"] and p["api"] == 1
+            for key in ("renamedFrom", "renamedTo", "supersededBy"):
+                p.pop(key, None)
+            p["enabled"] = (known and not is_off(k, choices, names) and p["api"] == 1
                             and p.get("enabled") is not False and (features is not None or not p.get("settings")))
+        for k, former in (names or {}).items():
+            for old in former:
+                if old in reg:
+                    reg[old]["renamedTo"] = k
+            if k not in reg:
+                continue
+            reg[k]["renamedFrom"] = former
+            old = stand_in(k, choices, names) if known else None
+            if old:
+                reg[k].update(enabled=False, supersededBy=old)
+            for old in former:
+                if reg[k]["own"] and reg[k]["enabled"] and reg.get(old, {}).get("enabled"):
+                    warn(k, f"your own plugins '{old}' and '{k}' are the same plugin before and after "
+                            "its rename and both are on; disable one")
         return reg
     v = read(name, strict=action not in ("read", "get"), settings=settings)
     require(v is not None)
     if action in ("strict", "read"):
         return v
+    if name == "plugins":
+        names = renames()
+        require(names is not None)
+        if action == "exclusions":
+            # What this account keeps off, in the ids of the current catalogue.
+            return sorted(set(v["disabled"]).union(k for k in names if is_off(k, v, names)))
     if action == "get" and name == "features":
         key, = args
         require(key in settings)
@@ -294,8 +390,7 @@ def main(action, name="", *args):
         return v.get(key, option.get("default", option["values"][0]))
     if name == "plugins":
         require(action in ("enable", "disable") and all(map(identifier, args)))
-        ids = set(v["disabled"])
-        v["disabled"] = sorted(ids.union(args) if action == "disable" else ids.difference(args))
+        choose(v, names, action == "enable", args)
     elif action == "set" and name == "features":
         key, value = args
         require(key in settings and value in settings[key]["values"])

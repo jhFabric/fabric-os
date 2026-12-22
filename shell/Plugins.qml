@@ -16,14 +16,29 @@ Singleton {
 
   // "<plugin>.<widget>" → file URL of the widget's QML, or "" when unknown.
   // A bare "<plugin>" is the widget named like its plugin ("weather").
-  function widget(ref) {
+  function widget(ref) { return find(ref).url }
+
+  // The same with `moved`: true when the plugin under that id is not on and
+  // the one it was renamed to (or a personal copy under its former id)
+  // stands in. The registry takes renames from the packaged index.
+  function find(ref) {
     const dot = ref.indexOf(".")
-    if (dot === 0) return ""
+    if (dot === 0) return { url: "", moved: false }
     const id = dot < 0 ? ref : ref.slice(0, dot)
     const name = dot < 0 ? ref : ref.slice(dot + 1)
-    const p = registry[id]
-    const f = p && p.enabled !== false && p.widgets ? p.widgets[name] : ""
-    return f ? "file://" + f : ""
+    const url = (key, widget) => {
+      const p = registry[key]
+      const f = p && p.enabled !== false && p.widgets ? p.widgets[widget] : ""
+      return f ? "file://" + f : ""
+    }
+    if (registry[id] && registry[id].enabled !== false) return { url: url(id, name), moved: false }
+    for (const key in registry) {
+      const p = registry[key]
+      if (p.enabled === false || (p.renamedTo !== id && !(p.renamedFrom || []).includes(id))) continue
+      // The widget named like its plugin was renamed along with it.
+      return { url: url(key, name) || (name === id ? url(key, key) : ""), moved: true }
+    }
+    return { url: "", moved: false }
   }
 
   // File URLs of the overlays of every plugin that is on (shell.qml makes

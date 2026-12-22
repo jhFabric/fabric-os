@@ -34,7 +34,18 @@ USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
 DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys python sh
 
-.PHONY: install install-plugin check
+# The catalogue the root helper and every account read. OUT and PLUGINS let
+# the tests build it with this same rule.
+PLUGINS ?= plugins
+define PLUGIN_INDEX
+jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), installOnUpdate: (.installOnUpdate // false), requires: (.requires // []), renamedFrom: (.renamedFrom // []), description}}) | from_entries' $(PLUGINS)/*/plugin.json
+endef
+
+.PHONY: install install-plugin plugin-index check
+
+plugin-index:
+	@test -n "$(OUT)" || { echo "make plugin-index OUT=<file> [PLUGINS=<folder>]"; exit 1; }
+	@$(PLUGIN_INDEX) >$(OUT)
 
 install:
 	install -Dm755 -t $(USR)/bin bin/fabric-*
@@ -47,7 +58,7 @@ install:
 	find $(SHARE) -type d -exec chmod 755 {} +
 	find $(SHARE) -type f -exec chmod 644 {} +
 	chmod 755 $(SHARE)/plymouth/make-images.py
-	jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), installOnUpdate: (.installOnUpdate // false), requires: (.requires // []), description}}) | from_entries' plugins/*/plugin.json >$(SHARE)/plugin-index.json
+	$(PLUGIN_INDEX) >$(SHARE)/plugin-index.json
 	chmod 644 $(SHARE)/plugin-index.json
 	install -d $(DESTDIR)/etc/xdg/quickshell
 	ln -sfn $(PREFIX)/share/fabric/shell $(DESTDIR)/etc/xdg/quickshell/fabric
@@ -89,6 +100,8 @@ check:
 	  h=$$(jq -r '.hypr // empty' $$f); [ -z "$$h" ] || [ -f "$$(dirname $$f)/$$h" ] || { echo "$$f: hypr file $$h missing"; exit 1; }; \
 	  jq -e '(.capture // []) | all(.id and .name and .command)' $$f >/dev/null || { echo "$$f: every capture mode needs id, name and command"; exit 1; }; \
 	  jq -e '(.setup == null or ((.setup.ready | type == "string") and (.setup.run | type == "string"))) and ((.setup != null) or ([.. | objects | select(.needsSetup)] | length == 0))' $$f >/dev/null || { echo "$$f: setup needs ready and run; needsSetup needs a setup"; exit 1; }; done
+	@jq -es 'map(.id) as $$ids | [.[].renamedFrom // [] | .[]] as $$old | ($$old | length) == ($$old | unique | length) and ($$ids - $$old) == $$ids and all(.[]; (.package.replaces // []) as $$r | all(.renamedFrom // [] | .[]; . as $$o | ($$o | test("^[a-z0-9][a-z0-9-]{0,39}$$")) and ($$r | index("fabric-plugin-" + $$o)) != null))' \
+	  plugins/*/plugin.json >/dev/null || { echo "renamedFrom: former ids are unique, no longer in use and named in package.replaces"; exit 1; }
 	@for d in plugins/*/; do id=$$(basename $$d); \
 	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \
 	  jq -e '(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$$")) and (.package.description | type == "string") and (.package.depends | type == "array")' $$d/plugin.json >/dev/null || \
@@ -107,6 +120,7 @@ check:
 	@python3 tests/monitor.py
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py
+	@python3 tests/bar.py
 	@bash tests/backups.sh
 	@if [ -x $(QMLLINT) ]; then \
 	  for f in $$(find shell plugins -name '*.qml'); do \

@@ -46,6 +46,9 @@
 #     "tier": "core" | "addon",
 #     "installOnUpdate": true,                   core plugin delivered once to existing systems
 #     "requires": [ "browser" ],                 plugins it needs
+#     "renamedFrom": [ "old-id" ],               every former id of a Fabric plugin; its
+#                                  history, choices, copies and bar entries carry
+#                                  over. Read from the packaged index only.
 #     "description": "One sentence.",
 #     "widgets": { "button": "Button.qml" },    bar widgets, as "example.button" in bar.json
 #                                               (a widget named like the plugin: "example")
@@ -85,7 +88,9 @@
 # Plugins come from /usr/share/fabric/plugins/<id> (packages, fabric-plugin-<id>)
 # and ~/.local/share/fabric/plugins/<id> (the user's own; same id wins).
 # Which are switched off is the user's ~/.config/fabric/plugins.json
-# ({"disabled": [ids]}); the shell follows that file live.
+# ({"disabled": [ids]}); the shell follows that file live. A disabled former
+# id keeps a renamed plugin off until "enabled" names the current one, which
+# 'enable' writes then.
 # The plugin API this Fabric OS offers is 1; a plugin for another api is
 # listed but not loaded.
 set -euo pipefail
@@ -189,7 +194,7 @@ remove() {
   reg=$(registry)
   if [[ $(jq -r --arg id "$id" '.[$id].own' <<<"$reg") == true ]]; then
     local dir; dir=$(jq -r --arg id "$id" '.[$id].dir' <<<"$reg")
-    if [[ -d $SYSTEM/$id ]]; then
+    if [[ -d $SYSTEM/$id ]] || jq -e --arg id "$id" 'any(.[]; .supersededBy == $id)' <<<"$reg" >/dev/null; then
       echo "$id: your copy in $dir is in use; without it the packaged plugin takes over again."
     else
       echo "$id is your own plugin in $dir."
@@ -232,6 +237,9 @@ fork() {
   src=$SYSTEM/$id dst=$OWN/$id
   [[ -f $src/plugin.json ]] || fab_die "no packaged plugin '$id' to fork"
   [[ ! -e $dst ]] || fab_die "$dst exists already: that is your copy"
+  local other
+  other=$(registry | jq -r --arg id "$id" '.[$id].supersededBy // ""') || return 1
+  [[ -z $other ]] || fab_die "your copy '$other' is used in place of $id already"
   mkdir -p "$OWN"
   cp -R "$src" "$dst"
   manifest=$(jq -e 'objects | . + {forkedFrom: (.version // "?")}' "$dst/plugin.json") ||
@@ -249,6 +257,9 @@ new() {
   valid_id "$id"
   dst=$OWN/$id
   [[ ! -e $dst && ! -e $SYSTEM/$id ]] || fab_die "a plugin '$id' exists already"
+  if [[ -f $INDEX ]] && jq -e --arg id "$id" 'any(.[]; (.renamedFrom // []) | index($id))' "$INDEX" >/dev/null; then
+    fab_die "'$id' is the former id of a Fabric plugin; choose another"
+  fi
   name=$(sed -E 's/(^|-)([a-z])/\U\2/g' <<<"$id")
   mkdir -p "$dst"
   local manifest
@@ -304,8 +315,8 @@ EOF
 adopt() {
   local data pending id exclusions=()
   config strict features >/dev/null || return 2
-  data=$(config strict plugins) || return 2
-  mapfile -t exclusions < <(jq -r '.disabled[]' <<<"$data")
+  data=$(config exclusions plugins) || return 2
+  mapfile -t exclusions < <(jq -r '.[]' <<<"$data")
   pending=$("${FABRIC_DELIVERY:-/usr/lib/fabric/fabric-delivery}" check "$INDEX" "${exclusions[@]}") || return 2
   if [[ ${1:-} == --check ]]; then
     [[ -n $pending ]] || return 1
@@ -445,6 +456,10 @@ act() {
   case $what in
     on)
       if [[ $enabled == true ]]; then details "$id" "$reg"; return; fi
+      # Refused with the reason before the password is asked for.
+      if jq -e --arg id "$id" '.[$id].supersededBy as $o | $o and .[$o].enabled != false' <<<"$reg" >/dev/null; then
+        save_disabled enable "$id" || return 1
+      fi
       mapfile -t req < <(jq -r --arg id "$id" '.[$id].requires[]' <<<"$reg")
       for d in "${req[@]}"; do
         if ! jq -e --arg d "$d" 'has($d)' <<<"$reg" >/dev/null; then missing+=("$d")

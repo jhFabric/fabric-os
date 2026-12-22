@@ -39,13 +39,21 @@ def trusted(path, kind):
 def catalogue(path):
     index = json.loads(path.read_text())
     require(isinstance(index, dict) and index, "invalid catalogue")
-    ids(list(index))
+    seen = ids(list(index))
     for plugin in index.values():
         require(isinstance(plugin, dict) and
                 all(isinstance(plugin.get(k, False), bool) for k in ("installOnUpdate", "fromCore"))
                 and plugin.get("tier", "addon") in ("addon", "core"), "invalid catalogue entry")
         ids(plugin.get("requires", []))
+        # One successor per former id, and never one that is still in use.
+        old = former(plugin)
+        require(not seen & old, "ambiguous plugin rename")
+        seen |= old
     return index
+
+
+def former(plugin):
+    return ids(plugin.get("renamedFrom", []))
 
 
 def default(plugin):
@@ -85,10 +93,31 @@ def installed():
     return {p[len(PREFIX):] for p in packages if p.startswith(PREFIX)}
 
 
+def carry(index, state, present):
+    """A renamed plugin keeps the history of its former ids.
+
+    pacman runs the removal hook for a replaced package too. An installed
+    successor proves the replacement, so only its absence keeps the removal.
+    """
+    known, delivered, removed = map(set, state)
+    for i, p in index.items():
+        old = former(p)
+        if old & known:
+            known.add(i)
+        if old & delivered:
+            delivered.add(i)
+        if i in present:
+            removed -= old
+        elif old & removed and not old & present:
+            removed.add(i)
+    return known, delivered, removed
+
+
 def plan(index, state, disabled, present):
     known, delivered, removed = state
+    # An installed former package is replaced by pacman's upgrade, not here.
     want = [i for i, p in index.items()
-            if i not in (disabled | present | removed) and
+            if i not in (disabled | present | removed) and not former(p) & present and
             ((default(p) and i not in delivered) or (p.get("fromCore") and i not in known))]
     # A new extraction must not pull back a deliberately removed prerequisite.
     while True:
@@ -101,7 +130,8 @@ def plan(index, state, disabled, present):
 def main(action, *args):
     if action == "check":
         index = catalogue(Path(args[0]))
-        print(" ".join(plan(index, read(index), ids(list(args[1:])), installed())))
+        present = installed()
+        print(" ".join(plan(index, carry(index, read(index), present), ids(list(args[1:])), present)))
         return
     require(os.geteuid() == OWNER, "administrator required")
     BASE.mkdir(mode=0o755, exist_ok=True)
@@ -116,6 +146,7 @@ def main(action, *args):
         removed.update(ids([line.strip().removeprefix(PREFIX) for line in sys.stdin]))
     elif action == "apply":
         present = installed()
+        known, delivered, removed = carry(index, (known, delivered, removed), present)
         want = plan(index, (known, delivered, removed), ids(list(args)), present)
         if want:
             subprocess.run([PACMAN, "-S", "--needed", "--noconfirm",

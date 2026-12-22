@@ -189,7 +189,7 @@ rename_fixture() {
   export FABRIC_TEST_PACKAGES=$tmp/packages FABRIC_TEST_PACMAN=$tmp/pacman
   export FABRIC_TEST_CALLS=$tmp/calls FABRIC_TEST_DOWNLOADS=$tmp/downloads
   export FABRIC_TEST_REMOVALS=$tmp/removals FABRIC_TEST_OFFLINE=$tmp/offline
-  export FABRIC_TEST_FAIL=$tmp/fail
+  export FABRIC_TEST_FAIL=$tmp/fail FABRIC_TEST_CATALOGUE=$tmp/catalogue
   mkdir -p "$HOME" "$XDG_STATE_HOME/fabric" "$XDG_CONFIG_HOME/fabric" \
     "$XDG_DATA_HOME" "$FABRIC_PLUGIN_SYSTEM" "$FABRIC_TEST_PACKAGES" "$tmp/catalogue"
   cat >"$FABRIC_TEST_PACMAN" <<'STUB'
@@ -213,6 +213,19 @@ case $1 in
     echo "$*" >>"$FABRIC_TEST_CALLS"
     [[ ! -f $FABRIC_TEST_FAIL ]] || exit 1
     for pkg in "$@"; do touch "$FABRIC_TEST_PACKAGES/${pkg#fabric/}"; done ;;
+  -Syu)
+    # A replaced package is on libalpm's remove list, so the real removal
+    # hook (PreTransaction, Remove) fires for it as well.
+    for manifest in "$FABRIC_TEST_CATALOGUE"/*/plugin.json; do
+      for old in $(jq -r '.package.replaces // [] | .[]' "$manifest"); do
+        [[ -f $FABRIC_TEST_PACKAGES/$old ]] || continue
+        echo "$old" | "$FABRIC_DELIVERY" remove
+        [[ ${2:-} != before-commit ]] || exit 1
+        rm "$FABRIC_TEST_PACKAGES/$old"
+        [[ ${2:-} != mid-commit ]] || exit 1
+        touch "$FABRIC_TEST_PACKAGES/fabric-plugin-$(jq -r .id "$manifest")"
+      done
+    done ;;
   *) exit 2 ;;
 esac
 STUB
@@ -250,15 +263,54 @@ rename_plugin() {
   jq -n --arg id "$id" --arg name "$name" --arg version "$version" \
     --arg widget "$widget" --arg qml "$qml" \
     '{id:$id,name:$name,version:$version,api:1,tier:"core",fromCore:true,
-      widgets:{($widget):$qml},hypr:"keys.lua"}' >"$directory/plugin.json"
+      widgets:{($widget):$qml},hypr:"keys.lua"}
+     + if $id == "agents" then {renamedFrom:["claude"],
+         package:{replaces:["fabric-plugin-claude"]}} else {} end' >"$directory/plugin.json"
   printf 'import QtQuick\nItem {}\n' >"$directory/$qml"
   printf '%s\n' '-- synthetic fixture' >"$directory/keys.lua"
 }
 
 rename_index() {
-  jq -s 'map({key:.id,value:{name,tier:(.tier // "addon"),
-    fromCore:(.fromCore // false),installOnUpdate:(.installOnUpdate // false),
-    requires:(.requires // []),description}}) | from_entries' "$@" >"$FABRIC_PLUGIN_INDEX"
+  # The packaged rule, applied to exactly the manifests named.
+  local manifest
+  rm -rf "$tmp/published"
+  for manifest in "$@"; do
+    mkdir -p "$tmp/published/$(basename "$(dirname "$manifest")")"
+    cp "$manifest" "$tmp/published/$(basename "$(dirname "$manifest")")/"
+  done
+  make -s plugin-index OUT="$FABRIC_PLUGIN_INDEX" PLUGINS="$tmp/published"
+}
+
+# The machine moves from the claude catalogue to the agents one.
+rename_catalogue() {
+  rm -rf "$tmp/catalogue/claude" "$FABRIC_PLUGIN_SYSTEM/claude"
+  rename_plugin "$tmp/catalogue" agents agents 0.5.0
+  rename_index "$tmp/catalogue/agents/plugin.json"
+}
+
+rename_old_catalogue() {
+  rename_fixture
+  rename_plugin "$tmp/catalogue" claude claude 0.4.0
+  rename_index "$tmp/catalogue/claude/plugin.json"
+}
+
+# Neither account has anything to adopt, nothing is installed by it.
+rename_assert_quiet() {
+  local rc pending
+  for account in adopt_plugins "other adopt"; do
+    rc=0
+    pending=$($account --check) || rc=$?
+    if [[ $rc != 1 || -n $pending ]]; then
+      printf '%s: unexpected plan rc=%d pending=%s\n' "$account" "$rc" "$pending" >&2
+      return 1
+    fi
+    $account
+    $account
+  done
+  if [[ -e $FABRIC_TEST_CALLS ]]; then
+    echo 'the package dummy observed an installation' >&2
+    return 1
+  fi
 }
 
 rename_assert_state() {
@@ -410,18 +462,202 @@ rename_removed_claude_case() (
   exit "$failed"
 )
 
-rename_never_installed_control_case() (
+# Never offered under either id: the journal knows an unrelated catalogue.
+rename_never_offered_control_case() (
   set -euo pipefail
-  rename_fixture
-  rename_plugin "$tmp/catalogue" claude claude 0.4.0
-  rename_index "$tmp/catalogue/claude/plugin.json"
+  for start in init fresh; do
+    rename_fixture
+    rename_plugin "$tmp/catalogue" independent independent 1.0.0
+    rename_index "$tmp/catalogue/independent/plugin.json"
+    "$FABRIC_DELIVERY" "$start"
+    rename_catalogue
+    [[ $(adopt_plugins --check) == agents ]]
+    touch "$FABRIC_TEST_FAIL"
+    if adopt_plugins; then exit 1; fi
+    [[ $(other adopt --check) == agents ]]
+    rm "$FABRIC_TEST_FAIL"
+    adopt_plugins
+    [[ -f $FABRIC_TEST_PACKAGES/fabric-plugin-agents ]]
+    [[ $(wc -l <"$FABRIC_TEST_CALLS") == 2 ]]
+    rm "$FABRIC_TEST_CALLS"
+    rename_assert_quiet
+    rm -rf "$tmp"
+  done
+)
+
+# init meets a machine with a past. An absent claude may have been removed
+# before the journal existed, so its successor is not a new feature.
+rename_conservative_init_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  echo claude >"$XDG_STATE_HOME/fabric/plugins-known"
   "$FABRIC_DELIVERY" init
-  rename_plugin "$tmp/catalogue" agents agents 0.5.0
-  rename_index "$tmp/catalogue/agents/plugin.json"
-  pending=$(adopt_plugins --check)
-  [[ $pending == agents ]]
+  rename_catalogue
+  rename_assert_quiet
+  # Not even once the renamed plugin becomes a flagged default.
+  jq '.agents.installOnUpdate = true' "$FABRIC_PLUGIN_INDEX" >"$tmp/flagged"
+  mv "$tmp/flagged" "$FABRIC_PLUGIN_INDEX"
+  rename_assert_quiet
+  [[ $(<"$XDG_STATE_HOME/fabric/plugins-known") == claude ]]
+)
+
+# A fresh machine left claude out. A rename alone offers nothing, a later
+# promotion to a flagged default still arrives, as it does without a rename.
+rename_fresh_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  "$FABRIC_DELIVERY" fresh
+  rename_catalogue
+  rename_assert_quiet
+  jq '.agents.installOnUpdate = true' "$FABRIC_PLUGIN_INDEX" >"$tmp/flagged"
+  mv "$tmp/flagged" "$FABRIC_PLUGIN_INDEX"
+  [[ $(adopt_plugins --check) == agents ]]
   adopt_plugins
   [[ -f $FABRIC_TEST_PACKAGES/fabric-plugin-agents ]]
+)
+
+# Without a journal personal files decide nothing for the machine, and a
+# damaged journal stops adoption without a package operation.
+rename_missing_and_damaged_history_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  rename_catalogue
+  rename_assert_quiet
+  rm -rf "$tmp/machine"
+  echo unrelated >"$XDG_STATE_HOME/fabric/plugins-known"
+  echo unrelated >"$XDG_STATE_HOME/fabric/plugins-delivered"
+  rename_assert_quiet
+  state=$tmp/machine/plugin-delivery.json
+  for damage in '{' '{"schema":1,"known":[],"delivered":[]}' '{"schema":2}'; do
+    echo "$damage" >"$state"
+    if adopt_plugins; then exit 1; fi
+    if other adopt; then exit 1; fi
+    [[ $(<"$state") == "$damage" && ! -e $FABRIC_TEST_CALLS ]]
+  done
+)
+
+rename_package_upgrade_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  touch "$FABRIC_TEST_PACKAGES/fabric-plugin-claude"
+  "$FABRIC_DELIVERY" init
+  adopt_plugins
+  rename_catalogue
+  # The new catalogue is there while the old package still is: pacman's own
+  # upgrade replaces it, adoption must not install into the conflict.
+  rename_assert_quiet
+  # Interrupted after the hook, before the commit. The retry replaces it.
+  if "$FABRIC_TEST_PACMAN" -Syu before-commit; then exit 1; fi
+  jq -e '.removed == ["claude"]' "$tmp/machine/plugin-delivery.json" >/dev/null
+  rename_assert_quiet
+  [[ -f $FABRIC_TEST_PACKAGES/fabric-plugin-claude ]]
+  "$FABRIC_TEST_PACMAN" -Syu
+  rename_plugin "$FABRIC_PLUGIN_SYSTEM" agents agents 0.5.0
+  [[ -f $FABRIC_TEST_PACKAGES/fabric-plugin-agents && ! -e $FABRIC_TEST_PACKAGES/fabric-plugin-claude ]]
+  rename_assert_quiet
+  rename_assert_state agents true
+  # The installed successor proves that nobody removed the plugin.
+  jq -e '.removed == [] and (.known | index("agents"))' "$tmp/machine/plugin-delivery.json" >/dev/null
+  # A deliberate removal afterwards counts as before.
+  bash bin/fabric-plugin remove agents <<<y
+  rm -rf "$FABRIC_PLUGIN_SYSTEM/agents"
+  rename_assert_quiet
+  [[ ! -e $FABRIC_TEST_PACKAGES/fabric-plugin-agents ]]
+)
+
+# pacman dies between removing the old and unpacking the new package. The
+# journal cannot tell this from a removal: nothing comes back by itself, an
+# explicit installation is respected.
+rename_interrupted_commit_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  touch "$FABRIC_TEST_PACKAGES/fabric-plugin-claude"
+  "$FABRIC_DELIVERY" init
+  rename_catalogue
+  if "$FABRIC_TEST_PACMAN" -Syu mid-commit; then exit 1; fi
+  rename_assert_quiet
+  jq -e '.removed == ["agents","claude"]' "$tmp/machine/plugin-delivery.json" >/dev/null
+  touch "$FABRIC_TEST_PACKAGES/fabric-plugin-agents"
+  rename_plugin "$FABRIC_PLUGIN_SYSTEM" agents agents 0.5.0
+  rename_assert_quiet
+  [[ -f $FABRIC_TEST_PACKAGES/fabric-plugin-agents ]]
+  rename_assert_state agents true
+)
+
+# One account's old disable keeps its own adoption from installing agents
+# and says nothing about the other account's.
+rename_user_separation_case() (
+  set -euo pipefail
+  rename_fixture
+  rename_plugin "$tmp/catalogue" independent independent 1.0.0
+  rename_index "$tmp/catalogue/independent/plugin.json"
+  "$FABRIC_DELIVERY" fresh
+  rename_catalogue
+  printf '%s\n' '{"disabled":["claude"]}' >"$XDG_CONFIG_HOME/fabric/plugins.json"
+  cp "$XDG_CONFIG_HOME/fabric/plugins.json" "$tmp/choices-before"
+  if adopt_plugins --check; then exit 1; else [[ $? == 1 ]]; fi
+  adopt_plugins
+  [[ ! -e $FABRIC_TEST_CALLS ]]
+  if grep -Eq 'claude|agents' "$tmp/machine/plugin-delivery.json"; then
+    echo 'a personal choice reached the machine journal' >&2
+    exit 1
+  fi
+  [[ $(other adopt --check) == agents ]]
+  other adopt
+  rename_plugin "$FABRIC_PLUGIN_SYSTEM" agents agents 0.5.0
+  other list --json | jq -e '.agents.enabled' >/dev/null
+  rename_assert_state agents false
+  other disable agents
+  other enable agents
+  rename_assert_state agents false
+  bash bin/fabric-plugin enable agents
+  other disable agents
+  rename_assert_state agents true
+  bash bin/fabric-plugin disable agents
+  jq -e '.disabled | index("claude")' "$XDG_CONFIG_HOME/fabric/plugins.json" >/dev/null
+)
+
+# An explicit later choice also counts before the package is there.
+rename_enabled_before_delivery_case() (
+  set -euo pipefail
+  rename_fixture
+  rename_plugin "$tmp/catalogue" independent independent 1.0.0
+  rename_index "$tmp/catalogue/independent/plugin.json"
+  "$FABRIC_DELIVERY" fresh
+  rename_catalogue
+  printf '%s\n' '{"disabled":["claude"],"enabled":["agents"]}' >"$XDG_CONFIG_HOME/fabric/plugins.json"
+  [[ $(adopt_plugins --check) == agents ]]
+)
+
+# Only the packaged index speaks for the machine, and an ambiguous one is
+# refused before any package operation or journal change.
+rename_trust_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  touch "$FABRIC_TEST_PACKAGES/fabric-plugin-claude"
+  "$FABRIC_DELIVERY" init
+  bash bin/fabric-plugin list >/dev/null
+  rename_plugin "$FABRIC_PLUGIN_SYSTEM" claude claude 0.4.0
+  bash bin/fabric-plugin remove claude <<<y
+  rename_plugin "$tmp/catalogue" independent independent 1.0.0
+  rename_index "$tmp/catalogue/independent/plugin.json"
+  mkdir -p "$XDG_DATA_HOME/fabric/plugins"
+  rename_plugin "$XDG_DATA_HOME/fabric/plugins" independent independent 9.0.0
+  personal=$XDG_DATA_HOME/fabric/plugins/independent/plugin.json
+  jq '.renamedFrom = ["claude"] | .package.replaces = ["fabric-plugin-claude"]' "$personal" >"$tmp/personal"
+  mv "$tmp/personal" "$personal"
+  [[ $(adopt_plugins --check) == independent ]]
+  cp "$tmp/machine/plugin-delivery.json" "$tmp/journal-before"
+  for index in '{"a":{"renamedFrom":["claude"]},"b":{"renamedFrom":["claude"]}}' \
+               '{"a":{"renamedFrom":["b"]},"b":{"renamedFrom":["a"]}}' \
+               '{"a":{"renamedFrom":["a"]}}' '{"a":{"renamedFrom":"claude"}}'; do
+    echo "$index" >"$FABRIC_PLUGIN_INDEX"
+    if "$FABRIC_DELIVERY" check "$FABRIC_PLUGIN_INDEX"; then exit 1; fi
+    if "$FABRIC_DELIVERY" apply; then exit 1; fi
+    if other adopt; then exit 1; fi
+  done
+  cmp "$tmp/journal-before" "$tmp/machine/plugin-delivery.json"
+  [[ ! -e $FABRIC_TEST_CALLS ]]
 )
 
 rename_explicit_later_enable_case() (
@@ -484,7 +720,15 @@ run_rename_case 'T04 mixed old and new disabled IDs are idempotent' rename_mixed
 run_rename_case 'T05 old personal fork retains priority without duplicate delivery' rename_old_fork_case
 run_rename_case 'T05 new personal fork retains priority and contents' rename_new_fork_case
 run_rename_case 'T06 removed claude is not reinstalled as agents' rename_removed_claude_case
-run_rename_case 'T06 never-installed control follows normal delivery' rename_never_installed_control_case
+run_rename_case 'T06/M05 never offered under either ID follows normal delivery' rename_never_offered_control_case
+run_rename_case 'M05 conservative init does not offer a renamed plugin' rename_conservative_init_case
+run_rename_case 'M05 fresh machine keeps later promotions eligible' rename_fresh_case
+run_rename_case 'M05 legacy, missing and damaged history install nothing' rename_missing_and_damaged_history_case
+run_rename_case 'M04/M09 package upgrade, interruption and later removal' rename_package_upgrade_case
+run_rename_case 'M09 commit interrupted after the old package went' rename_interrupted_commit_case
+run_rename_case 'M06 personal choices stay personal across adoption' rename_user_separation_case
+run_rename_case 'M02 explicit choice counts before delivery' rename_enabled_before_delivery_case
+run_rename_case 'M08 personal manifests and ambiguous indexes decide nothing' rename_trust_case
 run_rename_case 'T08 explicit later enable and disable survive adopt' rename_explicit_later_enable_case
 run_rename_case 'T09 repeat, fresh state, layout and user isolation' rename_repeat_fresh_and_users_case
 

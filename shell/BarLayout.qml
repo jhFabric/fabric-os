@@ -35,6 +35,17 @@ Singleton {
     indicators = pick("indicators", {})
   }
 
+  // True for an entry that names a renamed plugin by its other id while the
+  // layout also names it by the id in use: it is shown once, there.
+  function redundant(ref) {
+    const target = Plugins.find(ref)
+    if (!target.moved || !target.url) return false
+    return [left, center, right].some(group => (group || []).some(e => {
+      const other = Plugins.find(typeof e === "string" ? e : (e && e.type !== "button" && e.id) || "")
+      return !other.moved && other.url === target.url
+    }))
+  }
+
   // "~/x" → "$HOME/x" in a setting.
   function expand(v) {
     return (typeof v === "string" && v.startsWith("~/")) ? Quickshell.env("HOME") + v.slice(1) : v

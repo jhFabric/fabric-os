@@ -5,6 +5,9 @@
   "api": 1,
   "tier": "core",
   "fromCore": true,
+  "renamedFrom": [
+    "claude"
+  ],
   "description": "Start and resume Claude Code, Codex and Mistral Vibe sessions from the bar.",
   "widgets": {
     "agents": "Agents.qml"

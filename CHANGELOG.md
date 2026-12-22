@@ -20,8 +20,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   workspace `~/Agents/Mistral`, no usage bars). Every provider now opens in
   its workspace under `~/Agents/` (`~/Agents/Claude`, `~/Agents/Codex`), so
   personal launcher overrides for the old `~/Claude` and `~/Codex` paths are
-  no longer needed. Bar layouts that listed the widget id `claude` must
-  rename it to `agents`.
+  no longer needed. A bar layout that lists the widget id `claude` shows the
+  renamed widget.
 - Bluetooth panel: a × on a paired device removes its pairing; a right click
   no longer forgets the device.
 
@@ -38,6 +38,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - Damaged personal configuration keeps the last validated choices where
   available. Settings writers and `fab_json_set` refuse damaged originals.
   Invalid plugin contributions and Lua errors have narrower failure boundaries.
+- A renamed plugin keeps its history: one that was switched off or removed
+  under its old id stays off or removed, your own copy under the old id is
+  used instead of the packaged plugin, and bar entries keep working.
 - Package removals survive another user's update. Earlier installations keep
   their installed set when personal delivery histories disagree or are absent.
 - Setup preserves original backups across repeated changes. Boot edits check
