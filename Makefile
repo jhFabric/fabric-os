@@ -114,6 +114,8 @@ check:
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
 	@bash tests/agents.sh
 	@python3 tests/install-prerequisites.py
+	@python3 tests/fabric-setup-repo.py
+	@python3 tests/repo-sync-real.py
 	@FABRIC_SH=share/sh bash tests/plugin-adopt.sh
 	@python3 tests/keybindings.py
 	@python3 tests/theme.py

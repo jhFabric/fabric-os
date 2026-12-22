@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# fabric-repo-sync — fetch the [fabric] sync database when it is missing.
+# Internal helper of fabric-setup, which speaks in its voice; not a command.
+#
+#   fabric-repo-sync /etc/pacman.conf
+#
+# After fabric-setup added the signing key and the [fabric] section, every
+# pacman -S fails with "could not find database" until the [fabric] database
+# exists. This helper fetches exactly that database and nothing else:
+#
+# - When sync/fabric.db is already there, nothing happens.
+# - Otherwise pacman -Sy runs with a temporary configuration that holds only
+#   [options] (Architecture, and SigLevel when the configuration sets it) and
+#   the [fabric] section verbatim, so a user-adjusted Server or SigLevel
+#   applies unchanged. core and extra are not in it and are never refreshed
+#   (a lone refresh of them risks a partial upgrade); no package is installed
+#   or updated.
+# - The download goes to a temporary dbpath and is moved into place only
+#   after pacman succeeded. pacman keeps a failed download in its dbpath, so
+#   this is what keeps an incomplete or unverified database out of the real
+#   one.
+# - On network or signature failure one clear line names the problem and the
+#   remedy and the exit code is 1; fabric-setup continues, and its next run
+#   retries because the database is still missing.
+#
+# All paths come from the given configuration ([options] DBPath, GPGDir,
+# LogFile; pacman's defaults when unset), so a test can point every path at a
+# temporary directory. A relative Include inside [fabric] would resolve
+# against the temporary configuration's directory; [fabric] sections use
+# Server lines, which are unaffected.
+set -euo pipefail
+
+conf=${1:?usage: fabric-repo-sync PACMAN_CONF}
+
+# The value of an [options] key, empty when unset or commented out.
+option() {
+  awk -v key="$1" '
+    /^\[/ { inopts = ($0 ~ /^\[options\][[:space:]]*$/) ; next }
+    inopts && $0 ~ "^[[:space:]]*" key "[[:space:]]*=" {
+      line = $0
+      sub(/^[^=]*=[[:space:]]*/, "", line)
+      sub(/[[:space:]]*$/, "", line)
+      print line
+      exit
+    }
+  ' "$conf"
+}
+
+# The [fabric] section verbatim (first one only), empty when there is none.
+section=$(awk '
+  /^\[/ {
+    if (inrepo) exit
+    inrepo = ($0 ~ /^\[fabric\][[:space:]]*$/)
+  }
+  inrepo { print }
+' "$conf")
+[[ -n $section ]] || exit 0  # no [fabric] repository (--no-repo): nothing to do
+
+dbpath=$(option DBPath);    dbpath=${dbpath:-/var/lib/pacman}
+gpgdir=$(option GPGDir);    gpgdir=${gpgdir:-/etc/pacman.d/gnupg}
+logfile=$(option LogFile);  logfile=${logfile:-/var/log/pacman.log}
+arch=$(option Architecture); arch=${arch:-auto}
+siglevel=$(option SigLevel)
+
+dbpath=${dbpath%/}
+if [[ -e $dbpath/sync/fabric.db ]]; then
+  echo "  [fabric] database present; nothing to do"
+  exit 0
+fi
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+mkdir -p "$tmp/db" "$tmp/cache"
+
+{
+  echo "[options]"
+  echo "Architecture = $arch"
+  [[ -z $siglevel ]] || echo "SigLevel = $siglevel"
+  echo
+  printf '%s\n' "$section"
+} >"$tmp/pacman.conf"
+
+if ! output=$(pacman -Sy --config "$tmp/pacman.conf" \
+    --dbpath "$tmp/db" --cachedir "$tmp/cache" \
+    --gpgdir "$gpgdir" --logfile "$logfile" 2>&1); then
+  if grep -qiE 'signature|pgp|siglevel|key .* unknown' <<<"$output"; then
+    problem="signature verification failed"
+    remedy="check the repository key and signature"
+  else
+    problem="download failed (network or server unreachable)"
+    remedy="check the network connection"
+  fi
+  echo "fabric-setup: [fabric] database not synced: $problem; no incomplete database was left behind. Remedy: $remedy, then re-run sudo fabric-setup" >&2
+  exit 1
+fi
+
+[[ -f $tmp/db/sync/fabric.db ]] || {
+  echo "fabric-setup: [fabric] database not synced: pacman succeeded but no database arrived. Remedy: re-run sudo fabric-setup" >&2
+  exit 1
+}
+mkdir -p "$dbpath/sync"
+install -m 644 "$tmp/db/sync/fabric.db" "$dbpath/sync/.fabric.db.fabric-setup"
+[[ ! -f $tmp/db/sync/fabric.db.sig ]] || \
+  install -m 644 "$tmp/db/sync/fabric.db.sig" "$dbpath/sync/.fabric.db.sig.fabric-setup"
+mv -T "$dbpath/sync/.fabric.db.fabric-setup" "$dbpath/sync/fabric.db"
+[[ ! -f $dbpath/sync/.fabric.db.sig.fabric-setup ]] || \
+  mv -T "$dbpath/sync/.fabric.db.sig.fabric-setup" "$dbpath/sync/fabric.db.sig"
+echo "  [fabric] database synced (only [fabric]; core and extra untouched, no package installed)"

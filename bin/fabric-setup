@@ -40,7 +40,8 @@ done
 umask 022
 [[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
 
-files=/usr/lib/fabric/fabric-host-files
+lib=/usr/lib/fabric
+files=$lib/fabric-host-files
 put() { "$files" put "$1" "$2"; }
 exec 9>/run/fabric-setup.lock
 flock -n 9 || { echo "fabric-setup already running" >&2; exit 1; }
@@ -184,6 +185,14 @@ if (( repo )); then
     put "$tmp" "$conf"
     echo "  $conf: [fabric]"
   fi
+  # The section alone leaves every pacman -S failing with "could not find
+  # database": the [fabric] database must exist first. Fetch only that
+  # database when it is missing — never core or extra (a lone refresh of
+  # them risks a partial upgrade) and never a package. A user-adjusted
+  # [fabric] section keeps its Server and SigLevel; on failure the helper
+  # names problem and remedy in one line and setup continues (the next run
+  # retries, because the database is still missing).
+  "$lib/fabric-repo-sync" "$conf" || true
 fi
 
 fab_step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"

@@ -82,6 +82,15 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   adapter is now made pairable before scanning and pairing.
 - Fastfetch shows its full system summary alongside the themed logo again,
   including when launched from the System Manager menu.
+- `fabric-setup` syncs the `[fabric]` database right after adding the
+  repository, so `pacman -S` works immediately after setup instead of failing
+  with "could not find database". Only `[fabric]` is fetched, through a
+  temporary configuration and dbpath: `core` and `extra` stay byte-identical
+  (no partial-upgrade risk), no package is installed or updated, a
+  user-adjusted `[fabric]` section keeps its `Server` and `SigLevel`, and a
+  network or signature failure leaves no incomplete database behind but names
+  problem and remedy in one line while setup continues. `--no-repo` still
+  changes nothing.
 
 ## 0.2.0 — 2026-12-18
 
