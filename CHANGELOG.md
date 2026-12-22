@@ -26,6 +26,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Virtual machines 0.10.2 keeps virgl acceleration while displaying the
+  installer on mixed NVIDIA and Mesa hosts. Open upgrades previous local
+  SPICE GL guests at cold start.
 - Virtual machines 0.10.1 opens Create as a regular window, keeps the form
   across workspace switches, wraps errors and prefers Mesa graphics for virgl.
 - Bluetooth panel: a removed device can be paired again after Scan. The

@@ -1,7 +1,7 @@
 {
   "id": "vm",
   "name": "Virtual machines",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "api": 1,
   "tier": "core",
   "description": "Virtual machines on libvirt: Menu › Toolbox › Virtual machines lists the machines (each with open, shut down, force off, delete), creates one from an ISO (memory, CPUs, disk, USB devices and a shared folder passed through), starts it in its window and shuts it down when the window closes.",
@@ -128,6 +128,8 @@
     "depends": [
       "libvirt",
       "qemu-desktop",
+      "qemu-ui-egl-headless",
+      "python",
       "virt-install",
       "virt-viewer",
       "dnsmasq",

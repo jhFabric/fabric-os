@@ -89,18 +89,20 @@ and spice-vdagent has none. It stays set up across restarts.
 
 ## Graphics
 
-A machine gets 3D graphics when this machine has a render node
-(`/dev/dri/by-path/*-render`): virtio-gpu with virgl (`--video
-virtio,accel3d=yes`), shown over SPICE with OpenGL and no network port
-(`listen=none`); the window takes it from libvirt (`virt-viewer --attach`).
-On multi-GPU hosts, Fabric prefers amdgpu, i915, xe or nouveau over the
-proprietary NVIDIA driver because QEMU can fail to initialize EGL on it.
-Without 3D the guest draws in software on QXL, and a Wayland desktop in it
-(Hyprland: Fabric OS, Omarchy) is so slow that its screen goes dark and
-comes back late. A Windows ISO keeps what osinfo gives it (Windows has no
-virgl driver). An older machine on QXL gets 3D the next time it is opened
-from off (not from *saved*: a device change needs a cold boot); if the
-change fails, it keeps its old graphics.
+For Linux guests, Create uses virtio-gpu with virgl when a render node
+is available. It prefers amdgpu, i915, xe or nouveau. Windows keeps the
+video model chosen by osinfo. The viewer connects locally through libvirt
+with `virt-viewer --attach`.
+
+With both a Mesa render node and the proprietary NVIDIA driver, the plugin
+uses QEMU's EGL headless backend on Mesa for 3D and sends the resulting
+frames over SPICE without direct GL sharing. This avoids a black viewer
+when NVIDIA cannot display the shared buffers. It costs a frame copy.
+Other hosts with a render node keep direct SPICE GL.
+
+Open applies the same choice to legacy QXL guests and upgrades the previous
+local SPICE GL layout on mixed hosts at cold start. A running or saved guest
+keeps its devices. Explicit 2D virtio configurations stay in 2D.
 
 ## What Create sets
 
