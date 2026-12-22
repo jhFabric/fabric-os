@@ -261,8 +261,8 @@ def former_ids(p):
 
 
 def renames():
-    """{current id: [former ids]} from the packaged index. Manifests, which a
-    user can write, are never asked. None when the index cannot be trusted."""
+    """{current id: [former ids]} from the packaged index. Personal manifests are
+    never asked. None when the index cannot be trusted."""
     try:
         index = load(INDEX)
         require(isinstance(index, dict) and index and all(map(identifier, index)))
@@ -289,6 +289,7 @@ def renames():
                 # replaced plugin package may be a rename that got lost.
                 package = p.get("package")
                 replaced = package.get("replaces") if isinstance(package, dict) else None
+                require(isinstance(replaced, (list, type(None))))
                 claims.update(r.removeprefix("fabric-plugin-") for r in replaced or []
                               if isinstance(r, str) and r.startswith("fabric-plugin-"))
             require(claims <= set(names.get(k, [])))

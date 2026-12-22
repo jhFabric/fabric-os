@@ -730,6 +730,10 @@ class PluginRenameRegression(unittest.TestCase):
             self.assertFalse(registry["agents"]["enabled"])
             self.assertIn("plugin renames unknown", stderr)
 
+        self.package("agents", package={"replaces": 1})
+        self.set_index('{"agents":{}}')
+        self.assertIn("plugin renames unknown", self.listing()[1])
+
     def test_i07_catalogue_and_installed_set_may_differ(self):
         self.package_agents()
         self.package("retired")                       # installed, dropped from the catalogue
