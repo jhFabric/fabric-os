@@ -126,7 +126,9 @@ other adopt
 [[ ! -e $tmp/packages/fabric-plugin-optional ]]
 echo "plugin choices across package changes: ok"
 # A local preference cannot influence another account's eligibility.
-echo '{"later":{"tier":"core","installOnUpdate":true}}' >"$FABRIC_PLUGIN_INDEX"
+# The journal holds removals this catalogue no longer lists, so the entry has
+# to say, as the packaged rule always does, that it is not one of them renamed.
+echo '{"later":{"tier":"core","installOnUpdate":true,"renamedFrom":[]}}' >"$FABRIC_PLUGIN_INDEX"
 echo '{"disabled":["later"]}' >"$XDG_CONFIG_HOME/fabric/plugins.json"
 adopt_plugins
 [[ ! -e $tmp/packages/fabric-plugin-later ]]
@@ -660,6 +662,79 @@ rename_trust_case() (
   [[ ! -e $FABRIC_TEST_CALLS ]]
 )
 
+# A catalogue the helper cannot rely on plans, installs and records nothing,
+# for neither account. A personal manifest does not make up for it.
+index_unreliable_case() (
+  set -euo pipefail
+  rename_old_catalogue
+  touch "$FABRIC_TEST_PACKAGES/fabric-plugin-claude"
+  "$FABRIC_DELIVERY" init
+  echo fabric-plugin-claude | "$FABRIC_DELIVERY" remove
+  rm "$FABRIC_TEST_PACKAGES/fabric-plugin-claude"
+  rename_catalogue
+  good=$(<"$FABRIC_PLUGIN_INDEX")
+  rename_plugin "$XDG_DATA_HOME/fabric/plugins" agents agents 9.0.0
+  printf '%s\n' '{"disabled":["claude"]}' >"$XDG_CONFIG_HOME/fabric/plugins.json"
+  cp "$XDG_CONFIG_HOME/fabric/plugins.json" "$tmp/choices-before"
+  cp "$tmp/machine/plugin-delivery.json" "$tmp/journal-before"
+  flagged='"tier":"core","installOnUpdate":true'
+  for index in '' '{' '[]' '{}' '{"new":[]}' "{\"new\":{$flagged},\"new\":{$flagged}}" \
+               "{\"new\":{$flagged},\"../x\":{}}" "{\"new\":{$flagged,\"renamedFrom\":null}}" \
+               "{\"new\":{$flagged,\"renamedFrom\":[\"old\",\"old\"]}}" \
+               "{\"new\":{$flagged,\"renamedFrom\":[\"new\"]}}" \
+               "{\"new\":{$flagged,\"renamedFrom\":[\"old\"]},\"b\":{\"renamedFrom\":[\"old\"]}}" \
+               '{"new":{"tier":"core","installOnUpdate":"yes"}}' '{"new":{"tier":"other"}}' \
+               "{\"agents\":{$flagged}}" '{"agents":{"tier":"core","fromCore":true}}'; do
+    echo "$index" >"$FABRIC_PLUGIN_INDEX"
+    for run in "$FABRIC_DELIVERY check $FABRIC_PLUGIN_INDEX" "$FABRIC_DELIVERY apply" \
+               "adopt_plugins --check" adopt_plugins "other adopt --check" "other adopt"; do
+      rc=0
+      out=$($run 2>/dev/null) || rc=$?
+      if [[ $rc == 0 || -n $out ]]; then
+        printf 'accepted by %s: %s\n' "$run" "$index" >&2
+        exit 1
+      fi
+    done
+    [[ ! -e $FABRIC_TEST_CALLS && ! -e $FABRIC_TEST_DOWNLOADS ]]
+    cmp "$tmp/journal-before" "$tmp/machine/plugin-delivery.json"
+    cmp "$tmp/choices-before" "$XDG_CONFIG_HOME/fabric/plugins.json"
+  done
+  # Repaired: the removal still holds, twice and for both accounts.
+  echo "$good" >"$FABRIC_PLUGIN_INDEX"
+  rename_assert_quiet
+  [[ ! -e $FABRIC_TEST_PACKAGES/fabric-plugin-agents ]]
+  rename_assert_state agents false
+)
+
+# The installed manifest shows that the catalogue lost the rename. Nothing
+# else is delivered from it either, and the repair resumes normal delivery.
+index_incomplete_case() (
+  set -euo pipefail
+  rename_fixture
+  rename_plugin "$tmp/catalogue" agents agents 0.5.0
+  rename_plugin "$FABRIC_PLUGIN_SYSTEM" agents agents 0.5.0
+  rename_index "$tmp/catalogue/agents/plugin.json"
+  touch "$FABRIC_TEST_PACKAGES/fabric-plugin-agents"
+  "$FABRIC_DELIVERY" init
+  printf '%s\n' '{"disabled":["claude"]}' >"$XDG_CONFIG_HOME/fabric/plugins.json"
+  rename_plugin "$tmp/catalogue" independent independent 1.0.0
+  cp "$tmp/machine/plugin-delivery.json" "$tmp/journal-before"
+  rename_index "$tmp/catalogue/independent/plugin.json"
+  for run in "adopt_plugins --check" adopt_plugins "other adopt --check" "other adopt"; do
+    if $run; then echo "accepted by $run" >&2; exit 1; fi
+  done
+  rename_assert_state agents false
+  [[ ! -e $FABRIC_TEST_CALLS ]]
+  cmp "$tmp/journal-before" "$tmp/machine/plugin-delivery.json"
+  rename_index "$tmp/catalogue/agents/plugin.json" "$tmp/catalogue/independent/plugin.json"
+  [[ $(adopt_plugins --check) == independent ]]
+  adopt_plugins
+  other adopt
+  [[ $(<"$FABRIC_TEST_CALLS") == fabric/fabric-plugin-independent ]]
+  rename_assert_state agents false
+  other list --json | jq -e '.agents.enabled' >/dev/null
+)
+
 rename_explicit_later_enable_case() (
   set -euo pipefail
   rename_fixture
@@ -729,6 +804,8 @@ run_rename_case 'M09 commit interrupted after the old package went' rename_inter
 run_rename_case 'M06 personal choices stay personal across adoption' rename_user_separation_case
 run_rename_case 'M02 explicit choice counts before delivery' rename_enabled_before_delivery_case
 run_rename_case 'M08 personal manifests and ambiguous indexes decide nothing' rename_trust_case
+run_rename_case 'I04/I08 unreliable catalogue plans and records nothing' index_unreliable_case
+run_rename_case 'I02/I08 incomplete catalogue is refused until repaired' index_incomplete_case
 run_rename_case 'T08 explicit later enable and disable survive adopt' rename_explicit_later_enable_case
 run_rename_case 'T09 repeat, fresh state, layout and user isolation' rename_repeat_fresh_and_users_case
 

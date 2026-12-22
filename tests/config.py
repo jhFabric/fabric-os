@@ -597,6 +597,177 @@ class PluginRenameRegression(unittest.TestCase):
         manifest = json.loads((self.repo / "plugins/agents/plugin.json").read_text())
         self.assertIn("fabric-plugin-claude", manifest["package"]["replaces"])
 
+    # What a root-owned index can look like when it is not the packaged one.
+    # None is a missing file.
+    MALFORMED = (None, "", "{", "[]", "null", "{}", '{"agents":[]}',
+                 '{"agents":{"renamedFrom":["claude"]},"agents":{"renamedFrom":["claude"]}}',
+                 '{"agents":{"renamedFrom":["claude"]},"../x":{}}',
+                 '{"agents":{"renamedFrom":"claude"}}', '{"agents":{"renamedFrom":null}}',
+                 '{"agents":{"renamedFrom":[["claude"]]}}', '{"agents":{"renamedFrom":["claude","claude"]}}',
+                 '{"agents":{"renamedFrom":["claude"]},"independent":{"renamedFrom":["claude"]}}',
+                 '{"agents":{"renamedFrom":["claude","agents"]}}',
+                 '{"agents":{"renamedFrom":["claude","independent"]},"independent":{"renamedFrom":["agents"]}}')
+    # Well-formed, but contradicted by the installed plugin's own manifest.
+    INCOMPLETE = ('{"other":{}}', '{"independent":{"renamedFrom":[]}}',
+                  '{"agents":{},"independent":{}}', '{"agents":{"renamedFrom":[]},"independent":{}}',
+                  '{"agents":{"renamedFrom":["older"]},"independent":{}}',
+                  '{"agents":{"renamedFrom":[]},"independent":{"renamedFrom":["claude"]}}')
+
+    def package(self, plugin_id, **extra):
+        """An installed system plugin with the metadata its package ships."""
+        d = self.make_plugin(plugin_id, hypr=True)
+        manifest = json.loads((d / "plugin.json").read_text())
+        manifest.update(extra)
+        (d / "plugin.json").write_text(json.dumps(manifest))
+        return d
+
+    def package_agents(self):
+        return self.package("agents", renamedFrom=["claude"], package={"replaces": ["fabric-plugin-claude"]})
+
+    def set_index(self, raw):
+        self.index.unlink(missing_ok=True)
+        if raw is not None:
+            self.index.write_text(raw)
+
+    def listing(self):
+        p = self.call("fabric-plugin", "list", "--json")
+        return json.loads(p.stdout), p.stderr
+
+    def record_commands(self):
+        """Let the package and privilege doubles succeed and log what ran."""
+        log = self.root / "commands"
+        for name in ("pacman", "sudo"):
+            (self.root / "stubs" / name).write_text(f'#!/bin/sh\necho "{name} $*" >>"{log}"\n')
+        self.delivery.write_text(f'#!/bin/sh\necho "delivery $*" >>"{log}"\n')
+        return log
+
+    def test_i01_to_i06_unreliable_index_keeps_an_old_disable(self):
+        self.check_unreliable({"disabled": ["claude"]}, False, self.MALFORMED + self.INCOMPLETE)
+
+    def test_i06_unreliable_index_keeps_an_explicit_enable(self):
+        self.check_unreliable({"disabled": ["claude"], "enabled": ["agents"], "mine": 1}, True,
+                              (None, "{", "{}") + self.INCOMPLETE[:3])
+
+    def check_unreliable(self, choices, agents, indexes):
+        self.package_agents()
+        self.package("independent")
+        good = self.index.read_text()
+        log = self.record_commands()
+        file = self.conf / "plugins.json"
+        file.write_text(json.dumps(choices))
+        before = self.registry()
+        self.assertEqual((before["agents"]["enabled"], before["independent"]["enabled"]), (agents, True))
+        self.call("fabric-plugin", "hypr")
+        bindings = (self.conf / "hypr/plugins.lua").read_text()
+        raw, state = file.read_bytes(), self.files(self.xdg_state)
+        for bad in indexes:
+            with self.subTest(index=bad):
+                self.set_index(bad)
+                registry, stderr = self.listing()
+                self.assertFalse(registry["agents"]["enabled"])
+                self.assertFalse(registry["independent"]["enabled"])
+                self.assertIn("plugin renames unknown", stderr)
+                self.assertNotIn("keys.lua", self.bindings())
+                for command, plugin in (("enable", "agents"), ("toggle", "agents"), ("disable", "independent")):
+                    p = self.call("fabric-plugin", command, plugin, ok=False)
+                    self.assertIn("plugin renames unknown", p.stderr)
+                self.call(*self.helper, "disable", "plugins", "agents", ok=False)
+                # Everything looks off. Del must not read that as "uninstall".
+                for what in ("on", "off"):
+                    self.call("fabric-plugin", "act", what, "agents", ok=False, input="y\n")
+                p = self.call("fabric-plugin", "adopt", "--check", ok=False)
+                self.assertEqual(p.returncode, 2)
+                self.call("fabric-plugin", "adopt", ok=False)
+                self.assertFalse(log.exists(), log.exists() and log.read_text())
+                self.assertEqual(file.read_bytes(), raw)
+                self.assertEqual(self.files(self.xdg_state), state)
+                self.set_index(good)
+                self.assertEqual(self.registry(), before)
+                self.assertEqual(self.bindings(), bindings)
+        # After the repair legitimate changes work again.
+        self.call("fabric-plugin", "disable", "independent")
+        self.call("fabric-plugin", "disable", "agents")
+        self.assertEqual(self.choices(), dict({k: v for k, v in choices.items() if k != "enabled"},
+                                              disabled=["agents", "claude", "independent"]))
+        self.call("fabric-plugin", "enable", "agents")
+        self.assertTrue(self.registry()["agents"]["enabled"])
+
+    def test_i05_unreliable_index_creates_no_personal_plugin(self):
+        self.package_agents()
+        for bad in (None, "{}", '{"other":{}}'):
+            self.set_index(bad)
+            self.call("fabric-plugin", "new", "claude", ok=False)
+            self.call("fabric-plugin", "fork", "agents", ok=False)
+            self.assertEqual(list(self.own.iterdir()), [])
+
+    def test_i03_missing_statement_is_no_statement(self):
+        # An older package names what it replaces but not yet its former id.
+        self.package("agents", package={"replaces": ["fabric-plugin-claude", "unrelated"]})
+        self.write_choices(["claude"])
+        self.set_index('{"agents":{"tier":"core"}}')
+        registry, stderr = self.listing()
+        self.assertFalse(registry["agents"]["enabled"])
+        self.assertIn("plugin renames unknown", stderr)
+        # The newer index knows the rename that the older package does not name.
+        self.set_index('{"agents":{"renamedFrom":["claude"]}}')
+        self.assertFalse(self.registry()["agents"]["enabled"])
+        # An explicit "not renamed" makes it a mere package replacement.
+        self.set_index('{"agents":{"renamedFrom":[]}}')
+        self.assertTrue(self.registry()["agents"]["enabled"])
+
+    def test_i03_independent_plugin_needs_no_rename(self):
+        self.package("independent")
+        self.write_choices(["claude"])
+        for index in ('{"independent":{}}', '{"independent":{"renamedFrom":[]}}'):
+            self.set_index(index)
+            self.assertTrue(self.registry()["independent"]["enabled"])
+
+    def test_i04_damaged_rename_in_an_installed_manifest(self):
+        for value in ("claude", None, [1], ["../x"], {"claude": 1}):
+            self.package("agents", renamedFrom=value)
+            self.write_choices(["claude"])
+            registry, stderr = self.listing()
+            self.assertFalse(registry["agents"]["enabled"])
+            self.assertIn("plugin renames unknown", stderr)
+
+    def test_i07_catalogue_and_installed_set_may_differ(self):
+        self.package_agents()
+        self.package("retired")                       # installed, dropped from the catalogue
+        self.make_plugin("mine", root=self.own)       # personal, never in it
+        self.publish(agents=["claude"], independent=[], missing=["ancient"])
+        registry = self.registry()
+        self.assertEqual({k: p["enabled"] for k, p in registry.items()},
+                         {"agents": True, "retired": True, "mine": True})
+        self.call("fabric-plugin", "disable", "mine")
+        self.call("fabric-plugin", "disable", "retired")
+        self.assertEqual(self.choices(), {"disabled": ["mine", "retired"]})
+        # A damaged neighbour is skipped as before and proves nothing.
+        (self.system / "retired/plugin.json").write_text("{")
+        registry, stderr = self.listing()
+        self.assertTrue(registry["agents"]["enabled"])
+        self.assertNotIn("plugin renames unknown", stderr)
+
+    def test_i07_package_versions_differ_during_an_update(self):
+        # New catalogue, former package not replaced yet.
+        self.package("claude")
+        self.write_choices(["claude"])
+        self.assertFalse(self.registry()["claude"]["enabled"])
+        self.call("fabric-plugin", "enable", "claude")
+        self.assertTrue(self.registry()["claude"]["enabled"])
+        # One rename later: the installed step in between is explained.
+        shutil.rmtree(self.system / "claude")
+        self.package_agents()
+        self.write_choices(["claude"])
+        self.publish(assistants=["claude", "agents"])
+        registry, stderr = self.listing()
+        self.assertNotIn("plugin renames unknown", stderr)
+        self.assertIn("agents", registry)
+        # Older catalogue, newer package: contradictory until the update ends.
+        self.publish(claude=[])
+        registry, stderr = self.listing()
+        self.assertFalse(registry["agents"]["enabled"])
+        self.assertIn("plugin renames unknown", stderr)
+
     def test_m09_damaged_choices_keep_the_carried_disable(self):
         self.make_plugin("agents")
         self.write_choices(["claude"])

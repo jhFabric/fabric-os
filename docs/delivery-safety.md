@@ -40,7 +40,13 @@ manifest in a home folder cannot declare a rename. `package.replaces` stays
 a pacman relation: it lets the upgrade swap the packages and says nothing
 about identity. `make check` requires both to agree. A former ID has one
 successor and is not in use any more, which rules out chains and cycles.
-A catalogue that breaks this stops adoption.
+A catalogue that breaks this, is empty or repeats a key stops adoption.
+`fabric-plugin adopt` first applies the account's stricter
+[check against the installed manifests](config-safety.md#renamed-plugins).
+The root helper does not read them and validates on its own. It refuses
+to deliver an entry without the `renamedFrom` field, which the packaged
+rule always writes, while the journal or the account holds a removed or
+disabled ID that the catalogue does not explain.
 
 The successor continues the machine history of its former IDs. An ID seen,
 offered or removed before counts as seen, offered or removed under the new

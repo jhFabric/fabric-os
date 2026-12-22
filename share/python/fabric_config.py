@@ -254,25 +254,47 @@ def manifest(folder, own):
     return p
 
 
+def former_ids(p):
+    former = p.get("renamedFrom", [])
+    require(isinstance(former, list) and all(map(identifier, former)) and len(set(former)) == len(former))
+    return former
+
+
 def renames():
     """{current id: [former ids]} from the packaged index. Manifests, which a
     user can write, are never asked. None when the index cannot be trusted."""
     try:
         index = load(INDEX)
-        require(isinstance(index, dict))
-        names, seen = {}, set(index)
+        require(isinstance(index, dict) and index and all(map(identifier, index)))
+        names, successor = {}, {}
         for k, p in index.items():
             require(isinstance(p, dict))
-            former = p.get("renamedFrom", [])
-            require(isinstance(former, list) and all(map(identifier, former)))
-            # One successor per former id, and never one that is still in use.
-            require(len(set(former)) == len(former) and not seen.intersection(former))
-            seen.update(former)
-            if former:
-                names[k] = former
-        return names
+            names[k] = former_ids(p)
+            for old in names[k]:
+                # One successor per former id, and never one that is still in use.
+                require(old not in index and old not in successor)
+                successor[old] = k
+        # Nothing in an index shows what it lacks. The installed packages do:
+        # it has to explain every rename their own manifests declare.
+        for file in SYSTEM.glob("*/plugin.json"):
+            try:
+                p = load(file)
+                require(isinstance(p, dict))
+            except INVALID:
+                continue   # not loaded as a plugin either
+            k = successor.get(file.parent.name, file.parent.name)
+            claims = set(former_ids(p))
+            if "renamedFrom" not in index.get(k, {}):
+                # The packaged rule always writes the field. Without it, a
+                # replaced plugin package may be a rename that got lost.
+                package = p.get("package")
+                replaced = package.get("replaces") if isinstance(package, dict) else None
+                claims.update(r.removeprefix("fabric-plugin-") for r in replaced or []
+                              if isinstance(r, str) and r.startswith("fabric-plugin-"))
+            require(claims <= set(names.get(k, [])))
+        return {k: former for k, former in names.items() if former}
     except INVALID:
-        warn(INDEX.name, "missing or invalid, plugin renames unknown")
+        warn(INDEX.name, "missing, invalid or incomplete, plugin renames unknown")
         return None
 
 
@@ -373,6 +395,10 @@ def main(action, name="", *args):
                     warn(k, f"your own plugins '{old}' and '{k}' are the same plugin before and after "
                             "its rename and both are on; disable one")
         return reg
+    if action == "renames":
+        names = renames()
+        require(names is not None)
+        return names
     v = read(name, strict=action not in ("read", "get"), settings=settings)
     require(v is not None)
     if action in ("strict", "read"):

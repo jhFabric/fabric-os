@@ -105,7 +105,7 @@ else
   done
   if [[ -z $plugins ]]; then
     # The uninstalled checkout's catalogue is read only by this account.
-    jq -s 'map({key:.id, value:.}) | from_entries' "$REPO"/plugins/*/plugin.json >"$build/index.json"
+    make -s -C "$REPO" plugin-index OUT="$build/index.json"
     if pending=$(FABRIC_PLUGIN_INDEX="$build/index.json" FABRIC_DELIVERY="$REPO/libexec/fabric-delivery" \
                  FABRIC_SH="$REPO/share/sh" "$REPO/bin/fabric-plugin" adopt --check); then
       read -ra additions <<<"$pending"

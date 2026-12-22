@@ -41,6 +41,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - A renamed plugin keeps its history: one that was switched off or removed
   under its old id stays off or removed, your own copy under the old id is
   used instead of the packaged plugin, and bar entries keep working.
+- An empty, damaged or incomplete plugin index no longer switches a disabled
+  plugin on, installs anything or turns "switch off" in the plugin menu into
+  "uninstall". Plugins stay off and choices stay as they are until the index
+  is repaired.
 - `install.sh` continues an installed plugin under its new id instead of
   stopping at the old one.
 - Package removals survive another user's update. Earlier installations keep

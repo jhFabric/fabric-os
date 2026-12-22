@@ -237,6 +237,7 @@ fork() {
   src=$SYSTEM/$id dst=$OWN/$id
   [[ -f $src/plugin.json ]] || fab_die "no packaged plugin '$id' to fork"
   [[ ! -e $dst ]] || fab_die "$dst exists already: that is your copy"
+  config renames plugins >/dev/null || return 1
   local other
   other=$(registry | jq -r --arg id "$id" '.[$id].supersededBy // ""') || return 1
   [[ -z $other ]] || fab_die "your copy '$other' is used in place of $id already"
@@ -257,7 +258,9 @@ new() {
   valid_id "$id"
   dst=$OWN/$id
   [[ ! -e $dst && ! -e $SYSTEM/$id ]] || fab_die "a plugin '$id' exists already"
-  if [[ -f $INDEX ]] && jq -e --arg id "$id" 'any(.[]; (.renamedFrom // []) | index($id))' "$INDEX" >/dev/null; then
+  local renames
+  renames=$(config renames plugins) || return 1
+  if jq -e --arg id "$id" 'any(.[]; index($id))' <<<"$renames" >/dev/null; then
     fab_die "'$id' is the former id of a Fabric plugin; choose another"
   fi
   name=$(sed -E 's/(^|-)([a-z])/\U\2/g' <<<"$id")
@@ -434,7 +437,8 @@ act() {
     return
   fi
   # A failed read is never a request to uninstall an apparently off plugin.
-  config strict plugins >/dev/null || return 1
+  # That includes the catalogue: without it every plugin looks off.
+  config exclusions plugins >/dev/null || return 1
   config strict features >/dev/null || return 1
   reg=$(registry)
   if ! jq -e --arg id "$id" 'has($id)' <<<"$reg" >/dev/null; then

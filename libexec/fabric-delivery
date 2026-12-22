@@ -36,8 +36,13 @@ def trusted(path, kind):
             "unsafe delivery path or permissions")
 
 
+def unique(pairs):
+    require(len(pairs) == len(dict(pairs)), "duplicate key")
+    return dict(pairs)
+
+
 def catalogue(path):
-    index = json.loads(path.read_text())
+    index = json.loads(path.read_text(), object_pairs_hook=unique)
     require(isinstance(index, dict) and index, "invalid catalogue")
     seen = ids(list(index))
     for plugin in index.values():
@@ -53,7 +58,9 @@ def catalogue(path):
 
 
 def former(plugin):
-    return ids(plugin.get("renamedFrom", []))
+    old = plugin.get("renamedFrom", [])
+    require(len(ids(old)) == len(old), "ambiguous plugin rename")
+    return set(old)
 
 
 def default(plugin):
@@ -123,8 +130,15 @@ def plan(index, state, disabled, present):
     while True:
         valid = [i for i in want if set(index[i].get("requires", [])) <= present | set(want)]
         if valid == want:
-            return valid
+            break
         want = valid
+    # The packaged rule always writes renamedFrom. An entry without it does not
+    # say that the plugin is new, and it may be one that was removed or disabled
+    # under an id this catalogue no longer explains.
+    explained = set(index).union(*map(former, index.values()))
+    require(all("renamedFrom" in index[i] for i in want) or (disabled | removed) <= explained,
+            "catalogue lacks rename information")
+    return want
 
 
 def main(action, *args):

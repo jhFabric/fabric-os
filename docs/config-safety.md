@@ -42,8 +42,24 @@ reading. No personal file or folder is rewritten.
   While both are on, the registry reports it on stderr until one is disabled.
 - A bar entry finds its widget under either ID. If a layout names both, the
   widget shows once, at the entry with the ID in use.
-- Without a valid index, renames are unknown. All plugins stay off, as with
-  damaged plugin choices, and choices cannot be written.
+- Without a reliable index, renames are unknown. All plugins stay off, as with
+  damaged plugin choices, and choices cannot be written, nor plugins forked,
+  created or removed from the menu. Nothing personal changes, so everything
+  returns once the index is repaired, usually by reinstalling `fabric-os`.
+
+An index is reliable when it is not empty, is well-formed and explains every
+rename that the manifests of the installed packages declare. It may list
+plugins that are not installed. An installed plugin it does not list is fine
+as long as that plugin declares no rename, and personal plugins are never
+compared. The packaged rule always writes `renamedFrom`, empty for a plugin
+that was never renamed. If an entry lacks the field and the installed
+package replaces another plugin package, the index does not count as
+reliable. A newer plugin package beside an older `fabric-os` can cause this
+until the update is complete.
+
+The check needs an installed witness. If the index and the installed
+manifest both lack a rename, or only a personal copy of the renamed plugin
+exists, the plugin looks like one that was never renamed.
 
 ## Repair
 
