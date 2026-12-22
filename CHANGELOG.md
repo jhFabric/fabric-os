@@ -9,6 +9,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ### Added
 - Automated tests now cover a personal plugin fork and disabled key bindings
   alongside another user who follows the packaged defaults.
+- `docs/backup-safety.md` describes the private `tmp*` staging directories a
+  hard kill can leave next to a replaced file (including in `/etc/pam.d`), how
+  to recognize them, and that they are removed by hand only when no Fabric
+  write is running; setup never deletes them automatically.
 
 ### Changed
 - The `claude` plugin is now `agents` (package fabric-plugin-agents replaces

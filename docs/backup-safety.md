@@ -50,3 +50,26 @@ has been verified in the VM. Backups cover configuration files. They cannot
 reverse service state, keyring changes, hardware enrolment, external tool
 side effects or generated boot images. Use an independent snapshot for
 those. Rebuild affected boot images and verify both boot paths in the VM.
+
+### Leftover staging directories after a hard kill
+
+Every replacement stages its new content in a private `tmpXXXXXXXX`
+directory (mode 700) next to the target file and removes it on the way out.
+A hard kill (SIGKILL, power loss) skips that cleanup, so such a directory
+can be left behind next to any replaced file, including in `/etc/pam.d`.
+The target file itself is replaced atomically and is never half-written.
+
+Recognize them with `ls -ld /etc/pam.d/tmp*` (and the same next to other
+replaced files): root-owned mode-700 directories named `tmp` plus eight
+random characters, holding a staged `new` file or a `backup` copy. They are
+inert leftovers, not a running operation.
+
+Remove them only when no Fabric write is running: check that nothing holds
+`/run/fabric-setup.lock` or `/run/fabric-pam.lock` (`sudo lslocks`, or
+`sudo fuser /run/fabric-setup.lock /run/fabric-pam.lock`) and that no
+`fabric-setup`, `fabric-host-files` or `fabric-security` process exists
+(`pgrep -af fabric`). A staging directory of a live write must not be
+touched. When the coast is clear, verify the target files (against their
+`.pre-fabric` backups when unsure), then delete the directories by their
+exact names, for example `sudo rm -rf -- /etc/pam.d/tmpAb12Cd34`. Setup
+never deletes leftovers automatically.
