@@ -46,6 +46,59 @@ done
 (( EUID != 0 )) || fab_die "run as your normal user; sudo is used where needed"
 command -v sudo >/dev/null || fab_die "sudo is missing (pacman -S sudo, and put your user in wheel)"
 
+fab_step "Installer prerequisite (jq)"
+if ! command -v jq >/dev/null 2>&1; then
+  sudo pacman -S --needed --asdeps "${yes[@]}" jq ||
+    fab_die "cannot provide jq with pacman -S --needed --asdeps jq"
+fi
+command -v jq >/dev/null 2>&1 || fab_die "jq is still unavailable after pacman"
+
+# Validate every manifest before any later jq call (tier, renamedFrom,
+# requires and depends), including calls in command and process substitutions.
+manifests=("$REPO"/plugins/*/plugin.json)
+[[ -f ${manifests[0]} ]] || fab_die "no plugin manifests found under $REPO/plugins"
+mapfile -t available < <(for f in "${manifests[@]}"; do basename "$(dirname "$f")"; done)
+has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
+for manifest in "${manifests[@]}"; do
+  [[ -r $manifest ]] || fab_die "cannot read plugin manifest: $manifest"
+  if ! jq -e '
+    type == "object" and
+    (.id | strings | test("^[a-z0-9][a-z0-9-]{0,39}$")) and
+    (.api != null) and (.api != false) and
+    (.version | strings | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and
+    (.package.description | type == "string") and
+    ((.tier // "addon") | IN("core", "addon")) and
+    (.installOnUpdate == null or (.installOnUpdate | type == "boolean")) and
+    (.installOnUpdate != true or .tier == "core") and
+    ((.fromCore // false) | type == "boolean") and
+    ((.requires // []) | arrays | all(.[]; strings | test("^[a-z0-9][a-z0-9-]{0,39}$"))) and
+    ((.renamedFrom // []) | arrays | all(.[]; strings | test("^[a-z0-9][a-z0-9-]{0,39}$"))) and
+    ((.package.depends // []) | arrays | all(.[]; strings | length > 0)) and
+    ((.package.replaces // []) | arrays | all(.[]; strings | length > 0))
+  ' "$manifest" >/dev/null; then
+    fab_die "invalid plugin manifest: $manifest"
+  fi
+  id=$(jq -r '.id' "$manifest") || fab_die "cannot read plugin id: $manifest"
+  [[ $id == "$(basename "$(dirname "$manifest")")" ]] ||
+    fab_die "plugin id does not match its directory: $manifest"
+  requires=$(jq -r '.requires // [] | .[]' "$manifest") ||
+    fab_die "cannot read plugin requirements: $manifest"
+  while IFS= read -r required; do
+    [[ -n $required ]] || continue
+    has "$required" "${available[@]}" || fab_die "$manifest requires unknown plugin $required"
+  done <<<"$requires"
+done
+if ! jq -es '
+  map(.id) as $ids | [.[].renamedFrom // [] | .[]] as $old |
+  ($old | length) == ($old | unique | length) and
+  (($ids - $old) == $ids) and
+  all(.[]; (.package.replaces // []) as $r |
+    all(.renamedFrom // [] | .[]; . as $o |
+      ($r | index("fabric-plugin-" + $o)) != null))
+' "${manifests[@]}" >/dev/null; then
+  fab_die "invalid plugin rename metadata under $REPO/plugins"
+fi
+
 fab_step "AUR helper (yay)"
 if command -v yay >/dev/null; then
   echo "  $(yay -V | head -1)"
@@ -79,11 +132,9 @@ done
 
 fab_step "Fabric OS packages"
 srcinfo=$(cd "$REPO/pkg/fabric-os" && makepkg --printsrcinfo)
-mapfile -t available < <(for f in "$REPO"/plugins/*/plugin.json; do basename "$(dirname "$f")"; done)
 
 # Detect first installation from the package database. A second account
 # without any user state is still upgrading the same machine.
-has() { local x=$1; shift; [[ " $* " == *" $x "* ]]; }
 packages=$(pacman -Qq) || fab_die "cannot read installed packages"
 want=() new=()
 build=$(mktemp -d)

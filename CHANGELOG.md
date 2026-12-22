@@ -26,6 +26,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- `install.sh` provides `jq` before reading any plugin manifest, with or without
+  `yay` and on updates. Provisioning failures and invalid manifests stop before
+  package build or installation; the default selection remains 22 core plugins
+  and four optional plugins.
 - Shell and compositor calls have deadlines. `fab_ipc` now returns errors
   to callers. `fabric-doctor --session` checks service and IPC health without
   printing private journal or configuration contents. Multiline IPC error
