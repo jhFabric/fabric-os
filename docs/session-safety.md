@@ -87,8 +87,9 @@ guarantee physical display output or survive a compositor failure.
 1. Run `fabric-doctor --session` as the session user from a trusted terminal.
    It reports unit PIDs, restart counts, monitor counts, state, pending
    markers and failed validators. It omits raw replies, configuration values,
-   journal messages and process arguments. Ordinary doctor modes can show
-   private journal data. Keep them local.
+   journal messages and process arguments. IPC failures are reported by numeric
+   status, not by error text. Ordinary doctor modes can show private journal
+   data. Keep them local.
 2. Record the time, whether outputs changed and the state before and after
    wake. With a verified service PID use `ps -L -p PID -o tid,stat,pcpu,wchan`
    for thread scheduling information. Compare the service restart count

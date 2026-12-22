@@ -50,8 +50,9 @@ def ipc(*args, timeout=None):
     allowed = REPLIES.get(args[:2])
     if allowed and not answer:
         raise Failure("empty response", 65)
-    if (allowed and answer not in allowed) or "not found." in answer or answer.startswith(
-            ("Error:", "Not ready to accept queries", "Invalid arguments", "Failed to parse")):
+    if ((allowed and answer not in allowed) or "not found." in answer or any(
+            line.startswith(("Error:", "Not ready to accept queries", "Invalid arguments", "Failed to parse"))
+            for line in answer.splitlines())):
         raise Failure("invalid response", 66)
     return answer
 
@@ -114,14 +115,17 @@ def diagnose():
         if lock not in ("secure", "unlocked"):
             issues.append("lock transition or failure")
     except Failure as e:
-        issues.append("lock unknown, IPC " + str(e))
+        # Keep diagnostics useful without trusting error text with payload data.
+        issues.append(f"lock unknown, IPC status {e.code}")
     for marker in (runtime/"fabric-sleep-unconfirmed", state/"shell-restart"):
         if marker.exists():
             issues.append(marker.name)
     # Count only monitor processes belonging to this user's Fabric unit.
+    # FABRIC_PROC_ROOT redirects this read to a synthetic fixture in tests.
+    proc_root = Path(os.getenv("FABRIC_PROC_ROOT") or "/proc")
     for name in ("nmcli", "gdbus"):
         count = 0
-        for proc in Path("/proc").glob("[0-9]*"):
+        for proc in proc_root.glob("[0-9]*"):
             try:
                 if (proc.stat().st_uid == os.getuid() and (proc/"comm").read_text().strip() == name
                         and "/fabric-shell.service" in (proc/"cgroup").read_text()

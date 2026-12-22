@@ -28,7 +28,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ### Fixed
 - Shell and compositor calls have deadlines. `fab_ipc` now returns errors
   to callers. `fabric-doctor --session` checks service and IPC health without
-  printing private journal or configuration contents.
+  printing private journal or configuration contents. Multiline IPC error
+  replies are rejected, and session diagnostics report numeric IPC statuses
+  instead of error text.
 - The shell runs under the graphical user session and defers unsafe restarts.
   Bar widgets share one NetworkManager monitor. A legacy unmanaged shell
   transitions at the next login.
