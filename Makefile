@@ -127,6 +127,7 @@ check:
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py
 	@python3 tests/bar.py
+	@python3 tests/plugins.py
 	@bash tests/backups.sh
 	@python3 tests/directory-umask.py
 	@if [ -x $(QMLLINT) ]; then \

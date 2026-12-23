@@ -63,11 +63,41 @@ Singleton {
     id: list
     command: ["fabric-plugin", "list", "--json"]
     running: true
-    onExited: if (plugins.pending) { plugins.pending = false; Qt.callLater(plugins.refresh) }
+
+    // The helper's diagnosis (a file or plugin id, never file contents)
+    // reaches the shell journal as a warning, stripped of ANSI escapes and
+    // bounded in length. A failed run without any output is reported too.
+    // A healthy run stays silent; registry handling and re-reading are
+    // unchanged.
+    property int exitCode: 0
+    property bool hasExited: false
+    property bool stderrDone: false
+    property bool diagnosed: false
+
+    function reportFailure() {
+      if (!hasExited || !stderrDone || diagnosed || exitCode === 0) return
+      console.warn("fabric-plugin list: failed with exit " + exitCode + " and no diagnosis")
+    }
+
+    onExited: (code) => {
+      exitCode = code
+      hasExited = true
+      reportFailure()
+      if (plugins.pending) { plugins.pending = false; Qt.callLater(plugins.refresh) }
+    }
     stdout: StdioCollector {
       onStreamFinished: {
         try { plugins.registry = text.trim() === "" ? {} : (JSON.parse(text) || {}) }
         catch (e) { console.warn("fabric-plugin list: invalid response"); plugins.registry = {} }
+      }
+    }
+    stderr: StdioCollector {
+      onStreamFinished: {
+        list.stderrDone = true
+        const clean = text.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "").trim()
+        if (clean === "") { list.reportFailure(); return }
+        list.diagnosed = true
+        console.warn("fabric-plugin list: " + (clean.length > 400 ? clean.slice(0, 400) + " […]" : clean))
       }
     }
   }

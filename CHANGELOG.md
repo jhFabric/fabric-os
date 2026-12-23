@@ -106,6 +106,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   and before sudo; an index like `{}` can no longer hide the packages that
   require this one. Your own plugins and copies stay removable, and a
   reliable index changes nothing.
+- The shell journal now carries the diagnosis of `fabric-plugin list --json`
+  as a warning that names the file or plugin id, bounded in length and
+  without ANSI escapes; a failed run without any output is reported too.
+  Healthy runs stay silent, and registry handling and re-reading are
+  unchanged.
 
 ## 0.2.0 — 2026-12-18
 
