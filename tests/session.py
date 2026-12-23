@@ -473,6 +473,35 @@ esac""")
         self.fake("qs", 'echo "$QS_DISABLE_CRASH_HANDLER"')
         self.assertEqual(self.invoke(helper), "1")
 
+    def test_no_core_dump_of_a_shell_with_a_password(self):
+        import json
+        import re
+        unit = Path("system/systemd-user/fabric-shell.service").read_text()
+        self.assertIn("\nLimitCORE=0:infinity\n", unit)
+        # The greeter: neither a core nor Quickshell's own handler and its files.
+        (self.d/"fabric-greeter").mkdir()
+        self.fake("hyprctl", "exit 0")
+        self.fake("qs", 'echo "$(ulimit -Sc) $(ulimit -Hc) $QS_DISABLE_CRASH_HANDLER"')
+        self.invoke("bash", "-c", "ulimit -Sc hard; exec libexec/fabric-greeter --shell")
+        self.assertEqual((self.d/"fabric-greeter/greeter.log").read_text(), "0 0 1\n")
+        # A program started from the shell gets its soft limit back, whatever
+        # the hard one is, and its arguments unchanged.
+        self.fake("uwsm", 'echo "$(ulimit -Sc)"; printf "<%s>" "$@"')
+        source = re.search(r"execDetached\((\[.*'ulimit.*\])\.concat\(argv\)\)", Path("shell/components/Run.qml").read_text())
+        argv = json.loads(re.sub(r"'(.*)'", lambda m: json.dumps(m[1]), source[1]))
+        import resource
+        hard = resource.getrlimit(resource.RLIMIT_CORE)[1]
+        for limit in {0, hard}:
+            p = subprocess.run([*argv, "a b", "$HOME", ""], env=self.env, text=True, capture_output=True,
+                               preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CORE, (0, limit)))
+            word = "unlimited" if limit == resource.RLIM_INFINITY else str(limit // 1024)
+            self.assertEqual(p.stdout, word + "\n<app><--><a b><$HOME><>", p.stderr)
+        # No program is started past Run.app.
+        direct = [f"{p}:{line.strip()}" for d in ("shell", "plugins") for p in Path(d).rglob("*.qml")
+                  for line in p.read_text().splitlines() if '"uwsm"' in line]
+        self.assertEqual(len(direct), 1, direct)
+        self.assertIn("fabric-shell-restart", direct[0])
+
     def test_absence_and_parallel(self):
         import fcntl
         marker = self.manager()

@@ -22,4 +22,8 @@ Restart=always
 RestartMode=direct
 RestartSec=1s
 KillMode=control-group
+# The shell takes passwords, and a core dump would hold them. systemd-coredump
+# still journals the crash. Only the soft limit: programs started from the
+# shell raise it again (shell/components/Run.qml).
+LimitCORE=0:infinity
 TimeoutStopSec=5s

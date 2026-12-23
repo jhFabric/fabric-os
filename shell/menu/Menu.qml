@@ -979,8 +979,8 @@ Singleton {
       close()
       // uwsm refuses desktop IDs with spaces ("Home Space.desktop", Steam's
       // game launchers): those run by their command line.
-      if (/\s/.test(row.entry.id)) Quickshell.execDetached(["uwsm", "app", "--"].concat(row.entry.command))
-      else Quickshell.execDetached(["uwsm", "app", "--", row.entry.id + ".desktop"])
+      if (/\s/.test(row.entry.id)) Run.app(row.entry.command)
+      else Run.app([row.entry.id + ".desktop"])
     } else if (row.kind === "listitem") {
       const own = pluginMenu(row.node, row.value)
       if (row.node.open || own) {

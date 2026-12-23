@@ -11,9 +11,10 @@ Singleton {
     app(["bash", "-lc", command])
   }
 
-  // Applications outlive the shell service in their own UWSM unit.
+  // Applications outlive the shell service in their own UWSM unit. The
+  // shell's own core dumps are off (fabric-shell.service), theirs are not.
   function app(argv) {
-    Quickshell.execDetached(["uwsm", "app", "--"].concat(argv))
+    Quickshell.execDetached(["bash", "-c", 'ulimit -S -c hard; exec uwsm app -- "$@"', "uwsm-app"].concat(argv))
   }
 
   // Hyprland 0.57 takes Lua dispatch expressions, e.g.

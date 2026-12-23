@@ -18,7 +18,8 @@ A crash or signal leaves a compositor-specific recovery marker for the next star
 desktop. Quickshell's own crash handler is switched off for the service
 (QS_DISABLE_CRASH_HANDLER): it starts the shell again in the same process,
 so systemd would see neither the failure nor a reason to lock. Crash
-evidence is systemd's core dump alone. Recovery requires Hyprland's existing
+evidence is the [journal entry](#crashes-without-a-core-dump).
+Recovery requires Hyprland's existing
 allow_session_lock_restore setting and a working new client. A wedged process
 stays in place.
 
@@ -170,6 +171,32 @@ descriptor closes immediately. External sleep may therefore resume unlocked.
 The lid binding requests confirmed lock before panel power-off. Idle requests
 a lock independently. Neither overrides logind. A client observation cannot
 guarantee physical display output or survive a compositor failure.
+
+## Crashes without a core dump
+
+The shell and the login screen take the password. A copy can stay in their
+memory after the unlock, and a core dump is readable by the user. Both run
+without core dumps: LimitCORE=0:infinity in fabric-shell.service, `ulimit -c 0`
+in fabric-greeter, and Quickshell's crash handler is off in both. When the login
+screen crashes, the text greeter asks instead. systemd-coredump still
+records the crash (program, signal, time) without a stack trace:
+`coredumpctl list` shows `none` under COREFILE, and the crash plugin reports it
+as before. Its details name no stack.
+
+Programs inherit the shell's soft limit. Run.app raises it to the hard limit
+again, so programs from the menu, the launcher and the panels keep their core
+dumps. The shell's own short helpers (`fabric-*`, `hyprctl`, `wl-copy`) and
+custom plugins that call `uwsm app` themselves do not.
+
+Dumps from before this change are not removed automatically;
+systemd-tmpfiles deletes them after two weeks by default. They can hold the
+password. To find and remove them:
+
+```bash
+coredumpctl list /usr/bin/quickshell
+sudo find /var/lib/systemd/coredump -name 'core.qs.*' -o -name 'core.quickshell.*'
+sudo find /var/lib/systemd/coredump \( -name 'core.qs.*' -o -name 'core.quickshell.*' \) -delete
+```
 
 ## Password prompts after an SSH session
 

@@ -62,6 +62,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting it. Before, the desktop stayed open if no shell lived long enough to
   lock. The lock key works in that state, too. `docs/session-safety.md`
   describes the way back.
+- Core dumps of the shell and the login screen are off, because they could hold
+  the password. The journal still names every crash. Existing dumps stay;
+  `docs/session-safety.md` says how to find and remove them.
 - A restart counts as finished only on a valid health reply of the new shell.
   A restart request that arrives while another one completes is kept.
 - A second suspend or hibernate request ends with status 75. The sleep

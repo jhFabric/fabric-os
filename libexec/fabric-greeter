@@ -40,7 +40,11 @@ users() {
 case ${1:-} in
   --shell)
     # Quickshell ends with 0 only after greetd took the session
-    # (Greetd.launch); a crash or a broken config ends otherwise.
+    # (Greetd.launch); a crash or a broken config ends otherwise. It holds the
+    # typed password: no core dump, and no crash handler that writes its own
+    # and starts the greeter again in the same process.
+    export QS_DISABLE_CRASH_HANDLER=1
+    ulimit -c 0
     if qs -p "$SHELL_QML" >"$RUN/greeter.log" 2>&1; then : >"$RUN/launched"; fi
     timeout -k 1 3 hyprctl dispatch 'hl.dsp.exit()' >/dev/null 2>&1 ;;
   "")

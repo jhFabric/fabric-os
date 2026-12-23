@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 // Pending updates (Arch repositories via checkupdates, AUR via yay) as one
 // notification instead of a counter in the bar: checked when the session
@@ -117,7 +118,7 @@ Scope {
         actions.retries = 0
         const m = line.match(/\.(ActionInvoked|NotificationClosed) \(uint32 (\d+),/)
         if (!m || parseInt(m[2]) !== kept.notificationId || kept.notificationId === 0) return
-        if (m[1] === "ActionInvoked") Quickshell.execDetached(["uwsm", "app", "--", "fabric-dialog", "fabric-update"])
+        if (m[1] === "ActionInvoked") Run.app(["fabric-dialog", "fabric-update"])
         kept.notificationId = 0
       }
     }
