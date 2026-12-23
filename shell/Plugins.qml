@@ -74,6 +74,18 @@ Singleton {
     property bool stderrDone: false
     property bool diagnosed: false
 
+    // Each run is judged only by its own exit code and output: the markers
+    // are reset when the process starts, so no earlier run can suppress or
+    // repeat a report, whatever order exit and stream end arrive in. This
+    // covers restarts over pending as well; a late signal of an earlier run
+    // meets fresh markers.
+    onStarted: {
+      exitCode = 0
+      hasExited = false
+      stderrDone = false
+      diagnosed = false
+    }
+
     function reportFailure() {
       if (!hasExited || !stderrDone || diagnosed || exitCode === 0) return
       console.warn("fabric-plugin list: failed with exit " + exitCode + " and no diagnosis")

@@ -2,31 +2,34 @@
 
 The real shell/Plugins.qml runs unchanged in a private, offscreen Quickshell
 engine without Wayland, a session bus or the installed Fabric OS; the root
-(shell.qml) is a probe. A `fabric-plugin` double controls stdout, stderr and
-the exit code, and two cases run the real command against a damaged and a
-healthy index. console.warn reaches the engine log, which is what the shell's
-journal captures.
+(shell.qml) is a probe. A `fabric-plugin` double answers every run with its
+own stdout, stderr, exit code and optional delay, and two cases run the real
+command against a damaged and a healthy index. console.warn reaches the
+engine log, which is what the shell's journal captures.
 """
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
-PROBE = """
+ANSI = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
+PROBE_ONCE = """
 import QtQuick
 import Quickshell
 import qs
 ShellRoot {
+  // The singleton (and with it the list process) is created on first
+  // access, so the probe reads the registry once right away.
+  property var firstRead
   Timer {
     running: true; repeat: true; interval: 50
     property int ticks: 0
     onTriggered: {
-      // Let the list process exit and both streams finish; ask for one
-      // re-read in between to prove refresh still works.
-      if (++ticks === 10) Plugins.refresh()
+      if (++ticks === 1) firstRead = Plugins.registry
       if (ticks < 30) return
       console.log("RESULT " + JSON.stringify(Plugins.registry))
       Qt.exit(75)
@@ -34,13 +37,67 @@ ShellRoot {
   }
 }
 """
+PROBE_REFRESH = """
+import QtQuick
+import Quickshell
+import qs
+ShellRoot {
+  property var firstRead
+  Timer {
+    running: true; repeat: true; interval: 50
+    property int ticks: 0
+    onTriggered: {
+      if (++ticks === 1) firstRead = Plugins.registry
+      // Let the first read finish, then ask for one re-read.
+      if (ticks === 10) Plugins.refresh()
+      if (ticks < 30) return
+      console.log("RESULT " + JSON.stringify(Plugins.registry))
+      Qt.exit(75)
+    }
+  }
+}
+"""
+PROBE_CHANGE = """
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import qs
+ShellRoot {
+  property var firstRead
+  Process {
+    id: writer
+    command: ["sh", "-c", "printf '{\\"disabled\\":[]}' > \\""
+              + Quickshell.env("XDG_CONFIG_HOME") + "/fabric/plugins.json\\""]
+    running: false
+  }
+  Timer {
+    running: true; repeat: true; interval: 50
+    property int ticks: 0
+    onTriggered: {
+      if (++ticks === 1) firstRead = Plugins.registry
+      // Change the watched file while the first read is still running.
+      if (ticks === 3) writer.running = true
+      if (ticks < 40) return
+      console.log("RESULT " + JSON.stringify(Plugins.registry))
+      Qt.exit(75)
+    }
+  }
+}
+"""
 STUB = """#!/bin/sh
-echo run >>"$PLUGIN_STUB_CALLS"
-cat "$PLUGIN_STUB_OUT" 2>/dev/null
-cat "$PLUGIN_STUB_ERR" >&2 2>/dev/null
-code=$(cat "$PLUGIN_STUB_CODE" 2>/dev/null)
+d=$PLUGIN_STUB_DIR
+n=$(cat "$d/count" 2>/dev/null || echo 0)
+n=$((n+1))
+echo "$n" > "$d/count"
+echo "run $n" >>"$PLUGIN_STUB_CALLS"
+if [ -f "$d/delay.$n" ]; then sleep "$(cat "$d/delay.$n")"; fi
+cat "$d/out.$n" 2>/dev/null
+cat "$d/err.$n" >&2 2>/dev/null
+code=$(cat "$d/code.$n" 2>/dev/null)
 exit "${code:-0}"
 """
+DIAGNOSIS = ("fabric-config: plugin-index.json: missing, invalid or incomplete, "
+             "plugin renames unknown\n")
 
 
 class Plugins(unittest.TestCase):
@@ -61,16 +118,12 @@ class Plugins(unittest.TestCase):
         shell = self.conf / "quickshell/fabric"
         shell.mkdir(parents=True)
         shutil.copy(REPO / "shell/Plugins.qml", shell)
-        (shell / "shell.qml").write_text(PROBE)
         stubs = self.root / "stubs"
         stubs.mkdir()
         (stubs / "fabric-plugin").write_text(STUB)
         (stubs / "fabric-plugin").chmod(0o755)
         self.index = self.root / "plugin-index.json"
         self.calls = self.root / "calls"
-        self.out = self.root / "out"
-        self.err = self.root / "err"
-        self.code = self.root / "code"
         self.env = dict(
             HOME=str(self.home),
             XDG_CONFIG_HOME=str(self.conf),
@@ -83,18 +136,25 @@ class Plugins(unittest.TestCase):
             FABRIC_SH=str(REPO / "share/sh"),
             FABRIC_PLUGIN_SYSTEM=str(self.system),
             FABRIC_PLUGIN_INDEX=str(self.index),
+            PLUGIN_STUB_DIR=str(self.root),
             PLUGIN_STUB_CALLS=str(self.calls),
-            PLUGIN_STUB_OUT=str(self.out),
-            PLUGIN_STUB_ERR=str(self.err),
-            PLUGIN_STUB_CODE=str(self.code),
         )
 
-    def stub(self, stdout="", stderr="", code=0):
-        self.out.write_text(stdout)
-        self.err.write_text(stderr)
-        self.code.write_text(str(code))
+    @staticmethod
+    def answer(stdout="", stderr="", code=0, delay=0):
+        return (stdout, stderr, code, delay)
 
-    def run_shell(self, env=None):
+    def answers(self, *runs):
+        """One answer tuple per run, numbered from 1."""
+        for i, (out, err, code, delay) in enumerate(runs, 1):
+            (self.root / f"out.{i}").write_text(out)
+            (self.root / f"err.{i}").write_text(err)
+            (self.root / f"code.{i}").write_text(str(code))
+            if delay:
+                (self.root / f"delay.{i}").write_text(str(delay))
+
+    def run_shell(self, env=None, probe=PROBE_ONCE):
+        (self.conf / "quickshell/fabric/shell.qml").write_text(probe)
         p = subprocess.run(["qs", "-n", "-c", "fabric"], env=env or self.env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, timeout=20)
@@ -107,6 +167,11 @@ class Plugins(unittest.TestCase):
         shown, _ = json.JSONDecoder().raw_decode(line.split("RESULT ", 1)[1])
         return shown
 
+    def warnings(self, output):
+        """The journal warning lines about the list command, without ANSI."""
+        return [line for line in ANSI.sub("", output).splitlines()
+                if "WARN" in line and "fabric-plugin list:" in line]
+
     def real_env(self):
         """The real fabric-plugin instead of the double."""
         env = dict(self.env)
@@ -115,46 +180,48 @@ class Plugins(unittest.TestCase):
 
     def test_healthy_run_stays_silent(self):
         registry = {"agents": {"enabled": True, "name": "Agents"}}
-        self.stub(stdout=json.dumps(registry))
+        self.answers(self.answer(json.dumps(registry)))
         output = self.run_shell()
         self.assertEqual(self.result(output), registry)
-        for warning in ("fabric-plugin list:", "failed with exit", "invalid response"):
-            self.assertNotIn(warning, output)
+        self.assertEqual(self.warnings(output), [])
 
     def test_diagnosis_reaches_the_journal(self):
-        self.stub(stdout="{}", code=1, stderr=(
-            "fabric-config: plugin-index.json: missing, invalid or incomplete, "
-            "plugin renames unknown\n"
-            "fabric-config: configuration: operation refused\n"))
+        self.answers(self.answer("{}", DIAGNOSIS + "fabric-config: configuration: operation refused\n", 1))
         output = self.run_shell()
         self.assertEqual(self.result(output), {})
-        self.assertIn("fabric-plugin list:", output)
-        self.assertIn("plugin-index.json", output)
-        self.assertIn("plugin renames unknown", output)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1)
+        self.assertIn("plugin-index.json", warned[0])
+        self.assertIn("plugin renames unknown", warned[0])
 
     def test_diagnosis_is_bounded_and_without_ansi(self):
-        self.stub(stdout="{", code=1, stderr="\x1b[31m" + "x" * 5000 + "\x1b[0m\n")
+        self.answers(self.answer("{}", "\x1b[31m" + "x" * 5000 + "\x1b[0m\n", 1))
         output = self.run_shell()
-        self.assertIn("fabric-plugin list:", output)
         self.assertNotIn("\x1b[31m", output)
-        self.assertIn("x" * 400, output)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1)
+        self.assertIn("x" * 400, warned[0])
         self.assertNotIn("x" * 401, output)
 
     def test_failure_without_output_is_reported(self):
-        self.stub(code=3)
+        self.answers(self.answer("", "", 3))
         output = self.run_shell()
         self.assertEqual(self.result(output), {})
-        self.assertIn("failed with exit 3", output)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1)
+        self.assertIn("failed with exit 3", warned[0])
 
     def test_invalid_response_is_still_reported(self):
-        self.stub(stdout="not json")
+        self.answers(self.answer("not json"))
         output = self.run_shell()
         self.assertEqual(self.result(output), {})
-        self.assertIn("invalid response", output)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1)
+        self.assertIn("invalid response", warned[0])
 
     def test_reread_still_runs_the_command_again(self):
-        self.stub(stdout="{}")
-        self.run_shell()
+        self.answers(self.answer("{}"))
+        self.run_shell(probe=PROBE_REFRESH)
         # The probe asks for one refresh; an external stamp change could add
         # more reads, so only the second read is asserted.
         runs = len(self.calls.read_text().splitlines())
@@ -164,8 +231,10 @@ class Plugins(unittest.TestCase):
         self.index.write_text("{")
         output = self.run_shell(self.real_env())
         self.assertEqual(self.result(output), {})
-        self.assertIn("plugin-index.json", output)
-        self.assertIn("plugin renames unknown", output)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1)
+        self.assertIn("plugin-index.json", warned[0])
+        self.assertIn("plugin renames unknown", warned[0])
 
     def test_real_command_healthy_is_silent(self):
         subprocess.run(["make", "-s", "plugin-index", f"OUT={self.index}"],
@@ -174,9 +243,63 @@ class Plugins(unittest.TestCase):
         env["FABRIC_PLUGIN_SYSTEM"] = str(REPO / "plugins")
         output = self.run_shell(env)
         self.assertIn("agents", self.result(output))
-        for warning in ("fabric-plugin list:", "failed with exit", "invalid response",
-                        "plugin renames unknown"):
-            self.assertNotIn(warning, output)
+        self.assertEqual(self.warnings(output), [])
+
+    # --- Each run is judged by its own exit code and output only ---
+
+    def test_diagnosis_then_silent_failure_reports_both(self):
+        self.answers(self.answer("{}", DIAGNOSIS, 1), self.answer("", "", 3))
+        output = self.run_shell(probe=PROBE_REFRESH)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 2, output)
+        self.assertEqual(sum("plugin renames unknown" in line for line in warned), 1)
+        self.assertEqual(sum("failed with exit 3" in line for line in warned), 1)
+
+    def test_silent_failure_then_healthy_reports_once(self):
+        self.answers(self.answer("", "", 3),
+                     self.answer('{"agents":{"enabled":true}}'))
+        output = self.run_shell(probe=PROBE_REFRESH)
+        self.assertEqual(self.result(output), {"agents": {"enabled": True}})
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1, output)
+        self.assertIn("failed with exit 3", warned[0])
+
+    def test_healthy_then_silent_failure_reports_once(self):
+        self.answers(self.answer('{"agents":{"enabled":true}}'), self.answer("", "", 3))
+        output = self.run_shell(probe=PROBE_REFRESH)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1, output)
+        self.assertIn("failed with exit 3", warned[0])
+
+    def test_healthy_then_failure_with_diagnosis_reports_the_diagnosis(self):
+        self.answers(self.answer('{"agents":{"enabled":true}}'),
+                     self.answer("{}", "fabric-config: weather: invalid or missing plugin.json\n", 1))
+        output = self.run_shell(probe=PROBE_REFRESH)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 1, output)
+        self.assertIn("weather", warned[0])
+        self.assertNotIn("failed with exit", output)
+
+    def test_two_silent_failures_each_report_once(self):
+        self.answers(self.answer("", "", 3), self.answer("", "", 3))
+        output = self.run_shell(probe=PROBE_REFRESH)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 2, output)
+        self.assertEqual(sum("failed with exit 3" in line for line in warned), 2)
+
+    def test_change_during_a_running_read_restarts_pending(self):
+        # A change notification while the list still runs defers the re-read;
+        # the deferred run is judged by its own output only.
+        fabric = self.conf / "fabric"
+        fabric.mkdir(parents=True)
+        (fabric / "plugins.json").write_text('{"disabled":[]}')
+        self.answers(self.answer("{}", DIAGNOSIS, 1, delay=1), self.answer("", "", 3))
+        output = self.run_shell(probe=PROBE_CHANGE)
+        self.assertEqual(len(self.calls.read_text().splitlines()), 2)
+        warned = self.warnings(output)
+        self.assertEqual(len(warned), 2, output)
+        self.assertEqual(sum("plugin renames unknown" in line for line in warned), 1)
+        self.assertEqual(sum("failed with exit 3" in line for line in warned), 1)
 
 
 if __name__ == "__main__":
