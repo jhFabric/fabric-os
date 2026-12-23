@@ -1,0 +1,16 @@
+# Fabric OS :: covers the session when fabric-shell.service has given up
+# (OnFailure= there) and for a lock request made after that
+# (libexec/fabric-lock-hold). It never unlocks.
+[Unit]
+Description=Fabric OS: session lock without a shell
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/fabric/fabric-lock-hold
+TimeoutStartSec=25s

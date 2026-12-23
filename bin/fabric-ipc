@@ -9,10 +9,10 @@ from fabric_session import adopt_requests, confirmed_lock, ipc, main, request_lo
 
 def call(*args):
     if args == ("lock", "lock"):
-        return request_lock()
-    if args == ("lock", "cover"):
         request_lock()
-        return confirmed_lock()
+        return
+    if args == ("lock", "cover"):
+        return None if request_lock() else confirmed_lock()
     if args[:2] == ("lock", "adopt") and len(args) == 3:
         return adopt_requests(args[2])
     return ipc(*args)

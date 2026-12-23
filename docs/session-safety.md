@@ -13,8 +13,8 @@ automatically replaced. Complete the transition at the next normal login.
 The service uses [systemd restart and rate limits](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html).
 Restart=always covers a cooperative exit (75) as well as clean unexpected
 exits. Stopping the unit at logout suppresses automatic restart. Five starts
-per minute limit shell failures. A crash or signal leaves a compositor-specific
-recovery marker for the next start. This can lock a previously unlocked
+per minute limit shell failures, see [the start limit](#when-the-shell-gives-up).
+A crash or signal leaves a compositor-specific recovery marker for the next start. This can lock a previously unlocked
 desktop. Quickshell's own crash handler is switched off for the service
 (QS_DISABLE_CRASH_HANDLER): it starts the shell again in the same process,
 so systemd would see neither the failure nor a reason to lock. Crash
@@ -28,6 +28,48 @@ watcher forwards resume through IPC. The shell's control group contains
 the monitors and is cleaned up on exit. Use Run.app or uwsm app for an
 independent application. Custom plugins that start long-lived children
 directly need the same separation.
+
+## When the shell gives up
+
+After the sixth crash within a minute systemd stops starting the shell and
+the unit is `failed` (`start-limit-hit`). fabric-shell.service then starts
+fabric-lock-hold.service through OnFailure. Its client
+(`libexec/fabric-lock-hold`) asks Hyprland for the session lock, waits for the
+confirmation and ends without unlocking, so Hyprland keeps every screen
+covered. Input is blocked from the request on, the confirmation comes after
+five seconds. The client has no window and checks no password. Hyprland shows
+its own page, "the lockscreen app died". Open programs keep running.
+
+- Until the limit is reached the shell restarts about once a second. If every
+  shell dies before it can lock, the desktop stays usable for that time, about
+  seven seconds in the test VM.
+- RestartMode=direct keeps OnFailure from firing at every single restart. The
+  client also ends without a lock when the shell is not `failed`, when neither
+  a crash nor a lock request left a marker (six requested restarts), and when
+  the compositor is already locked. Hyprland would otherwise take the lock from
+  the client that holds it, and its password field with it. For the same reason
+  never start a second lock program while the screen is locked.
+- `fabric-ipc lock lock` (the key) and `lock cover` (the lid) use the same
+  service once the unit has failed. Status 0 then means that the compositor
+  confirmed the lock.
+- Without an answer the client ends after twelve seconds with status 124 and
+  a message in `journalctl --user -u fabric-lock-hold`. It is not repeated.
+- A shell that cannot start at all, for example with a broken Quickshell,
+  leads here right after the login.
+
+The way back, from a TTY (Ctrl+Alt+F3) or over SSH, as the session user:
+
+```bash
+systemctl --user reset-failed fabric-shell
+systemctl --user start fabric-shell
+```
+
+The new shell takes the lock over, then the password unlocks as usual (from a
+TTY go back with Ctrl+Alt+F1). `fabric-shell-restart` alone does not help, it
+ends with 124 because the limit still holds. The command on Hyprland's page
+opens the session without the shell and without a password on that screen; use
+the two commands above instead. If the shell fails again, read
+`journalctl --user -u fabric-shell` before the next attempt.
 
 ## Lock requests while the shell is replaced
 
@@ -45,6 +87,10 @@ lid) keep a request until a shell has taken it:
 4. ExecStartPost waits until the new shell answers and then takes over files
    written after that check. A request later than this reaches the shell
    directly. The step ends with the shell or after 20 seconds.
+
+Once systemd has given up on the shell there is no next start to wait for.
+The request then locks [without a shell](#when-the-shell-gives-up) and its file
+stays for the shell that is started later.
 
 An exiting shell writes the recovery marker itself, before it replies, for
 callers without a file (the idle lock, raw qs). Status 0 of `lock lock` means
@@ -124,6 +170,15 @@ descriptor closes immediately. External sleep may therefore resume unlocked.
 The lid binding requests confirmed lock before panel power-off. Idle requests
 a lock independently. Neither overrides logind. A client observation cannot
 guarantee physical display output or survive a compositor failure.
+
+## Password prompts after an SSH session
+
+Fabric's polkit agent belongs to the session that logind calls the user's
+display session when the shell starts. With an SSH session opened before the
+graphical login this is the SSH session. When it ends, programs get no
+password dialog any more. The action is refused, nothing is granted. Run
+`fabric-shell-restart` in the desktop session, the new shell registers for the
+graphical session.
 
 ## Triage
 

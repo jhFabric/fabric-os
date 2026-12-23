@@ -1,0 +1,128 @@
+#!/usr/bin/python3 -IB
+"""Lock the session when no shell is left to do it.
+
+fabric-lock-hold.service runs this once fabric-shell.service has failed for
+good (too many crashes in a minute), and for a lock request made after that.
+It asks the compositor for its session lock (ext-session-lock-v1, spoken
+directly so that neither Quickshell nor another package is needed), waits for
+the confirmation and ends without unlocking: Hyprland then keeps every screen
+covered. It has no window, checks no password and cannot unlock. The next
+shell finds the request in the runtime directory and takes the lock over.
+
+Hyprland gives a second client the lock of the first, whose password field is
+then gone. So this one asks only without a shell and while nothing is locked.
+fabric-shell.service is ordered after this service: none starts meanwhile.
+"""
+import glob
+import os
+from pathlib import Path
+import socket
+import struct
+import sys
+import time
+
+base = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(base / ("share/python" if (base / "share/python").is_dir() else "../share/fabric/python")))
+from fabric_session import Failure, compositor_locked, main, recovery_marker, shell_failed
+
+MANAGER = "ext_session_lock_manager_v1"
+# Hyprland confirms a lock without surfaces after five seconds; the session
+# takes no input from the request on.
+DEADLINE = 12
+DISPLAY, REGISTRY, SYNC, LOCKER, LOCK = range(1, 6)
+
+
+class Compositor:
+    def __init__(self, budget):
+        self.deadline = time.monotonic() + budget
+        self.data = b""
+        self.socket = socket.socket(socket.AF_UNIX)
+        self.wait()
+
+    def wait(self):
+        left = self.deadline - time.monotonic()
+        if left <= 0:
+            raise TimeoutError
+        self.socket.settimeout(left)
+
+    def send(self, target, opcode, body=b""):
+        self.wait()
+        self.socket.sendall(struct.pack("=IHH", target, opcode, 8 + len(body)) + body)
+
+    def take(self, size):
+        while len(self.data) < size:
+            self.wait()
+            more = self.socket.recv(4096)
+            if not more:
+                raise ConnectionError
+            self.data += more
+        taken, self.data = self.data[:size], self.data[size:]
+        return taken
+
+    def event(self):
+        target, opcode, size = struct.unpack("=IHH", self.take(8))
+        if size < 8:
+            raise ConnectionError
+        body = self.take(size - 8)
+        if (target, opcode) == (DISPLAY, 0):
+            raise Failure("compositor reported a protocol error")
+        return target, opcode, body
+
+
+def text(value):
+    raw = value.encode() + b"\0"
+    return struct.pack("=I", len(raw)) + raw + b"\0" * (-len(raw) % 4)
+
+
+def lock(compositor):
+    """True once the compositor confirms, False when it refuses."""
+    compositor.send(DISPLAY, 1, struct.pack("=I", REGISTRY))
+    compositor.send(DISPLAY, 0, struct.pack("=I", SYNC))
+    name = None
+    while True:
+        target, opcode, body = compositor.event()
+        if (target, opcode) == (REGISTRY, 0):
+            number, size = struct.unpack_from("=II", body)
+            if body[8:8 + size - 1] == MANAGER.encode():
+                name = number
+        elif target == SYNC:
+            break
+    if name is None:
+        raise Failure("compositor has no session lock protocol")
+    compositor.send(REGISTRY, 0, struct.pack("=I", name) + text(MANAGER) + struct.pack("=II", 1, LOCKER))
+    compositor.send(LOCKER, 1, struct.pack("=I", LOCK))
+    while True:
+        target, opcode, _ = compositor.event()
+        if target == LOCK:
+            return opcode == 0
+
+
+def hold():
+    if not shell_failed():
+        return "a shell is running or starting, nothing to do"
+    marker = recovery_marker()
+    if not marker:
+        raise Failure("no Hyprland session")
+    # Restarts asked for leave no request, a crash does.
+    if not os.path.exists(marker) and not glob.glob(glob.escape(marker) + ".*"):
+        return "no crash and no lock request, nothing to do"
+    if compositor_locked():
+        return "already locked"
+    path = os.path.join(os.environ["XDG_RUNTIME_DIR"], os.environ.get("WAYLAND_DISPLAY") or "wayland-0")
+    try:
+        compositor = Compositor(DEADLINE)
+        with compositor.socket:
+            compositor.socket.connect(path)
+            confirmed = lock(compositor)
+    except TimeoutError:
+        raise Failure("compositor did not confirm the lock", 124) from None
+    except (OSError, struct.error):
+        raise Failure("connection to the compositor lost") from None
+    if confirmed:
+        return "session locked without a shell"
+    if compositor_locked():
+        return "already locked"
+    raise Failure("compositor refused the lock", 75)
+
+
+main(hold)

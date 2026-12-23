@@ -58,6 +58,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - A lock requested while the shell restarts is no longer lost: the key, the
   menu and the lid keep the request until a running shell takes it, also when
   no shell answers at that moment.
+- The session is locked when the shell crashes so often that systemd stops
+  starting it. Before, the desktop stayed open if no shell lived long enough to
+  lock. The lock key works in that state, too. `docs/session-safety.md`
+  describes the way back.
 - A restart counts as finished only on a valid health reply of the new shell.
   A restart request that arrives while another one completes is kept.
 - A second suspend or hibernate request ends with status 75. The sleep

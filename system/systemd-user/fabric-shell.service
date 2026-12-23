@@ -1,13 +1,16 @@
 [Unit]
 Description=Fabric desktop shell
 PartOf=graphical-session.target
-After=graphical-session.target
+After=graphical-session.target fabric-lock-hold.service
 Requisite=graphical-session.target
 ConditionEnvironment=WAYLAND_DISPLAY
 ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 StartLimitIntervalSec=60
 StartLimitBurst=5
 Wants=fabric-lock-on-sleep.service
+# Out of restarts: lock the session without a shell. RestartMode=direct keeps
+# this from running at every single restart.
+OnFailure=fabric-lock-hold.service
 
 [Service]
 Type=exec
@@ -16,6 +19,7 @@ ExecStartPost=-/usr/lib/fabric/fabric-shell-session started
 ExecStopPost=/usr/lib/fabric/fabric-shell-session stopped
 SuccessExitStatus=75
 Restart=always
+RestartMode=direct
 RestartSec=1s
 KillMode=control-group
 TimeoutStopSec=5s

@@ -122,6 +122,7 @@ check:
 	@python3 -B tests/vm-graphics.py
 	@python3 tests/session.py
 	@python3 tests/lock.py
+	@python3 tests/lock-hold.py
 	@python3 tests/handover.py
 	@python3 tests/monitor.py
 	@dbus-run-session -- python3 tests/sleep-bus.py

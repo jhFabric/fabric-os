@@ -136,12 +136,42 @@ def deliver_lock(kept, budget, pid=None):
         time.sleep(.1)
 
 
+def shell_failed():
+    """True once systemd has given up on the shell, so that none will come by itself."""
+    return run("systemctl", "--user", "show", "-p", "ActiveState", "--value", "fabric-shell.service") == "failed"
+
+
+def compositor_locked():
+    try:
+        return run("hyprctl", "locked").strip() == "true"
+    except Failure:
+        return False
+
+
+def hold_lock():
+    """Cover the session without a shell (libexec/fabric-lock-hold)."""
+    try:
+        if not shell_failed():
+            return False
+        run("systemctl", "--user", "start", "fabric-lock-hold.service", timeout=27)
+    except Failure:
+        return False
+    return compositor_locked()
+
+
 def request_lock(budget=6):
     """Lock now, or leave the request to the next shell when none can take it.
 
     The file is written before the first call. Until a shell accepts, either
-    this process, the start script or adopt_requests() still holds the request."""
+    this process, the start script or adopt_requests() still holds the request.
+    True when the session is covered without a shell; the file then stays, for
+    the next shell to take the lock over."""
     kept = keep_request()
+    try:
+        return deliver_lock(kept, 0)
+    except Failure as e:
+        if kept and e.code == 69 and hold_lock():
+            return True
     try:
         deliver_lock(kept, budget)
     except Failure:
