@@ -312,9 +312,9 @@ Your own Fabric OS plugin, in \`$dst\`.
 - \`Widget.qml\` — the bar widget; add \`"$id"\` to \`~/.config/fabric/bar.json\`.
 - \`hypr.lua\` — key bindings, loaded while the plugin is on.
 
-Menu rows and commands show the next time the menu opens; a widget needs a
-shell restart (\`fabric-shell-restart\`); key bindings come with
-\`fabric-plugin hypr --reload\`.
+Menu rows, commands and widgets show after a shell restart
+(\`fabric-shell-restart\`), also after later changes to this plugin; key
+bindings come with \`fabric-plugin hypr --reload\`.
 EOF
   reload_hypr
   echo "$id: created in $dst"
@@ -561,10 +561,10 @@ Quickshell bar and menu. Work only in this folder: \`$dst\`.
   that explain them.
 - Keep \`README.md\` current: what the plugin does, its rows, keys and
   commands.
-- Try it: menu rows and commands show the next time the menu opens; a bar
-  widget needs \`fabric-shell-restart\`; key bindings come with
-  \`fabric-plugin hypr --reload\`. Menu › Setup › Plugins › User plugins
-  switches it on and off.
+- Try it: menu rows, commands and bar widgets show after
+  \`fabric-shell-restart\`, also after later changes to the plugin; key
+  bindings come with \`fabric-plugin hypr --reload\`. Menu › Setup › Plugins
+  › User plugins switches it on and off.
 EOF
   echo
   echo "The prompt for a coding agent: $dst/PROMPT.md — describe your plugin there."

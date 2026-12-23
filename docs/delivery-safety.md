@@ -82,10 +82,17 @@ What an account chose carries over as described in
   selection records the resulting offer through the installed helper.
   Avoid concurrent checkout installs and package transactions. Checkout
   selection precedes the local build and can become stale during it.
+- A checkout update that must replace a renamed plugin package declines the
+  package conflict safely when run as `./install.sh --update --yes` and
+  changes nothing. Start it without `--yes` and confirm the replacement
+  with `y`; the default answer is No.
 - An unsafe or malformed journal stops adoption. Inspect ownership, access
   and the schema before retrying. Recover only from verified machine records.
   Disabling the removal hook or restoring mismatched package and journal
   snapshots can lose removal history.
+- A pacman run that was killed hard can leave `/var/lib/pacman/db.lck`
+  behind. Remove it only when no package manager is running any more, then
+  repeat the update.
 
 ## Verification
 

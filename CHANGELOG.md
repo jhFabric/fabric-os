@@ -111,6 +111,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   without ANSI escapes; a failed run without any output is reported too.
   Healthy runs stay silent, and registry handling and re-reading are
   unchanged.
+- The `README.md` and `PROMPT.md` that `fabric-plugin new` and `create`
+  write no longer promise menu rows and commands at the next menu open:
+  a new own plugin and later changes to it show after
+  `fabric-shell-restart`. `docs/delivery-safety.md` now explains how a
+  checkout update confirms a renamed package replacement without `--yes`
+  (default No) and that a hard-killed pacman run can leave
+  `/var/lib/pacman/db.lck` behind, to be removed only when no package
+  manager is running.
 
 ## 0.2.0 — 2026-12-18
 

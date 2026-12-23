@@ -826,6 +826,23 @@ class PluginRenameRegression(unittest.TestCase):
         self.assertFalse((self.own / "claude").exists())
         self.call("fabric-plugin", "new", "unrelated")
 
+    def test_new_texts_name_the_shell_restart(self):
+        # 07d finding 2: the generated texts promised menu rows and commands
+        # at the next menu open. The shell re-reads the list only on a
+        # plugins.json, features.json or stamp change, so a new plugin and
+        # later changes to it show after fabric-shell-restart.
+        edit = self.root / "stubs" / "fabric-edit"
+        edit.write_text("#!/bin/sh\nexit 0\n")
+        edit.chmod(0o755)
+        self.call("fabric-plugin", "new", "mine")
+        readme = (self.own / "mine/README.md").read_text()
+        self.assertIn("fabric-shell-restart", readme)
+        self.assertNotIn("next time the menu opens", readme)
+        self.call("fabric-plugin", "act", "on", "+new", input="prompted\n")
+        prompt = (self.own / "prompted/PROMPT.md").read_text()
+        self.assertIn("fabric-shell-restart", prompt)
+        self.assertNotIn("next time the menu opens", prompt)
+
     def test_m08_personal_manifests_declare_no_renames(self):
         self.make_plugin("agents")
         self.make_plugin("independent")
