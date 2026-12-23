@@ -969,6 +969,63 @@ class PluginRenameRegression(unittest.TestCase):
             self.call("fabric-plugin", "fork", "agents", ok=False)
             self.assertEqual(list(self.own.iterdir()), [])
 
+    def record_removal(self, installed):
+        """pacman answers -Q from the installed set; every call is logged."""
+        log = self.root / "commands"
+        stubs = self.root / "stubs"
+        (self.root / "installed").write_text("".join(f"{p}\n" for p in installed))
+        (stubs / "pacman").write_text(
+            "#!/bin/sh\n"
+            f'echo "pacman $*" >>"{log}"\n'
+            'if [ "$1" = "-Q" ]; then\n'
+            f'  grep -qxF -- "$2" "{self.root}/installed" && exit 0\n'
+            "  exit 1\n"
+            "fi\n"
+            "exit 0\n")
+        for name in ("sudo", "gio"):
+            (stubs / name).write_text(f'#!/bin/sh\necho "{name} $*" >>"{log}"\n')
+        for name in ("pacman", "sudo", "gio"):
+            (stubs / name).chmod(0o755)
+        return log
+
+    def test_i02_package_removal_needs_a_reliable_index(self):
+        # 07c1 finding 2: remove reached the confirmation with a damaged index,
+        # and with {} no longer named the packages that require this one.
+        self.package_agents()
+        self.package("independent")
+        good = self.index.read_text()
+        log = self.record_removal(["fabric-plugin-agents", "fabric-plugin-independent"])
+        for bad in self.MALFORMED + self.INCOMPLETE:
+            with self.subTest(index=bad):
+                self.set_index(bad)
+                # "y" would confirm the question if it were asked at all.
+                p = self.call("fabric-plugin", "remove", "agents", ok=False, input="y\n")
+                self.assertEqual(p.returncode, 1)
+                self.assertIn("plugin renames unknown", p.stderr)
+                self.assertFalse(log.exists(), log.exists() and log.read_text())
+                self.set_index(good)
+        # With a reliable index the removal is unchanged: question, then sudo.
+        self.call("fabric-plugin", "remove", "agents", input="y\n")
+        self.assertIn("sudo pacman -Rns fabric-plugin-agents", log.read_text())
+
+    def test_i02_own_plugin_and_copy_stay_removable(self):
+        # Your own plugins and copies touch no package, so they need no index.
+        log = self.record_removal([])
+        mine = self.make_plugin("mine", root=self.own)
+        fork = self.make_plugin("claude", root=self.own)
+        self.package_agents()
+        for bad in (None, "", "{}", "{"):
+            with self.subTest(index=bad):
+                self.set_index(bad)
+                for plugin in ("mine", "claude"):
+                    p = self.call("fabric-plugin", "remove", plugin, input="y\n")
+                    self.assertIn("removed from your plugins", p.stdout)
+        text = log.read_text()
+        self.assertIn(f"gio trash {mine}", text)
+        self.assertIn(f"gio trash {fork}", text)
+        self.assertNotIn("sudo", text)
+        self.assertNotIn("pacman", text)
+
     def test_i03_missing_statement_is_no_statement(self):
         # An older package names what it replaces but not yet its former id.
         self.package("agents", package={"replaces": ["fabric-plugin-claude", "unrelated"]})

@@ -100,6 +100,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - `install.sh` passes `--removemake` to `yay`, so make dependencies such as
   meson and sassc are removed after the build instead of staying orphaned,
   as `bin/fabric-yay` already does.
+- `fabric-plugin remove` refuses to remove a package while the plugin index
+  is missing, empty, truncated or contradicted by the installed manifests,
+  with the same check and diagnosis `fork` and `act` use, before any question
+  and before sudo; an index like `{}` can no longer hide the packages that
+  require this one. Your own plugins and copies stay removable, and a
+  reliable index changes nothing.
 
 ## 0.2.0 — 2026-12-18
 

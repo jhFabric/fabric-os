@@ -205,6 +205,12 @@ remove() {
     echo "$id: removed from your plugins."
     return
   fi
+  # A package removal is machine-wide: only the packaged catalogue says which
+  # other packages require this one. Without a reliable index that is unknown,
+  # so refuse with the same check and diagnosis fork and act use, before any
+  # question and before sudo. Your own copies above are no package and stay
+  # removable.
+  config renames plugins >/dev/null || return 1
   packaged "$id" || fab_die "$id is not installed as a package (fabric-plugin list)"
   tier=$(jq -r --arg id "$id" '.[$id].tier' <<<"$reg")
   # Personal forks may add or drop requirements. Only the package catalogue
