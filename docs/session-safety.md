@@ -180,8 +180,10 @@ without core dumps: LimitCORE=0:infinity in fabric-shell.service, `ulimit -c 0`
 in fabric-greeter, and Quickshell's crash handler is off in both. When the login
 screen crashes, the text greeter asks instead. systemd-coredump still
 records the crash (program, signal, time) without a stack trace:
-`coredumpctl list` shows `none` under COREFILE, and the crash plugin reports it
-as before. Its details name no stack.
+`coredumpctl list` shows `none` under COREFILE, and `coredumpctl info PID` names
+no stack. The crash plugin shows no notice for a crash of the shell, with or
+without a dump: the shell itself displays notices and is not back yet when the
+journal entry appears. Crashes of other programs are reported as before.
 
 Programs inherit the shell's soft limit. Run.app raises it to the hard limit
 again, so programs from the menu, the launcher and the panels keep their core
