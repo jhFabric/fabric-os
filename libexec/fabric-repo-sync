@@ -10,11 +10,24 @@
 #
 # - When sync/fabric.db is already there, nothing happens.
 # - Otherwise pacman -Sy runs with a temporary configuration that holds only
-#   [options] (Architecture, and SigLevel when the configuration sets it) and
-#   the [fabric] section verbatim, so a user-adjusted Server or SigLevel
-#   applies unchanged. core and extra are not in it and are never refreshed
-#   (a lone refresh of them risks a partial upgrade); no package is installed
-#   or updated.
+#   the [options] and the [fabric] section, both verbatim, so a user-adjusted
+#   Server or SigLevel applies unchanged. core, extra and every other
+#   repository are not in it and are never refreshed (a lone refresh of them
+#   risks a partial upgrade); no package is installed or updated.
+# - DownloadUser and the sandbox options are part of [options], so the
+#   download runs unprivileged exactly when the system's own downloads do;
+#   the helper never disables the sandbox itself. The temporary directory is
+#   0755 for that: the download user must be able to traverse it, only root
+#   can write to it (pacman hands that user a download directory of its own).
+#   The temporary configuration stays readable by root only, since the
+#   original may be.
+# - DBPath, CacheDir, GPGDir and LogFile are left out of the copy; the
+#   command line sets them. An Include inside [options] could bring in
+#   repositories, so in that case pacman-conf resolves the options instead.
+# - pacman's output is captured, so a question would wait unseen: stdin is
+#   /dev/null, which declines it. Not --noconfirm, which would accept the
+#   import of an unknown key. LC_ALL=C keeps the messages that tell a
+#   signature failure from a network failure independent of the language.
 # - The download goes to a temporary dbpath and is moved into place only
 #   after pacman succeeded. pacman keeps a failed download in its dbpath, so
 #   this is what keeps an incomplete or unverified database out of the real
@@ -31,6 +44,7 @@
 set -euo pipefail
 
 conf=${1:?usage: fabric-repo-sync PACMAN_CONF}
+umask 022  # the download user must be able to traverse what is created here
 
 # The value of an [options] key, empty when unset or commented out.
 option() {
@@ -46,6 +60,14 @@ option() {
   ' "$conf"
 }
 
+# The [options] lines on stdin, without the paths set on the command line.
+options_section() {
+  awk '
+    /^\[/ { inopts = ($0 ~ /^\[options\][[:space:]]*$/); next }
+    inopts && !/^[[:space:]]*(DBPath|CacheDir|GPGDir|LogFile)[[:space:]]*=/ { print }
+  '
+}
+
 # The [fabric] section verbatim (first one only), empty when there is none.
 section=$(awk '
   /^\[/ {
@@ -59,8 +81,6 @@ section=$(awk '
 dbpath=$(option DBPath);    dbpath=${dbpath:-/var/lib/pacman}
 gpgdir=$(option GPGDir);    gpgdir=${gpgdir:-/etc/pacman.d/gnupg}
 logfile=$(option LogFile);  logfile=${logfile:-/var/log/pacman.log}
-arch=$(option Architecture); arch=${arch:-auto}
-siglevel=$(option SigLevel)
 
 dbpath=${dbpath%/}
 if [[ -e $dbpath/sync/fabric.db ]]; then
@@ -68,21 +88,30 @@ if [[ -e $dbpath/sync/fabric.db ]]; then
   exit 0
 fi
 
+options=$(options_section <"$conf")
+if [[ -n $(option Include) ]] &&
+    ! options=$(pacman-conf --config "$conf" | options_section); then
+  echo "fabric-setup: [fabric] database not synced: $conf could not be read. Remedy: check it with pacman-conf, then re-run sudo fabric-setup" >&2
+  exit 1
+fi
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/db" "$tmp/cache"
+chmod 755 "$tmp"
+mkdir "$tmp/db" "$tmp/cache"
 
+install -m 600 /dev/null "$tmp/pacman.conf"
 {
   echo "[options]"
-  echo "Architecture = $arch"
-  [[ -z $siglevel ]] || echo "SigLevel = $siglevel"
+  printf '%s\n' "$options"
+  grep -qE '^[[:space:]]*Architecture[[:space:]]*=' <<<"$options" || echo "Architecture = auto"
   echo
   printf '%s\n' "$section"
 } >"$tmp/pacman.conf"
 
-if ! output=$(pacman -Sy --config "$tmp/pacman.conf" \
+if ! output=$(LC_ALL=C pacman -Sy --config "$tmp/pacman.conf" \
     --dbpath "$tmp/db" --cachedir "$tmp/cache" \
-    --gpgdir "$gpgdir" --logfile "$logfile" 2>&1); then
+    --gpgdir "$gpgdir" --logfile "$logfile" </dev/null 2>&1); then
   if grep -qiE 'signature|pgp|siglevel|key .* unknown' <<<"$output"; then
     problem="signature verification failed"
     remedy="check the repository key and signature"

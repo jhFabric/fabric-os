@@ -93,8 +93,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   (no partial-upgrade risk), no package is installed or updated, a
   user-adjusted `[fabric]` section keeps its `Server` and `SigLevel`, and a
   network or signature failure leaves no incomplete database behind but names
-  problem and remedy in one line while setup continues. `--no-repo` still
-  changes nothing.
+  problem and remedy in one line while setup continues. The download follows
+  the `[options]` of `/etc/pacman.conf`, including `DownloadUser`, so it runs
+  in pacman's sandbox instead of as root, and an unknown key ends in that line
+  instead of an unseen question. `--no-repo` still changes nothing.
 - `install.sh` passes `--removemake` to `yay`, so make dependencies such as
   meson and sassc are removed after the build instead of staying orphaned,
   as `bin/fabric-yay` already does.

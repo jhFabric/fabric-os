@@ -11,6 +11,7 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+import pty
 import shutil
 import subprocess
 import tempfile
@@ -30,6 +31,7 @@ DOUBLE = r'''#!/usr/bin/python3
 import json
 import os
 from pathlib import Path
+import select
 import sys
 
 name = Path(sys.argv[0]).name
@@ -62,10 +64,20 @@ if name == "pacman":
         conf = Path(args[args.index("--config") + 1])
         n = len(list(log.glob("pacman.conf.*")))
         (log/f"pacman.conf.{n}").write_text(conf.read_text())
+        # What the download user and a question from pacman would meet.
+        ready = select.select([0], [], [], 1)[0]
+        (log/"pacman.seen").write_text(json.dumps({
+            "stdin_eof": bool(ready) and os.read(0, 1) == b"",
+            "modes": {key: oct(path.stat().st_mode & 0o7777) for key, path in {
+                "tmp": conf.parent, "conf": conf,
+                "db": Path(args[args.index("--dbpath") + 1])}.items()}}))
     fail = os.environ["FABRIC_TEST_PACMAN_FAIL"]
     if fail == "network":
         print("error: failed retrieving file 'fabric.db' from disk : Could not open file", file=sys.stderr)
         print("error: failed to synchronize all databases (download library error)", file=sys.stderr)
+        sys.exit(1)
+    if fail == "signature" and os.environ.get("LC_ALL") != "C":
+        print('Fehler: fabric: "C171A744" ist unbekannt', file=sys.stderr)
         sys.exit(1)
     if fail == "signature":
         print('error: fabric: key "C171A744" is unknown', file=sys.stderr)
@@ -101,7 +113,7 @@ def output(case):
     return case.result.stdout + case.result.stderr
 
 
-def conf_text(root, fabric_section):
+def conf_text(root, fabric_section, options=()):
     lines = ["[options]",
              "Color",
              "ILoveCandy",
@@ -110,6 +122,7 @@ def conf_text(root, fabric_section):
              f"GPGDir = {root/'gpg'}",
              f"LogFile = {root/'pacman.log'}",
              "SigLevel = Required DatabaseOptional",
+             *options,
              "",
              "[core]",
              "SigLevel = Required DatabaseOptional",
@@ -125,7 +138,7 @@ def conf_text(root, fabric_section):
 
 class Case:
     def __init__(self, name, *, fabric_section=None, fabric_db=None,
-                 fail="", key_present=True):
+                 fail="", key_present=True, options=(), locale="C", umask=-1):
         self.name = name
         self._temporary = tempfile.TemporaryDirectory(prefix=f"fabric-setup-repo-{name}-")
         self.root = root = Path(self._temporary.name)
@@ -185,7 +198,7 @@ class Case:
         (etc/"nsswitch.conf").write_text(
             "hosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files\n")
         self.conf = etc/"pacman.conf"
-        self.conf.write_text(conf_text(root, fabric_section))
+        self.conf.write_text(conf_text(root, fabric_section, options))
         (root/"gpg").mkdir()
 
         sync = root/"db/sync"
@@ -202,9 +215,11 @@ class Case:
         self.xdg = root/"xdg"
         self.fail = fail
         self.key_present = key_present
+        self.locale = locale
+        self.umask = umask
         self.result = None
 
-    def run(self, *args):
+    def run(self, *args, stdin=subprocess.DEVNULL):
         environment = {
             "PATH": f"{self.bin}:/usr/bin:/bin",
             "HOME": str(self.home),
@@ -221,7 +236,7 @@ class Case:
             "FABRIC_TEST_DB_CONTENT": DB_CONTENT,
             "USER": "jonas",
             "LOGNAME": "jonas",
-            "LC_ALL": "C",
+            "LC_ALL": self.locale,
         }
         for directory in (self.xdg/"config", self.xdg/"state", self.xdg/"cache",
                           self.xdg/"data", self.xdg/"runtime"):
@@ -231,7 +246,8 @@ class Case:
         command += ["/bin/bash", str(self.setup),
                     "--no-autologin", "--no-firewall", "--no-splash", *args]
         self.result = subprocess.run(command, env={}, text=True,
-                                     capture_output=True, timeout=60)
+                                     capture_output=True, timeout=60,
+                                     stdin=stdin, umask=self.umask)
         return self.result
 
     def close(self):
@@ -268,6 +284,73 @@ def temp_confs(case):
 
 def flag(args, name):
     return args[args.index(name) + 1]
+
+
+def seen(case):
+    return json.loads((case.log/"pacman.seen").read_text())
+
+
+def options_apply():
+    options = ["DownloadUser = alpm", "DisableSandboxSyscalls",
+               "ParallelDownloads = 3", "CacheDir = /nonexistent/cache"]
+    with setup_case("options", options=options) as case:
+        case.run()
+        assert case.result.returncode == 0, output(case)
+        lines = temp_confs(case)[0].read_text().splitlines()
+        for line in (*options[:3], "Color", "Architecture = auto"):
+            assert lines.count(line) == 1, (line, lines)
+        assert "DisableSandbox" not in lines, lines
+        assert "DisableSandboxFilesystem" not in lines, lines
+        assert [line for line in lines if line.startswith("[")] == ["[options]", "[fabric]"], lines
+        for key in ("DBPath", "CacheDir", "GPGDir", "LogFile"):
+            assert not any(line.startswith(key) for line in lines), (key, lines)
+    print("ok - DownloadUser and every other option apply; no path option, no foreign repository")
+
+
+def options_include():
+    with tempfile.TemporaryDirectory(prefix="fabric-setup-include-") as directory:
+        included = Path(directory)/"options.conf"
+        included.write_text("DownloadUser = alpm\n\n[foreign]\nServer = file:///nonexistent/foreign\n")
+        with setup_case("include", options=[f"Include = {included}"]) as case:
+            case.run()
+            assert case.result.returncode == 0, output(case)
+            lines = temp_confs(case)[0].read_text().splitlines()
+            assert "DownloadUser = alpm" in lines, lines
+            assert [line for line in lines if line.startswith("[")] == ["[options]", "[fabric]"], lines
+            assert not any(line.startswith("Include") for line in lines), lines
+    print("ok - an Include in [options] brings its options, not its repositories")
+
+
+def traversable():
+    with setup_case("modes", umask=0o077) as case:
+        case.run()
+        assert case.result.returncode == 0, output(case)
+        assert seen(case)["modes"] == {"tmp": "0o755", "db": "0o755", "conf": "0o600"}, seen(case)
+    print("ok - the download user can traverse the temporary path, nobody else can write to it")
+
+
+def no_question():
+    with setup_case("terminal", fail="signature") as case:
+        master, slave = pty.openpty()
+        try:
+            case.run(stdin=slave)
+        finally:
+            os.close(slave)
+            os.close(master)
+        assert seen(case)["stdin_eof"], "pacman would wait for an answer on the terminal"
+        assert "--noconfirm" not in calls(case, "pacman")[0], calls(case, "pacman")
+        assert case.result.returncode == 0, output(case)
+        assert "signature verification failed" in output(case), output(case)
+        assert sync_listing(case) == ["core.db", "extra.db"], sync_listing(case)
+    print("ok - on a terminal pacman reads end of file: no hidden question, no key import")
+
+
+def any_language():
+    with setup_case("language", fail="signature", locale="de_DE.UTF-8") as case:
+        case.run()
+        assert case.result.returncode == 0, output(case)
+        assert "signature verification failed" in output(case), output(case)
+    print("ok - the system language does not change the reported problem")
 
 
 def main():
@@ -396,6 +479,12 @@ def main():
         assert len(calls(case, "pacman")) == 1, output(case)
         assert_only_sy(case)
     print("ok - missing key: key is added and signed locally before the sync")
+
+    options_apply()
+    options_include()
+    traversable()
+    no_question()
+    any_language()
 
     print("fabric-setup repo sync: ok")
 
