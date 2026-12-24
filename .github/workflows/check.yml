@@ -10,7 +10,10 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git make jq diffutils python fastfetch shellcheck qt6-declarative quickshell
+        run: pacman -Syu --noconfirm --needed git make jq diffutils python python-gobject dbus lua fastfetch shellcheck qt6-declarative quickshell fakeroot
       - uses: actions/checkout@v4
       - name: make check
-        run: make check
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- make -C "$GITHUB_WORKSPACE" check

@@ -197,11 +197,17 @@ class Plugins(unittest.TestCase):
     def test_diagnosis_is_bounded_and_without_ansi(self):
         self.answers(self.answer("{}", "\x1b[31m" + "x" * 5000 + "\x1b[0m\n", 1))
         output = self.run_shell()
-        self.assertNotIn("\x1b[31m", output)
+        raw = [line for line in output.splitlines()
+               if "WARN" in line and "fabric-plugin list:" in line]
+        self.assertEqual(len(raw), 1)
+        # Judge the product's diagnosis, not Quickshell's own coloured log
+        # prefix or an unrelated engine warning about the installed Qt.
+        message = raw[0].split("fabric-plugin list:", 1)[1]
+        self.assertIsNone(ANSI.search(message))
         warned = self.warnings(output)
         self.assertEqual(len(warned), 1)
         self.assertIn("x" * 400, warned[0])
-        self.assertNotIn("x" * 401, output)
+        self.assertNotIn("x" * 401, message)
 
     def test_failure_without_output_is_reported(self):
         self.answers(self.answer("", "", 3))

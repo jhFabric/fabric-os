@@ -28,7 +28,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed base-devel git make jq python python-gobject dbus lua shellcheck qt6-declarative quickshell github-cli
+        run: pacman -Syu --noconfirm --needed base-devel git make jq python python-gobject dbus lua fastfetch shellcheck qt6-declarative quickshell github-cli
 
       - uses: actions/checkout@v4
         with:
@@ -36,8 +36,10 @@ jobs:
 
       - name: make check
         run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          make check
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          runuser -u builder -- git config --global --add safe.directory '*'
+          runuser -u builder -- make -C "$GITHUB_WORKSPACE" check
 
       - name: Signing key
         env:
@@ -55,11 +57,8 @@ jobs:
 
       - name: Build
         run: |
-          useradd -m builder
-          chown -R builder "$GITHUB_WORKSPACE"
-          sudo -u builder git config --global --add safe.directory '*'
           install -d -o builder "$RUNNER_TEMP/repo"
-          sudo -u builder pkg/build.sh "$RUNNER_TEMP/repo"
+          sudo -u builder "$GITHUB_WORKSPACE/pkg/build.sh" "$RUNNER_TEMP/repo"
 
       - name: Keep unchanged packages
         working-directory: ${{ runner.temp }}/repo

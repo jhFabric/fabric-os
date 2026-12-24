@@ -42,7 +42,17 @@ ShellRoot {
         return [int(n) for n in (root/"children").read_text().splitlines()]
 
     def alive():
-        return [pid for pid in children() if Path(f"/proc/{pid}").exists()]
+        running = []
+        for pid in children():
+            try:
+                stat = Path(f"/proc/{pid}/stat").read_text()
+            except FileNotFoundError:
+                continue
+            # A container PID 1 may not reap its children. A zombie is dead,
+            # not a leaked monitor, and cannot execute any more commands.
+            if stat.rsplit(")", 1)[1].split()[0] != "Z":
+                running.append(pid)
+        return running
 
     with subprocess.Popen(["qs", "-n", "-c", "fabric"], env=env) as shell:
         try:
