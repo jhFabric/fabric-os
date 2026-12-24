@@ -61,7 +61,8 @@ class Bar(unittest.TestCase):
             shutil.copy(REPO / "shell" / name, shell)
         # The built-in widgets need a compositor and take no part here.
         for f in (REPO / "shell/widgets").glob("*.qml"):
-            (shell / "widgets" / f.name).write_text("import QtQuick\nItem { property var screen }\n")
+            (shell / "widgets" / f.name).write_text(
+                f'import QtQuick\nItem {{ property var screen; property string source: "{f.stem}"; property string custom: "" }}\n')
         (shell / "shell.qml").write_text(PROBE)
         stubs = self.root / "stubs"
         stubs.mkdir()
@@ -95,20 +96,24 @@ class Bar(unittest.TestCase):
     def cli(self, *args):
         subprocess.run(["fabric-plugin", *args], env=self.env, check=True, timeout=8, capture_output=True)
 
+    def probe(self):
+        """What each entry of the current layout shows: (widget, its setting) or None."""
+        p = subprocess.run(["qs", "-n", "-c", "fabric"], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=5)
+        self.assertEqual(p.returncode, 75, p.stdout)
+        line = next(s for s in p.stdout.splitlines() if "RESULT " in s)
+        # Quickshell may colour the line.
+        shown, _ = json.JSONDecoder().raw_decode(line.split("RESULT ", 1)[1])
+        return shown
+
     def bar(self, left, right=(), disabled=None):
-        """What each entry of the layout shows: (widget, its setting) or None."""
         layout = {"left": left, "center": [], "right": list(right)}
         file = self.conf / "bar.json"
         file.write_text(json.dumps(layout))
         if disabled is not None:
             (self.conf / "plugins.json").write_text(json.dumps({"disabled": disabled}))
         before = file.read_bytes()
-        p = subprocess.run(["qs", "-n", "-c", "fabric"], env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=5)
-        self.assertEqual(p.returncode, 75, p.stdout)
+        shown = self.probe()
         self.assertEqual(file.read_bytes(), before, "a layout is resolved, never rewritten")
-        line = next(s for s in p.stdout.splitlines() if "RESULT " in s)
-        # Quickshell may colour the line.
-        shown, _ = json.JSONDecoder().raw_decode(line.split("RESULT ", 1)[1])
         return shown
 
     NEW, NEXT, FORK = ["system agents", ""], ["system neighbour", ""], ["own claude", ""]
@@ -145,6 +150,33 @@ class Bar(unittest.TestCase):
     def test_current_fork(self):
         self.plugin(self.own, "agents", forkedFrom="0.5.0")
         self.assertEqual(self.bar(["claude", "neighbour"]), [["own agents", ""], self.NEXT])
+
+    def test_missing_first_use_file_uses_shipped_layout(self):
+        self.assertEqual(self.probe(), [
+            ["MenuButton", ""], ["Workspaces", ""],
+            ["Clock", ""], None,
+            ["Tray", ""], ["KeyboardLayout", ""], ["Media", ""],
+            ["Bluetooth", ""], ["Displays", ""], ["Audio", ""],
+            ["Network", ""], ["Power", ""],
+        ])
+
+    def test_stored_empty_object_without_snapshot_uses_builtin_fallback(self):
+        file = self.conf / "bar.json"
+        file.write_text("{}")
+        self.assertEqual(self.probe(), [
+            ["MenuButton", ""], ["Workspaces", ""], ["Clock", ""],
+            ["Tray", ""], ["Audio", ""], ["Network", ""], ["Power", ""],
+        ])
+        self.assertEqual(file.read_text(), "{}", "the damaged original is kept")
+
+    def test_stored_empty_object_with_snapshot_uses_last_good_layout(self):
+        file = self.conf / "bar.json"
+        file.write_text(json.dumps({"left": ["agents"], "center": ["clock"], "right": ["neighbour"]}))
+        expected = [self.NEW, ["Clock", ""], self.NEXT]
+        self.assertEqual(self.probe(), expected)
+        file.write_text("{}")
+        self.assertEqual(self.probe(), expected)
+        self.assertEqual(file.read_text(), "{}", "the damaged original is kept")
 
 
 if __name__ == "__main__":

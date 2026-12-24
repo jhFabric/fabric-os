@@ -15,6 +15,14 @@ Only files observed by this version have history. Losing both a file and
 its state is indistinguishable from first use. A syntactically valid edit
 such as an empty disabled list is an explicit choice.
 
+For `features.json` and `bar.json`, a stored empty object `{}` is invalid,
+not an explicit empty choice. Only a missing file with no history returns the
+internal fresh value `{}` and selects defaults. A stored `{}` uses a valid
+last-good snapshot when one exists. Without a usable snapshot, plugins
+declaring settings are disabled and the bar uses its built-in fallback
+without plugin widgets; the damaged original is preserved. A null snapshot
+counts as history, so a later missing file does not select first-use defaults.
+
 Without a usable snapshot, damaged plugin choices disable all registry
 plugins. Damaged features disable plugins declaring settings. Missing
 previously saved feature keys are ambiguous and count as damage. Choose

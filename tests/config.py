@@ -223,6 +223,55 @@ class Config(unittest.TestCase):
         self.assertTrue(all(p["enabled"] for p in self.registry().values()))
         self.assertEqual(self.call("fabric-feature", "get", "streaming").stdout.strip(), "tidal")
 
+    def test_stored_empty_objects_without_valid_snapshot(self):
+        # A stored {} is damage, not the fresh value returned for a missing file.
+        for name in ("features", "bar"):
+            with self.subTest(domain=name):
+                f = self.conf / (name + ".json")
+                f.write_text("{}")
+                self.call(*self.helper, "read", name, ok=False)
+                snapshot = self.state_dir() / (name + ".json")
+                self.assertIsNone(json.loads(snapshot.read_text()), "a null snapshot records the broken first read")
+                self.call(*self.helper, "strict", name, ok=False)
+                self.assertEqual(f.read_text(), "{}", "the damaged original is kept")
+                # The null snapshot is history: a later missing file is not first use.
+                f.unlink()
+                self.call(*self.helper, "read", name, ok=False)
+                self.assertFalse(f.exists(), "a fallback read must not recreate the file")
+                f.write_text("{}")
+        reg = self.registry()
+        self.assertFalse(reg["streaming"]["enabled"])
+        self.assertFalse(reg["obsidian"]["enabled"])
+        self.assertTrue(reg["weather"]["enabled"])
+
+    def test_stored_empty_objects_with_valid_snapshot(self):
+        for name in ("features", "bar"):
+            value = self.GOOD[name]
+            with self.subTest(domain=name):
+                f = self.conf / (name + ".json")
+                f.write_text(json.dumps(value))
+                self.call(*self.helper, "read", name)
+                f.write_text("{}")
+                self.assertEqual(json.loads(self.call(*self.helper, "read", name).stdout), value)
+                self.call(*self.helper, "strict", name, ok=False)
+                self.assertEqual(f.read_text(), "{}", "the damaged original is kept")
+        self.assertEqual(self.call("fabric-feature", "get", "streaming").stdout.strip(), "spotify")
+        self.assertTrue(self.registry()["streaming"]["enabled"])
+
+    def test_stored_empty_objects_with_damaged_snapshot(self):
+        for name in ("features", "bar"):
+            with self.subTest(domain=name):
+                f = self.conf / (name + ".json")
+                f.write_text(json.dumps(self.GOOD[name]))
+                self.call(*self.helper, "read", name)
+                snapshot = self.state_dir() / (name + ".json")
+                snapshot.write_text("{")
+                f.write_text("{}")
+                self.call(*self.helper, "read", name, ok=False)
+                self.call(*self.helper, "strict", name, ok=False)
+                self.assertEqual(f.read_text(), "{}")
+                self.assertEqual(snapshot.read_text(), "{", "the damaged snapshot is kept")
+
     def test_missing_after_valid_all_domains(self):
         # Once observed, a missing file keeps serving its last valid state.
         for name, value in self.GOOD.items():
