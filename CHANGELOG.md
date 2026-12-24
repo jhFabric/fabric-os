@@ -8,7 +8,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 
 ### Added
 - Automated tests now cover a personal plugin fork and disabled key bindings
-  alongside another user who follows the packaged defaults.
+  alongside another user who follows the packaged defaults. Further cases
+  distinguish missing first-use `features.json` and `bar.json` files from
+  stored empty objects, with valid, missing and damaged snapshots.
 - `docs/backup-safety.md` describes the private `tmp*` staging directories a
   hard kill can leave next to a replaced file (including in `/etc/pam.d`), how
   to recognize them, and that they are removed by hand only when no Fabric
@@ -30,14 +32,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
-- `lock cover` (the lid) and the sleep commands could miss the compositor's
-  confirmation and then needed up to four seconds although the screen was
-  covered. They now ask for the lock state until it is confirmed.
-- Virtual machines 0.10.2 keeps virgl acceleration while displaying the
-  installer on mixed NVIDIA and Mesa hosts. Open upgrades previous local
-  SPICE GL guests at cold start.
-- Virtual machines 0.10.1 opens Create as a regular window, keeps the form
-  across workspace switches, wraps errors and prefers Mesa graphics for virgl.
+- Virtual machines 0.10.2 opens Create as a regular window, keeps the form
+  across workspace switches, wraps errors and prefers Mesa graphics for
+  virgl. It keeps virgl acceleration while displaying the installer on mixed
+  NVIDIA and Mesa hosts. Open upgrades previous local SPICE GL guests at cold
+  start.
 - New public system directories are mode 755 even under a restrictive sudo
   umask. Existing directory modes, user-home umask behavior, private temporary
   directories, backups and the mode 600 FIDO2 mapping remain unchanged.
@@ -53,9 +52,17 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - The shell runs under the graphical user session and defers unsafe restarts.
   Bar widgets share one NetworkManager monitor. A legacy unmanaged shell
   transitions at the next login.
-- Fabric suspend and hibernate requests require confirmed lock coverage.
-  The supervised sleep watcher handles external requests within logind's
-  delay limit. External sleep can still proceed once that limit expires.
+- Fabric suspend and hibernate requests and `lock cover` (the lid) require
+  confirmed lock coverage and ask for the lock state until the compositor
+  confirms it. A second sleep request ends with status 75. The supervised
+  watcher repeats its lock request while the shell restarts, handles external
+  requests within logind's delay limit and accepts new requests only after
+  the wake is handled. External sleep can still proceed once that limit
+  expires; with a hung or absent shell the desktop stays open after wake
+  until the shell recovers, and a later shell locks only with a recovery
+  marker. Without a hibernation target, `fabric-sleep hibernate` reports only
+  `"command failed"` and the lock screen then accepts no input for up to 24
+  seconds.
 - The desktop locks again after a crash of the shell: Quickshell's own crash
   handler restarted it unnoticed by systemd and without the lock.
 - A lock requested while the shell restarts is no longer lost: the key, the
@@ -74,15 +81,13 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `docs/session-safety.md` says how to find and remove them.
 - A restart counts as finished only on a valid health reply of the new shell.
   A restart request that arrives while another one completes is kept.
-- A second suspend or hibernate request ends with status 75. The sleep
-  watcher repeats its lock request while the shell restarts, also locks when
-  it starts during a sleep transition and accepts new requests only after the
-  wake is handled.
 - A hung notification server or an unresponsive external monitor no longer
   blocks `fab_notify`, track notes and the brightness keys for good.
 - Damaged personal configuration keeps the last validated choices where
-  available. Settings writers and `fab_json_set` refuse damaged originals.
-  Invalid plugin contributions and Lua errors have narrower failure boundaries.
+  available. A missing first-use file selects defaults; a stored empty object
+  in `features.json` or `bar.json` remains damage and never counts as first
+  use. Settings writers and `fab_json_set` refuse damaged originals. Invalid
+  plugin contributions and Lua errors have narrower failure boundaries.
 - A renamed plugin keeps its history: one that was switched off or removed
   under its old id stays off or removed, your own copy under the old id is
   used instead of the packaged plugin, and bar entries keep working.
@@ -133,6 +138,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   (default No) and that a hard-killed pacman run can leave
   `/var/lib/pacman/db.lck` behind, to be removed only when no package
   manager is running.
+- The Arch CI containers run `make check` as an unprivileged user through
+  `runuser` and declare the test dependencies, including `fakeroot`,
+  `python-gobject` and `fastfetch`. The monitor test distinguishes unreaped
+  zombies from running children, and the ANSI test judges the product
+  diagnosis rather than unrelated engine warnings.
 
 ## 0.2.0 — 2026-12-18
 

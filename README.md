@@ -100,12 +100,13 @@ VM user's password in `FABRIC_VM_PASSWORD`.
 ## Keybindings
 
 The rule: every system shortcut is META (the Windows key,
-`SUPER` in Hyprland) + key, and the only extension is META + SHIFT + key. No
-CTRL, no ALT, no AltGr, so an app's own shortcuts never collide with the
-desktop's. The one exception is ALT+TAB, back and forth between the last two
-workspaces. Keys without a modifier are only the dedicated ones (volume,
-brightness, media, PRINT, the lid); SHIFT refines them (1 % steps, the window
-screenshot). Everything else is meant for launcher commands, not keys.
+`SUPER` in Hyprland) + key or META + SHIFT + key. No CTRL, no ALT, no AltGr,
+so an app's own shortcuts never collide with the desktop's. The exceptions
+are ALT+TAB, back and forth between the last two workspaces, and
+META+CTRL+arrow to focus the next monitor. Keys without a modifier are only
+the dedicated ones (volume, brightness, media, PRINT, the lid); SHIFT refines
+them (1 % steps, the window screenshot). Everything else is meant for
+launcher commands, not keys.
 `share/hypr/hyprland.lua` holds the set; META+K lists it. Notes:
 
 - Workspaces are per monitor: META+1…0 go to this monitor's ten (Hyprland's

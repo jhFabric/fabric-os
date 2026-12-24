@@ -1,6 +1,6 @@
 # ADR 0016 — Preserve choices and gate session transitions
 
-Status: implementation pending VM acceptance. Applies to Phase 0 only.
+Status: accepted in the test VM for Phase 0; hardware acceptance remains open.
 
 ## Ownership and recovery
 
@@ -39,3 +39,16 @@ Keep the integrated design for controlled trials. If VM recovery exposes
 a session or cannot restore authentication, stop release and revisit
 isolation. A mandatory locker dependency or changed authentication flow
 requires a separate decision.
+
+## Acceptance
+
+The integrated design passed the Phase 0 VM acceptance through chunk 09b on
+candidate `6b1450a059d74dcbe3be8e2636894b09c9c6c849`. The remaining session
+limits are documented in [session safety](../session-safety.md); accepting
+them is not a claim that external sleep always resumes locked.
+
+Real-hardware acceptance is still open: fingerprint reader and key, S3
+suspend, physical lid on battery, mains and dock, real GPU resume, several
+outputs including removal of the focused output while locked, dock and
+undock during sleep, hibernate with encrypted swap, and wake by RTC. VM frame
+checks do not prove what a physical panel displays.

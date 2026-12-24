@@ -13,7 +13,8 @@ automatically replaced. Complete the transition at the next normal login.
 The service uses [systemd restart and rate limits](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html).
 Restart=always covers a cooperative exit (75) as well as clean unexpected
 exits. Stopping the unit at logout suppresses automatic restart. Five starts
-per minute limit shell failures, see [the start limit](#when-the-shell-gives-up).
+within 60 seconds (`StartLimitIntervalSec=60`, `StartLimitBurst=5`) limit
+shell failures, see [the start limit](#when-the-shell-gives-up).
 A crash or signal leaves a compositor-specific recovery marker for the next start. This can lock a previously unlocked
 desktop. Quickshell's own crash handler is switched off for the service
 (QS_DISABLE_CRASH_HANDLER): it starts the shell again in the same process,
@@ -32,15 +33,18 @@ directly need the same separation.
 
 ## When the shell gives up
 
-After the sixth crash within a minute systemd stops starting the shell and
-the unit is `failed` (`start-limit-hit`). fabric-shell.service then starts
-fabric-lock-hold.service through OnFailure. Its client
-(`libexec/fabric-lock-hold`) asks Hyprland for the session lock, waits for the
-confirmation and ends without unlocking, so Hyprland keeps every screen
-covered. Input is blocked from the request on, and the screen is covered
-[at once](#no-desktop-while-a-lock-changes-hands). The confirmation comes after
-five seconds. The client has no window and checks no password. Hyprland shows
-its own page, "the lockscreen app died". Open programs keep running.
+When another start would exceed the limit of five starts within 60 seconds,
+systemd stops starting the shell and marks the unit `failed`
+(`start-limit-hit`). `OnFailure` then starts fabric-lock-hold.service. Its
+client (`libexec/fabric-lock-hold`) asks Hyprland for the session lock only
+when the failed shell left a crash or lock-request marker and the compositor
+is not already locked; otherwise it ends without changing the lock. On a
+request, input is blocked from the request on, and the screen is covered
+[at once](#no-desktop-while-a-lock-changes-hands). The client waits for the
+confirmation, which comes after five seconds without a lock surface, and ends
+without unlocking, so Hyprland keeps every screen covered. The client has no
+window and checks no password. Hyprland shows its own page, "the lockscreen
+app died". Open programs keep running.
 
 - Until the limit is reached the shell restarts about once a second. If every
   shell dies before it can lock, the desktop stays usable for that time, about
@@ -91,6 +95,13 @@ session. Two side effects:
   in the test VM.
 - Hyprland loads that page first, so the confirmation came about 70 ms later
   there.
+
+## If the focused output is removed while locked
+
+If the output holding the lock screen's keyboard focus is removed, keys no
+longer reach the password field, including Escape and password characters.
+The screen remains locked. Moving the pointer to a remaining output restores
+input immediately.
 
 ## Lock requests while the shell is replaced
 
@@ -171,7 +182,9 @@ invalidates outstanding password and fingerprint attempts. Resume enables
 new attempts. If the watcher disappears, a delayed check requires both
 an idle request lock and logind reporting no transition before restoring
 input. The check never unlocks the screen. After cancellation the first
-input may need to be repeated.
+input may need to be repeated. If no hibernation target is configured,
+`fabric-sleep hibernate` reports only `"command failed"`; afterwards the lock
+screen accepts no input for up to 24 seconds. It remains locked.
 
 The separate watcher subscribes to logind's display-session Lock signal
 and PrepareForSleep. It holds a [delay inhibitor](https://systemd.io/INHIBITOR_LOCKS/)
@@ -190,9 +203,14 @@ PID than the service's is void.
 direct third-party power calls can bypass Fabric's gate. Logind can proceed
 at its deadline even with the descriptor open. If the watcher dies the
 descriptor closes immediately. External sleep may therefore resume unlocked.
-The lid binding requests confirmed lock before panel power-off. Idle requests
-a lock independently. Neither overrides logind. A client observation cannot
-guarantee physical display output or survive a compositor failure.
+With a hung or absent shell, the desktop stays open after wake for as long as
+the shell is hung or absent. A shell started later locks only if a recovery
+marker exists; the external sleep alone does not create one.
+`fabric-doctor --session` reports the unconfirmed sleep as
+`fabric-sleep-unconfirmed`. The lid binding requests confirmed lock before
+panel power-off. Idle requests a lock independently. Neither overrides
+logind. A client observation cannot guarantee physical display output or
+survive a compositor failure.
 
 ## Crashes without a core dump
 

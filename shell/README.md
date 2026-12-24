@@ -3,10 +3,11 @@
 The desktop shell (Quickshell, QML): one top bar per monitor, the menu, the
 notifications and the on-screen display. Installed to
 `/usr/share/fabric/shell` by the fabric-os package, found as the config
-`fabric` through `/etc/xdg/quickshell/fabric`, started by Hyprland as
-`uwsm app -- qs -c fabric`. A copy in `~/.config/quickshell/fabric` is a
-user's own fork and wins. While developing, run it straight
-from the repo with `qs -p shell`.
+`fabric` through `/etc/xdg/quickshell/fabric`, started by Hyprland as the
+supervised user service `fabric-shell.service` through
+`/usr/lib/fabric/fabric-shell-session` (see [session safety](../docs/session-safety.md)).
+A copy in `~/.config/quickshell/fabric` is a user's own fork and wins. While
+developing, run it straight from the repo with `qs -p shell`.
 
 | Path | What |
 |---|---|
