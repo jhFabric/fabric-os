@@ -166,6 +166,11 @@ hl.config({
     focus_on_activate          = true,
     mouse_move_enables_dpms    = true,
     allow_session_lock_restore = true,
+    -- After a lock request without a picture yet Hyprland goes on drawing the
+    -- desktop for this many ms (default 1000), even if the session was locked
+    -- before: a restarted shell or fabric-lock-hold would uncover it. With 0
+    -- its own black page shows instead, for a moment at every lock.
+    lockdead_screen_delay      = 0,
     -- No system bell (e.g. cursor-left in an empty terminal prompt).
     bell_sound                 = "none",
   },

@@ -37,7 +37,8 @@ the unit is `failed` (`start-limit-hit`). fabric-shell.service then starts
 fabric-lock-hold.service through OnFailure. Its client
 (`libexec/fabric-lock-hold`) asks Hyprland for the session lock, waits for the
 confirmation and ends without unlocking, so Hyprland keeps every screen
-covered. Input is blocked from the request on, the confirmation comes after
+covered. Input is blocked from the request on, and the screen is covered
+[at once](#no-desktop-while-a-lock-changes-hands). The confirmation comes after
 five seconds. The client has no window and checks no password. Hyprland shows
 its own page, "the lockscreen app died". Open programs keep running.
 
@@ -71,6 +72,27 @@ ends with 124 because the limit still holds. The command on Hyprland's page
 opens the session without the shell and without a password on that screen; use
 the two commands above instead. If the shell fails again, read
 `journalctl --user -u fabric-shell` before the next attempt.
+
+## No desktop while a lock changes hands
+
+After every lock request Hyprland waits for the first picture of the lock
+screen. For `misc:lockdead_screen_delay` (1000 ms by default) it draws the
+desktop meanwhile, even if the session was locked before. In the test VM the
+desktop was visible for four to six frames at 75 Hz when a restarted shell took
+over the lock of a crashed one, and for a second after a request of
+fabric-lock-hold. Input did not reach the programs.
+
+Fabric sets the delay to 0 (`share/hypr/hyprland.lua`), so Hyprland's own page
+covers the screen until the lock screen is there. Do not raise the value or set
+`misc:session_lock_xray` in a personal Hyprland file, both uncover a locked
+session. Two side effects:
+
+- The page also shows for an instant at every ordinary lock, one or two frames
+  in the test VM.
+- Hyprland loads that page first, so the confirmation came about 70 ms later
+  there. `lock cover` and the sleep commands can miss a confirmation that
+  arrives between their query and their wait. They then succeed at their final
+  check, about four seconds later. Which of them this hits depends on the timing.
 
 ## Lock requests while the shell is replaced
 

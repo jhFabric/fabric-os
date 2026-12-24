@@ -423,6 +423,24 @@ class Config(unittest.TestCase):
         (personal / "user.lua").write_text('print("user applied")')
         return self.call("lua", "-e", self.LUA_MOCK, "share/hypr/hyprland.lua")
 
+    def test_no_desktop_while_a_lock_is_taken_over(self):
+        # Hyprland draws the desktop for lockdead_screen_delay after every lock
+        # request that has no picture yet, also over an existing lock.
+        mock = self.LUA_MOCK + """
+            misc = {}
+            rawset(hl, "config", function(c) for k, v in pairs(c.misc or {}) do misc[k] = v end end)
+        """
+        show = """
+            dofile("share/hypr/hyprland.lua")
+            for _, k in ipairs({"allow_session_lock_restore", "lockdead_screen_delay", "session_lock_xray"}) do
+              print("misc", k, misc[k])
+            end
+        """
+        p = self.call("lua", "-e", mock, "-e", show)
+        self.assertEqual([s.split()[1:] for s in p.stdout.splitlines() if s.startswith("misc\t")],
+                         [["allow_session_lock_restore", "true"], ["lockdead_screen_delay", "0"],
+                          ["session_lock_xray", "nil"]])
+
     def test_lua_plugins_file_broken(self):
         # A broken generated plugins.lua does not stop the later layers.
         d = self.conf / "hypr"

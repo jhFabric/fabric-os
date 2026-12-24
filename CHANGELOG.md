@@ -62,6 +62,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   starting it. Before, the desktop stayed open if no shell lived long enough to
   lock. The lock key works in that state, too. `docs/session-safety.md`
   describes the way back.
+- The desktop no longer shows for a moment when a restarted shell takes over the
+  lock of a crashed one, nor for a second when the session is locked without a
+  shell. Hyprland's own black page covers it instead (`lockdead_screen_delay`
+  is now 0). It also shows for an instant at every ordinary lock.
 - Core dumps of the shell and the login screen are off, because they could hold
   the password. The journal still names every crash. Existing dumps stay;
   `docs/session-safety.md` says how to find and remove them.
