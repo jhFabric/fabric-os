@@ -30,6 +30,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- `lock cover` (the lid) and the sleep commands could miss the compositor's
+  confirmation and then needed up to four seconds although the screen was
+  covered. They now ask for the lock state until it is confirmed.
 - Virtual machines 0.10.2 keeps virgl acceleration while displaying the
   installer on mixed NVIDIA and Mesa hosts. Open upgrades previous local
   SPICE GL guests at cold start.

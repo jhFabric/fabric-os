@@ -222,7 +222,6 @@ esac""")
         self.fake("qs", """
 case "$*" in
   *prepareSleep) echo requested ;;
-  *"wait lock confirmed") sleep .03 ;;
   *"lock state") echo "$TEST" ;;
   *"lock held") echo secure ;;
   *) exit 1 ;;
@@ -303,7 +302,7 @@ esac""")
         self.assertFalse((self.d/"slept").exists())
 
     def test_sleep_ipc_loss_and_refused_request(self):
-        for lost in ("prepareSleep", "wait lock confirmed", "lock state", "lock held"):
+        for lost in ("prepareSleep", "lock state", "lock held"):
             self.power()
             body = (self.d/"qs").read_text().split("\n", 2)[2]
             self.fake("qs", f"if [[ $* == *'{lost}' ]]; then echo 'No running instances' >&2; exit 255; fi\n" + body)
@@ -314,6 +313,59 @@ esac""")
         p = self.result("fabric-sleep", "hibernate", test="secure")
         self.assertEqual(p.returncode, 1)
         self.assertNotIn("PRIVATE_REFUSAL", p.stdout + p.stderr)
+
+    def confirmation(self, at, sleep=False, budget=4, stall=0):
+        """confirmed_lock against a compositor that confirms at a virtual time.
+
+        Like the real signal, `wait` only sees a confirmation that comes after
+        it has subscribed."""
+        clock = Clock()
+        calls = []
+
+        def state():
+            return "secure" if at is not None and clock.now >= at else "requested"
+
+        def ipc(target, function, timeout=None):
+            calls.append(function)
+            if stall and function == "state" and len(calls) == 2:
+                clock.now += timeout
+                raise fabric_session.Failure("timeout", 124)
+            answer = state()
+            clock.now += .02    # the answer is on its way while the compositor goes on
+            return answer
+
+        def run(*args, timeout=2):
+            calls.append("wait")
+            if at is not None and clock.now < at <= clock.now + timeout:
+                clock.now = at
+                return ""
+            clock.now += timeout
+            raise fabric_session.Failure("timeout", 124)
+
+        with mock.patch.multiple(fabric_session, ipc=ipc, run=run, time=clock):
+            try:
+                fabric_session.confirmed_lock(sleep=sleep, budget=budget)
+            except fabric_session.Failure as e:
+                return e.code, clock.now, calls
+        return 0, clock.now, calls
+
+    def test_confirmation_between_query_and_wait(self):
+        for sleep, budget in ((False, 4), (True, 6)):
+            # at .01: after the first answer was taken, before anything else runs
+            for at in (0, .01, .15, 2):
+                code, took, _ = self.confirmation(at, sleep, budget)
+                self.assertEqual(code, 0, at)
+                self.assertLess(took, at + .2, (sleep, at))
+            code, took, calls = self.confirmation(None, sleep, budget)
+            self.assertEqual(code, 75)
+            self.assertLessEqual(took, budget)
+            self.assertGreater(took, budget - 1)
+            self.assertLess(len(calls), budget / .05)    # paced, not a busy loop
+
+    def test_confirmation_survives_an_unanswered_query(self):
+        code, took, _ = self.confirmation(.3, stall=1)
+        self.assertEqual(code, 0)
+        self.assertLess(took, 1)
 
     def until(self, predicate):
         deadline = time.monotonic() + 10

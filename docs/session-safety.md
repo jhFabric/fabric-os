@@ -90,9 +90,7 @@ session. Two side effects:
 - The page also shows for an instant at every ordinary lock, one or two frames
   in the test VM.
 - Hyprland loads that page first, so the confirmation came about 70 ms later
-  there. `lock cover` and the sleep commands can miss a confirmation that
-  arrives between their query and their wait. They then succeed at their final
-  check, about four seconds later. Which of them this hits depends on the timing.
+  there.
 
 ## Lock requests while the shell is replaced
 
@@ -164,9 +162,11 @@ a conservative request state. Never use it to authorize sleep.
 Menu and launcher call `fabric-sleep suspend` or `fabric-sleep hibernate`.
 The command checks the watcher, holds a per-user lock (a second request
 ends with 75 and sends nothing), requests coverage,
-waits for the confirmation signal if necessary and reads state again.
+asks for the state every 50 ms until the compositor has confirmed it and
+reads the state once more. It does not rely on the confirmation signal, which
+is lost when it comes before the subscription.
 Only the final secure reply with the authentication guard held allows
-systemctl. A lost signal can delay this until the final check. The guard
+systemctl. The guard
 invalidates outstanding password and fingerprint attempts. Resume enables
 new attempts. If the watcher disappears, a delayed check requires both
 an idle request lock and logind reporting no transition before restoring
@@ -221,6 +221,19 @@ coredumpctl list /usr/bin/quickshell
 sudo find /var/lib/systemd/coredump -name 'core.qs.*' -o -name 'core.quickshell.*'
 sudo find /var/lib/systemd/coredump \( -name 'core.qs.*' -o -name 'core.quickshell.*' \) -delete
 ```
+
+## Do not restart logind in a running session
+
+`systemctl restart systemd-logind` takes input and graphics away from a running
+Hyprland. In the test VM one restart left the session without a keyboard. After
+three restarts every screen update failed as well, and no password could be
+typed on the lock screen. This happens with and without a lock. Switching
+consoles does not help. Fabric only asks logind to reload its configuration
+(SIGHUP) during installation and update, and Arch excludes logind from
+automatic restarts after package updates.
+
+The way out is from outside the session, over SSH or a text console, as the
+session user: `uwsm stop`. Open programs and unsaved work are lost.
 
 ## Password prompts after an SSH session
 

@@ -205,14 +205,18 @@ def adopt_requests(pid, budget=20):
 
 
 def confirmed_lock(sleep=False, budget=4):
-    """Wait for a state change, then verify coverage even if the signal raced us."""
+    """Ask for the lock, then ask for its state until the compositor covers it.
+
+    Not `qs ipc wait`: the signal has no replay, so a confirmation between a
+    query and the subscription went unnoticed until the budget ran out."""
     deadline = time.monotonic() + budget
     state = ipc("lock", "prepareSleep" if sleep else "request", timeout=min(.7, budget))
     if state == "requested":
-        wait = deadline - time.monotonic() - .55
-        if wait > 0:
+        while deadline - time.monotonic() > .6:    # the rest is the final check's
+            time.sleep(.05)
             try:
-                run("qs", "-c", "fabric", "ipc", "wait", "lock", "confirmed", timeout=wait)
+                if ipc("lock", "state", timeout=min(.55, deadline - time.monotonic())) != "requested":
+                    break
             except Failure as e:
                 if e.code != 124:
                     raise
