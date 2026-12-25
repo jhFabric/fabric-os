@@ -1,4 +1,16 @@
 //@ pragma UseQApplication
+// NVIDIA driver bug (seen on 615.78.08 and 620.85.02): after a resume from
+// suspend, explicit sync can wedge the shell inside the driver (kernel:
+// "Failed to register auto-value-update on pre-wait value for sync FD
+// semaphore surface"), and bar, menu and lock freeze after unlock. Reports:
+// NVIDIA/egl-wayland2#66, NVIDIA/open-gpu-kernel-modules#1586,
+// omacom/omarchy#19125; the workaround follows omacom/omarchy#18171.
+// DefaultEnv affects this process only, after Quickshell has saved the
+// environment it hands to programs it starts (they keep explicit sync); a
+// value set in the session wins, and only NVIDIA's EGL driver reads it.
+// Remove this line and tests/nvidia-resume.py once a driver release fixes
+// the semaphore bug (see the issues above).
+//@ pragma DefaultEnv __NV_DISABLE_EXPLICIT_SYNC=1
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland

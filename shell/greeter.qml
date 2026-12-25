@@ -1,4 +1,10 @@
 //@ pragma UseQApplication
+// The same NVIDIA resume bug as in shell.qml (see the comment there): logind
+// suspends at the login screen too (a battery lid close, a manual suspend),
+// so the greeter can be running across a wake and wedge the same way,
+// freezing the login screen. Remove this line together with shell.qml's once
+// a driver release fixes the semaphore bug.
+//@ pragma DefaultEnv __NV_DISABLE_EXPLICIT_SYNC=1
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland

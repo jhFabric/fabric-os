@@ -212,6 +212,43 @@ panel power-off. Idle requests a lock independently. Neither overrides
 logind. A client observation cannot guarantee physical display output or
 survive a compositor failure.
 
+## The shell hangs after a resume on NVIDIA
+
+On NVIDIA GPUs (seen on driver 615.78.08 and 620.85.02 with egl-wayland2), a
+resume from suspend can fail inside the driver: the kernel logs
+`[drm:__nv_drm_semsurf_wait_fence_work_cb [nvidia_drm]] *ERROR* [nvidia-drm]
+[...] Failed to register auto-value-update on pre-wait value for sync FD
+semaphore surface`, and the shell's render thread spins in the driver while
+the main thread waits on it. After unlocking, the bar, menu, key bindings
+and lock screen no longer respond; Hyprland and other clients keep working.
+Upstream reports:
+[NVIDIA/egl-wayland2#66](https://github.com/NVIDIA/egl-wayland2/issues/66),
+[NVIDIA/open-gpu-kernel-modules#1586](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1586),
+[omacom/omarchy#19125](https://github.com/omacom/omarchy/issues/19125).
+
+Fabric works around the bug, it does not fix it: `shell/shell.qml` and
+`shell/greeter.qml` set `//@ pragma DefaultEnv __NV_DISABLE_EXPLICIT_SYNC=1`.
+Quickshell applies `DefaultEnv` to the shell process only, after it has saved
+the environment it hands to the programs it starts, so applications launched
+from the shell keep explicit sync. A value set in the session wins over the
+pragma, and only NVIDIA's EGL driver reads the variable, so other GPUs are
+unaffected. `tests/nvidia-resume.py` checks the line and these semantics.
+Remove the pragma from both files once a driver release fixes the semaphore
+bug (see the reports above).
+
+When the shell is hung anyway, recover it from a text console
+(Ctrl+Alt+F3) or over SSH, as the session user:
+
+```bash
+systemctl --user kill --kill-whom=main -s KILL fabric-shell.service
+```
+
+systemd restarts the shell (`Restart=always`). The kill is not a cooperative
+exit, so the stop leaves the recovery marker and the new shell locks the
+session; the password unlocks as usual (back with Ctrl+Alt+F1). Open programs
+keep running. If the unit has instead hit its start limit, use the two
+commands in [When the shell gives up](#when-the-shell-gives-up).
+
 ## Crashes without a core dump
 
 The shell and the login screen take the password. A copy can stay in their

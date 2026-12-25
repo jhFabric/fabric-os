@@ -32,6 +32,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- On NVIDIA, the shell and the greeter now disable explicit sync for
+  themselves only (`//@ pragma DefaultEnv __NV_DISABLE_EXPLICIT_SYNC=1` in
+  `shell/shell.qml` and `shell/greeter.qml`): a driver bug (seen on 615.78.08
+  and 620.85.02) can wedge a Qt Quick shell after a resume from suspend, so
+  bar, menu and lock freeze after unlock. Programs started from the shell
+  keep explicit sync, a value set in the session wins, and other GPUs are
+  unaffected. `docs/session-safety.md` describes the bug, the workaround and
+  the rescue for a hung shell; `tests/nvidia-resume.py` guards the pragma.
 - Virtual machines 0.10.2 opens Create as a regular window, keeps the form
   across workspace switches, wraps errors and prefers Mesa graphics for
   virgl. It keeps virgl acceleration while displaying the installer on mixed
