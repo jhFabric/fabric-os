@@ -23,7 +23,7 @@ set -uo pipefail
 CATALOG="papirus-icon-theme	Arch	Papirus: flat, Material-like, the most complete
 adwaita-icon-theme	Arch	Adwaita: GNOME's own
 breeze-icons	Arch	Breeze: KDE's own
-yaru-icon-theme	AUR	Yaru: Ubuntu's, ten colour variants (Fabric OS's default: Prussian green)
+yaru-icon-theme	Arch	Yaru: Ubuntu's, ten colour variants (Fabric OS's default: Prussian green)
 tela-icon-theme	AUR	Tela: Material-inspired, colourful
 numix-circle-icon-theme-git	AUR	Numix Circle: round app icons
 kora-icon-theme	AUR	Kora: semi-flat with soft shadows"

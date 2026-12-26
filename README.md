@@ -71,7 +71,7 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `system/` | `/usr/lib/systemd/`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; `fabric-hardware.service` (the hardware page at boot); `fabric-clock-resync.timer` (the shell's clock after a wake or a clock jump); the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation and the architecture decisions (`docs/adr/`); `docs/wiki/` is Menu › Knowledge (OS and Philosophy; the plugin pages are generated from `plugins/` by `docs/wiki/gen-plugin-pages.py`) |
 | `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`); core plugins and add-ons (ADR 0010) |
-| `pkg/` | — | `build.sh` builds the packages from this checkout: `fabric-os/PKGBUILD` the system, `fabric-plugin/PKGBUILD` each plugin from its `plugin.json` (own version per plugin) |
+| `pkg/` | — | `build.sh` builds the packages from this checkout: `fabric-os/PKGBUILD` the system, `fabric-plugin/PKGBUILD` each plugin from its `plugin.json` (own version per plugin); `extras.sh` the icon theme and Quickshell for `[fabric]` |
 | `contrib/` | — | Not part of Fabric OS: the optional base installer, the carry-over stick, a logiops udev rule |
 | `vm/` | — | The plain-Arch test VM |
 
@@ -391,12 +391,14 @@ fixed where it comes from. Exit status 0 means clean.
 
 Quickshell uses Qt's private API and must be built against the exact Qt
 version that is installed; Arch does not always rebuild its `quickshell`
-after a Qt update. `fabric-update` therefore ends with
-`fabric-quickshell-rebuild`: it compares the Qt version Quickshell was built
-against with `qt6-base` and, when they differ, builds Quickshell from
-`/usr/share/fabric/quickshell/PKGBUILD` (Arch's recipe, from
-`share/quickshell/`), installs it and restarts the bar.
-The recipe's pkgrel is `1.1`, so Arch's own rebuild (`-2`) replaces it. A
-failed build changes nothing and leaves a notification. `--check` only
-reports, `--force` rebuilds anyway. When Arch ships a new Quickshell
-release, take its PKGBUILD again and keep the lines marked "Fabric OS".
+after a Qt update. `.github/workflows/quickshell.yml` looks every six hours
+and then publishes a matching build in `[fabric]`. `fabric-update` ends with
+`fabric-quickshell-rebuild`: when Quickshell and `qt6-base` differ, it installs
+that build and restarts the bar. Only while there is none yet, it builds one
+here from `/usr/share/fabric/quickshell/PKGBUILD` (Arch's recipe, from
+`share/quickshell/`). The release number is Arch's plus the Qt version
+(`1.61201`), so Arch's own rebuild (`-2`) replaces it. A failed build changes
+nothing and leaves a notification. `--check` only reports, `--force` builds
+here anyway. When Arch ships a new Quickshell release, take its PKGBUILD again
+and keep the lines marked "Fabric OS"; until then the workflow fails if Arch
+lags.

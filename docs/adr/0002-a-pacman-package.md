@@ -33,7 +33,8 @@ duplicated what a package's `depends` says.
 
 - `pacman -Ql fabric-os` lists every system file; `pacman -R fabric-os`
   removes them.
-- The AUR dependencies (`yay`, `yaru-icon-theme`) need an AUR helper:
-  `./install.sh` bootstraps `yay` and builds with `yay -B`.
+- Nothing Fabric needs comes from the AUR (since 2026-12-26): the icon theme
+  is in `[fabric]`, `yay` is optional and built when someone first installs
+  from the AUR (`fabric-yay`). Before, `./install.sh` bootstrapped `yay`.
 - Personal and per-machine package lists are not part of Fabric OS; they
   live in the user's own dotfiles.

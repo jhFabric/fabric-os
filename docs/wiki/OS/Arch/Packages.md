@@ -30,7 +30,9 @@ The Arch User Repository holds build recipes (PKGBUILDs) written by users,
 not packages. An AUR package is only as trustworthy as its maintainer.
 Fabric OS builds them through `fabric-yay`, which runs `yay` after
 `fabric-aur-check` has looked through the build files for anything
-unusual, so it asks only for the sudo password.
+unusual, so it asks only for the sudo password. Fabric OS itself needs
+nothing from the AUR; without `yay`, the first install from it offers to
+build `yay`.
 
 ## Flatpak
 

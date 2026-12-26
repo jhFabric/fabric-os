@@ -16,9 +16,9 @@
 #                                  removed; "+id" adds, "-id" removes. Default:
 #                                  core on a first install, else the ones
 #                                  installed (a removed one stays removed)
-#   --yes                          no questions from pacman and yay
+#   --yes                          no questions from pacman
 #
-# Steps: the AUR helper yay (bootstrapped from the AUR when missing), the
+# Steps: the build tools and dependencies (nothing from the AUR), the
 # packages fabric-os and fabric-plugin-<id> (pkg/build.sh, built from this
 # checkout), then `sudo fabric-setup` and `fabric-user-init`. Nothing here
 # touches files a user wrote; what a fab_step replaces is kept as <file>.pre-fabric.
@@ -99,15 +99,8 @@ if ! jq -es '
   fab_die "invalid plugin rename metadata under $REPO/plugins"
 fi
 
-fab_step "AUR helper (yay)"
-if command -v yay >/dev/null; then
-  echo "  $(yay -V | head -1)"
-else
-  sudo pacman -S --needed "${yes[@]}" base-devel git
-  tmp=$(mktemp -d)
-  git clone --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin"
-  (cd "$tmp/yay-bin" && makepkg -si "${yes[@]}")
-fi
+fab_step "Build tools (base-devel, git)"
+sudo pacman -S --needed "${yes[@]}" base-devel git
 
 fab_step "Files from an install before v0.1 (/usr/local)"
 # Installs before v0.1 copied Fabric OS into /usr/local, which pacman does
@@ -197,8 +190,9 @@ done
 echo "  plugins: ${want[*]:-none}"
 if ((${#new[@]})); then echo "  new, not installed: ${new[*]} (add with --plugins +<id>)"; fi
 
-# Dependencies of fabric-os and the chosen plugins, from the repositories and
-# the AUR; then makepkg builds without its own dependency check.
+# Dependencies of fabric-os and the chosen plugins, all from the repositories;
+# then makepkg builds without its own dependency check. The icon theme is in
+# [fabric], which a first install does not know yet: built here then.
 deps() {   # fabric-os's depends plus those of the chosen plugins (plugin.json)
   {
     awk '/^\tdepends = / { print $3 }' <<<"$srcinfo"
@@ -206,14 +200,15 @@ deps() {   # fabric-os's depends plus those of the chosen plugins (plugin.json)
   } | grep -v '^fabric-os\([<>=]\|$\)' | sort -u
 }
 # pacman -T names what is not satisfied yet, counting what other packages
-# provide (yay-bin provides yay) and version limits; yay fetches only those.
+# provide and version limits.
 mapfile -t all_deps < <(deps)
 mapfile -t need < <(pacman -T "${all_deps[@]}" | sed 's/[<>=].*//' || true)
-if ((${#need[@]})); then
-  # --removemake drops the make dependencies (meson, sassc) after the build,
-  # as bin/fabric-yay does; without it they stay orphaned.
-  yay -S --needed --asdeps --removemake "${yes[@]}" --answerdiff None --answerclean None "${need[@]}"
+if has yaru-icon-theme "${need[@]}" && ! pacman -Si yaru-icon-theme >/dev/null 2>&1; then
+  mkdir "$build/yaru"; cp "$REPO/pkg/yaru-icon-theme/PKGBUILD" "$build/yaru/"
+  (cd "$build/yaru" && makepkg --syncdeps --rmdeps --install --asdeps "${yes[@]}")
+  mapfile -t need < <(printf '%s\n' "${need[@]}" | grep -vx yaru-icon-theme || true)
 fi
+if ((${#need[@]})); then sudo pacman -S --needed --asdeps "${yes[@]}" "${need[@]}"; fi
 
 # makepkg's work folders and the built packages go to a temporary folder, so
 # the checkout stays clean. The packages hold the working tree as it is.

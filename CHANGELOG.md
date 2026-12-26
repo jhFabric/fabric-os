@@ -7,6 +7,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- `[fabric]` carries the icon theme and, while Arch's Quickshell lags behind
+  Qt, a matching Quickshell: machines no longer build it after a Qt update.
+  Fabric OS needs nothing from the AUR; `yay` is optional. What only the old
+  way needed (cmake, ninja, …) shows as orphaned in `fabric-doctor`.
 - The login screen offers other installed Wayland desktops at the bottom left
   (click, or Ctrl+Left and Ctrl+Right); Fabric is preselected. Without another
   desktop nothing changes.

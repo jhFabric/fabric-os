@@ -3,9 +3,9 @@
 #
 #   fabric-update            everything: a snapshot of / first (the way back,
 #                            Menu › Toolbox › System Manager › Snapshots › Roll back), then Arch
-#                            repositories, then AUR (yay), Flatpak apps if
-#                            Flatpak is installed, then Quickshell rebuilt if
-#                            it no longer matches Qt
+#                            repositories, then AUR if yay is installed, Flatpak apps if
+#                            Flatpak is installed, then Quickshell
+#                            replaced if it no longer matches Qt
 #   fabric-update pacman     Arch repositories only (pacman -Syu, Fabric OS's
 #                            own [fabric] included), snapshot first
 #   fabric-update fabric     Fabric OS and its plugins only, from [fabric];
@@ -74,10 +74,14 @@ case ${1:-all} in
   all)
     snapshot
     echo "==> Arch repositories"
-    fabric-yay -Syu --repo || exit
-    echo; echo "==> AUR"
-    # The AUR updates still open after a failed run are the ones that failed.
-    fabric-yay -Sua || failed+=("AUR $(yay -Qua 2>/dev/null | awk '{ print $1 }' | paste -sd' ' || true)")
+    if command -v yay >/dev/null; then
+      fabric-yay -Syu --repo || exit
+      echo; echo "==> AUR"
+      # The AUR updates still open after a failed run are the ones that failed.
+      fabric-yay -Sua || failed+=("AUR $(yay -Qua 2>/dev/null | awk '{ print $1 }' | paste -sd' ' || true)")
+    else
+      sudo pacman -Syu --noconfirm || exit
+    fi
     if command -v flatpak >/dev/null; then
       echo; echo "==> Flatpak"
       flatpak update || failed+=("Flatpak")

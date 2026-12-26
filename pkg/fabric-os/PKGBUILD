@@ -23,8 +23,6 @@ depends=(
   # Compositor, shell, session, login
   hyprland hyprland-guiutils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
   quickshell uwsm greetd plymouth xdg-terminal-exec xdg-user-dirs
-  # Quickshell rebuild against a newer Qt (fabric-quickshell-rebuild)
-  base-devel cli11 cmake ninja qt6-shadertools spirv-tools vulkan-headers wayland-protocols
   # Desktop tools the shell, the menu and the key bindings call
   # (applications are plugins: browser, files, editor, calculator … ADR 0010)
   foot
@@ -40,9 +38,9 @@ depends=(
   # Files and devices
   dosfstools exfatprogs kernel-modules-hook
   # Packages and updates
-  yay git pacman-contrib expac
+  git pacman-contrib expac sudo binutils
   # Command line the scripts and the bash defaults use
-  bash bash-completion python python-gobject jq fzf ripgrep fd bat less man-db
+  bash bash-completion python python-gobject python-pillow jq fzf ripgrep fd bat less man-db
   inotify-tools socat inetutils starship zoxide eza
   # Hardware page (fabric-hardware)
   pciutils usbutils dmidecode
@@ -50,6 +48,8 @@ depends=(
   fastfetch btop gdu
 )
 optdepends=(
+  'yay: packages from the AUR (fabric-yay offers to build it)'
+  'base-devel: building AUR packages, and Quickshell while [fabric] has none for a new Qt'
   'snapper: Menu › Toolbox › System Manager › Snapshots (btrfs root with @ as the default subvolume)'
   'btrfs-progs: snapshots and the hibernation swapfile on btrfs'
   'arch-install-scripts: rebuilding the boot files after a snapshot rollback'

@@ -23,6 +23,14 @@ A desktop environment for Arch is updated like the rest of the system.
   install/setup/login/lock/firewall/boot changes, ADR 0007) comes before the
   push; there is no separate tag step. The version stays `VERSION` plus the
   commit count, so every push is an upgrade.
+- **Packages that are not Fabric's own** (`pkg/extras.sh`, since 2026-12-26):
+  the icon theme `yaru-icon-theme`, and `quickshell` while Arch's build does
+  not match its Qt. `.github/workflows/quickshell.yml` looks every six hours
+  and publishes or withdraws that one package, from the recipe pinned in
+  `share/quickshell/`, without a push; the build runs in a job without the
+  signing key, and `pkg/publish-quickshell.sh` signs nothing else. This is the
+  only release without a push to `main`. pacman takes `quickshell` from Arch
+  first, so `fabric-quickshell-rebuild` asks for `fabric/quickshell`.
 - **Its own signing key.** The public key and its fingerprint ship in the
   package (`/usr/share/fabric/keys/`); the private key is the repository
   secret `FABRIC_REPO_KEY` and is used for nothing else. pacman requires the

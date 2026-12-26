@@ -1,0 +1,87 @@
+# Fabric OS :: keep Quickshell in [fabric] in step with Arch's Qt.
+#
+# Quickshell must be built against the exact Qt version, and Arch does not
+# always rebuild it after a Qt update. Every six hours this looks: when Arch's
+# Quickshell does not match Arch's Qt, it builds the pinned recipe
+# share/quickshell/PKGBUILD of main and publishes that one package; when Arch
+# has caught up, it takes the package out again. Jonas allowed this without
+# asking each time (2026-12-26). It publishes nothing else: Fabric OS and its
+# plugins come from repo.yml, with a push to main.
+#
+# The build runs in a job without the signing key.
+name: quickshell
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: repo                 # never beside repo.yml: both write the database
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    outputs:
+      action: ${{ steps.look.outputs.action }}
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed base-devel git quickshell github-cli
+      - uses: actions/checkout@v4
+      - name: Look and build
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          useradd -m builder
+          mkdir "$RUNNER_TEMP/repo"
+          gh release view repo --json assets -q '.assets[].name' >"$RUNNER_TEMP/published"
+          pkg/extras.sh "$RUNNER_TEMP/repo" "$RUNNER_TEMP/published" quickshell
+          have=$(grep -E '^quickshell-.*\.zst$' "$RUNNER_TEMP/published" || true)
+          want=$(cd "$RUNNER_TEMP/repo" && ls quickshell-*.zst 2>/dev/null || true)
+          if [ "$have" = "$want" ]; then action=none
+          elif [ -n "$want" ]; then action=add
+          else action=remove; fi
+          echo "published: ${have:-none}, needed: ${want:-none}, action: $action"
+          echo "action=$action" >>"$GITHUB_OUTPUT"
+      - if: steps.look.outputs.action == 'add'
+        uses: actions/upload-artifact@v4
+        with:
+          name: quickshell
+          path: ${{ runner.temp }}/repo/quickshell-*.zst
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: needs.build.outputs.action == 'add' || needs.build.outputs.action == 'remove'
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git github-cli
+      - uses: actions/checkout@v4
+      - if: needs.build.outputs.action == 'add'
+        uses: actions/download-artifact@v4
+        with:
+          name: quickshell
+          path: new
+      - name: Sign and publish
+        env:
+          KEY: ${{ secrets.FABRIC_REPO_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ACTION: ${{ needs.build.outputs.action }}
+        run: |
+          export GNUPGHOME=$RUNNER_TEMP/gnupg
+          install -dm700 "$GNUPGHOME"
+          printf '%s\n' "$KEY" | gpg --batch --import
+          pkg/publish-quickshell.sh "$ACTION" new "$(cat share/keys/repo.fingerprint)"

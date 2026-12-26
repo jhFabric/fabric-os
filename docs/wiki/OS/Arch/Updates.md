@@ -2,8 +2,8 @@
 
 Menu › Update › All runs `fabric-update`: a snapshot of `/` first (see
 [Snapshots](Snapshots.md)), then the Arch repositories with Fabric's own
-`[fabric]`, the AUR and Flatpak apps. Quickshell is rebuilt when an update
-of Qt left it behind. The single rows update one source; firmware has a row
+`[fabric]`, the AUR (with `yay` installed) and Flatpak apps. When an update of
+Qt left Quickshell behind, the matching build comes from `[fabric]`. The single rows update one source; firmware has a row
 of its own (fwupd, `fabric-firmware`).
 
 ## What to watch

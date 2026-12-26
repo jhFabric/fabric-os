@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Fabric OS :: which Quickshell belongs to the installed Qt.
+#
+#   fabric-quickshell-version          the package version, e.g. 0.3.2-1.61201
+#   fabric-quickshell-version --built  the Qt the installed Quickshell was built
+#                                      against, e.g. 6.12.1
+#   fabric-quickshell-version --qt     the installed Qt, e.g. 6.12.1
+#
+# Quickshell uses Qt's private API and must be built against the exact Qt. The
+# release of a Fabric build is Arch's own release plus the Qt version, so the
+# name tells which Qt it fits, a build for a newer Qt is the newer package, and
+# Arch's own next rebuild (-2) replaces them all. Used by
+# fabric-quickshell-rebuild and by the workflows that fill [fabric].
+set -euo pipefail
+
+RECIPE=${FABRIC_QUICKSHELL_RECIPE:-/usr/share/fabric/quickshell/PKGBUILD}
+qt() { pacman -Q qt6-base | sed -E 's/^[^ ]+ ([0-9]+:)?([0-9.]+).*/\2/'; }
+
+case ${1:-} in
+  --qt) qt ;;
+  --built) grep -m1 -xE '6\.[0-9]+\.[0-9]+' < <(strings /usr/bin/quickshell 2>/dev/null) || true ;;
+  "")
+    IFS=. read -r major minor patch < <(qt)
+    ver=$(sed -n 's/^pkgver=//p' "$RECIPE")
+    arch=$(LC_ALL=C pacman -Si extra/quickshell 2>/dev/null | sed -n 's/^Version *: *//p')
+    rel=1
+    if [[ ${arch%-*} == "$ver" ]]; then rel=${arch##*-}; rel=${rel%%.*}; fi
+    printf '%s-%s.%d%02d%02d\n' "$ver" "$rel" "$major" "$minor" "${patch:-0}" ;;
+  *) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//p}' "$0" >&2; exit 2 ;;
+esac

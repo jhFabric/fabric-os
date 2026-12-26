@@ -1379,6 +1379,7 @@
           "id": "aur",
           "label": "AUR",
           "icon": "",
+          "when": "command -v yay",
           "action": "fabric-dialog fabric-update aur",
           "description": "yay -Sua"
         },

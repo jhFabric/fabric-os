@@ -243,7 +243,7 @@ def main():
         transaction = jq_transactions(case)
         assert len(transaction) == 1 and "--asdeps" in transaction[0]
         assert "--noconfirm" not in transaction[0]
-        assert all("base-devel" not in args for args in calls(case, "pacman"))
+        assert not calls(case, "git")
         assert_no_sy(case)
     print("ok - missing jq with yay is provided without --yes and without bootstrap")
 
@@ -325,17 +325,16 @@ def main():
         assert_no_sy(case)
     print("ok - --update provides jq before renamedFrom and dependency handling")
 
-    with installer_case("removemake", with_yay=True, with_jq=True,
-                        missing_deps=("meson", "sassc"),
+    with installer_case("dependencies", with_yay=False, with_jq=True,
+                        missing_deps=("fzf", "foot"),
                         args=("--no-autologin", "--yes")) as case:
         assert_build(case)
-        transaction = [args for args in calls(case, "yay") if args and args[0] == "-S"]
+        transaction = [args for args in calls(case, "pacman") if args[0] == "-S" and "fzf" in args]
         assert len(transaction) == 1, output(case)
-        assert "--removemake" in transaction[0], output(case)
-        assert "--needed" in transaction[0] and "--asdeps" in transaction[0], output(case)
-        assert "meson" in transaction[0] and "sassc" in transaction[0], output(case)
+        assert {"--needed", "--asdeps", "foot"} <= set(transaction[0]), output(case)
+        assert not calls(case, "git") and not calls(case, "yay"), output(case)
         assert_no_sy(case)
-    print("ok - yay receives --removemake, so make dependencies do not stay orphaned")
+    print("ok - dependencies come from the repositories, nothing from the AUR")
     print("installer prerequisites: ok")
 
 

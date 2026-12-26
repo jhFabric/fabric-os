@@ -3,15 +3,17 @@
 # Fabric OS :: Arch's PKGBUILD for quickshell, rebuilt here against the Qt
 # that is installed. Quickshell uses Qt's private API and has to be built
 # against the exact Qt version; Arch does not always rebuild it after a Qt
-# update (0.3.2-1 stayed on Qt 6.12.0 after 6.12.1, 2026-12). Built by
-# bin/fabric-quickshell-rebuild, which fabric-update runs. On a new
+# update (0.3.2-1 stayed on Qt 6.12.0 after 6.12.1, 2026-12). Built
+# for [fabric] by .github/workflows/quickshell.yml, and on a machine by
+# bin/fabric-quickshell-rebuild when [fabric] has none yet. On a new
 # quickshell release in Arch: take Arch's PKGBUILD again and keep the
 # changes marked "Fabric OS".
 
 pkgname=quickshell
 pkgver=0.3.2
-# 1.1, not 2: Arch's own rebuild (0.3.2-2) is newer and replaces this one.
-pkgrel=1.1
+# Arch's release and the Qt version (fabric-quickshell-version), e.g. 1.61201:
+# below 2, so Arch's own rebuild (0.3.2-2) is newer and replaces this one.
+pkgrel=${FABRIC_QUICKSHELL_REL:-1.1}
 pkgdesc='Flexible toolkit for making desktop shells with QtQuick'
 arch=(x86_64 aarch64)
 url="https://git.outfoxxed.me/$pkgname/$pkgname"

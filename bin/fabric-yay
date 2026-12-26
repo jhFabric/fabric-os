@@ -3,6 +3,9 @@
 # installs or updates from the AUR goes through it.
 #
 #   fabric-yay -Syu | -Sua | -S --needed PKG…    any yay command line
+#   fabric-yay --ensure   only see to it that yay is there
+#
+# yay is optional: without it this asks once and builds it from the AUR.
 #
 # yay normally asks four things per run: which build folders to clean, which
 # diffs to show, which PKGBUILDs to edit, and pacman's "Proceed?". Here they
@@ -14,6 +17,23 @@
 #
 # What still asks: sudo, and pacman when a package must be removed for a
 # conflicting one (yay leaves that confirmation to the user on purpose).
+set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+
+if ! command -v yay >/dev/null; then
+  [[ -t 0 ]] || fab_die "yay is not installed"
+  read -rp "Packages from the AUR need yay. Build it from the AUR now? [y/N] " answer
+  [[ $answer == [yYjJ]* ]] || exit 1
+  sudo pacman -S --needed --noconfirm base-devel git || fab_die "base-devel is missing"
+  tmp=$(mktemp -d) || exit
+  trap 'rm -rf "$tmp"' EXIT
+  git clone -q --depth 1 https://aur.archlinux.org/yay-bin.git "$tmp/yay-bin" || fab_die "the AUR does not answer"
+  fabric-aur-check "$tmp/yay-bin/PKGBUILD" || exit
+  (cd "$tmp/yay-bin" && makepkg -si --noconfirm) || fab_die "yay was not built"
+  rm -rf "$tmp"   # exec below skips the trap
+fi
+[[ ${1:-} != --ensure ]] || exit 0
+
 exec yay \
   --cleanmenu --answerclean None \
   --diffmenu --answerdiff None \

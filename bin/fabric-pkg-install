@@ -13,6 +13,7 @@ set -uo pipefail
 case ${1:-} in
   --aur)
     title="AUR"
+    fabric-yay --ensure || exit
     list() { yay -Slq aur; }
     info='yay -Si --aur {1}'
     install() { fabric-yay -S --needed "$@"; } ;;

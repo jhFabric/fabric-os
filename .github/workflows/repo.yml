@@ -5,7 +5,9 @@
 # (secret FABRIC_REPO_KEY, public half in share/keys/), and replaces the
 # assets of the GitHub release "repo". A plugin's version changes only with
 # its folder (pkg/fabric-plugin/PKGBUILD): a package whose file name is
-# published already is kept as published, so machines get only what changed. Machines set up by fabric-setup have
+# published already is kept as published, so machines get only what changed.
+# pkg/extras.sh adds the icon theme and, while Arch's Quickshell lags behind Qt,
+# a Quickshell (quickshell.yml looks after that one between pushes). Machines set up by fabric-setup have
 #   Server = https://github.com/jhFabric/fabric-os/releases/download/repo
 # and get the new version with their next pacman -Syu (Menu › Update).
 name: repo
@@ -45,6 +47,15 @@ jobs:
           runuser -u builder -- git config --global --add safe.directory '*'
           runuser -u builder -- make -C "$GITHUB_WORKSPACE" check
 
+      - name: Icon theme and Quickshell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          install -d -o builder "$RUNNER_TEMP/repo"
+          gh release view repo --json assets -q '.assets[].name' >"$RUNNER_TEMP/published" 2>/dev/null || true
+          pkg/extras.sh "$RUNNER_TEMP/repo" "$RUNNER_TEMP/published" yaru quickshell
+
       - name: Signing key
         env:
           KEY: ${{ secrets.FABRIC_REPO_KEY }}
@@ -61,7 +72,6 @@ jobs:
 
       - name: Build
         run: |
-          install -d -o builder "$RUNNER_TEMP/repo"
           sudo -u builder "$GITHUB_WORKSPACE/pkg/build.sh" "$RUNNER_TEMP/repo"
 
       - name: Keep unchanged packages
@@ -72,8 +82,8 @@ jobs:
         run: |
           # Same name, same version: the published file and its signature stay,
           # so its checksum in the database does not change either.
-          gh release view repo --json assets -q '.assets[].name' >"$RUNNER_TEMP/published" 2>/dev/null || true
           for p in *.pkg.tar.zst; do
+            [ ! -e "$p.sig" ] || continue        # extras.sh fetched it already
             if grep -qxF "$p" "$RUNNER_TEMP/published" && grep -qxF "$p.sig" "$RUNNER_TEMP/published"; then
               rm "$p"
               gh release download repo -p "$p" -p "$p.sig"

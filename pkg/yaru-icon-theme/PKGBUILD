@@ -1,0 +1,30 @@
+# Fabric OS :: the icon theme Yaru for [fabric], so nothing Fabric needs has to
+# come from the AUR. From the AUR recipe "yaru" (Maintainers: drakkan,
+# Chris Billington), icons only. A new release: change pkgver and the checksum
+# (updpkgsums); the repository workflow builds it with the next push to main.
+pkgname=yaru-icon-theme
+pkgver=26.04.5.1ubuntu
+pkgrel=1
+pkgdesc='Yaru, the default icon theme of Ubuntu and Fabric OS'
+arch=(any)
+url='https://github.com/ubuntu/yaru'
+license=(GPL-3.0-or-later CC-BY-SA-4.0)
+depends=(hicolor-icon-theme gtk-update-icon-cache librsvg)
+makedepends=(meson sassc)
+options=(!debug)
+source=("yaru-$pkgver.tar.gz::$url/archive/$pkgver.tar.gz")
+sha256sums=('4e35b71d37aedb44302c811f63d325f4abd7699961f76f130323b361d4c6a7d7')
+
+# The icons take their accent colours from the gtk component.
+build() {
+  arch-meson "yaru-$pkgver" build -D ubuntu-unity=true \
+    -D gnome-shell=false -D gtksourceview=false \
+    -D metacity=false -D sounds=false -D sessions=false
+  ninja -C build
+}
+
+package() {
+  DESTDIR="$srcdir/all" ninja -C build install >/dev/null
+  install -d "$pkgdir/usr/share"
+  cp -a "$srcdir/all/usr/share/icons" "$pkgdir/usr/share/"
+}

@@ -1,36 +1,57 @@
 #!/usr/bin/env bash
-# Fabric OS :: rebuild Quickshell when it does not match the installed Qt.
+# Fabric OS :: replace Quickshell when it does not match the installed Qt.
 # Quickshell uses Qt's private API and must be built against the exact Qt
-# version; Arch does not always rebuild it after a Qt update. fabric-update
-# runs this after every update.
+# version; Arch does not always rebuild it after a Qt update. [fabric] then
+# has a build (.github/workflows/quickshell.yml looks every six hours), and
+# this installs it. Only while [fabric] has none for the installed Qt yet, it
+# is built here. fabric-update runs this after every update.
 #
-#   fabric-quickshell-rebuild           rebuild if needed, then restart the shell
-#   fabric-quickshell-rebuild --check   report only (exit 0: matches, 1: rebuild needed)
-#   fabric-quickshell-rebuild --force   rebuild even if it matches
-#   fabric-quickshell-rebuild --no-restart   rebuild if needed, leave the shell
+#   fabric-quickshell-rebuild           replace if needed, then restart the shell
+#   fabric-quickshell-rebuild --check   report only (exit 0: matches, 1: does not)
+#   fabric-quickshell-rebuild --force   build here even if it matches
+#   fabric-quickshell-rebuild --no-restart   replace if needed, leave the shell
 #                                       (install.sh restarts it once at the end)
 #
-# The recipe is Arch's PKGBUILD with a pkgrel of 1.1, so Arch's own rebuild
-# (-2) replaces it later (/usr/share/fabric/quickshell/PKGBUILD, from
-# share/quickshell/ in the Fabric OS repository). A failed build changes
-# nothing and leaves a notification.
+# The recipe is Arch's PKGBUILD (/usr/share/fabric/quickshell/PKGBUILD, from
+# share/quickshell/ in the Fabric OS repository); libexec/fabric-quickshell-version
+# names the package. A failed build changes nothing and leaves a notification.
 set -uo pipefail
 
 RECIPE=/usr/share/fabric/quickshell/PKGBUILD
+VERSION=${FABRIC_LIB:-/usr/lib/fabric}/fabric-quickshell-version
 BUILD=${XDG_CACHE_HOME:-$HOME/.cache}/fabric/quickshell-build
 mode=${1:-}
 
-built=$(strings /usr/bin/quickshell 2>/dev/null | grep -m1 -xE '6\.[0-9]+\.[0-9]+')
-qt=$(pacman -Q qt6-base 2>/dev/null | awk '{print $2}'); qt=${qt%%-*}
+built=$("$VERSION" --built)
+qt=$("$VERSION" --qt 2>/dev/null)
 
 if [[ -z $built || -z $qt ]]; then
   echo "Quickshell or Qt not found; nothing to do."; exit 0
 fi
-if [[ $built == "$qt" && $mode != --force ]]; then
+want=$("$VERSION")
+offered=$(LC_ALL=C pacman -Si fabric/quickshell 2>/dev/null | sed -n 's/^Version *: *//p')
+installed=$(pacman -Q quickshell 2>/dev/null | cut -d' ' -f2)
+# A build made here gives way to the signed one for the same Qt.
+if [[ $built == "$qt" && $mode != --force ]] &&
+   [[ $mode == --check || $offered != "$want" || $installed == "$want" || $(vercmp "$installed" "$want") -gt 0 ]]; then
   echo "Quickshell matches Qt $qt."; exit 0
 fi
-echo "Quickshell is built against Qt $built, Qt $qt is installed."
+[[ $built == "$qt" ]] || echo "Quickshell is built against Qt $built, Qt $qt is installed."
 [[ $mode == --check ]] && exit 1
+
+# Only Fabric's shell is restarted: Voxtype runs its own Quickshell (qs -p
+# ...), which picks up the new build at its next start. Not while the screen
+# is locked; fabric-shell-restart then waits for the unlock.
+restart() { [[ $mode == --no-restart ]] || fabric-shell-restart --if-running || exit 1; }
+
+if [[ $offered == "$want" && $mode != --force ]]; then
+  echo "==> Quickshell for Qt $qt from [fabric]"
+  if sudo pacman -S --noconfirm fabric/quickshell && [[ $("$VERSION" --built) == "$qt" ]]; then
+    restart
+    echo "Quickshell $want installed."; exit 0
+  fi
+  echo "That did not work; building it here."
+fi
 
 fail() {
   echo -e "\e[31m$1\e[0m"
@@ -43,15 +64,12 @@ fail() {
 rm -rf "$BUILD"; mkdir -p "$BUILD"
 cp "$RECIPE" "$BUILD/"
 echo "==> Building Quickshell against Qt $qt (a few minutes)"
-( cd "$BUILD" && makepkg --syncdeps --needed --noconfirm --cleanbuild ) || fail "Building Quickshell failed."
+pacman -Qq base-devel >/dev/null 2>&1 || sudo pacman -S --needed --asdeps --noconfirm base-devel || fail "base-devel is missing."
+( cd "$BUILD" && FABRIC_QUICKSHELL_REL=${want##*-} makepkg --syncdeps --rmdeps --needed --noconfirm --cleanbuild ) || fail "Building Quickshell failed."
 pkg=$(ls "$BUILD"/quickshell-[0-9]*.pkg.tar.zst 2>/dev/null | head -1)
 [[ -n $pkg ]] || fail "The build left no package."
 sudo pacman -U --noconfirm "$pkg" || fail "Installing the rebuilt Quickshell failed."
 rm -rf "$BUILD"
 
-# The running shell still uses the old binary: start it again (not while
-# the screen is locked; fabric-shell-restart then waits for the unlock).
-# Only Fabric's shell: Voxtype runs its own Quickshell (qs -p ...), which
-# picks up the new build at its next start.
-[[ $mode == --no-restart ]] || fabric-shell-restart --if-running || exit 1
+restart
 echo "Quickshell rebuilt against Qt $qt."
