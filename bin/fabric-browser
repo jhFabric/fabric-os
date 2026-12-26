@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fabric OS :: open the default browser (Menu › Setup › Defaults);
-# META+SHIFT+RETURN and META+SHIFT+B.
+# META+SHIFT+RETURN.
 #
 #   fabric-browser [--private] [url...]   --private: a private window
 set -uo pipefail
