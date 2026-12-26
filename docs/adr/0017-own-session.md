@@ -14,7 +14,9 @@ desktops of the same user.
 - `/usr/share/wayland-sessions/fabric.desktop` offers the session *Fabric* to
   every display manager. It, the login screen and the autologin run one
   command, `/usr/lib/fabric/fabric-session`.
-- Hyprland gets Fabric's config by path (`--config`). Fabric neither reads nor
+- Hyprland gets Fabric's config by path (`--config`), through one line in
+  `$XDG_RUNTIME_DIR`: Hyprland rereads its own file when it changes, and a
+  package update would make the packaged one vanish for a moment. Fabric neither reads nor
   writes `~/.config/hypr/hyprland.lua` and puts nothing into `/etc/skel`; a
   plain Hyprland session stays plain.
 - The user's own file is `~/.config/fabric/hypr/user.lua`. While it does not

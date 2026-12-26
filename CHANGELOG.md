@@ -83,6 +83,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- An update of Fabric OS no longer makes Hyprland read its config while the
+  file is being replaced (a red error line for a moment).
 - The bar's switches (night light, stay awake, lid awake, stopping a
   recording) show the new state as soon as their command has ended. They could
   keep the old icon for up to 5 s, which looked like a lost click.

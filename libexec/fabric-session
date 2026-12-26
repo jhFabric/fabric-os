@@ -6,7 +6,9 @@
 #   fabric-session            Hyprland through uwsm, with Fabric's own config
 #   fabric-session --quiet    the same without uwsm's progress output (tty1)
 #
-# Hyprland reads /usr/share/fabric/hypr/hyprland.lua directly:
+# Hyprland reads one line in $XDG_RUNTIME_DIR that loads
+# /usr/share/fabric/hypr/hyprland.lua: it watches its own config file, and
+# would read the packaged one in the moment a package update replaces it.
 # ~/.config/hypr/hyprland.lua belongs to a plain Hyprland session and is not
 # read here. Programs see XDG_CURRENT_DESKTOP=Fabric:Hyprland.
 set -euo pipefail
@@ -18,6 +20,9 @@ case ${1:-} in
   *) echo "usage: fabric-session [--quiet]" >&2; exit 2 ;;
 esac
 
+config=${XDG_RUNTIME_DIR:?}/fabric-hyprland.lua
+printf 'dofile("%s/hypr/hyprland.lua")\n' "${FABRIC_SHARE:-/usr/share/fabric}" >"$config"
+
 # start-hyprland as the program name: uwsm picks its Hyprland plugin by it.
 exec uwsm start -e -D Fabric:Hyprland -N Fabric -- \
-  start-hyprland -- --config "${FABRIC_SHARE:-/usr/share/fabric}/hypr/hyprland.lua"
+  start-hyprland -- --config "$config"

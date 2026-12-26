@@ -491,9 +491,11 @@ class Config(unittest.TestCase):
         (fake / "uwsm").write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
         (fake / "uwsm").chmod(0o755)
         p = subprocess.run(["libexec/fabric-session"], text=True, capture_output=True,
-                           env={"PATH": f"{fake}:/usr/bin"})
+                           env={"PATH": f"{fake}:/usr/bin", "XDG_RUNTIME_DIR": str(self.root)})
         self.assertEqual(p.stdout.split(), ["start", "-e", "-D", "Fabric:Hyprland", "-N", "Fabric", "--",
-                         "start-hyprland", "--", "--config", "/usr/share/fabric/hypr/hyprland.lua"])
+                         "start-hyprland", "--", "--config", f"{self.root}/fabric-hyprland.lua"])
+        self.assertEqual((self.root / "fabric-hyprland.lua").read_text(),
+                         'dofile("/usr/share/fabric/hypr/hyprland.lua")\n')
         for f in Path("system/systemd-user").iterdir():
             self.assertNotIn("WantedBy=graphical-session.target", f.read_text(), f)
 
