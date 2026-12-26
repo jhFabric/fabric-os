@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: build fabric-os and the plugin packages from this checkout.
 #
-#   pkg/build.sh OUT [ID…]     fabric-os and the named plugins (all without IDs)
+#   pkg/build.sh OUT [ID…]     fabric-os, fabric-greeter and the named plugins (all without IDs)
 #                              into OUT; the working tree as it is
 #
 # Used by the repository workflow, install.sh and vm/deploy.sh. makepkg runs
@@ -18,18 +18,20 @@ fi
 work=$(mktemp -d)
 # Each PKGBUILD's pkgver line is put back as it was (git checkout would also
 # drop uncommitted edits of the PKGBUILDs).
+recipes=(pkg/fabric-os/PKGBUILD pkg/fabric-greeter/PKGBUILD pkg/fabric-plugin/PKGBUILD)
 pkgvers=()
-for f in pkg/fabric-os/PKGBUILD pkg/fabric-plugin/PKGBUILD; do pkgvers+=("$(grep -m1 '^pkgver=' "$f")"); done
+for f in "${recipes[@]}"; do pkgvers+=("$(grep -m1 '^pkgver=' "$f")"); done
 restore() {
   rm -rf "$work"
-  sed -i "s/^pkgver=.*/${pkgvers[0]}/" pkg/fabric-os/PKGBUILD
-  sed -i "s/^pkgver=.*/${pkgvers[1]}/" pkg/fabric-plugin/PKGBUILD
+  local i
+  for i in "${!recipes[@]}"; do sed -i "s/^pkgver=.*/${pkgvers[i]}/" "${recipes[i]}"; done
 }
 trap restore EXIT
 build() {   # $1: PKGBUILD folder; env as given
   (cd "$1" && BUILDDIR=$work PKGDEST=$out SRCDEST=$work makepkg -d -f >/dev/null)
 }
 build pkg/fabric-os
+build pkg/fabric-greeter
 for id in "${ids[@]}"; do
   [[ -f plugins/$id/plugin.json ]] || { echo "pkg/build.sh: no plugin $id" >&2; exit 1; }
   FABRIC_PLUGIN=$id build pkg/fabric-plugin

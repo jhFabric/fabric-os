@@ -32,7 +32,10 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth greetd mkinitcpio initcpio quickshell keys python sh
+DATA     = hypr bash themes plymouth mkinitcpio initcpio quickshell keys python sh
+
+# The login screen is the package fabric-greeter (install-greeter).
+GREETER  = libexec/fabric-greeter libexec/fabric-greeter-sessions
 
 # The catalogue the root helper and every account read. OUT and PLUGINS let
 # the tests build it with this same rule.
@@ -41,7 +44,7 @@ define PLUGIN_INDEX
 jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), installOnUpdate: (.installOnUpdate // false), requires: (.requires // []), renamedFrom: (.renamedFrom // []), description}}) | from_entries' $(PLUGINS)/*/plugin.json
 endef
 
-.PHONY: install install-plugin plugin-index check
+.PHONY: install install-greeter install-plugin plugin-index check
 
 plugin-index:
 	@test -n "$(OUT)" || { echo "make plugin-index OUT=<file> [PLUGINS=<folder>]"; exit 1; }
@@ -49,9 +52,10 @@ plugin-index:
 
 install:
 	install -Dm755 -t $(USR)/bin bin/fabric-*
-	install -Dm755 -t $(USR)/lib/fabric libexec/*
+	install -Dm755 -t $(USR)/lib/fabric $(filter-out $(GREETER),$(wildcard libexec/*))
 	install -d $(SHARE)
 	cp -r --no-preserve=ownership shell $(SHARE)/shell
+	rm $(SHARE)/shell/greeter.qml
 	for d in $(DATA); do cp -r --no-preserve=ownership share/$$d $(SHARE)/$$d; done
 	find $(SHARE) -name "*.pyc" -delete
 	find $(SHARE) -type d -name __pycache__ -empty -delete
@@ -81,6 +85,12 @@ install:
 	find $(USR)/share/doc/fabric-os -type d -exec chmod 755 {} +
 	find $(USR)/share/doc/fabric-os -type f -exec chmod 644 {} +
 	install -Dm644 LICENSE $(USR)/share/licenses/fabric-os/LICENSE
+
+install-greeter:
+	install -Dm755 -t $(USR)/lib/fabric $(GREETER)
+	install -Dm644 -t $(SHARE)/greetd share/greetd/*
+	install -Dm644 -t $(SHARE)/shell shell/greeter.qml
+	install -Dm644 LICENSE $(USR)/share/licenses/fabric-greeter/LICENSE
 
 PLUGIN = plugins/$(P)
 install-plugin:
@@ -112,6 +122,7 @@ check:
 	@bash tests/agents.sh
 	@bash tests/update.sh
 	@bash tests/quickshell.sh
+	@bash tests/packages.sh
 	@python3 tests/install-prerequisites.py
 	@python3 tests/fabric-setup-repo.py
 	@python3 tests/repo-sync-real.py

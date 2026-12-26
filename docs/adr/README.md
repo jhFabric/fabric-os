@@ -23,3 +23,4 @@ editing history away.
 | [0015](0015-one-desktop.md) | One desktop, first-session guidance and personal choices across updates | accepted |
 | [0016](0016-phase-zero-recovery.md) | Configuration recovery, machine delivery records and confirmed sleep | accepted in the test VM; hardware acceptance open |
 | [0017](0017-own-session.md) | A session of its own: `fabric.desktop`, `fabric-session`, the user's file in `~/.config/fabric/hypr/` | accepted |
+| [0018](0018-login-screen-package.md) | The login screen is the package `fabric-greeter`, first a dependency, later optional | accepted |

@@ -1,0 +1,24 @@
+# Fabric OS :: the login screen as a package of its own (ADR 0018), built from
+# this checkout by pkg/build.sh with fabric-os, whose version it shares.
+#
+# It shows with the shell's components (/usr/share/fabric/shell), so it is of
+# use only with fabric-os. That is not declared: fabric-os depends on this
+# package, and a cycle would make pacman warn at every installation.
+pkgname=fabric-greeter
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Fabric OS's login screen for greetd"
+arch=(any)
+url='https://github.com/jhFabric/fabric-os'
+license=(MIT)
+depends=(greetd hyprland quickshell python)
+
+pkgver() {
+  cd "$startdir/../.."
+  printf '%s.r%s.g%s' "$(cat VERSION)" "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+package() {
+  cd "$startdir/../.."
+  make DESTDIR="$pkgdir" PREFIX=/usr install-greeter
+}

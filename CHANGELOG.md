@@ -50,6 +50,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- The login screen is the package `fabric-greeter`. `fabric-os` depends on it,
+  so every update brings it along.
 - FIDO2, SSH Agent and Sudoless Docker moved from *Setup › Security* to
   *Setup › User*; the old menu paths still work.
 - NetworkManager's state is read once for the bars of all screens and the

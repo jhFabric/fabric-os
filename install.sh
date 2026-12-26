@@ -19,7 +19,7 @@
 #   --yes                          no questions from pacman
 #
 # Steps: the build tools and dependencies (nothing from the AUR), the
-# packages fabric-os and fabric-plugin-<id> (pkg/build.sh, built from this
+# packages fabric-os, fabric-greeter and fabric-plugin-<id> (pkg/build.sh, built from this
 # checkout), then `sudo fabric-setup` and `fabric-user-init`. Nothing here
 # touches files a user wrote; what a fab_step replaces is kept as <file>.pre-fabric.
 set -euo pipefail
@@ -196,8 +196,9 @@ if ((${#new[@]})); then echo "  new, not installed: ${new[*]} (add with --plugin
 deps() {   # fabric-os's depends plus those of the chosen plugins (plugin.json)
   {
     awk '/^\tdepends = / { print $3 }' <<<"$srcinfo"
+    (cd "$REPO/pkg/fabric-greeter" && makepkg --printsrcinfo) | awk '/^\tdepends = / { print $3 }'
     for p in "${want[@]}"; do jq -r '.package.depends // [] | .[]' "$REPO/plugins/$p/plugin.json"; done
-  } | grep -v '^fabric-os\([<>=]\|$\)' | sort -u
+  } | grep -v '^fabric-\(os\|greeter\)\([<>=]\|$\)' | sort -u
 }
 # pacman -T names what is not satisfied yet, counting what other packages
 # provide and version limits.
@@ -213,7 +214,7 @@ if ((${#need[@]})); then sudo pacman -S --needed --asdeps "${yes[@]}" "${need[@]
 # makepkg's work folders and the built packages go to a temporary folder, so
 # the checkout stays clean. The packages hold the working tree as it is.
 "$REPO/pkg/build.sh" "$build" "${want[@]}"
-files=("$build"/fabric-os-[0-9]*.pkg.tar.*)
+files=("$build"/fabric-os-[0-9]*.pkg.tar.* "$build"/fabric-greeter-[0-9]*.pkg.tar.*)
 for p in "${want[@]}"; do files+=("$build"/fabric-plugin-"$p"-[0-9]*.pkg.tar.*); done
 sudo pacman -U "${yes[@]}" "${files[@]}"
 if (( explicit )); then
