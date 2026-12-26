@@ -539,7 +539,7 @@ esac""")
         # A program started from the shell gets its soft limit back, whatever
         # the hard one is, and its arguments unchanged.
         self.fake("uwsm", 'echo "$(ulimit -Sc)"; printf "<%s>" "$@"')
-        source = re.search(r"execDetached\((\[.*'ulimit.*\])\.concat\(argv\)\)", Path("shell/components/Run.qml").read_text())
+        source = re.search(r"property var unit: (\[.*'ulimit.*\])", Path("shell/components/Run.qml").read_text())
         argv = json.loads(re.sub(r"'(.*)'", lambda m: json.dumps(m[1]), source[1]))
         import resource
         hard = resource.getrlimit(resource.RLIMIT_CORE)[1]

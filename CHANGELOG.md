@@ -32,6 +32,17 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- The bar's switches (night light, stay awake, lid awake, stopping a
+  recording) show the new state as soon as their command has ended. They could
+  keep the old icon for up to 5 s, which looked like a lost click.
+- Stay awake can no longer run twice. `fabric-toggle … on` does nothing while
+  the state is on, also for two calls at once, and returns once it is on;
+  `stay-awake off` ends every stay-awake inhibitor Fabric started for the user,
+  including one an earlier second click left behind, and `status` counts it.
+  Inhibitors of other programs are left alone. Night light starts one
+  hyprsunset only.
+- The recording indicator shows: it looked for a process name longer than the
+  15 characters the process list keeps.
 - On NVIDIA, the shell and the greeter now disable explicit sync for
   themselves only (`//@ pragma DefaultEnv __NV_DISABLE_EXPLICIT_SYNC=1` in
   `shell/shell.qml` and `shell/greeter.qml`): a driver bug (seen on 615.78.08

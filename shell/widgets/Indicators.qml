@@ -184,8 +184,9 @@ Item {
 
   Process {
     id: probe
-    // One pass over the process list (each pgrep is a pass of its own).
-    command: ["bash", "-c", "ps -eo comm=,args= | awk '$1 == \"gpu-screen-recorder\" { print \"recording on\" } "
+    // One pass over the process list (each pgrep is a pass of its own). The
+    // list cuts a name at 15 characters: gpu-screen-reco(rder).
+    command: ["bash", "-c", "ps -eo comm=,args= | awk '$1 == \"gpu-screen-reco\" { print \"recording on\" } "
       + "$1 == \"hyprsunset\" { print \"nightlight on\" } $2 == \"rustdesk\" && $3 == \"--cm\" { print \"remote on\" }'; "
       + "command -v fabric-reminder >/dev/null && echo reminders $(fabric-reminder count); "
       + (root.lidAwakeCmd === "" ? "" :
@@ -205,9 +206,17 @@ Item {
       }
     }
   }
-  // States changed from here are probed at once (after()); the timer catches
-  // the rest (a recording or remote session started elsewhere, a reminder due).
+  // States changed from here are probed when their command ends (after()),
+  // on every screen's bar; the timer catches the rest (a recording or remote
+  // session started elsewhere, a reminder due).
   Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: probe.running = true }
 
-  function after(cmd) { Run.cmd(cmd); Qt.callLater(() => probe.running = true) }
+  // While a probe runs, asking for one makes Quickshell start another after it
+  // (tests/toggles.py), so a result read before the command ended does not stay.
+  Connections {
+    target: Run
+    function onFinished() { probe.running = true }
+  }
+
+  function after(cmd) { Run.watch(cmd) }
 }
