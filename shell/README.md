@@ -240,7 +240,7 @@ pointer input at all.
 
 | Widget | Data | Clicks |
 |---|---|---|
-| Indicators | `gpu-screen-recorder`, `fabric-toggle status`, bar.json's `lidAwake` command | click: switch off; hovering left of them shows the switched-off ones dimmed, a click switches on |
+| Indicators | `gpu-screen-recorder`, `fabric-toggle status`, bar.json's `lidAwake` command | click: switch off; hovering left of them shows the switched-off ones dimmed, a click switches on. `IndicatorStates.qml` asks every 5 s, once for all screens |
 | Clock | the calendar provider (`calendarCommand` in `bar.json`); "+ New event" for the picked day via the provider's `new` (title, hh:mm–hh:mm, calendar chip cycling the provider's calendars, default first); without a provider only the month | left: calendar, right: long format |
 | Weather (plugin) | Open-Meteo; places in `~/.config/fabric/weather.json` (none until one is added), found by name or postcode with `fabric-geocode` (OpenStreetMap Nominatim) | left: forecast and Places (switch, × removes, the field adds a town or postcode; remembered), right: refresh |
 | Tray | StatusNotifier items; bar.json's `hidden` ids never show | chevron folds; left: activate, right: menu |
@@ -288,7 +288,8 @@ name, Enter or a click uses it, Esc clears the filter, then closes. The
 folder is read again on every open, so new pictures show at once.
 
 `wallpaper/Background.qml` draws the current picture on every screen below all
-windows, cropped to fill, and cross-fades on a change; without one it is the
+windows, cropped to fill, and cross-fades on a change (one picture per screen
+stays in memory, the old one is released after the fade); without one it is the
 palette's background colour. The choice is `~/.config/fabric/wallpaper` (one
 line, a path). `fabric-wallpaper list | set <path or name> | next | prev |
 show | clear` does the same from a terminal; IPC target `wallpaper`: `pick`,

@@ -530,6 +530,8 @@ esac""")
         import re
         unit = Path("system/systemd-user/fabric-shell.service").read_text()
         self.assertIn("\nLimitCORE=0:infinity\n", unit)
+        # uwsm-app waits a second for its helper when that is not running yet.
+        self.assertIn("\nWants=wayland-wm-app-daemon.service\n", unit)
         # The greeter: neither a core nor Quickshell's own handler and its files.
         (self.d/"fabric-greeter").mkdir()
         self.fake("hyprctl", "exit 0")
@@ -538,7 +540,7 @@ esac""")
         self.assertEqual((self.d/"fabric-greeter/greeter.log").read_text(), "0 0 1\n")
         # A program started from the shell gets its soft limit back, whatever
         # the hard one is, and its arguments unchanged.
-        self.fake("uwsm", 'echo "$(ulimit -Sc)"; printf "<%s>" "$@"')
+        self.fake("uwsm-app", 'echo "$(ulimit -Sc)"; printf "<%s>" "$@"')
         source = re.search(r"property var unit: (\[.*'ulimit.*\])", Path("shell/components/Run.qml").read_text())
         argv = json.loads(re.sub(r"'(.*)'", lambda m: json.dumps(m[1]), source[1]))
         import resource
@@ -547,7 +549,7 @@ esac""")
             p = subprocess.run([*argv, "a b", "$HOME", ""], env=self.env, text=True, capture_output=True,
                                preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_CORE, (0, limit)))
             word = "unlimited" if limit == resource.RLIM_INFINITY else str(limit // 1024)
-            self.assertEqual(p.stdout, word + "\n<app><--><a b><$HOME><>", p.stderr)
+            self.assertEqual(p.stdout, word + "\n<--><a b><$HOME><>", p.stderr)
         # No program is started past Run.app.
         direct = [f"{p}:{line.strip()}" for d in ("shell", "plugins") for p in Path(d).rglob("*.qml")
                   for line in p.read_text().splitlines() if '"uwsm"' in line]

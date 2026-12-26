@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs
 import qs.components
 import qs.menu
@@ -29,18 +28,10 @@ import qs.notify
 // state from `lidAwakeCmd status`, which prints "on" while on), set in bar.json
 // as "indicators": {"lidAwake": "<command>"}; offered only when it is set and
 // executable.
+//
+// The states come from IndicatorStates, one probe for the bars of all screens.
 Item {
   id: root
-
-  property bool recording: false
-  property bool nightlight: false
-  property bool stayAwake: false
-  property bool remote: false
-  property int reminders: 0
-  property bool lidAwake: false
-  property bool lidAwakeAvailable: false
-
-  property string lidAwakeCmd: ""
 
   // ------------------------------------------------------------ indicators
 
@@ -64,26 +55,26 @@ Item {
 
   function isOn(id) {
     switch (id) {
-      case "recording":  return recording
-      case "remote":     return remote
-      case "reminder":   return reminders > 0
+      case "recording":  return IndicatorStates.recording
+      case "remote":     return IndicatorStates.remote
+      case "reminder":   return IndicatorStates.reminders > 0
       case "dnd":        return Notifications.dnd
-      case "nightlight": return nightlight
-      case "stay-awake": return stayAwake
-      case "lid-awake":  return lidAwake
+      case "nightlight": return IndicatorStates.nightlight
+      case "stay-awake": return IndicatorStates.stayAwake
+      case "lid-awake":  return IndicatorStates.lidAwake
     }
     return false
   }
   // The reminder indicator belongs to the reminders plugin: offered while it is on.
   readonly property bool remindersOn: !!Plugins.registry.reminders && Plugins.registry.reminders.enabled === true
   function offerable(e) {
-    if (e.offerable === "lid") return lidAwakeAvailable
+    if (e.offerable === "lid") return IndicatorStates.lidAwakeAvailable
     if (e.offerable === "reminders") return remindersOn
     return e.offerable === true
   }
   function onTip(e) {
     if (e.id === "reminder")
-      return reminders === 1 ? "1 reminder pending — click to list" : reminders + " reminders pending — click to list"
+      return IndicatorStates.reminders === 1 ? "1 reminder pending — click to list" : IndicatorStates.reminders + " reminders pending — click to list"
     return e.onTip || ""
   }
 
@@ -91,19 +82,19 @@ Item {
     switch (id) {
       case "reminder":   Menu.open("toolbox.reminder.set"); break
       case "dnd":        Notifications.setDnd(true); break
-      case "nightlight": after("fabric-toggle nightlight on"); break
-      case "stay-awake": after("fabric-toggle stay-awake on"); break
-      case "lid-awake":  after(lidAwakeCmd + " on"); break
+      case "nightlight": Run.watch("fabric-toggle nightlight on"); break
+      case "stay-awake": Run.watch("fabric-toggle stay-awake on"); break
+      case "lid-awake":  Run.watch(IndicatorStates.lidAwakeCmd + " on"); break
     }
   }
   function switchOff(id) {
     switch (id) {
-      case "recording":  after("fabric-screenrecord stop"); break
+      case "recording":  Run.watch("fabric-screenrecord stop"); break
       case "reminder":   Run.cmd("fabric-reminder notify"); break
       case "dnd":        Notifications.setDnd(false); break
-      case "nightlight": after("fabric-toggle nightlight off"); break
-      case "stay-awake": after("fabric-toggle stay-awake off"); break
-      case "lid-awake":  after(lidAwakeCmd + " off"); break
+      case "nightlight": Run.watch("fabric-toggle nightlight off"); break
+      case "stay-awake": Run.watch("fabric-toggle stay-awake off"); break
+      case "lid-awake":  Run.watch(IndicatorStates.lidAwakeCmd + " off"); break
     }
   }
 
@@ -179,44 +170,4 @@ Item {
       }
     }
   }
-
-  // ------------------------------------------------------------ state probe
-
-  Process {
-    id: probe
-    // One pass over the process list (each pgrep is a pass of its own). The
-    // list cuts a name at 15 characters: gpu-screen-reco(rder).
-    command: ["bash", "-c", "ps -eo comm=,args= | awk '$1 == \"gpu-screen-reco\" { print \"recording on\" } "
-      + "$1 == \"hyprsunset\" { print \"nightlight on\" } $2 == \"rustdesk\" && $3 == \"--cm\" { print \"remote on\" }'; "
-      + "command -v fabric-reminder >/dev/null && echo reminders $(fabric-reminder count); "
-      + (root.lidAwakeCmd === "" ? "" :
-         "c=" + JSON.stringify(root.lidAwakeCmd) + "; [ -x \"$c\" ] && echo lid-awake available"
-         + " && \"$c\" status 2>/dev/null | grep -qiw on && echo lid-awake on; ")
-      + "fabric-toggle status stay-awake"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        root.recording = /recording on/.test(text)
-        root.nightlight = /nightlight on/.test(text)
-        root.stayAwake = /stay-awake on/.test(text)
-        root.remote = /remote on/.test(text)
-        root.lidAwake = /lid-awake on/.test(text)
-        root.lidAwakeAvailable = /lid-awake available/.test(text)
-        const m = /reminders (\d+)/.exec(text)
-        root.reminders = m ? parseInt(m[1]) : 0
-      }
-    }
-  }
-  // States changed from here are probed when their command ends (after()),
-  // on every screen's bar; the timer catches the rest (a recording or remote
-  // session started elsewhere, a reminder due).
-  Timer { interval: 5000; running: true; repeat: true; triggeredOnStart: true; onTriggered: probe.running = true }
-
-  // While a probe runs, asking for one makes Quickshell start another after it
-  // (tests/toggles.py), so a result read before the command ended does not stay.
-  Connections {
-    target: Run
-    function onFinished() { probe.running = true }
-  }
-
-  function after(cmd) { Run.watch(cmd) }
 }

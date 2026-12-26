@@ -50,6 +50,8 @@ done
 sleep "${PS_DELAY:-0}" """
 UWSM = '[[ $1 == app && $2 == -- ]] || exit 2; shift 2; sleep "${UWSM_DELAY:-0}"; exec "$@"'
 
+UWSM_APP = '[[ $1 == -- ]] || exit 2; shift; sleep "${UWSM_DELAY:-0}"; exec "$@"'
+
 
 class Machine(unittest.TestCase):
     def setUp(self):
@@ -60,7 +62,7 @@ class Machine(unittest.TestCase):
         for folder in (self.stubs, self.d / "run", self.d / "runtime"):
             folder.mkdir(mode=0o700)
         for name, body in (("systemd-inhibit", PROGRAM), ("hyprsunset", PROGRAM), ("gpu-screen-recorder", RECORDER),
-                           ("pgrep", PGREP), ("pkill", PGREP), ("ps", PS), ("uwsm", UWSM),
+                           ("pgrep", PGREP), ("pkill", PGREP), ("ps", PS), ("uwsm", UWSM), ("uwsm-app", UWSM_APP),
                            ("fabric-reminder", "echo 0"), ("notify-send", "exit 0")):
             path = self.stubs / name
             path.write_text(f"#!/bin/bash\n{body}\n")
@@ -70,7 +72,7 @@ class Machine(unittest.TestCase):
                         XDG_CACHE_HOME=str(self.d / ".cache"), XDG_DATA_HOME=str(self.d / ".data"),
                         LANG="C.UTF-8", PATH=f"{self.stubs}:{REPO}/bin:{REPO}/plugins/screenrecord/bin:/usr/bin")
         # A login shell must not put a real command before its double.
-        for name in ("systemd-inhibit", "pgrep", "pkill", "uwsm"):
+        for name in ("systemd-inhibit", "pgrep", "pkill", "uwsm", "uwsm-app"):
             found = subprocess.run(["bash", "-lc", f"command -v {name}"], env=self.env, capture_output=True, text=True)
             self.assertEqual(found.stdout.strip(), str(self.stubs / name))
         self.addCleanup(lambda: [os.kill(pid, signal.SIGKILL) for pid in self.running()])
@@ -190,6 +192,8 @@ STUBS = {
     "Theme.qml": 'pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { property int barHeight: 26; '
                  'property color base08; property color foreground; function glyph(c) { return "" } }\n',
     "Plugins.qml": "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { property var registry: ({}) }\n",
+    "BarLayout.qml": "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { "
+                     "property var indicators: ({ lidAwake: Quickshell.env(\"LID\") || \"\" }); function expand(v) { return v } }\n",
     "components/BarButton.qml": "import QtQuick\nItem { property string text; property string tooltip; "
                                 "property color textColor; property bool hovered; signal clicked(int button) }\n",
     "menu/Menu.qml": "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { function open(name) {} }\n",
@@ -207,7 +211,8 @@ class Indicators(Machine):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text)
         (self.shell / "widgets").mkdir()
-        shutil.copy(REPO / "shell/widgets/Indicators.qml", self.shell / "widgets")
+        for name in ("Indicators.qml", "IndicatorStates.qml"):
+            shutil.copy(REPO / "shell/widgets" / name, self.shell / "widgets")
         shutil.copy(REPO / "shell/components/Run.qml", self.shell / "components")
         self.env["QT_QPA_PLATFORM"] = "offscreen"
 
@@ -247,10 +252,16 @@ class Indicators(Machine):
         command.write_text('#!/bin/bash\ncase $1 in on) touch "$HOME/lid" ;; off) rm "$HOME/lid" ;; '
                            'status) [[ -e $HOME/lid ]] && echo on || echo off ;; esac\n')
         command.chmod(0o700)
-        widget = self.shell / "widgets/Indicators.qml"
-        widget.write_text(widget.read_text().replace('property string lidAwakeCmd: ""',
-                                                     f"property string lidAwakeCmd: {json.dumps(str(command))}"))
-        self.assertShown(self.click(["lid-awake", True], ["lid-awake", False], UWSM_DELAY="0.5"))
+        self.assertShown(self.click(["lid-awake", True], ["lid-awake", False], UWSM_DELAY="0.5", LID=str(command)))
+
+    def test_two_bars_share_one_probe(self):
+        # The process list is read once per round, however many bars show it.
+        ps = self.stubs / "ps"
+        ps.write_text(ps.read_text().replace("#!/bin/bash\n", '#!/bin/bash\necho x >>"$HOME/probes"\n'))
+        probe = self.shell / "shell.qml"
+        probe.write_text(probe.read_text().replace("Indicators { id: bar }", "Indicators { id: bar }\n  Indicators {}"))
+        self.click(["dnd", True], first=1500)
+        self.assertEqual((self.d / "probes").read_text().count("x"), 1)
 
     def test_command_outlives_the_shell(self):
         # The shell is gone before the command has even started.

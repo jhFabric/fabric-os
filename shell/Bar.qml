@@ -47,7 +47,6 @@ PanelWindow {
   Indicators {
     id: indicators
     anchors { right: centre.left; rightMargin: Theme.gap / 4; verticalCenter: parent.verticalCenter }
-    lidAwakeCmd: BarLayout.expand(BarLayout.indicators.lidAwake || "")
   }
   // The spot whose hover shows the switched-off indicators: where they appear,
   // plus the active ones. It lives here because hover does not reach a child

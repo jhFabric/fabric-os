@@ -8,6 +8,8 @@ ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE
 StartLimitIntervalSec=60
 StartLimitBurst=5
 Wants=fabric-lock-on-sleep.service
+# Answers uwsm-app, which starts the programs (shell/components/Run.qml).
+Wants=wayland-wm-app-daemon.service
 # Out of restarts: lock the session without a shell. RestartMode=direct keeps
 # this from running at every single restart.
 OnFailure=fabric-lock-hold.service

@@ -17,6 +17,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   write is running; setup never deletes them automatically.
 
 ### Changed
+- The desktop background keeps one picture per screen in memory instead of
+  two; the picture before the last change is released after the fade.
+- The bar's indicators ask for their states once for all screens instead of
+  once per bar.
+- The shell keeps NVIDIA's driver from moving its textures into RAM ten
+  minutes after the start (`__GL_CPMM=0`, for the shell only; a value set in
+  the session wins).
+- Programs started from the shell go through `uwsm-app`, which answers faster
+  than `uwsm app`; fabric-shell.service starts its helper
+  (`wayland-wm-app-daemon.service`).
 - The `claude` plugin is now `agents` (package fabric-plugin-agents replaces
   fabric-plugin-claude): the panel shows the active provider between two
   arrows instead of a list of all providers. Left/Right cycle the

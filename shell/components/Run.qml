@@ -19,7 +19,9 @@ Singleton {
 
   // Applications outlive the shell service in their own UWSM unit. The
   // shell's own core dumps are off (fabric-shell.service), theirs are not.
-  readonly property var unit: ["bash", "-c", 'ulimit -S -c hard; exec uwsm app -- "$@"', "uwsm-app"]
+  // uwsm-app is uwsm's client for its running service (wanted by
+  // fabric-shell.service): `uwsm app` starts Python for every program.
+  readonly property var unit: ["bash", "-c", 'ulimit -S -c hard; exec uwsm-app -- "$@"', "uwsm-app"]
   function app(argv) {
     Quickshell.execDetached(unit.concat(argv))
   }

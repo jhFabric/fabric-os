@@ -11,6 +11,13 @@
 // Remove this line and tests/nvidia-resume.py once a driver release fixes
 // the semaphore bug (see the issues above).
 //@ pragma DefaultEnv __NV_DISABLE_EXPLICIT_SYNC=1
+// About ten minutes after a start NVIDIA's driver moves textures the shell
+// still shows from graphics memory into RAM (thread CPMMListener): 90 MB more
+// RAM for 36 MB of graphics memory, measured on 620.85.02 with two screens.
+// 0 keeps the thread from starting. NVIDIA does not document the setting, an
+// update may drop it: the thread's name in /proc/PID/task/*/comm tells.
+// Report: LKPJohn2026/caelestia_4#178. A value set in the session wins.
+//@ pragma DefaultEnv __GL_CPMM=0
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
