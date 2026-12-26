@@ -85,6 +85,8 @@ Rectangle {
       anchors.horizontalCenter: parent.horizontalCenter
       visible: box.text !== ""
       text: box.text
+      textFormat: Text.PlainText   // may name a device or a file
+      horizontalAlignment: Text.AlignHCenter
       color: Theme.messageText
       font.family: Theme.messageFontFamily
       font.pixelSize: Theme.messageFontSize

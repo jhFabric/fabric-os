@@ -124,6 +124,8 @@ check:
 	@python3 tests/handover.py
 	@python3 tests/monitor.py
 	@python3 tests/network.py
+	@dbus-run-session -- python3 tests/bluetooth-agent.py
+	@bash tests/users.sh
 	@python3 tests/nvidia-resume.py
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py

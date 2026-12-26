@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Fabric OS :: the accounts of this machine (Menu › Setup › User).
+#
+#   fabric-user list               every account as a menu row:
+#                                  name<TAB>detail<TAB>name
+#   fabric-user add                a new account: asks for name, admin rights
+#                                  and password
+#   fabric-user admin on|off NAME  give admin rights (sudo) or take them back
+#   fabric-user remove NAME        delete an account; asks whether its home
+#                                  folder goes too
+#   fabric-user nopasswd [on|off]  sudo without a password, for yourself only;
+#                                  without on/off it flips
+#   fabric-user is admin|plain [NAME] | is nopasswd
+#                                  exit 0 when it holds (for the menu)
+#
+# An admin is a member of the group wheel. The last admin can neither be
+# deleted nor lose the rights. The steps that need root are one call of
+# /usr/lib/fabric/fabric-users.
+set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+
+helper=${FABRIC_USERS_HELPER:-/usr/lib/fabric/fabric-users}
+me=$(id -un)
+
+is_admin() { [[ " $(id -nG "$1" 2>/dev/null) " == *" wheel "* ]]; }
+# -k with a command ignores a password sudo still remembers.
+is_nopasswd() { sudo -n -k true 2>/dev/null; }
+
+add() {
+  local name full admin=no
+  read -rp "Name for the login (a-z, 0-9, - and _): " name || exit 130
+  [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || fab_die "Not a valid name: start with a letter, then a-z, 0-9, - or _."
+  id "$name" >/dev/null 2>&1 && fab_die "$name exists already."
+  read -rp "Full name (may stay empty): " full || exit 130
+  fab_confirm "Admin rights (sudo) for $name?" && admin=yes
+  sudo "$helper" add "$name" "$admin" "$full"
+}
+
+admin() {
+  local name=${2:?NAME}
+  case $1 in
+    on) fab_confirm "Give $name admin rights? They can then change everything on this machine." ;;
+    off) fab_confirm "Take the admin rights of $name back?" ;;
+    *) fab_usage 2 ;;
+  esac || exit 130
+  sudo "$helper" admin "$1" "$name"
+}
+
+remove() {
+  local name=${1:?NAME} home how=keep
+  [[ $name != "$me" ]] || fab_die "You cannot delete the account you are using."
+  home=$(getent passwd "$name" | cut -d: -f6)
+  fab_confirm "Delete the account $name?" || exit 130
+  fab_confirm "Delete its home folder $home with everything in it, too?" && how=delete
+  sudo "$helper" remove "$name" "$how"
+}
+
+nopasswd() {
+  local want=${1:-}
+  [[ -n $want ]] || { is_nopasswd && want=off || want=on; }
+  case $want in
+    on)
+      cat <<'EOF'
+Without the password, every program that runs as you can become root at any
+time without your noticing. Admin prompts on the desktop still ask.
+
+EOF
+      fab_confirm "Switch the sudo password off for $me?" || { echo "Nothing changed."; exit 130; }
+      sudo -k; sudo "$helper" nopasswd on ;;
+    off) sudo "$helper" nopasswd off || exit
+      sudo -k
+      ! is_nopasswd || fab_die "sudo still asks for no password: another rule in /etc/sudoers or /etc/sudoers.d allows it." ;;
+    *) fab_usage 2 ;;
+  esac
+}
+
+case ${1:-} in
+  list)
+    getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 { print $1 }' | while read -r u; do
+      d=; ! is_admin "$u" || d="admin"
+      [[ $u != "$me" ]] || d=${d:+$d · }you
+      printf '%s\t%s\t%s\n' "$u" "$d" "$u"
+    done ;;
+  add) add ;;
+  admin) admin "${2:-}" "${3:-}" ;;
+  remove) remove "${2:-}" ;;
+  nopasswd) nopasswd "${2:-}" ;;
+  is)
+    case ${2:-} in
+      admin) is_admin "${3:-$me}" ;;
+      plain) ! is_admin "${3:-$me}" ;;
+      nopasswd) is_nopasswd ;;
+      *) fab_usage 2 ;;
+    esac ;;
+  -h|--help) fab_usage 0 ;;
+  *) fab_usage 2 ;;
+esac

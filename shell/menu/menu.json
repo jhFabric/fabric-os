@@ -679,40 +679,15 @@
           "icon": "󰦝",
           "items": [
             {
-              "id": "fido2",
-              "label": "FIDO2",
-              "icon": "󰌆",
-              "action": "fabric-dialog fabric-security fido2",
-              "description": "A security key (YubiKey …) instead of the password for sudo and admin prompts",
-              "checked": "fabric-security is fido2"
-            },
-            {
-              "id": "ssh-agent",
-              "label": "SSH Agent",
-              "icon": "󰣀",
-              "action": "fabric-dialog fabric-security ssh-agent",
-              "description": "Unlock your SSH keys once per login: the keyring keeps the passphrase",
-              "checked": "fabric-security is ssh-agent"
-            },
-            {
               "id": "sshd",
               "label": "SSHD",
               "icon": "󰒍",
               "action": "fabric-dialog fabric-security sshd",
               "description": "Let machines on the local network log in here over SSH (opens port 22 to it)",
               "checked": "fabric-security is sshd"
-            },
-            {
-              "id": "docker",
-              "label": "Sudoless Docker",
-              "icon": "󰡨",
-              "action": "fabric-dialog fabric-security docker",
-              "description": "Run docker without sudo — the docker group is as good as root",
-              "checked": "fabric-security is docker",
-              "when": "getent group docker"
             }
           ],
-          "description": "Firewall, security keys, SSH, Docker — each row ticked while on"
+          "description": "Firewall and SSH server — each row ticked while on"
         },
         {
           "id": "config",
@@ -972,11 +947,63 @@
           "icon": "󰀄",
           "items": [
             {
+              "id": "accounts",
+              "label": "Users",
+              "icon": "󰡉",
+              "description": "Enter: admin rights, delete",
+              "provider": "list",
+              "list": "fabric-user list",
+              "itemIcon": "󰀄",
+              "empty": "No users",
+              "open": {
+                "items": [
+                  {
+                    "id": "admin-on",
+                    "label": "Give admin rights",
+                    "icon": "󰯅",
+                    "action": "fabric-dialog fabric-user admin on",
+                    "when": "fabric-user is admin && fabric-user is plain"
+                  },
+                  {
+                    "id": "admin-off",
+                    "label": "Take admin rights back",
+                    "icon": "󰯆",
+                    "action": "fabric-dialog fabric-user admin off",
+                    "when": "fabric-user is admin && fabric-user is admin"
+                  },
+                  {
+                    "id": "remove",
+                    "label": "Delete",
+                    "icon": "󰆴",
+                    "action": "fabric-dialog fabric-user remove",
+                    "description": "Asks first",
+                    "when": "fabric-user is admin && test \"$USER\" !="
+                  }
+                ]
+              }
+            },
+            {
+              "id": "add",
+              "label": "Add user",
+              "icon": "󰀔",
+              "action": "fabric-dialog fabric-user add",
+              "when": "fabric-user is admin"
+            },
+            {
               "id": "password",
               "label": "Password",
               "icon": "󰌋",
               "description": "Change your login password (also sudo and the lock screen)",
               "action": "fabric-dialog passwd"
+            },
+            {
+              "id": "nopasswd",
+              "label": "Passwordless sudo",
+              "icon": "󰌿",
+              "action": "fabric-dialog fabric-user nopasswd",
+              "description": "sudo without the password — every program you run could become root",
+              "checked": "fabric-user is nopasswd",
+              "when": "fabric-user is admin"
             },
             {
               "id": "fingerprint",
@@ -988,11 +1015,29 @@
               "when": "fabric-security has-fingerprint"
             },
             {
-              "id": "readme",
-              "label": "README",
-              "icon": "󰈙",
-              "action": "fabric-edit /usr/share/doc/fabric-os/users.md",
-              "description": "User management: planned; how to add users until then"
+              "id": "fido2",
+              "label": "FIDO2",
+              "icon": "󰌆",
+              "action": "fabric-dialog fabric-security fido2",
+              "description": "A security key (YubiKey …) instead of the password for sudo and admin prompts",
+              "checked": "fabric-security is fido2"
+            },
+            {
+              "id": "ssh-agent",
+              "label": "SSH Agent",
+              "icon": "󰣀",
+              "action": "fabric-dialog fabric-security ssh-agent",
+              "description": "Unlock your SSH keys once per login: the keyring keeps the passphrase",
+              "checked": "fabric-security is ssh-agent"
+            },
+            {
+              "id": "docker",
+              "label": "Sudoless Docker",
+              "icon": "󰡨",
+              "action": "fabric-dialog fabric-security docker",
+              "description": "Run docker without sudo — the docker group is as good as root",
+              "checked": "fabric-security is docker",
+              "when": "getent group docker"
             },
             {
               "id": "git",
@@ -1000,6 +1045,13 @@
               "icon": "󰊢",
               "action": "fabric-dialog fabric-git",
               "description": "Name and e-mail for commits"
+            },
+            {
+              "id": "readme",
+              "label": "README",
+              "icon": "󰈙",
+              "action": "fabric-edit /usr/share/doc/fabric-os/users.md",
+              "description": "Accounts, admin rights and your own security settings"
             }
           ]
         }

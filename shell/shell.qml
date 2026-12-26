@@ -27,12 +27,13 @@ import qs.notify
 import qs.osd
 import qs.lock
 import qs.polkit
+import qs.bluetooth
 import qs.wallpaper
 import qs.pipette
 import qs
 
 // Fabric OS shell: wallpaper and bar per monitor, the menu, notifications, OSD,
-// the capture modes bar, the polkit password prompt, the lock screen and
+// the capture modes bar, the polkit password prompt, Bluetooth pairing, the lock screen and
 // idle, the pipette, the update notice, the plugins' overlays. Start with
 // `qs -p <this directory>`.
 ShellRoot {
@@ -53,6 +54,7 @@ ShellRoot {
   // dismiss() on its root that closes it when it is open and returns true.
   function dismiss() {
     if (polkit.shown) { polkit.cancel(); return }
+    if (pairing.shown) { pairing.cancel(); return }
     if (pipette.open) { pipette.close(); return }
     for (const l of overlays.instances) {
       const o = l.item
@@ -83,6 +85,7 @@ ShellRoot {
   History {}
   Picker {}
   Polkit { id: polkit }
+  Pairing { id: pairing }
   Lock {}
   Pipette { id: pipette }
   UpdateNotice {}

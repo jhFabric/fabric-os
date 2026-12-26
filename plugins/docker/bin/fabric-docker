@@ -47,7 +47,7 @@ why() {
   local h; h=$(host)
   if [[ -n $h ]]; then echo "Docker on $h does not answer (ssh $h docker info)" >&2
   elif ! systemctl is-active --quiet docker.socket docker.service 2>/dev/null; then echo "Docker is not running here: Set up" >&2
-  elif [[ " $(id -nG) " != *" docker "* ]]; then echo "Docker needs root here: Menu › Setup › Security › Sudoless Docker" >&2
+  elif [[ " $(id -nG) " != *" docker "* ]]; then echo "Docker needs root here: Menu › Setup › User › Sudoless Docker" >&2
   else echo "Docker does not answer" >&2
   fi
   exit 1

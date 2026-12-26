@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- *Setup › User* manages accounts: add and delete users, give and take back
+  admin rights, passwordless sudo for yourself (`fabric-user`,
+  `docs/users.md`). The last admin cannot be removed.
+- Bluetooth devices that pair with a code: the shell asks in a message in the
+  middle of the screen (`fabric-bluetooth-agent`).
 - *Update › Fabric OS* (`fabric-update fabric`) updates Fabric OS and its
   plugins only; Arch's packages stay as they are.
 - META+CTRL+arrows focus the monitor in that direction.
@@ -33,6 +38,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- FIDO2, SSH Agent and Sudoless Docker moved from *Setup › Security* to
+  *Setup › User*; the old menu paths still work.
 - NetworkManager's state is read once for the bars of all screens and the
   WireGuard tunnels (`shell/NetworkState.qml`); a change during a read is
   read again.

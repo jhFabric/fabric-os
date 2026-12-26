@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fabric OS :: security set-up from Menu › Setup › Security. Interactive steps
+# Fabric OS :: security set-up from Menu › Setup › Security and › User. Interactive steps
 # run in a terminal (the menu starts them through fabric-dialog) and fab_confirm for
 # sudo there.
 #
