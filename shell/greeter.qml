@@ -22,17 +22,27 @@ import qs.components
 // Run by libexec/fabric-greeter inside its own Hyprland as the user
 // "greeter": `qs -p /usr/share/fabric/shell/greeter.qml`. The password goes
 // to greetd (Quickshell.Services.Greetd, PAM "greetd"); on success greetd
-// starts FABRIC_GREETER_SESSION as the chosen user and this quits.
+// starts the chosen session as the chosen user and this quits.
 // FABRIC_GREETER_USERS lists who may log in, the default first; with more
 // than one, Up and Down (or a click on the name) choose. Shut down and
-// Reboot sit at the bottom right.
+// Reboot sit at the bottom right. FABRIC_GREETER_SESSIONS (JSON, from
+// libexec/fabric-greeter-sessions) lists the desktops, Fabric first; with
+// more than one, the bottom left shows it: Ctrl+Left and Ctrl+Right or a
+// click choose. The choice is not kept, the next login starts at Fabric.
 ShellRoot {
   id: root
 
   readonly property var users: (Quickshell.env("FABRIC_GREETER_USERS") || Quickshell.env("USER") || "")
                                  .split(" ").filter(u => u !== "")
-  readonly property var session: (Quickshell.env("FABRIC_GREETER_SESSION")
-                                   || "/usr/lib/fabric/fabric-session").split(" ")
+  readonly property var sessions: {
+    try {
+      const list = JSON.parse(Quickshell.env("FABRIC_GREETER_SESSIONS"))
+      if (Array.isArray(list) && list.length && list.every(s => s.name && s.command)) return list
+    } catch (e) {}
+    return [{ name: "Fabric", command: "/usr/lib/fabric/fabric-session", env: [] }]
+  }
+  property int sessionIndex: 0
+  readonly property var session: sessions[sessionIndex]
   readonly property string splash: "/usr/share/plymouth/themes/fabric/"
   readonly property color background: "#0f0d0d"   // the splash's background
 
@@ -51,6 +61,11 @@ ShellRoot {
     if (users.length < 2 || busy) return
     userIndex = (userIndex + step + users.length) % users.length
     say("", false)
+  }
+
+  function nextSession(step) {
+    if (sessions.length < 2 || busy) return
+    sessionIndex = (sessionIndex + step + sessions.length) % sessions.length
   }
 
   function submit(text) {
@@ -91,7 +106,7 @@ ShellRoot {
     }
     function onAuthFailure(message) { root.failed("Wrong password") }
     function onError(error) { Greetd.cancelSession(); root.failed("Login failed: " + error) }
-    function onReadyToLaunch() { Greetd.launch(root.session, [], true) }
+    function onReadyToLaunch() { Greetd.launch([root.session.command], root.session.env || [], true) }
   }
 
   // The form shows on the screen Hyprland focuses (the cursor's); the other
@@ -158,7 +173,10 @@ ShellRoot {
           onAccepted: { const t = text; text = ""; root.submit(t) }
           onEnabledChanged: if (enabled && win.main) forceActiveFocus()
           Keys.onPressed: (e) => {
-            if (e.key === Qt.Key_Up) { root.nextUser(-1); e.accepted = true }
+            if (e.modifiers & Qt.ControlModifier && (e.key === Qt.Key_Left || e.key === Qt.Key_Right)) {
+              root.nextSession(e.key === Qt.Key_Left ? -1 : 1)
+              e.accepted = true
+            } else if (e.key === Qt.Key_Up) { root.nextUser(-1); e.accepted = true }
             else if (e.key === Qt.Key_Down || e.key === Qt.Key_Tab) { root.nextUser(1); e.accepted = true }
             else if (e.key === Qt.Key_Escape) { text = ""; e.accepted = true }
           }
@@ -206,6 +224,23 @@ ShellRoot {
         text: root.message
         color: root.messageIsError ? Theme.danger : Theme.muted
         font.pixelSize: Theme.textMd
+      }
+
+      // Which desktop starts; a click (or Ctrl+Left/Right) takes the next one.
+      Label {
+        visible: win.main && root.sessions.length > 1
+        anchors { left: parent.left; bottom: parent.bottom; margins: 24 }
+        text: "‹  " + root.session.name + "  ›"
+        textFormat: Text.PlainText
+        color: choice.containsMouse ? Theme.foreground : Theme.muted
+        font.pixelSize: Theme.textMd
+        MouseArea {
+          id: choice
+          anchors.fill: parent
+          hoverEnabled: true
+          cursorShape: Qt.PointingHandCursor
+          onClicked: root.nextSession(1)
+        }
       }
 
       Row {

@@ -16,10 +16,12 @@ From power-on to the desktop, a Fabric OS machine goes through:
    without a second password. After a logout greetd shows Fabric's login
    screen: the splash's logo and field in a Hyprland of its own, the user
    below the field (Up and Down choose another), Reboot and Shut down at
-   the bottom right (`fabric-greeter`, `shell/greeter.qml`). If it cannot
+   the bottom right (`fabric-greeter`, `shell/greeter.qml`). When another
+   desktop is installed, the bottom left shows the session: a click, or
+   Ctrl+Left and Ctrl+Right, choose; Fabric is preselected. If it cannot
    start, greetd's text greeter asks instead.
-5. `fabric-session` runs **uwsm**, which starts Hyprland as a systemd user session; Hyprland starts the
-   Quickshell shell.
+5. `fabric-session` runs **uwsm**, which starts Hyprland as a systemd user
+   session; Hyprland starts the Quickshell shell.
 
 No text shows between the password and the desktop: Plymouth leaves its
 last frame when it quits (a drop-in for `plymouth-quit.service`), greetd

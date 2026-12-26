@@ -64,7 +64,6 @@ install:
 	ln -sfn $(PREFIX)/share/fabric/shell $(DESTDIR)/etc/xdg/quickshell/fabric
 	$(if $(wildcard share/applications/*.desktop),install -Dm644 -t $(USR)/share/applications share/applications/*.desktop)
 	install -Dm644 share/applications/fabric-mimeapps.list $(USR)/share/applications/fabric-mimeapps.list
-	install -Dm644 share/applications/fabric-mimeapps.list $(USR)/share/applications/hyprland-mimeapps.list
 	install -Dm644 -t $(USR)/share/wayland-sessions share/wayland-sessions/fabric.desktop
 	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
 	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
@@ -130,6 +129,7 @@ check:
 	@python3 tests/nvidia-resume.py
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py
+	@python3 tests/greeter-sessions.py
 	@python3 tests/bar.py
 	@python3 tests/toggles.py
 	@python3 tests/plugins.py

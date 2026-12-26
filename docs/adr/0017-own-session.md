@@ -27,7 +27,8 @@ desktops of the same user.
 ## Consequences
 
 A machine whose greetd config still starts `hyprland.desktop` keeps working
-through the stub in the home folder until `sudo fabric-setup` runs again. For
-that time the default apps are installed as `hyprland-mimeapps.list` too.
+through the stub in the home folder until `sudo fabric-setup` runs again. Fabric's
+login screen offers the other installed Wayland desktops, with Fabric
+preselected.
 Lines a user added to the stub itself are not read in the Fabric session; they
 belong in `user.lua`. This replaces the stub described in ADRs 0001 and 0003.

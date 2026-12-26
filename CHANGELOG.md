@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- The login screen offers other installed Wayland desktops at the bottom left
+  (click, or Ctrl+Left and Ctrl+Right); Fabric is preselected. Without another
+  desktop nothing changes.
 - Fabric is a session of its own: every display manager offers *Fabric*, and a
   plain Hyprland session stays plain (ADR 0017). Your own Hyprland settings
   now belong in `~/.config/fabric/hypr/user.lua`; `~/.config/hypr/user.lua`

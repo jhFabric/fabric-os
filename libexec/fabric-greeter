@@ -10,7 +10,8 @@
 #                             ends that Hyprland
 #
 # The greeter asks for the password through greetd and names the session to
-# start: fabric-session, as the autologin does. When it cannot run (no
+# start: fabric-session, as the autologin does, or another desktop chosen at
+# the bottom left (fabric-greeter-sessions lists them). When it cannot run (no
 # GPU, a broken update), the plain text greeter agreety asks instead, as
 # before Fabric OS had its own. The greeter user has no home: Hyprland's and
 # Quickshell's files go to $XDG_RUNTIME_DIR/fabric-greeter, which goes with
@@ -22,7 +23,7 @@ set -uo pipefail
 SHARE=${FABRIC_SHARE:-/usr/share/fabric}
 SHELL_QML=${FABRIC_SHARE:+$FABRIC_SHARE/../shell/greeter.qml}
 SHELL_QML=${SHELL_QML:-$SHARE/shell/greeter.qml}
-SESSION=/usr/lib/fabric/fabric-session
+SESSION=/usr/lib/fabric/fabric-session   # agreety's, and the first choice
 RUN=${XDG_RUNTIME_DIR:-/run/user/$UID}/fabric-greeter
 
 # The users who may log in, space-separated: the autologin user first, then
@@ -53,7 +54,9 @@ case ${1:-} in
     export HOME=$RUN XDG_CACHE_HOME=$RUN/cache XDG_CONFIG_HOME=$RUN/config \
            XDG_DATA_HOME=$RUN/data XDG_STATE_HOME=$RUN/state
     FABRIC_GREETER_USERS=$(users)
-    export FABRIC_GREETER_USERS FABRIC_GREETER_SESSION=$SESSION
+    # Nothing readable: the greeter offers Fabric alone.
+    FABRIC_GREETER_SESSIONS=$(timeout 3 "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/fabric-greeter-sessions" 2>/dev/null)
+    export FABRIC_GREETER_USERS FABRIC_GREETER_SESSIONS
     export FABRIC_GREETER=${BASH_SOURCE[0]}
     start-hyprland -- --config "$SHARE/greetd/hyprland.lua" >"$RUN/hyprland.log" 2>&1
     rc=$?
