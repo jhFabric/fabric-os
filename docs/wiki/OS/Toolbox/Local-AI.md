@@ -3,7 +3,7 @@
 Menu › Toolbox › Local AI gathers what runs AI models on this machine.
 
 - **Dictation** (the `dictation` plugin, Voxtype): speech to text on
-  META+D; *Set up* installs it and picks a model rated for this machine's
+  META+SHIFT+D; *Set up* installs it and picks a model rated for this machine's
   hardware.
 - **Ollama models** (the `ollama` add-on; *Install* while it is missing):
   *Set up* installs Ollama in the build for this machine's GPU and starts

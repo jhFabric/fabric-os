@@ -21,6 +21,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   write is running; setup never deletes them automatically.
 
 ### Changed
+- META+SHIFT+D is push-to-talk like META+D; the longer dictation it started
+  and stopped is the launcher command *Voxtype Speech to Phrase*.
 - META+SHIFT+Q closes every window; META+SHIFT+DELETE no longer does.
 - The desktop background keeps one picture per screen in memory instead of
   two; the picture before the last change is released after the fade.

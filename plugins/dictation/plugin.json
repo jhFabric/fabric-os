@@ -4,7 +4,7 @@
   "version": "0.4.0",
   "api": 1,
   "tier": "core",
-  "description": "Dictation with Voxtype: hold META+D to talk, META+SHIFT+D for a longer recording; Menu › Toolbox › Local AI › Dictation sets it up and picks the model, rated for this machine's GPU, memory and processor.",
+  "description": "Dictation with Voxtype: hold META+SHIFT+D or META+D to talk; Menu › Toolbox › Local AI › Dictation sets it up and picks the model, rated for this machine's GPU, memory and processor.",
   "setup": {
     "ready": "fabric-dictation installed",
     "run": "fabric-dictation setup",
@@ -45,7 +45,7 @@
                 "id": "dictation",
                 "label": "Dictation",
                 "icon": "󰍬",
-                "description": "Voxtype: hold META+D to talk",
+                "description": "Voxtype: hold META+SHIFT+D to talk",
                 "items": [
                   {
                     "id": "model",

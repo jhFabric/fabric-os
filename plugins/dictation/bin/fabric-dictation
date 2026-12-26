@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fabric OS :: dictation with Voxtype (dictation plugin). Hold META+D to
-# talk, META+SHIFT+D for a longer recording; Menu › Toolbox › Local AI › Dictation.
+# Fabric OS :: dictation with Voxtype (dictation plugin). Hold META+SHIFT+D
+# or META+D to talk; Menu › Toolbox › Local AI › Dictation.
 #
 #   fabric-dictation setup           in a terminal: install Voxtype (AUR) if
 #                                    missing, GPU on when there is one, pick a
@@ -316,8 +316,8 @@ setup() {
   use "$pick"
   systemctl --user enable --now voxtype.service
   echo
-  echo "Done: hold META+D and talk, let go to type the text; META+SHIFT+D starts"
-  echo "and stops a longer recording. Menu › Toolbox › Local AI › Dictation changes the model."
+  echo "Done: hold META+SHIFT+D and talk, let go to type the text."
+  echo "Menu › Toolbox › Local AI › Dictation changes the model."
 }
 
 case ${1:-} in

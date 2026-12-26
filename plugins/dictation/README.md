@@ -1,9 +1,9 @@
 # Dictation
 
 Dictation with [Voxtype](https://voxtype.io) (MIT, `voxtype-bin` from the
-AUR): hold META+D and talk, let go and the text is typed into the focused
-window; META+SHIFT+D starts and stops a longer recording. Voxtype runs as
-its own user service (`voxtype.service`) with the model in memory; the
+AUR): hold META+SHIFT+D (or META+D) and talk, let go and the text is typed
+into the focused window; the launcher command *Voxtype Speech to Phrase*
+starts and stops a longer recording. Voxtype runs as its own user service (`voxtype.service`) with the model in memory; the
 speech never leaves the machine.
 
 ## Menu › Toolbox › Local AI › Dictation
@@ -17,9 +17,8 @@ speech never leaves the machine.
 | Models and hardware | the rating table with what it is based on |
 | Check | `voxtype doctor` |
 
-The launcher has *Voxtype Speech to Phrase* (alias *Diktierfunktion*; it
-starts and stops a longer recording, as META+SHIFT+D), *Dictation: set up* and *Dictation: models* (the rating
-table). A press of META+D before the setup says where to set it up.
+The launcher has *Voxtype Speech to Phrase* (alias *Diktierfunktion*),
+*Dictation: set up* and *Dictation: models* (the rating table). A press of the key before the setup says where to set it up.
 
 ## The rating
 

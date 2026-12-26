@@ -125,8 +125,8 @@ launcher commands, not keys.
   recording (`fabric-screenrecord`, a red dot in the bar while it runs);
   META+SHIFT+C the pipette (`fabric-pipette`, `shell/pipette/`). Tab in the
   region picker switches to text, QR code or barcode (ocr plugin).
-- Dictation (dictation plugin, Voxtype): hold META+D to talk, META+SHIFT+D
-  for a longer recording; Menu › Toolbox › Local AI › Dictation sets it up.
+- Dictation (dictation plugin, Voxtype): hold META+SHIFT+D or META+D to talk;
+  the launcher's *Voxtype Speech to Phrase* records longer; Menu › Toolbox › Local AI › Dictation sets it up.
 - Bar widgets: a left click opens the widget's panel, a right click runs
   its one special function: Bluetooth on/off, Wi-Fi on/off, mute, the next
   power profile, the display layout (as META+P), the WireGuard tunnel,

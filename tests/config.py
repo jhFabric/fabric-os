@@ -527,6 +527,27 @@ class Config(unittest.TestCase):
                           ["SUPER + SHIFT + Q", "close address:1,close address:2,focus workspace"],
                           ["SUPER + SHIFT + Q", ""], ["old", "nil"]])
 
+    def test_dictation_keys(self):
+        # Both keys talk while held. Hyprland may run both release halves for
+        # one D; only the pressed key's own half stops, and a typed D nothing.
+        script = """
+            fabric = { mainMod = "SUPER" }
+            io.open = function() return { close = function() end } end
+            local press, release, sent = {}, {}, {}
+            hl = { dsp = { exec_cmd = function(c) return c end },
+                   dispatch = function(c) sent[#sent + 1] = c end,
+                   bind = function(keys, f, o) (o.release and release or press)[keys] = f end }
+            dofile("plugins/dictation/hypr.lua")
+            local function let_go() for _, f in pairs(release) do f() end end
+            let_go()
+            for _, keys in ipairs({ "SUPER + SHIFT + D", "SUPER + D" }) do
+              press[keys](); let_go(); let_go()
+            end
+            print(table.concat(sent, ","))
+        """
+        self.assertEqual(self.call("lua", "-e", script).stdout.strip(),
+                         ",".join(["voxtype record start", "voxtype record stop"] * 2))
+
     def test_lua_plugins_file_broken(self):
         # A broken generated plugins.lua does not stop the later layers.
         d = self.conf / "hypr"
