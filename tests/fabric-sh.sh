@@ -90,7 +90,7 @@ ok "terminal: class, title, folder" '(cd "$T"; PATH=$T/l:$PATH; fab_in_terminal 
 ok "terminal: its own class" '(cd "$T"; PATH=$T/l:$PATH; fab_in_terminal "" t prog); [[ $(<"$T/launched") == "<uwsm><app><--><foot><--title=t><--working-directory=$T><prog>" ]]'
 # GPUs on a fake /sys, with and without nvidia-smi.
 G=$T/g; card() { mkdir -p "$G/class/drm/card$1/device"; echo "$2" >"$G/class/drm/card$1/device/vendor"; [[ -z ${3:-} ]] || echo "$3" >"$G/class/drm/card$1/device/mem_info_vram_total"; }
-gpu() ( FABRIC_SYSFS=$G; PATH=$1:$T/plain; fab_gpu )
+gpu() ( export FABRIC_SYSFS=$G; PATH=$1:$T/plain; fab_gpu )
 mkdir -p "$T/plain" "$T/nv" "$T/nvbad"; for c in awk cat head timeout; do ln -s "$(command -v $c)" "$T/plain/$c"; done
 printf '#!/bin/sh\necho 12282\n' >"$T/nv/nvidia-smi"; printf '#!/bin/sh\necho "NVIDIA-SMI has failed"; exit 9\n' >"$T/nvbad/nvidia-smi"; chmod +x "$T"/nv*/nvidia-smi
 PATH_SH=$(dirname "$(command -v sh)"); ln -s "$PATH_SH/sh" "$T/plain/sh"
