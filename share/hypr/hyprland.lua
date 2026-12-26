@@ -464,9 +464,10 @@ end
 
 -- The rule: every system shortcut is META + key, and the
 -- only extension is META + SHIFT + key. No CTRL, no ALT, no AltGr, so no app
--- shortcut ever collides with one. The single exception is ALT+TAB, back and
--- forth between the last two workspaces. Keys without a modifier are only the
--- dedicated ones (volume, brightness, media, PRINT, lid); SHIFT refines them.
+-- shortcut ever collides with one. The two exceptions are ALT+TAB, back and
+-- forth between the last two workspaces, and META+CTRL+arrow, which focuses
+-- the next monitor. Keys without a modifier are only the dedicated ones
+-- (volume, brightness, media, PRINT, lid); SHIFT refines them.
 -- Everything else is a launcher command, not a key.
 --
 -- Every binding carries a description: the keybinding viewer (META+K) lists
@@ -654,11 +655,16 @@ hl.bind(mainMod .. " + O", function()
 end, { description = "Pop window out (float and pin)" })
 
 -- Focus with META+arrows; META+SHIFT+arrows moves the window that way, and
--- past the edge of a monitor onto the next one.
+-- past the edge of a monitor onto the next one. META+CTRL+arrows focus the
+-- monitor that way, also an empty one; without one there, nothing happens.
 local dirs = { left = "l", right = "r", up = "u", down = "d" }
 for name, d in pairs(dirs) do
   hl.bind(mainMod .. " + " .. name, hl.dsp.focus({ direction = d }), { description = "Focus " .. name })
   hl.bind(mainMod .. " + SHIFT + " .. name, hl.dsp.window.move({ direction = d }), { description = "Move window " .. name })
+  hl.bind(mainMod .. " + CTRL + " .. name, function()
+    local m = hl.get_monitor(d)
+    if m then hl.dispatch(hl.dsp.focus({ monitor = m.name })) end
+  end, { description = "Focus monitor " .. name })
 end
 
 -- Resize with the two keys left of BACKSPACE (key codes 20 and 21, ß and ´ on
@@ -806,14 +812,17 @@ hl.bind(mainMod .. " + SHIFT + TAB", function()
   local id = empty_slot()
   if id then hl.dispatch(hl.dsp.window.move({ workspace = tostring(id) })) end
 end, { description = "Window to a new empty workspace" })
--- The one exception to the META rule: ALT+TAB goes back and forth between
+-- An exception to the META rule: ALT+TAB goes back and forth between
 -- the last two workspaces of the monitor.
 hl.bind("ALT + TAB", hl.dsp.focus({ workspace = "previous_per_monitor" }), { description = "Last workspace (back and forth)" })
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "m+1" }), { description = "Next workspace" })
 hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "m-1" }), { description = "Previous workspace" })
 
--- Close every window and go to workspace 1 of this monitor.
-hl.bind(mainMod .. " + SHIFT + DELETE", function()
+-- Close every window and go to workspace 1 of this monitor. A call after the
+-- key's release is the echo described at dismiss(); it would close the
+-- "save?" questions the first call brought up.
+hl.bind(mainMod .. " + SHIFT + Q", function()
+  if not key_down then return end
   for _, w in ipairs(hl.get_windows() or {}) do
     hl.dispatch(hl.dsp.window.close({ window = "address:" .. w.address }))
   end

@@ -2,7 +2,7 @@ pragma Singleton
 
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
+import qs
 
 // Which bar panel is open. Only one at a time: opening one closes the other.
 // Panels with a name can also be opened by IPC, on the focused monitor's bar:
@@ -39,9 +39,8 @@ Singleton {
   function close() { current = null }
 
   function find(name) {
-    const mon = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
     const all = named.filter(p => p.name === name)
-    return all.find(p => p.screenName === mon) || all[0] || null
+    return all.find(p => p.screenName === Screens.focusedName) || all[0] || null
   }
 
   IpcHandler {

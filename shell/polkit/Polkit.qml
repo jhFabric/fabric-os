@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import Quickshell.Services.Polkit
 import qs
 import qs.components
@@ -46,10 +45,7 @@ Scope {
     if (flow) flow.cancelAuthenticationRequest()
   }
 
-  readonly property var screen: {
-    const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-    return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
-  }
+  readonly property var screen: Screens.focused
 
   LazyLoader {
     active: root.shown && root.flow !== null

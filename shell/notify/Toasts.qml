@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 
@@ -10,10 +9,7 @@ import qs
 PanelWindow {
   id: win
 
-  screen: {
-    const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-    return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
-  }
+  screen: Screens.focused
   visible: Notifications.toasts.length > 0 && !Notifications.historyOpen
   anchors { top: true; right: true }
   margins { top: 8; right: 8 }

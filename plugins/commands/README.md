@@ -19,6 +19,7 @@ tab, among the apps.
 | SSH | SSH-Verbindung | `fabric-ssh` |
 | Night Light | Nachtlicht, Nachtmodus, Blaulichtfilter | `fabric-toggle nightlight` |
 | Stay Awake | Wach bleiben, Koffein, caffeine, Nicht schlafen | `fabric-toggle stay-awake` |
+| Notifications | Benachrichtigungen | `fabric-ipc notifications history` |
 | Do Not Disturb | Nicht stören, DND, Benachrichtigungen aus | `fabric-ipc notifications toggleDnd` |
 | Light / Dark | Dark mode, Light mode, Dunkelmodus, Hellmodus, Hell, Dunkel | `fabric-theme mode toggle` |
 | Wallpaper | Hintergrundbild, Hintergrund | `fabric-ipc wallpaper pick` |

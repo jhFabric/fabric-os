@@ -114,7 +114,8 @@ launcher commands, not keys.
   META+SHIFT moves the window there. META+TAB opens a new, empty workspace
   (META+SHIFT+TAB takes the window along), ALT+TAB returns to the last one.
   META+SHIFT+arrows moves a window, past a monitor's edge onto the next
-  monitor. META+SHIFT+DELETE closes every window.
+  monitor. META+CTRL+arrows focus the monitor that way.
+  META+SHIFT+Q closes every window.
 - META+R opens the calculator.
 - Number, resize (the two keys left of BACKSPACE), Quake console (the key left
   of 1) and scale keys (META+code 61, `-` on a German layout) go by key code,

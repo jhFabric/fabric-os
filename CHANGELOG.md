@@ -7,6 +7,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- META+CTRL+arrows focus the monitor in that direction.
+- Launcher commands *Notifications* (alias *Benachrichtigungen*), which shows
+  the notification history, and *Voxtype Speech to Phrase* (alias
+  *Diktierfunktion*), which starts and stops a longer dictation.
 - Automated tests now cover a personal plugin fork and disabled key bindings
   alongside another user who follows the packaged defaults. Further cases
   distinguish missing first-use `features.json` and `bar.json` files from
@@ -17,6 +21,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   write is running; setup never deletes them automatically.
 
 ### Changed
+- META+SHIFT+Q closes every window; META+SHIFT+DELETE no longer does.
 - The desktop background keeps one picture per screen in memory instead of
   two; the picture before the last change is released after the fade.
 - The bar's indicators ask for their states once for all screens instead of

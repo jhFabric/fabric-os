@@ -17,6 +17,7 @@ developing, run it straight from the repo with `qs -p shell`.
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font; the legend's look from `legend.json` |
 | `greeter.qml` | The login screen after a logout (a second entry, not part of the running shell): `libexec/fabric-greeter` runs it with `qs -p` inside a Hyprland of its own (`share/greetd/hyprland.lua`) as greetd's user `greeter`; the boot splash's logo and field, the password to greetd (`Quickshell.Services.Greetd`), the user below the field (Up/Down), Reboot and Shut down |
 | `Time.qml` | The shell's one clock (`Time.date`, to the minute) for the bar and the lock screen; `ipc call clock resync` starts it afresh, which `fabric-clock-resync.timer` does after a wake, an NTP step or a new time zone |
+| `Screens.qml` | The focused screen (`Screens.focused`, `Screens.focusedName`): where the menu, cards and the on-screen display show |
 | `Features.qml` | The plugin settings chosen in a plugin's menu under Menu › Setup › Plugins, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below), `LegendBox` (the legend, see *Legend*) |
 | `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |

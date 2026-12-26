@@ -17,7 +17,8 @@ speech never leaves the machine.
 | Models and hardware | the rating table with what it is based on |
 | Check | `voxtype doctor` |
 
-The launcher has *Dictation: set up* and *Dictation: models* (the rating
+The launcher has *Voxtype Speech to Phrase* (alias *Diktierfunktion*; it
+starts and stops a longer recording, as META+SHIFT+D), *Dictation: set up* and *Dictation: models* (the rating
 table). A press of META+D before the setup says where to set it up.
 
 ## The rating

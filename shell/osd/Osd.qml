@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import qs
@@ -60,10 +59,7 @@ Singleton {
     active: osd.shown
 
     PanelWindow {
-      screen: {
-        const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-        return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
-      }
+      screen: Screens.focused
       anchors.bottom: true
       margins.bottom: 80
       exclusionMode: ExclusionMode.Ignore

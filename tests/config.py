@@ -490,6 +490,43 @@ class Config(unittest.TestCase):
                          [["allow_session_lock_restore", "true"], ["lockdead_screen_delay", "0"],
                           ["session_lock_xray", "nil"]])
 
+    def test_monitor_and_close_all_keys(self):
+        # META+CTRL+arrow does nothing without a monitor that way, and
+        # META+SHIFT+Q ignores the call Hyprland adds after the release.
+        mock = self.LUA_MOCK + """
+            binds, dispatched, on = {}, {}, {}
+            local function set(k, v) rawset(hl, k, v) end
+            set("on", function(name, f) on[name] = f end)
+            set("bind", function(keys, action) binds[keys] = action end)
+            set("dispatch", function(what) dispatched[#dispatched + 1] = what end)
+            set("get_monitors", function() return {} end)
+            set("get_monitor", function(d) return d == "r" and { name = "RIGHT" } or nil end)
+            set("get_windows", function() return { { address = "1" }, { address = "2" } } end)
+            set("dsp", setmetatable({ focus = function(t) return "focus " .. (t.monitor or "workspace") end,
+              window = setmetatable({ close = function(t) return "close " .. t.window end },
+                                    { __index = stub }) }, { __index = stub }))
+        """
+        show = """
+            dofile("share/hypr/hyprland.lua")
+            local function run(keys)
+              dispatched = {}
+              binds[keys]()
+              print("run", keys, table.concat(dispatched, ","))
+            end
+            run("SUPER + CTRL + left")
+            run("SUPER + CTRL + right")
+            on["input.keyboard.key"](nil, nil, 1)
+            run("SUPER + SHIFT + Q")
+            on["input.keyboard.key"](nil, nil, 0)
+            run("SUPER + SHIFT + Q")
+            print("run", "old", tostring(binds["SUPER + SHIFT + DELETE"]))
+        """
+        p = self.call("lua", "-e", mock, "-e", show)
+        self.assertEqual([s.split("\t")[1:] for s in p.stdout.splitlines() if s.startswith("run\t")],
+                         [["SUPER + CTRL + left", ""], ["SUPER + CTRL + right", "focus RIGHT"],
+                          ["SUPER + SHIFT + Q", "close address:1,close address:2,focus workspace"],
+                          ["SUPER + SHIFT + Q", ""], ["old", "nil"]])
+
     def test_lua_plugins_file_broken(self):
         # A broken generated plugins.lua does not stop the later layers.
         d = self.conf / "hypr"

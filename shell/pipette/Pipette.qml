@@ -1,7 +1,6 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 
@@ -50,7 +49,7 @@ Scope {
       required property var modelData
       screen: modelData
 
-      readonly property bool focused: Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === modelData.name
+      readonly property bool focused: Screens.focusedName === modelData.name
       readonly property string file: "file://" + root.dir + "/" + modelData.name + ".png?" + root.stamp
       property var colour: null
 

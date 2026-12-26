@@ -11,9 +11,11 @@ loaded, with its description, so the list below is only the start.
 | META+SHIFT+RETURN | Browser |
 | META+SHIFT+N | Default editor |
 | META+Q | Close what is on top: a picker, the menu, a bar panel, the notifications, an empty scratchpad; then the window |
+| META+SHIFT+Q | Close every window |
 | META+1 … 0 | Workspace 1 … 10 on this screen; with SHIFT the window moves there |
 | META+TAB | A new, empty workspace; with SHIFT the window comes along |
 | META+arrows | Focus the window in that direction |
+| META+CTRL+arrows | Focus the monitor in that direction |
 | META+T / F / O | Float or tile / full screen / pop out (floating, pinned on top) |
 | META+J / G | Split direction / group windows into tabs |
 | META+S | Scratchpad (a hidden workspace on top) |
@@ -38,6 +40,7 @@ hl.bind("SUPER + E", hl.dsp.exec_cmd("uwsm app -- thunar"), { description = "Fil
 ```
 
 Fabric's own rule for its defaults: only META+key and META+SHIFT+key, so
-CTRL, ALT and AltGr stay with the apps.
+CTRL, ALT and AltGr stay with the apps. The exceptions are ALT+TAB (the last
+two workspaces) and META+CTRL+arrows.
 
 Reference: <https://wiki.hypr.land/configuring/basics/binds/>.

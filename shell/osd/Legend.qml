@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs
 import qs.components
@@ -25,10 +24,7 @@ Singleton {
     active: Array.isArray(legend.keys) ? legend.keys.length > 0 : !!legend.keys
 
     PanelWindow {
-      screen: {
-        const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-        return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
-      }
+      screen: Screens.focused
       anchors.bottom: true
       anchors.left: true
       margins.bottom: Theme.legendMargin

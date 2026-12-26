@@ -1059,10 +1059,7 @@ Singleton {
 
   // ---------------------------------------------------------------- window
 
-  readonly property var screen: {
-    const name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-    return Quickshell.screens.find(s => s.name === name) || Quickshell.screens[0]
-  }
+  readonly property var screen: Screens.focused
 
   LazyLoader {
     active: menu.opened

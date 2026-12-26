@@ -1,7 +1,7 @@
 {
   "id": "commands",
   "name": "Commands",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -145,6 +145,15 @@
       ],
       "command": "fabric-toggle stay-awake",
       "icon": "󰅶"
+    },
+    {
+      "id": "notifications",
+      "name": "Notifications",
+      "aliases": [
+        "Benachrichtigungen"
+      ],
+      "command": "fabric-ipc notifications history",
+      "icon": "󰂚"
     },
     {
       "id": "dnd",
