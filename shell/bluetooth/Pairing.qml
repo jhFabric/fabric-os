@@ -64,14 +64,16 @@ Scope {
 
       MessageBox {
         id: box
+        // Later: request changes before what is computed from it.
         function show() {
+          if (!root.shown) return
           open(root.question, root.request.ask === "show" ? ["Cancel"] : ["Pair", "Cancel"])
           if (root.typed) { pin.text = ""; pin.takeFocus() }
         }
-        Component.onCompleted: show()
+        Component.onCompleted: Qt.callLater(show)
         Connections {
           target: root
-          function onRequestChanged() { if (root.shown) box.show() }
+          function onRequestChanged() { Qt.callLater(box.show) }
         }
         onChosen: i => {
           if (choices[i] === "Cancel") root.cancel()
