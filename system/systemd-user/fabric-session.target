@@ -1,0 +1,7 @@
+# Fabric OS :: what runs only in a Fabric session. Fabric's hyprland.lua starts
+# it; graphical-session.target would also reach other desktops of this user.
+[Unit]
+Description=Fabric OS session
+PartOf=graphical-session.target
+After=graphical-session.target
+Requisite=graphical-session.target

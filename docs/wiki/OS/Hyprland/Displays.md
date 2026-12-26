@@ -13,7 +13,7 @@ puts them side by side. In Fabric OS:
   right on a desktop, *Laptop* and *External* on a laptop
   (`fabric-display-mode names`); the panel and the notifications use
   these names, the connector (`DP-1`) stays in the detail line.
-- **Own rules:** monitor rules in `~/.config/hypr/user.lua` win; the saved
+- **Own rules:** monitor rules in `~/.config/fabric/hypr/user.lua` win; the saved
   scale is still applied to them.
 
 ```lua

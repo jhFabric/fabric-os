@@ -22,9 +22,10 @@ Menu rows and launcher commands already merge this way (an entry with the same
 `id` changes the shipped one, a new `id` adds one, `"hidden": true` removes
 one). New configuration files follow the same rule.
 
-Hyprland: `~/.config/hypr/hyprland.lua` is a stub that loads
+Hyprland: the Fabric session starts it with
 `/usr/share/fabric/hypr/hyprland.lua`, which loads what Menu › Setup wrote
-(`~/.config/fabric/hypr/`) and last `~/.config/hypr/user.lua`.
+(`~/.config/fabric/hypr/`) and last `~/.config/fabric/hypr/user.lua`
+(until 2026-12-26 through a stub in the home folder, see ADR 0017).
 Bash: one line in `~/.bashrc` loads `/usr/share/fabric/bash/bashrc`.
 
 **The update contract** (from v0.1 on):

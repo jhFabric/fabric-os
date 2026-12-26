@@ -18,7 +18,7 @@ apps that were not asked for, and nothing removes the user's apps. An
 update replaces Fabric's own files and never the user's: Fabric's defaults
 live under `/usr/share/fabric/`, the user's choices under
 `~/.config/fabric/` and the user's own settings in files Fabric never
-writes (`~/.config/hypr/user.lua`, `~/.config/bash/user.bash`).
+writes (`~/.config/fabric/hypr/user.lua`, `~/.config/bash/user.bash`).
 
 Everything the menu does is a plain command (`fabric-theme`,
 `fabric-update`, `fabric-plugin` …), each printing its usage when run
@@ -46,7 +46,7 @@ without arguments. The menu is a way to find them, not the only way in.
 | `/usr/share/fabric/` | Shell, Hyprland defaults, themes, plugins |
 | `/usr/share/doc/fabric-os/` | This wiki, the decision records (`adr/`), the changelog |
 | `~/.config/fabric/` | What Menu › Setup chose: theme, keyboard, bar layout, disabled plugins |
-| `~/.config/hypr/user.lua` | Your own Hyprland settings, loaded last |
+| `~/.config/fabric/hypr/user.lua` | Your own Hyprland settings, loaded last |
 | `~/.local/share/fabric/plugins/` | Your own plugins |
 | `/var/lib/fabric/hardware.md` | This machine's hardware (Menu › Knowledge › Hardware), rewritten at every boot |
 

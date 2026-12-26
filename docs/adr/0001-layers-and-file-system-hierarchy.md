@@ -16,12 +16,12 @@ Hierarchy Standard and Arch put such things:
 
 | Layer | Where | Owner | Changed by |
 |---|---|---|---|
-| System | `/usr/bin` (commands), `/usr/lib/fabric` (helpers that are not commands), `/usr/share/fabric` (shell, Hyprland and bash defaults, themes, boot splash sources), `/usr/lib/systemd/*.conf.d` (vendor drop-ins), `/etc/sudoers.d`, `/etc/skel`, `/etc/xdg/quickshell/fabric` (a link) | the `fabric-os` package | pacman only |
+| System | `/usr/bin` (commands), `/usr/lib/fabric` (helpers that are not commands), `/usr/share/fabric` (shell, Hyprland and bash defaults, themes, boot splash sources), `/usr/lib/systemd/*.conf.d` (vendor drop-ins), `/etc/sudoers.d`, `/etc/xdg/quickshell/fabric` (a link) | the `fabric-os` package | pacman only |
 | Machine | `/etc` (greetd, mkinitcpio drop-in, enabled units, firewall) | the administrator | `fabric-setup`, run deliberately; never an update |
-| User | `~/.config/hypr/hyprland.lua` (a stub), `~/.config/hypr/user.lua`, `~/.config/fabric/*.json`, `~/.config/bash/user.bash`, `~/.local/share/fabric/plugins/`, `~/.local/state/fabric/` | the user | the user, and the menu writing the user's own files |
+| User | `~/.config/fabric/hypr/user.lua`, `~/.config/fabric/*.json`, `~/.config/bash/user.bash`, `~/.local/share/fabric/plugins/`, `~/.local/state/fabric/` | the user | the user, and the menu writing the user's own files |
 
 The repository mirrors this: one folder per destination (`bin/`, `libexec/`,
-`shell/`, `share/`, `skel/`, `system/`, `docs/`; see the `Makefile`).
+`shell/`, `share/`, `system/`, `docs/`; see the `Makefile`).
 `contrib/`, `vm/` and `pkg/` are not installed.
 
 ## Consequences

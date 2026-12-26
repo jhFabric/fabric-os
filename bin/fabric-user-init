@@ -33,7 +33,7 @@ CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
 DONE=$STATE/user-init
 SHARE=/usr/share/fabric
-# The stub new homes start with (FABRIC_SKEL only for tests).
+# Where a missing ~/.bashrc comes from (FABRIC_SKEL only for tests).
 SKEL=${FABRIC_SKEL:-/etc/skel}
 mkdir -p "$STATE"
 touch "$DONE"
@@ -51,18 +51,6 @@ aside() {
   mv -T --update=none-fail -- "$1" "$dest"
   say "moved aside: ${1/#$HOME/\~} → ${dest/#$HOME/\~}"
 }
-
-# --- Hyprland: the user's hyprland.lua is a stub that loads Fabric's file ----
-hypr=$CONFIG/hypr/hyprland.lua
-if [[ ! -e $hypr && ! -L $hypr ]]; then
-  install -Dm644 "$SKEL/.config/hypr/hyprland.lua" "$hypr"
-  say "~/.config/hypr/hyprland.lua (loads $SHARE/hypr/hyprland.lua)"
-elif [[ -f $hypr && ! -L $hypr && $(head -1 "$hypr") == '-- Fabric OS :: Hyprland defaults'* ]]; then
-  # A full copy from an install before v0.1. Replaced atomically: Hyprland
-  # reloads the moment the file changes and errors if it is briefly missing.
-  /usr/lib/fabric/fabric-host-files put "$SKEL/.config/hypr/hyprland.lua" "$hypr"
-  say "~/.config/hypr/hyprland.lua: now a stub (saved as hyprland.lua.pre-fabric*)"
-fi
 
 # --- bash: one line in ~/.bashrc loads Fabric's defaults ---------------------
 line='[[ -r /usr/share/fabric/bash/bashrc ]] && . /usr/share/fabric/bash/bashrc  # Fabric OS'
@@ -191,8 +179,22 @@ fi
 
 # --- No idle while audio plays ----------------------------------------------
 if ! done_before idle-inhibit && systemctl --user cat wayland-pipewire-idle-inhibit.service >/dev/null 2>&1; then
-  systemctl --user enable -q wayland-pipewire-idle-inhibit.service 2>/dev/null && say "wayland-pipewire-idle-inhibit enabled"
+  systemctl --user add-wants fabric-session.target wayland-pipewire-idle-inhibit.service >/dev/null 2>&1 && say "wayland-pipewire-idle-inhibit enabled"
   mark idle-inhibit
+fi
+
+# --- Fabric's units belong to the Fabric session ------------------------------
+# Until 2026-12 they were enabled for graphical-session.target, every desktop
+# of this user. Only what is still enabled moves: a unit switched off stays off.
+if ! done_before session-units && systemctl --user cat fabric-session.target >/dev/null 2>&1; then
+  wants=$CONFIG/systemd/user/graphical-session.target.wants
+  for u in fabric-pointer-off.service fabric-clock-resync.timer wayland-pipewire-idle-inhibit.service; do
+    [[ -L $wants/$u ]] || continue
+    systemctl --user add-wants fabric-session.target "$u" >/dev/null 2>&1 && rm -f "$wants/$u"
+  done
+  systemctl --user daemon-reload 2>/dev/null || true
+  say "Fabric's user services start with the Fabric session only"
+  mark session-units
 fi
 
 exit 0

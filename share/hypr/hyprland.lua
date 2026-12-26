@@ -1,7 +1,7 @@
 -- /usr/share/fabric/hypr/hyprland.lua :: Fabric OS's Hyprland defaults.
--- Package updates change this file and nothing else: the user's
--- ~/.config/hypr/hyprland.lua is a stub (from /etc/skel) that loads it, and
--- the user's own settings live in ~/.config/hypr/user.lua, loaded at the end.
+-- Package updates change this file and nothing else. The Fabric session
+-- (/usr/lib/fabric/fabric-session) starts Hyprland with it; the user's own
+-- settings live in ~/.config/fabric/hypr/user.lua, loaded at the end.
 -- Based on Hyprland's own example config (/usr/share/hypr/hyprland.lua),
 -- changed only where Fabric OS differs: foot, Nautilus, German layout with
 -- only ´ as a dead key, META+Return for the terminal and META+Q to close.
@@ -126,7 +126,7 @@ local function menu_key(path) return hl.dsp.global("fabric:menu-" .. path) end
 -- returns at once when they are there).
 hl.on("hyprland.start", function ()
   hl.exec_cmd("fabric-user-init --login")
-  hl.exec_cmd("systemctl --user start --no-block fabric-shell.service")
+  hl.exec_cmd("systemctl --user start --no-block fabric-session.target fabric-shell.service")
   -- Clipboard history: every copied text and image goes to cliphist.
   hl.exec_cmd("uwsm app -- wl-paste --watch cliphist store")
   -- The MIME types of the current clipboard, one per line, for META+V in a
@@ -1054,13 +1054,17 @@ end
 ---- YOUR OWN CONFIG ----
 -------------------------
 
--- Personal additions live in ~/.config/hypr/user.lua, loaded last so they can
--- change anything above (hl.unbind, then hl.bind). Fabric OS never writes it.
+-- Personal additions live in ~/.config/fabric/hypr/user.lua, loaded last so
+-- they can change anything above (hl.unbind, then hl.bind). Fabric OS never
+-- writes it. Without that file, ~/.config/hypr/user.lua is read, its place
+-- before Fabric had a session of its own.
 -- require("hypr.x.y") finds ~/.config/hypr/x/y.lua.
 do
   local config = os.getenv("HOME") .. "/.config"
   package.path = config .. "/?.lua;" .. config .. "/?/init.lua;" .. package.path
-  local path = config .. "/hypr/user.lua"
+  local path = config .. "/fabric/hypr/user.lua"
+  local file, _, code = io.open(path)
+  if file then file:close() elseif code == 2 then path = config .. "/hypr/user.lua" end
   layer(path)
 end
 

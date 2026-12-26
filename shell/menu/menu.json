@@ -278,7 +278,7 @@
                   "id": "keybindings",
                   "label": "Keybindings",
                   "icon": "󰧹",
-                  "action": "fabric-edit ~/.config/hypr/user.lua",
+                  "action": "fabric-edit ~/.config/fabric/hypr/user.lua",
                   "description": "Your own bindings (user.lua)"
                 }
               ]
@@ -703,14 +703,14 @@
                   "id": "hyprland",
                   "label": "hyprland.lua",
                   "icon": "",
-                  "action": "fabric-edit ~/.config/hypr/hyprland.lua",
+                  "action": "fabric-edit /usr/share/fabric/hypr/hyprland.lua",
                   "description": "Fabric OS's Hyprland config (replaced on reinstall)"
                 },
                 {
                   "id": "user",
                   "label": "user.lua",
                   "icon": "󰏫",
-                  "action": "fabric-edit ~/.config/hypr/user.lua",
+                  "action": "fabric-edit ~/.config/fabric/hypr/user.lua",
                   "description": "Your own settings, loaded last"
                 },
                 {

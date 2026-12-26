@@ -31,7 +31,7 @@ chmod +x ~/.local/bin/backup-notes
 - Fabric's own commands in `/usr/bin/fabric-*` are bash scripts with a
   comment header: good examples to read.
 
-To run a script from a key, bind it in `~/.config/hypr/user.lua`:
+To run a script from a key, bind it in `~/.config/fabric/hypr/user.lua`:
 `hl.bind("SUPER + SHIFT + F12", hl.dsp.exec_cmd("backup-notes"), { description = "Backup notes" })`.
 
 Reference: <https://www.gnu.org/software/bash/manual/>,

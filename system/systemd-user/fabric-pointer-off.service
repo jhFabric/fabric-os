@@ -17,4 +17,4 @@ ExecStop=-/usr/bin/hyprctl eval 'hl.config({ cursor = { invisible = true } })'
 ExecStop=-/usr/bin/sleep 0.1
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=fabric-session.target

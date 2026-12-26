@@ -68,7 +68,6 @@ One folder per install destination (`Makefile`, ADR 0001):
 | `libexec/` | `/usr/lib/fabric` | Helpers that are not commands (`fabric-greeter`, greetd's login screen after a logout; `fabric-plymouth-theme`, the one root helper sudo allows without a password) |
 | `shell/` | `/usr/share/fabric/shell` | The Quickshell shell: bar, menu, notifications, OSD, lock, polkit (see `shell/README.md`); `/etc/xdg/quickshell/fabric` links to it |
 | `share/` | `/usr/share/fabric` | Defaults read at run time: `hypr/hyprland.lua`, `bash/bashrc`, colour themes, the boot splash sources, greetd and mkinitcpio templates for `fabric-setup`, Quickshell's build recipe; launchers and icons go to `/usr/share` |
-| `skel/` | `/etc/skel` | The stub `~/.config/hypr/hyprland.lua` a new home starts with |
 | `system/` | `/usr/lib/systemd/`, `/etc/sudoers.d` | Power key → system menu, lid on mains power → no suspend; `fabric-hardware.service` (the hardware page at boot); `fabric-clock-resync.timer` (the shell's clock after a wake or a clock jump); the two password-free sudo rules |
 | `docs/` | `/usr/share/doc/fabric-os` | The system's documentation and the architecture decisions (`docs/adr/`); `docs/wiki/` is Menu › Knowledge (OS and Philosophy; the plugin pages are generated from `plugins/` by `docs/wiki/gen-plugin-pages.py`) |
 | `plugins/` | `/usr/share/fabric/plugins/<id>` (QML, `plugin.json`); its `bin/` to `/usr/bin` | Fabric's plugins, one package each (`fabric-plugin-<id>`); core plugins and add-ons (ADR 0010) |
@@ -299,10 +298,12 @@ live (`shell/Features.qml`); a missing entry has its default.
 
 ## Your own config
 
-Your `~/.config/hypr/hyprland.lua` is a stub that loads Fabric OS's
-`/usr/share/fabric/hypr/hyprland.lua`; package updates change only that file.
-Fabric OS loads `~/.config/hypr/user.lua` at the end of its Hyprland config,
-with `~/.config` on the Lua path (`require("hypr.x")` finds
+The session *Fabric* (`/usr/share/wayland-sessions/fabric.desktop`, offered by
+every display manager) starts Hyprland with Fabric OS's
+`/usr/share/fabric/hypr/hyprland.lua`; package updates change only that file,
+and `~/.config/hypr/hyprland.lua` stays yours for a plain Hyprland session.
+Fabric OS loads `~/.config/fabric/hypr/user.lua` (or, while that does not
+exist, `~/.config/hypr/user.lua`) at the end of its Hyprland config, with `~/.config` on the Lua path (`require("hypr.x")` finds
 `~/.config/hypr/x.lua`). Fabric OS never writes that file; what *Menu › Setup*
 changes goes to `~/.config/fabric/hypr/`, loaded before it. Hyprland reloads by
 itself only when its own config changes: after editing `user.lua`, run

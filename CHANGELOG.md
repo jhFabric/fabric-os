@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- Fabric is a session of its own: every display manager offers *Fabric*, and a
+  plain Hyprland session stays plain (ADR 0017). Your own Hyprland settings
+  now belong in `~/.config/fabric/hypr/user.lua`; `~/.config/hypr/user.lua`
+  is read while that file does not exist. An existing login switches over with
+  the next `sudo fabric-setup`; until then it works as before.
 - *Setup › User* manages accounts: add and delete users, give and take back
   admin rights, passwordless sudo for yourself (`fabric-user`,
   `docs/users.md`). The last admin cannot be removed.

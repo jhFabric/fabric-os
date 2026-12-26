@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Fabric
+Comment=The Fabric OS desktop on Hyprland
+Exec=/usr/lib/fabric/fabric-session
+TryExec=/usr/lib/fabric/fabric-session
+DesktopNames=Fabric;Hyprland
+Type=Application

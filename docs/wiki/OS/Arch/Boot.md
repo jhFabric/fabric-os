@@ -18,7 +18,7 @@ From power-on to the desktop, a Fabric OS machine goes through:
    below the field (Up and Down choose another), Reboot and Shut down at
    the bottom right (`fabric-greeter`, `shell/greeter.qml`). If it cannot
    start, greetd's text greeter asks instead.
-5. **uwsm** starts Hyprland as a systemd user session; Hyprland starts the
+5. `fabric-session` runs **uwsm**, which starts Hyprland as a systemd user session; Hyprland starts the
    Quickshell shell.
 
 No text shows between the password and the desktop: Plymouth leaves its

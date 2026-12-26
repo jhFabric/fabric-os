@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Fabric OS :: start the Fabric session. The one command behind the login
+# screen, the autologin and /usr/share/wayland-sessions/fabric.desktop, so any
+# display manager offers "Fabric" beside the other desktops.
+#
+#   fabric-session            Hyprland through uwsm, with Fabric's own config
+#   fabric-session --quiet    the same without uwsm's progress output (tty1)
+#
+# Hyprland reads /usr/share/fabric/hypr/hyprland.lua directly:
+# ~/.config/hypr/hyprland.lua belongs to a plain Hyprland session and is not
+# read here. Programs see XDG_CURRENT_DESKTOP=Fabric:Hyprland.
+set -euo pipefail
+
+case ${1:-} in
+  "") ;;
+  --quiet) exec >/dev/null 2>&1 ;;
+  -h|--help) sed -n '2,/^set /{/^set /d;s/^# \{0,1\}//p}' "$0"; exit 0 ;;
+  *) echo "usage: fabric-session [--quiet]" >&2; exit 2 ;;
+esac
+
+# start-hyprland as the program name: uwsm picks its Hyprland plugin by it.
+exec uwsm start -e -D Fabric:Hyprland -N Fabric -- \
+  start-hyprland -- --config "${FABRIC_SHARE:-/usr/share/fabric}/hypr/hyprland.lua"

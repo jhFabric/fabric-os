@@ -14,4 +14,4 @@ OnClockChange=yes
 OnTimezoneChange=yes
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=fabric-session.target

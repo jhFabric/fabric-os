@@ -1,4 +1,6 @@
-# Fabric OS :: default apps for a Hyprland session (XDG_CURRENT_DESKTOP=Hyprland).
+# Fabric OS :: default apps of the Fabric session (XDG_CURRENT_DESKTOP=Fabric:Hyprland).
+# Installed as hyprland-mimeapps.list too, until every machine logs in through
+# fabric-session.
 # xdg-mime, GLib and KDE read this after the user's ~/.config/mimeapps.list,
 # so Menu › Setup › Defaults and Filetypes always win over it.
 [Default Applications]

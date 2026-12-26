@@ -32,7 +32,7 @@ calculator, META+SHIFT+D dictation …); each plugin's page names them.
 
 ## Changing a key
 
-In `~/.config/hypr/user.lua`:
+In `~/.config/fabric/hypr/user.lua`:
 
 ```lua
 hl.unbind("SUPER + E")

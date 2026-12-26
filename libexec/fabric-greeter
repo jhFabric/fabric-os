@@ -10,7 +10,7 @@
 #                             ends that Hyprland
 #
 # The greeter asks for the password through greetd and names the session to
-# start: uwsm into Hyprland, as the autologin does. When it cannot run (no
+# start: fabric-session, as the autologin does. When it cannot run (no
 # GPU, a broken update), the plain text greeter agreety asks instead, as
 # before Fabric OS had its own. The greeter user has no home: Hyprland's and
 # Quickshell's files go to $XDG_RUNTIME_DIR/fabric-greeter, which goes with
@@ -22,7 +22,7 @@ set -uo pipefail
 SHARE=${FABRIC_SHARE:-/usr/share/fabric}
 SHELL_QML=${FABRIC_SHARE:+$FABRIC_SHARE/../shell/greeter.qml}
 SHELL_QML=${SHELL_QML:-$SHARE/shell/greeter.qml}
-SESSION="uwsm start -e -D Hyprland hyprland.desktop"
+SESSION=/usr/lib/fabric/fabric-session
 RUN=${XDG_RUNTIME_DIR:-/run/user/$UID}/fabric-greeter
 
 # The users who may log in, space-separated: the autologin user first, then

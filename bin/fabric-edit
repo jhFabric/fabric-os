@@ -37,6 +37,11 @@ fi
 
 file=${1:?usage: fabric-edit <file>}
 
+# The user's Hyprland file from before the Fabric session is still the one
+# read while there is none in the new place.
+if [[ $file == */fabric/hypr/user.lua && ! -e $file && -e ${file%/fabric/hypr/user.lua}/hypr/user.lua ]]; then
+  file=${file%/fabric/hypr/user.lua}/hypr/user.lua
+fi
 if [[ ! -e $file ]]; then
   mkdir -p "$(dirname "$file")"
   case $file in
@@ -56,7 +61,7 @@ if [[ ! -e $file ]]; then
       printf '%s\n' '{' \
         '  "_doc": "Your bar, laid over Fabric OS'"'"'s key by key (left, center, right, indicators); see /usr/share/fabric/shell/README.md, Bar layout."' \
         '}' >"$file" ;;
-    */hypr/user.lua)
+    */fabric/hypr/user.lua)
       printf '%s\n' '-- Your own Hyprland settings, loaded last by Fabric OS.' \
         '-- Example: hl.bind("SUPER + B", hl.dsp.exec_cmd("firefox"), { description = "Browser" })' >"$file" ;;
     *) : >"$file" ;;

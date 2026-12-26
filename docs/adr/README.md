@@ -22,3 +22,4 @@ editing history away.
 | [0014](0014-default-application-colours.md) | Default applications follow the selected Base16 palette through the core | accepted |
 | [0015](0015-one-desktop.md) | One desktop, first-session guidance and personal choices across updates | accepted |
 | [0016](0016-phase-zero-recovery.md) | Configuration recovery, machine delivery records and confirmed sleep | accepted in the test VM; hardware acceptance open |
+| [0017](0017-own-session.md) | A session of its own: `fabric.desktop`, `fabric-session`, the user's file in `~/.config/fabric/hypr/` | accepted |

@@ -5,9 +5,8 @@ your own security settings.
 
 - **Users** lists the accounts. Enter on one gives it admin rights, takes them
   back or deletes it.
-- **Add user** asks for a name, admin rights and a password. The new home
-  starts with Fabric's stub `~/.config/hypr/hyprland.lua` (from `/etc/skel`);
-  the rest of the defaults come at the first login (`fabric-user-init`). Log
+- **Add user** asks for a name, admin rights and a password. Fabric's
+  defaults come at the first login (`fabric-user-init`). Log
   out to sign in as the new user. An autologin stays with the user
   `fabric-setup` named.
 - **Admin rights** are membership in the group `wheel`. Fabric adds the sudo

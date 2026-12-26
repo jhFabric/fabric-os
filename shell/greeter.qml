@@ -32,7 +32,7 @@ ShellRoot {
   readonly property var users: (Quickshell.env("FABRIC_GREETER_USERS") || Quickshell.env("USER") || "")
                                  .split(" ").filter(u => u !== "")
   readonly property var session: (Quickshell.env("FABRIC_GREETER_SESSION")
-                                   || "uwsm start -e -D Hyprland hyprland.desktop").split(" ")
+                                   || "/usr/lib/fabric/fabric-session").split(" ")
   readonly property string splash: "/usr/share/plymouth/themes/fabric/"
   readonly property color background: "#0f0d0d"   // the splash's background
 

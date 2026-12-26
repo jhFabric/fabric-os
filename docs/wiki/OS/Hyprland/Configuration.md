@@ -1,7 +1,8 @@
 # Configuration
 
-Hyprland reads `~/.config/hypr/hyprland.lua`. In Fabric OS that file is a
-stub with one line, and Fabric's defaults load in this order:
+The Fabric session starts Hyprland with Fabric's own config, which loads in
+this order (`~/.config/hypr/hyprland.lua` belongs to a plain Hyprland session
+and is not read):
 
 1. `/usr/share/fabric/hypr/hyprland.lua`: Fabric's defaults. A package update
    changes this file and nothing else.
@@ -9,8 +10,9 @@ stub with one line, and Fabric's defaults load in this order:
    Setup chose (layout, num lock, colours, cursor).
 3. `~/.config/fabric/hypr/plugins.lua`: the keys and rules of the installed,
    enabled plugins (written by `fabric-plugin`).
-4. `~/.config/hypr/user.lua`: **your own settings.** Fabric never writes
-   this file; it loads last, so it can change anything above.
+4. `~/.config/fabric/hypr/user.lua`: **your own settings.** Fabric never
+   writes this file; it loads last, so it can change anything above. While it
+   does not exist, `~/.config/hypr/user.lua` is read instead.
 5. `~/.config/fabric/hypr/display-mode.lua`: a mirror or one-screen mode
    chosen with META+P.
 

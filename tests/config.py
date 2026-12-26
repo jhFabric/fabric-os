@@ -472,6 +472,31 @@ class Config(unittest.TestCase):
         (personal / "user.lua").write_text('print("user applied")')
         return self.call("lua", "-e", self.LUA_MOCK, "share/hypr/hyprland.lua")
 
+    def test_user_file_new_place_first(self):
+        self.assertIn("user applied", self.lua_layers().stdout)          # only the old place
+        (self.conf / "hypr/user.lua").write_text('print("new place applied")')
+        out = self.lua_layers().stdout
+        self.assertIn("new place applied", out)
+        self.assertNotIn("user applied", out)
+
+    def test_one_session_command(self):
+        wanted = "/usr/lib/fabric/fabric-session"
+        for f in ("share/wayland-sessions/fabric.desktop", "share/greetd/config.toml",
+                  "libexec/fabric-greeter", "shell/greeter.qml"):
+            text = Path(f).read_text()
+            self.assertIn(wanted, text, f)
+            self.assertNotIn("hyprland.desktop", text, f)
+        fake = self.root / "bin"
+        fake.mkdir(exist_ok=True)
+        (fake / "uwsm").write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        (fake / "uwsm").chmod(0o755)
+        p = subprocess.run(["libexec/fabric-session"], text=True, capture_output=True,
+                           env={"PATH": f"{fake}:/usr/bin"})
+        self.assertEqual(p.stdout.split(), ["start", "-e", "-D", "Fabric:Hyprland", "-N", "Fabric", "--",
+                         "start-hyprland", "--", "--config", "/usr/share/fabric/hypr/hyprland.lua"])
+        for f in Path("system/systemd-user").iterdir():
+            self.assertNotIn("WantedBy=graphical-session.target", f.read_text(), f)
+
     def test_no_desktop_while_a_lock_is_taken_over(self):
         # Hyprland draws the desktop for lockdead_screen_delay after every lock
         # request that has no picture yet, also over an existing lock.
