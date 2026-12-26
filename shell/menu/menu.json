@@ -1313,8 +1313,8 @@
           "id": "fabric",
           "label": "Fabric OS",
           "icon": "󰣇",
-          "action": "notify-send -a \"Fabric OS\" \"Fabric OS updates\" \"Not yet: how Fabric OS itself is updated is still to be designed.\"",
-          "description": "The system's own configuration (planned)"
+          "action": "fabric-dialog fabric-update fabric",
+          "description": "Fabric OS and its plugins only, snapshot first"
         },
         {
           "id": "pacman",

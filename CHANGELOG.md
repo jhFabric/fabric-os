@@ -7,6 +7,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- *Update › Fabric OS* (`fabric-update fabric`) updates Fabric OS and its
+  plugins only; Arch's packages stay as they are.
 - META+CTRL+arrows focus the monitor in that direction.
 - Launcher commands *Notifications* (alias *Benachrichtigungen*), which shows
   the notification history, and *Voxtype Speech to Phrase* (alias

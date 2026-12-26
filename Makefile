@@ -110,6 +110,7 @@ check:
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
 	@bash tests/agents.sh
+	@bash tests/update.sh
 	@python3 tests/install-prerequisites.py
 	@python3 tests/fabric-setup-repo.py
 	@python3 tests/repo-sync-real.py

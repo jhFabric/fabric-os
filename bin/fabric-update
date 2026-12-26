@@ -8,6 +8,9 @@
 #                            it no longer matches Qt
 #   fabric-update pacman     Arch repositories only (pacman -Syu, Fabric OS's
 #                            own [fabric] included), snapshot first
+#   fabric-update fabric     Fabric OS and its plugins only, from [fabric];
+#                            Arch's packages and lists stay as they are.
+#                            Snapshot first
 #   fabric-update aur        AUR packages only (fabric-yay -Sua)
 #   fabric-update flatpak    Flatpak apps only
 #
@@ -90,6 +93,20 @@ case ${1:-all} in
     quickshell || failed+=("Quickshell")
     fabric_applied
     kernel_note
+    summary ;;
+  fabric)
+    # pacman with [fabric] as its only repository: it can touch nothing
+    # else, so this is no partial upgrade of Arch. Fabric's packages are
+    # scripts and QML, not built against Arch's libraries.
+    conf=$(mktemp) || exit
+    trap 'rm -f "$conf"' EXIT
+    awk '/^[[:space:]]*\[/ { keep = /^[[:space:]]*\[(options|fabric)\]/ } keep' "${FABRIC_PACMAN_CONF:-/etc/pacman.conf}" >"$conf"
+    grep -q '^[[:space:]]*\[fabric\]' "$conf" || fab_die "[fabric] is not in /etc/pacman.conf: run sudo fabric-setup"
+    snapshot
+    echo "==> Fabric OS"
+    sudo pacman -Syu --config "$conf" ||
+      fab_die "Not updated. If a package is missing above, the new version needs it from Arch: use Update › All."
+    fabric_applied
     summary ;;
   aur)
     echo "==> AUR"
