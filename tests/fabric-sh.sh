@@ -77,6 +77,12 @@ ok "busy: names the holder" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"
 ok "busy: Nautilus gets a hint, no eject" 'grep -q "open another folder" "$U/err" && grep -q "do not eject" "$U/err"'
 ok "busy, quiet: says nothing" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; touch "$U/busy"; ! PATH=$U/bin:$PATH fab_unmount_device -q /dev/x 2>"$U/err" && [[ ! -s $U/err ]]'
 ok "nothing mounted" 'rm -f "$U/busy"; : >"$U/mounted"; PATH=$U/bin:$PATH fab_unmount_device /dev/x'
+# A call of a fab_ function in a script that does not source the file fails
+# only when that line runs.
+R=$(dirname "$0")/..
+unsourced=$(for f in "$R"/bin/* "$R"/libexec/* "$R"/plugins/*/bin/*; do
+  grep -qE '^[^#]*\bfab_[a-z]' "$f" && ! grep -qE '^ *\. .*fabric\.sh' "$f" && echo "$f"; done)
+ok "scripts source what they call: $unsourced" '[[ -z $unsourced ]]'
 # Launching on stand-ins: what setsid is given, in place of the script or not.
 mkdir -p "$T/l"; printf '#!/bin/bash\nprintf "<%%s>" "$@" >"%s/launched"\n' "$T" >"$T/l/setsid"; printf '#!/bin/sh\n' >"$T/l/uwsm"; chmod +x "$T"/l/*
 ok "exec replaces the script" '[[ -z $(PATH=$T/l:$PATH; fab_exec prog "a b"; echo not) && $(<"$T/launched") == "<uwsm><app><--><prog><a b>" ]]'
