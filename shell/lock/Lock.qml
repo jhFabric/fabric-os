@@ -225,7 +225,7 @@ Scope {
         asynchronous: true
         sourceSize: Qt.size(surface.width, surface.height)
       }
-      Rectangle { anchors.fill: parent; color: Qt.rgba(0, 0, 0, 0.55) }
+      Rectangle { anchors.fill: parent; color: Theme.scrim }
 
       Column {
         anchors.centerIn: parent
@@ -274,8 +274,8 @@ Scope {
           anchors.horizontalCenter: parent.horizontalCenter
           text: root.error !== "" ? root.error
               : Theme.glyph(0xF033E) + "  Locked" + (root.fingerprint ? "  ·  " + Theme.glyph(0xF0237) + "  or use your finger" : "")
-          color: root.error !== "" ? Theme.base08 : Theme.muted
-          font.pixelSize: 12
+          color: root.error !== "" ? Theme.danger : Theme.muted
+          font.pixelSize: Theme.fontSize
         }
       }
       // A click anywhere gives the field the keyboard back.

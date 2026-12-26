@@ -88,7 +88,7 @@ Singleton {
         Rectangle {
           anchors { left: icon.right; leftMargin: 10; right: value.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
           height: 6
-          color: Theme.base02
+          color: Theme.border
           Rectangle {
             width: parent.width * Math.min(1, osd.level); height: parent.height
             color: osd.muted ? Theme.muted : Theme.accent
@@ -102,7 +102,7 @@ Singleton {
           text: osd.muted ? "off" : Math.round(osd.level * 100) + "%"
           color: Theme.muted
           font.family: Theme.fontFamily
-          font.pixelSize: 13
+          font.pixelSize: Theme.textMd
         }
       }
     }

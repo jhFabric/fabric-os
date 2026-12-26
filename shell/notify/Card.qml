@@ -17,7 +17,7 @@ Rectangle {
   width: 360
   height: content.implicitHeight + 24
   color: Theme.background
-  border.color: n.urgency === NotificationUrgency.Critical ? Theme.base08 : Theme.panelBorder
+  border.color: n.urgency === NotificationUrgency.Critical ? Theme.danger : Theme.panelBorder
   border.width: Theme.panelBorderWidth
 
   // A file path, an image the sender sent, or a theme icon name that exists
@@ -90,13 +90,13 @@ Rectangle {
           width: parent.width - 60
           text: card.n.appName || ""
           color: Theme.muted
-          font.pixelSize: 11
+          font.pixelSize: Theme.textXs
         }
         Label {
           anchors.right: close.left; anchors.rightMargin: 6
           text: card.ago(card.arrived)
-          color: Theme.base03
-          font.pixelSize: 11
+          color: Theme.dim
+          font.pixelSize: Theme.textXs
         }
         Text {
           id: close
@@ -104,7 +104,7 @@ Rectangle {
           text: ""
           color: closeMouse.containsMouse ? Theme.accent : Theme.muted
           font.family: Theme.fontFamily
-          font.pixelSize: 12
+          font.pixelSize: Theme.fontSize
           MouseArea { id: closeMouse; anchors.fill: parent; anchors.margins: -4; hoverEnabled: true; onClicked: Notifications.dismiss(card.n) }
         }
       }
@@ -124,9 +124,9 @@ Rectangle {
         text: card.n.body
         textFormat: Text.StyledText
         color: Theme.foreground
-        linkColor: Theme.base0D
+        linkColor: Theme.link
         font.family: Theme.fontFamily
-        font.pixelSize: 12
+        font.pixelSize: Theme.fontSize
         wrapMode: Text.Wrap
         maximumLineCount: card.toast ? 4 : 8
         elide: Text.ElideRight

@@ -115,7 +115,7 @@ Item {
       Rectangle {
         anchors.fill: parent
         color: Theme.surface
-        border.color: Theme.base02
+        border.color: Theme.border
         border.width: 1
         Text {
           id: tip
@@ -123,7 +123,7 @@ Item {
           text: root.tooltip
           color: Theme.foreground
           font.family: Theme.fontFamily
-          font.pixelSize: 12
+          font.pixelSize: Theme.fontSize
         }
       }
     }

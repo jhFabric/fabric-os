@@ -18,7 +18,7 @@ PanelWindow {
   visible: Wallpapers.pickerOpen
   anchors { top: true; bottom: true; left: true; right: true }
   exclusionMode: ExclusionMode.Ignore
-  color: Qt.rgba(0, 0, 0, 0.55)
+  color: Theme.scrim
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
   WlrLayershell.namespace: "fabric-wallpaper-picker"
@@ -188,7 +188,7 @@ PanelWindow {
             + (win.shown.length ? (win.index + 1) + " / " + win.shown.length : "")
       color: Qt.rgba(1, 1, 1, 0.75)
       font.family: Theme.fontFamily
-      font.pixelSize: 12
+      font.pixelSize: Theme.fontSize
       style: Text.Outline
       styleColor: Qt.rgba(0, 0, 0, 0.6)
     }

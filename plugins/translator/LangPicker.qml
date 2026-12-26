@@ -33,7 +33,7 @@ Column {
     width: parent.width
     height: 38
     color: Theme.surface
-    border.color: Theme.base02
+    border.color: Theme.border
     border.width: 1
 
     TextInput {
@@ -85,14 +85,14 @@ Column {
       Text {
         anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
         text: Theme.glyph(row.isReady ? 0xF012C : 0xF01DA)
-        color: row.isReady ? Theme.base0B : Theme.muted
+        color: row.isReady ? Theme.active : Theme.muted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 2
       }
       Text {
         anchors { left: parent.left; leftMargin: 36; verticalCenter: parent.verticalCenter }
         text: row.modelData.native + (row.modelData.native !== row.modelData.name ? "   " + row.modelData.name : "")
-        color: row.modelData.code === picker.selected ? Theme.base0B : Theme.foreground
+        color: row.modelData.code === picker.selected ? Theme.active : Theme.foreground
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize + 1
         font.bold: row.modelData.code === picker.selected
@@ -100,7 +100,7 @@ Column {
       Text {
         anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
         text: row.modelData.code
-        color: Theme.base03
+        color: Theme.dim
         font.family: Theme.fontFamily
         font.pixelSize: Theme.fontSize - 1
       }

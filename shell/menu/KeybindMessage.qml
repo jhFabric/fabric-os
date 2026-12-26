@@ -245,7 +245,7 @@ MessageBox {
       width: 400
       text: editor.error
       textFormat: Text.PlainText
-      color: Theme.base08
+      color: Theme.danger
     }
   ]
 }

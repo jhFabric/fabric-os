@@ -13,8 +13,8 @@ Rectangle {
 
   implicitWidth: t.implicitWidth + 20
   implicitHeight: 26
-  color: active ? Theme.base0B : mouse.containsMouse || keyFocus ? Theme.hover : "transparent"
-  border.color: active ? Theme.base0B : Theme.base02
+  color: active ? Theme.active : mouse.containsMouse || keyFocus ? Theme.hover : "transparent"
+  border.color: active ? Theme.active : Theme.border
   border.width: 1
 
   Text {
@@ -23,7 +23,7 @@ Rectangle {
     text: b.text
     color: Theme.foreground
     font.family: Theme.fontFamily
-    font.pixelSize: 12
+    font.pixelSize: Theme.fontSize
   }
   MouseArea { id: mouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: b.clicked() }
 }

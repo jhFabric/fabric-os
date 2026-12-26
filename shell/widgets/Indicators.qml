@@ -163,7 +163,7 @@ Item {
           required property var modelData
           visible: root.isOn(modelData.id)
           text: Theme.glyph(modelData.glyph)
-          textColor: modelData.alert ? Theme.base08 : Theme.foreground
+          textColor: modelData.alert ? Theme.danger : Theme.foreground
           tooltip: root.onTip(modelData)
           onClicked: (button) => { if (button === Qt.LeftButton) root.switchOff(modelData.id) }
         }

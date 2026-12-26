@@ -63,15 +63,10 @@ BarButton {
     adder.running = true
   }
 
-  Process {
+  Command {
     id: reader
     command: ["fabric-todo", "lists"]
-    stdout: StdioCollector {
-      onStreamFinished: root.found = text.split("\n").filter(l => l !== "").map(l => {
-        const f = l.split("\t")
-        return { id: f[0], name: f[1] || f[0] }
-      })
-    }
+    onOutput: (text) => root.found = reader.rows(text).map(f => ({ id: f[0], name: f[1] || f[0] }))
   }
   Process {
     id: adder
@@ -141,7 +136,7 @@ BarButton {
       Label {
         visible: root.error !== ""
         text: root.error
-        color: Theme.base08
+        color: Theme.danger
       }
       Item { visible: root.chosen !== null && root.added.length > 0; width: 1; height: 4 }
       Repeater {

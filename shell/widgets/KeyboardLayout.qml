@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Hyprland
-import Quickshell.Io
 import qs
 import qs.components
 
@@ -15,18 +14,16 @@ BarButton {
   visible: count > 1
   text: active.slice(0, 2).toUpperCase()
 
-  Process {
+  Command {
     id: read
     command: ["fabric-hyprctl", "devices", "-j"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          const kbs = JSON.parse(text).keyboards
-          const main = kbs.find(k => k.main) || kbs[0]
-          root.active = main.active_keymap
-          root.count = main.layout.split(",").length
-        } catch (e) {}
-      }
+    onOutput: (text) => {
+      try {
+        const kbs = JSON.parse(text).keyboards
+        const main = kbs.find(k => k.main) || kbs[0]
+        root.active = main.active_keymap
+        root.count = main.layout.split(",").length
+      } catch (e) {}
     }
   }
   Component.onCompleted: read.running = true

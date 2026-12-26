@@ -28,7 +28,7 @@ Rectangle {
   height: 30
   color: Theme.surface
   border.width: 1
-  border.color: input.activeFocus ? Theme.accent : Theme.base02
+  border.color: input.activeFocus ? Theme.accent : Theme.border
   radius: 4
   opacity: enabled ? 1 : 0.5
 
@@ -45,7 +45,7 @@ Rectangle {
     id: input
     anchors { left: parent.left; right: parent.right; leftMargin: 8; rightMargin: 8; verticalCenter: parent.verticalCenter }
     color: Theme.foreground
-    selectionColor: Theme.base02
+    selectionColor: Theme.selection
     font.family: Theme.fontFamily
     font.pixelSize: field.fontSize
     clip: true

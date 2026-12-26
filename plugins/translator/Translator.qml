@@ -293,7 +293,7 @@ Scope {
               width: parent.width
               height: Math.max(84, input.contentHeight + 24)
               color: Theme.surface
-              border.color: input.activeFocus ? Theme.base02 : Theme.surface
+              border.color: input.activeFocus ? Theme.border : Theme.surface
               border.width: 1
 
               TextEdit {
@@ -301,7 +301,7 @@ Scope {
                 anchors { fill: parent; margins: 12 }
                 wrapMode: TextEdit.Wrap
                 color: Theme.foreground
-                selectionColor: Theme.base02
+                selectionColor: Theme.selection
                 selectedTextColor: Theme.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textSize
@@ -335,7 +335,7 @@ Scope {
               Text {
                 anchors { right: parent.right; bottom: parent.bottom; margins: 6 }
                 text: input.text.length + "/" + win.maxChars
-                color: input.text.length >= win.maxChars ? Theme.base08 : Theme.base03
+                color: input.text.length >= win.maxChars ? Theme.danger : Theme.dim
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.fontSize - 2
               }
@@ -357,7 +357,7 @@ Scope {
                   ? win.langName(win.from) + " → " + win.langName(win.to) + " is not installed yet.\nEnter downloads it (model and dictionary, a few hundred MB)."
                   : win.current
                 color: win.missing ? Theme.muted : Theme.foreground
-                selectionColor: Theme.base02
+                selectionColor: Theme.selection
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.textSize
               }

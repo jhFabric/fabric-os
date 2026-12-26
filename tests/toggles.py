@@ -213,7 +213,8 @@ class Indicators(Machine):
         (self.shell / "widgets").mkdir()
         for name in ("Indicators.qml", "IndicatorStates.qml"):
             shutil.copy(REPO / "shell/widgets" / name, self.shell / "widgets")
-        shutil.copy(REPO / "shell/components/Run.qml", self.shell / "components")
+        for name in ("Run.qml", "Command.qml"):
+            shutil.copy(REPO / "shell/components" / name, self.shell / "components")
         self.env["QT_QPA_PLATFORM"] = "offscreen"
 
     def click(self, *steps, first=800, **env):

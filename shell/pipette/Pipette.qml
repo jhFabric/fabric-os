@@ -122,7 +122,7 @@ Scope {
         height: row.height + 10
         radius: 6
         color: Theme.background
-        border.color: Theme.base02
+        border.color: Theme.border
         border.width: 1
 
         Row {
@@ -133,7 +133,7 @@ Scope {
             width: 14; height: 14; radius: 3
             anchors.verticalCenter: parent.verticalCenter
             color: win.colour ? Qt.rgba(win.colour[0] / 255, win.colour[1] / 255, win.colour[2] / 255, 1) : "transparent"
-            border.color: Theme.base03
+            border.color: Theme.dim
             border.width: 1
           }
           Text {

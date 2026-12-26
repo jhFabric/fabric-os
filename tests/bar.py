@@ -59,6 +59,8 @@ class Bar(unittest.TestCase):
         (shell / "widgets").mkdir(parents=True)
         for name in ("Plugins.qml", "BarLayout.qml", "JsonFile.qml", "BarItem.qml", "bar.json"):
             shutil.copy(REPO / "shell" / name, shell)
+        (shell / "components").mkdir()
+        shutil.copy(REPO / "shell/components/Command.qml", shell / "components")
         # The built-in widgets need a compositor and take no part here.
         for f in (REPO / "shell/widgets").glob("*.qml"):
             (shell / "widgets" / f.name).write_text(

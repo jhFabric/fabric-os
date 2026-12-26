@@ -37,7 +37,7 @@ BarButton {
   visible: hasBattery
   // Glyph only; the percentage is in the panel.
   text: hasBattery ? batteryGlyph() : profileGlyph(PowerProfiles.profile)
-  textColor: hasBattery && !charging && percent <= 15 ? Theme.base08 : Theme.foreground
+  textColor: hasBattery && !charging && percent <= 15 ? Theme.danger : Theme.foreground
   active: popup.opened
   // Right: the next power profile (power saver, balanced, performance where
   // the machine has it, and around).

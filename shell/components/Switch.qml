@@ -17,7 +17,7 @@ Item {
   Rectangle {
     anchors.fill: parent
     radius: height / 2
-    color: sw.checked ? Theme.base0B : Theme.base02
+    color: sw.checked ? Theme.active : Theme.border
     Rectangle {
       width: parent.height - 4; height: width; radius: width / 2
       y: 2

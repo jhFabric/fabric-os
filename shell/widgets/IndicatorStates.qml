@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs
 import qs.components
 
@@ -22,7 +21,7 @@ Singleton {
   // bar.json: "indicators": {"lidAwake": "<command>"}
   readonly property string lidAwakeCmd: BarLayout.expand(BarLayout.indicators.lidAwake || "")
 
-  Process {
+  Command {
     id: probe
     // One pass over the process list (each pgrep is a pass of its own). The
     // list cuts a name at 15 characters: gpu-screen-reco(rder).
@@ -33,17 +32,15 @@ Singleton {
          "c=" + JSON.stringify(root.lidAwakeCmd) + "; [ -x \"$c\" ] && echo lid-awake available"
          + " && \"$c\" status 2>/dev/null | grep -qiw on && echo lid-awake on; ")
       + "fabric-toggle status stay-awake"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        root.recording = /recording on/.test(text)
-        root.nightlight = /nightlight on/.test(text)
-        root.stayAwake = /stay-awake on/.test(text)
-        root.remote = /remote on/.test(text)
-        root.lidAwake = /lid-awake on/.test(text)
-        root.lidAwakeAvailable = /lid-awake available/.test(text)
-        const m = /reminders (\d+)/.exec(text)
-        root.reminders = m ? parseInt(m[1]) : 0
-      }
+    onOutput: (text) => {
+      root.recording = /recording on/.test(text)
+      root.nightlight = /nightlight on/.test(text)
+      root.stayAwake = /stay-awake on/.test(text)
+      root.remote = /remote on/.test(text)
+      root.lidAwake = /lid-awake on/.test(text)
+      root.lidAwakeAvailable = /lid-awake available/.test(text)
+      const m = /reminders (\d+)/.exec(text)
+      root.reminders = m ? parseInt(m[1]) : 0
     }
   }
   // States changed from here are probed when their command ends (Run.watch),

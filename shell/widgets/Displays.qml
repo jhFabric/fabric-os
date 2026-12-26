@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Hyprland
 import qs
 import qs.components
@@ -67,27 +66,25 @@ BarButton {
 
   function refresh() { if (!read.running) read.running = true }
 
-  Process {
+  Command {
     id: read
     command: ["bash", "-c", "fabric-hyprctl monitors -j; echo '#'; fabric-scale list; echo '#'; fabric-display-mode status; echo '#'; fabric-display-mode names"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        const [mons, sv, md, nm] = text.split("\n#\n")
-        root.mode = (md || "single").trim()
-        const names = {}
-        for (const l of (nm || "").split("\n")) {
-          const f = l.split("\t")
-          if (f.length === 2) names[f[0]] = f[1]
-        }
-        root.names = names
-        try { root.monitors = JSON.parse(mons) } catch (e) {}
-        try { root.saved = JSON.parse(sv) } catch (e) { root.saved = {} }
-        if (!root.monitors.find(m => m.name === root.picked)) {
-          const f = root.monitors.find(m => m.focused)
-          root.picked = f ? f.name : ""
-        }
-        root.readBrightness()
+    onOutput: (text) => {
+      const [mons, sv, md, nm] = text.split("\n#\n")
+      root.mode = (md || "single").trim()
+      const names = {}
+      for (const l of (nm || "").split("\n")) {
+        const f = l.split("\t")
+        if (f.length === 2) names[f[0]] = f[1]
       }
+      root.names = names
+      try { root.monitors = JSON.parse(mons) } catch (e) {}
+      try { root.saved = JSON.parse(sv) } catch (e) { root.saved = {} }
+      if (!root.monitors.find(m => m.name === root.picked)) {
+        const f = root.monitors.find(m => m.focused)
+        root.picked = f ? f.name : ""
+      }
+      root.readBrightness()
     }
   }
 
@@ -99,11 +96,9 @@ BarButton {
     bright.command = ["fabric-brightness", "--monitor", picked, "get"]
     bright.running = true
   }
-  Process {
+  Command {
     id: bright
-    stdout: StdioCollector {
-      onStreamFinished: { const v = parseInt(text); root.brightness = isNaN(v) ? -1 : v / 100 }
-    }
+    onOutput: (text) => { const v = parseInt(text); root.brightness = isNaN(v) ? -1 : v / 100 }
     onExited: (code) => { if (code !== 0) root.brightness = -1 }
   }
   Timer {
@@ -228,7 +223,7 @@ BarButton {
         property bool navigable: true
         property bool keyFocus: false
         function activate() { root.forgetScale() }
-        font.pixelSize: 11
+        font.pixelSize: Theme.textXs
         MouseArea {
           id: forgetMouse
           anchors.fill: parent

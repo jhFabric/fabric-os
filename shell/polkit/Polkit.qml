@@ -53,7 +53,7 @@ Scope {
     PanelWindow {
       screen: root.screen
       anchors { top: true; bottom: true; left: true; right: true }
-      color: Qt.rgba(0, 0, 0, 0.35)
+      color: Theme.scrimSoft
       exclusionMode: ExclusionMode.Ignore
       WlrLayershell.layer: WlrLayer.Overlay
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
@@ -96,7 +96,7 @@ Scope {
             visible: text !== ""
             text: root.flow ? root.flow.actionId : ""
             color: Theme.muted
-            font.pixelSize: 11
+            font.pixelSize: Theme.textXs
             elide: Text.ElideMiddle
           }
 
@@ -117,9 +117,9 @@ Scope {
             visible: text !== ""
             text: root.error !== "" ? root.error
                   : root.flow && root.flow.supplementaryMessage ? root.flow.supplementaryMessage : ""
-            color: root.error !== "" || (root.flow && root.flow.supplementaryIsError) ? Theme.base08 : Theme.muted
+            color: root.error !== "" || (root.flow && root.flow.supplementaryIsError) ? Theme.danger : Theme.muted
             wrapMode: Text.Wrap
-            font.pixelSize: 11
+            font.pixelSize: Theme.textXs
           }
 
           Row {

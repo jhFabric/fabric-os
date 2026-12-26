@@ -20,7 +20,7 @@ Item {
     id: track
     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
     height: 4
-    color: Theme.base02
+    color: Theme.border
     Rectangle { width: parent.width * sl.shown; height: parent.height; color: Theme.accent }
   }
   Rectangle {

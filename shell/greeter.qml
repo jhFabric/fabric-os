@@ -152,7 +152,7 @@ ShellRoot {
           color: root.answering ? Theme.foreground : "transparent"
           cursorDelegate: Item {}
           font.family: Theme.fontFamily
-          font.pixelSize: 15
+          font.pixelSize: Theme.textSize
           enabled: !root.busy
           focus: win.main
           onAccepted: { const t = text; text = ""; root.submit(t) }
@@ -204,8 +204,8 @@ ShellRoot {
         visible: win.main && root.message !== ""
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 60 }
         text: root.message
-        color: root.messageIsError ? Theme.base08 : Theme.muted
-        font.pixelSize: 13
+        color: root.messageIsError ? Theme.danger : Theme.muted
+        font.pixelSize: Theme.textMd
       }
 
       Row {
@@ -221,7 +221,7 @@ ShellRoot {
             required property var modelData
             text: Theme.glyph(modelData.glyph) + "  " + modelData.label
             color: power.containsMouse ? Theme.foreground : Theme.muted
-            font.pixelSize: 13
+            font.pixelSize: Theme.textMd
             MouseArea {
               id: power
               anchors.fill: parent

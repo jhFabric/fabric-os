@@ -19,7 +19,7 @@ BarButton {
 
   visible: tunnels.length > 0
   icon: Qt.resolvedUrl("wireguard.svg")
-  textColor: up ? Theme.base0B : Theme.muted
+  textColor: up ? Theme.active : Theme.muted
   active: popup.opened
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()

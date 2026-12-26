@@ -5,7 +5,7 @@ import qs
 Text {
   color: Theme.muted
   font.family: Theme.fontFamily
-  font.pixelSize: 11
+  font.pixelSize: Theme.textXs
   font.capitalization: Font.AllUppercase
   font.letterSpacing: 1
   topPadding: 4

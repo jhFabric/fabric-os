@@ -159,7 +159,7 @@ BarButton {
             spacing: 2
             Label { width: parent.width; text: root.player ? (root.player.trackTitle || "Nothing playing") : ""; font.pixelSize: 14 }
             Label { width: parent.width; text: root.player ? (root.player.trackArtist || "") : ""; color: Theme.muted }
-            Label { width: parent.width; text: root.player ? (root.player.trackAlbum || "") : ""; color: Theme.muted; font.pixelSize: 11 }
+            Label { width: parent.width; text: root.player ? (root.player.trackAlbum || "") : ""; color: Theme.muted; font.pixelSize: Theme.textXs }
           }
         }
         MouseArea {
@@ -182,8 +182,8 @@ BarButton {
         }
         Item {
           width: parent.width; height: 14
-          Label { text: root.clock(root.player ? root.player.position : -1); color: Theme.muted; font.pixelSize: 11 }
-          Label { anchors.right: parent.right; text: root.clock(root.player ? root.player.length : -1); color: Theme.muted; font.pixelSize: 11 }
+          Label { text: root.clock(root.player ? root.player.position : -1); color: Theme.muted; font.pixelSize: Theme.textXs }
+          Label { anchors.right: parent.right; text: root.clock(root.player ? root.player.length : -1); color: Theme.muted; font.pixelSize: Theme.textXs }
         }
       }
 

@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import qs
 import qs.components
 
@@ -47,19 +46,14 @@ BarButton {
     Run.app(["fabric-obsidian", "open", v.name])
   }
 
-  Process {
+  Command {
     id: read
     command: ["fabric-obsidian", "vaults"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        root.vaults = text.split("\n").filter(l => l !== "").map(l => {
-          const f = l.split("\t")
-          return { name: f[0], path: f[1] || "" }
-        })
-        // The key cursor on the favourite vault (f), else the newest, so
-        // Enter opens it at once.
-        Qt.callLater(() => { if (popup.opened && !popup.navItem) popup.preselect() })
-      }
+    onOutput: (text) => {
+      root.vaults = read.rows(text).map(f => ({ name: f[0], path: f[1] || "" }))
+      // The key cursor on the favourite vault (f), else the newest, so
+      // Enter opens it at once.
+      Qt.callLater(() => { if (popup.opened && !popup.navItem) popup.preselect() })
     }
   }
 

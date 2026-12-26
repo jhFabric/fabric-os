@@ -49,7 +49,7 @@ BarButton {
   icon: provider.logo || ""
   text: provider.glyph ? Theme.glyph(provider.glyph) : ""
   tooltip: provider.label
-  textColor: !showUsage ? Theme.foreground : session >= 0.95 ? Theme.base08 : session >= 0.8 ? Theme.accent : Theme.foreground
+  textColor: !showUsage ? Theme.foreground : session >= 0.95 ? Theme.danger : session >= 0.8 ? Theme.accent : Theme.foreground
   active: popup.opened
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
@@ -198,7 +198,7 @@ BarButton {
               topPadding: 3
               text: root.showUsage && root.usage && root.usage.tier ? root.usage.tier : ""
               color: Theme.muted
-              font.pixelSize: 11
+              font.pixelSize: Theme.textXs
             }
           }
           Heading {
@@ -241,7 +241,7 @@ BarButton {
             anchors.verticalCenter: parent.verticalCenter
             text: Math.round(modelData.percent * 100) + "%  " + root.resetsIn(modelData.resetsAt)
             color: Theme.muted
-            font.pixelSize: 12
+            font.pixelSize: Theme.fontSize
           }
           Rectangle {
             anchors.left: name.right
@@ -253,7 +253,7 @@ BarButton {
             Rectangle {
               width: parent.width * Math.min(1, modelData.percent)
               height: parent.height
-              color: modelData.percent >= 0.95 ? Theme.base08 : modelData.percent >= 0.8 ? Theme.accent : Theme.foreground
+              color: modelData.percent >= 0.95 ? Theme.danger : modelData.percent >= 0.8 ? Theme.accent : Theme.foreground
             }
           }
         }

@@ -50,7 +50,7 @@ PanelWindow {
         Row {
           anchors { right: parent.right; verticalCenter: parent.verticalCenter }
           spacing: 8
-          Label { anchors.verticalCenter: parent.verticalCenter; text: "Do not disturb"; color: Theme.muted; font.pixelSize: 11 }
+          Label { anchors.verticalCenter: parent.verticalCenter; text: "Do not disturb"; color: Theme.muted; font.pixelSize: Theme.textXs }
           Switch { anchors.verticalCenter: parent.verticalCenter; checked: Notifications.dnd; onToggled: Notifications.setDnd(!Notifications.dnd) }
         }
       }

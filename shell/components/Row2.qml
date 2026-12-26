@@ -47,13 +47,13 @@ Item {
     text: row.icon
     color: row.active ? Theme.selected : Theme.foreground
     font.family: Theme.fontFamily
-    font.pixelSize: 15
+    font.pixelSize: Theme.textSize
   }
 
   Column {
     anchors { left: glyph.right; leftMargin: 6; right: val.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
     Label { width: parent.width; text: row.text; color: row.active ? Theme.selected : Theme.foreground }
-    Label { width: parent.width; visible: row.detail !== ""; text: row.detail; color: Theme.muted; font.pixelSize: 11 }
+    Label { width: parent.width; visible: row.detail !== ""; text: row.detail; color: Theme.muted; font.pixelSize: Theme.textXs }
   }
 
   Label {
@@ -61,7 +61,7 @@ Item {
     anchors { right: remove.left; rightMargin: row.removable ? 10 : 0; verticalCenter: parent.verticalCenter }
     text: row.favourite ? (row.value !== "" ? row.value + "  \u2605" : "\u2605") : row.value
     color: row.favourite ? Theme.accent : Theme.muted
-    font.pixelSize: 12
+    font.pixelSize: Theme.fontSize
   }
 
   Text {
@@ -72,7 +72,7 @@ Item {
     text: "\uF00D"
     color: removeMouse.containsMouse ? Theme.accent : Theme.muted
     font.family: Theme.fontFamily
-    font.pixelSize: 12
+    font.pixelSize: Theme.fontSize
   }
 
   MouseArea {

@@ -278,16 +278,11 @@ Singleton {
   // list menu), offered while typing: "ssh moth" offers "ssh mothership".
   property var suggested: ({ id: "", items: [] })
 
-  Process {
+  Command {
     id: suggestProc
     property string forId: ""
-    stdout: StdioCollector {
-      onStreamFinished: {
-        menu.suggested = { id: suggestProc.forId, items: text.split("\n").filter(l => l !== "").map(l => {
-          const f = l.split("\t")
-          return { label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0] }
-        }) }
-      }
+    onOutput: (text) => {
+      menu.suggested = { id: suggestProc.forId, items: suggestProc.rows(text).map(f => ({ label: f[0], detail: f[1] || "", value: f.length > 2 ? f[2] : f[0] })) }
     }
   }
 
@@ -348,16 +343,14 @@ Singleton {
   // Recently used files (GTK's list) start with a score below one pick, the
   // newest highest, so they come before files found by name alone.
   property var recentStart: ({})     // path -> start score
-  Process {
+  Command {
     id: recentProc
     command: ["fabric-files", "recent", "30"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        const paths = text.split("\n").filter(l => l !== "").map(l => { const f = l.split("\t"); return f[2] || f[0] })
-        const m = {}
-        paths.forEach((p, i) => { m[p] = Math.round(0.75 * (1 - i / paths.length) * 100) / 100 })
-        menu.recentStart = m
-      }
+    onOutput: (text) => {
+      const paths = recentProc.rows(text).map(f => f[2] || f[0])
+      const m = {}
+      paths.forEach((p, i) => { m[p] = Math.round(0.75 * (1 - i / paths.length) * 100) / 100 })
+      menu.recentStart = m
     }
   }
   function start(r) { return r.kind === "file" ? (recentStart[r.path] || 0) : 0 }
@@ -374,19 +367,14 @@ Singleton {
 
   Timer { id: filesTimer; interval: 120; onTriggered: menu.runFiles() }
 
-  Process {
+  Command {
     id: filesProc
     property string forText: ""
-    stdout: StdioCollector {
-      onStreamFinished: {
-        menu.files = text.split("\n").filter(l => l !== "").map(l => {
-          const f = l.split("\t")
-          return { name: f[0], where: f[1] || "", path: f[2] || f[0], kind: f[3] || "file" }
-        })
-        menu.filesFor = filesProc.forText
-        menu.filesLoading = false
-        if (menu.inLauncher && menu.categoryName === "Files" && menu.filter.trim() !== filesProc.forText) menu.runFiles()
-      }
+    onOutput: (text) => {
+      menu.files = filesProc.rows(text).map(f => ({ name: f[0], where: f[1] || "", path: f[2] || f[0], kind: f[3] || "file" }))
+      menu.filesFor = filesProc.forText
+      menu.filesLoading = false
+      if (menu.inLauncher && menu.categoryName === "Files" && menu.filter.trim() !== filesProc.forText) menu.runFiles()
     }
   }
 
@@ -503,16 +491,14 @@ Singleton {
 
   property var clips: []           // [{ id, preview }] from fabric-clipboard list
 
-  Process {
+  Command {
     id: clipList
     command: ["fabric-clipboard", "list"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        menu.clips = text.split("\n").filter(l => l !== "").map(l => {
-          const tab = l.indexOf("\t")
-          return { id: l.slice(0, tab), preview: l.slice(tab + 1).replace(/\s+/g, " ").trim() }
-        })
-      }
+    onOutput: (text) => {
+      menu.clips = text.split("\n").filter(l => l !== "").map(l => {
+        const tab = l.indexOf("\t")
+        return { id: l.slice(0, tab), preview: l.slice(tab + 1).replace(/\s+/g, " ").trim() }
+      })
     }
   }
 
@@ -526,16 +512,11 @@ Singleton {
 
   property var emojis: []          // [{ emoji, name, group }] from fabric-emoji list
 
-  Process {
+  Command {
     id: emojiList
     command: ["fabric-emoji", "list"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        menu.emojis = text.split("\n").filter(l => l !== "").map(l => {
-          const f = l.split("\t")
-          return { emoji: f[0], name: f[1], group: f[2] || "" }
-        })
-      }
+    onOutput: (text) => {
+      menu.emojis = emojiList.rows(text).map(f => ({ emoji: f[0], name: f[1], group: f[2] || "" }))
     }
   }
 
@@ -552,14 +533,12 @@ Singleton {
   signal bindingSaved(string error)
   signal editBinding(var binding)
 
-  Process {
+  Command {
     id: bindList
     command: ["fabric-keybindings"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { menu.binds = JSON.parse(text) }
-        catch (e) { menu.binds = [] }
-      }
+    onOutput: (text) => {
+      try { menu.binds = JSON.parse(text) }
+      catch (e) { menu.binds = [] }
     }
   }
 
@@ -1130,7 +1109,7 @@ Singleton {
               id: input
               anchors { left: parent.left; right: parent.right; leftMargin: 4; verticalCenter: parent.verticalCenter }
               color: Theme.foreground
-              selectionColor: Theme.base02
+              selectionColor: Theme.selection
               font.family: Theme.fontFamily
               font.pixelSize: Theme.textSize
               focus: true
@@ -1201,7 +1180,7 @@ Singleton {
                 text: modelData
                 color: index === menu.category ? Theme.accent : Theme.muted
                 font.family: Theme.fontFamily
-                font.pixelSize: 12
+                font.pixelSize: Theme.fontSize
                 font.bold: index === menu.category
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: menu.switchCategory(parent.index - menu.category) }
               }
@@ -1271,7 +1250,7 @@ Singleton {
                   wrapMode: row.wraps ? Text.Wrap : Text.NoWrap
                   maximumLineCount: row.wraps ? 2 : 1
                   font.family: Theme.fontFamily
-                  font.pixelSize: 15
+                  font.pixelSize: Theme.textSize
                 }
                 // The second line: where a search hit lives, or what the row
                 // under the cursor does (two lines at most).
@@ -1284,7 +1263,7 @@ Singleton {
                   wrapMode: row.selected && menu.filter === "" ? Text.Wrap : Text.NoWrap
                   maximumLineCount: row.selected && menu.filter === "" ? 2 : 1
                   font.family: Theme.fontFamily
-                  font.pixelSize: 11
+                  font.pixelSize: Theme.textXs
                 }
               }
 
@@ -1295,7 +1274,7 @@ Singleton {
                 text: row.modelData.keys || ""
                 color: Theme.muted
                 font.family: Theme.fontFamily
-                font.pixelSize: 13
+                font.pixelSize: Theme.textMd
               }
 
               // A submenu shows a chevron, a `checked` row a tick while it holds.
@@ -1303,9 +1282,9 @@ Singleton {
                 id: chevron
                 anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
                 text: row.modelData.checked ? "\uF00C" : row.modelData.kind === "submenu" || row.modelData.opens ? "" : ""
-                color: row.modelData.checked ? Theme.base0B : Theme.muted
+                color: row.modelData.checked ? Theme.active : Theme.muted
                 font.family: Theme.fontFamily
-                font.pixelSize: 15
+                font.pixelSize: Theme.textSize
               }
 
               MouseArea {

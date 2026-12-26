@@ -88,6 +88,17 @@ Singleton {
     return Qt.rgba(c.r, c.g, c.b, messageSpec.highlightOpacity ?? 0.10)
   }
   readonly property color messageHighlightText: slot(messageSpec.colors?.highlightText, base06)
+  // An error, a critical state or a deletion.
+  readonly property color danger: base08
+  // Switched on, or the current one of several.
+  readonly property color active: base0B
+  readonly property color border: base02      // thin frames, rules, tracks
+  readonly property color selection: base02   // behind selected text
+  readonly property color dim: base03         // quieter than muted
+  readonly property color link: base0D
+  // Over the wallpaper or the windows, behind a card.
+  readonly property color scrim: Qt.rgba(0, 0, 0, 0.55)
+  readonly property color scrimSoft: Qt.rgba(0, 0, 0, 0.35)
   readonly property color hover: Qt.rgba(base06.r, base06.g, base06.b, 0.10)
   readonly property color pressed: Qt.rgba(base06.r, base06.g, base06.b, 0.18)
   // Panel rows in three steps: hover (the key cursor or the pointer), pressed
@@ -101,6 +112,8 @@ Singleton {
   readonly property int radius: 6
   readonly property string fontFamily: "JetBrainsMono Nerd Font"
   readonly property int fontSize: 12
+  readonly property int textXs: 11   // details beside or under a label
+  readonly property int textMd: 13   // a card's heading or message
   // Typed text in a card's field (the menu's search, the translator).
   readonly property int textSize: 15
 

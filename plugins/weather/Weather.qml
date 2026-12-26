@@ -119,15 +119,13 @@ BarButton {
     save()
   }
 
-  Process {
+  Command {
     id: geoSearch
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          root.found = JSON.parse(text)
-          root.searchProblem = root.found.length ? "" : "Nothing found for “" + root.query + "”"
-        } catch (e) { root.searchProblem = "Search unavailable" }
-      }
+    onOutput: (text) => {
+      try {
+        root.found = JSON.parse(text)
+        root.searchProblem = root.found.length ? "" : "Nothing found for “" + root.query + "”"
+      } catch (e) { root.searchProblem = "Search unavailable" }
     }
   }
 
@@ -146,16 +144,14 @@ BarButton {
     }
   }
 
-  Process {
+  Command {
     id: geo
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          const r = JSON.parse(text).results[0]
-          root.place = { name: root.places[root.shownIndex].name, latitude: r.latitude, longitude: r.longitude }
-          root.refresh()
-        } catch (e) { root.problem = "Place not found" }
-      }
+    onOutput: (text) => {
+      try {
+        const r = JSON.parse(text).results[0]
+        root.place = { name: root.places[root.shownIndex].name, latitude: r.latitude, longitude: r.longitude }
+        root.refresh()
+      } catch (e) { root.problem = "Place not found" }
     }
   }
 
@@ -169,12 +165,10 @@ BarButton {
     forecast.running = true
   }
 
-  Process {
+  Command {
     id: forecast
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { root.wx = JSON.parse(text); root.problem = "" } catch (e) { root.problem = "Weather unavailable" }
-      }
+    onOutput: (text) => {
+      try { root.wx = JSON.parse(text); root.problem = "" } catch (e) { root.problem = "Weather unavailable" }
     }
   }
 
@@ -207,7 +201,7 @@ BarButton {
           Label {
             text: root.wx ? "feels " + Math.round(root.wx.current.apparent_temperature) + "° · "
                   + root.wx.current.relative_humidity_2m + "% · " + Math.round(root.wx.current.wind_speed_10m) + " km/h" : ""
-            color: Theme.muted; font.pixelSize: 11
+            color: Theme.muted; font.pixelSize: Theme.textXs
           }
         }
       }
@@ -215,10 +209,10 @@ BarButton {
       Label {
         visible: root.wx !== null
         text: root.wx ? "Sunrise " + root.wx.daily.sunrise[0].slice(11) + " · sunset " + root.wx.daily.sunset[0].slice(11) : ""
-        color: Theme.muted; font.pixelSize: 11
+        color: Theme.muted; font.pixelSize: Theme.textXs
       }
 
-      Rectangle { width: parent.width; height: 1; color: Theme.base02; visible: root.wx !== null }
+      Rectangle { width: parent.width; height: 1; color: Theme.border; visible: root.wx !== null }
 
       Repeater {
         model: root.wx ? root.wx.daily.time.length : 0
@@ -233,7 +227,7 @@ BarButton {
         }
       }
 
-      Rectangle { width: parent.width; height: 1; color: Theme.base02 }
+      Rectangle { width: parent.width; height: 1; color: Theme.border }
       Heading { text: "Places" }
 
       Repeater {
@@ -253,9 +247,9 @@ BarButton {
             visible: root.places.length > 1
             anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
             text: "\uF00D"
-            color: removeMouse.containsMouse ? Theme.base08 : Theme.muted
+            color: removeMouse.containsMouse ? Theme.danger : Theme.muted
             font.family: Theme.fontFamily
-            font.pixelSize: 13
+            font.pixelSize: Theme.textMd
             MouseArea {
               id: removeMouse
               anchors { fill: parent; margins: -6 }

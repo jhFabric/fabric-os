@@ -4,6 +4,6 @@ import qs
 Text {
   color: Theme.foreground
   font.family: Theme.fontFamily
-  font.pixelSize: 13
+  font.pixelSize: Theme.textMd
   elide: Text.ElideRight
 }

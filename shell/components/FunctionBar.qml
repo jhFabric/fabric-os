@@ -19,7 +19,7 @@ import qs
 //       current: "main"
 //       onTriggered: key => …       // an action tab was clicked
 //     }
-//     Rectangle { /* the card: border.color Theme.base0B, border.width 2 */ }
+//     Rectangle { /* the card: border.color Theme.panelBorder, border.width 2 */ }
 //   }
 //
 // Keys: call fbar.cycle(+1) / fbar.cycle(-1) from the app's Tab / Backtab
@@ -75,7 +75,7 @@ Item {
           // the active tab reaches into that line, the others stop above it.
           anchors.bottomMargin: tab.active ? 0 : fbar.borderWidth
           color: tab.active ? Theme.background : (area.containsMouse ? Theme.hover : Theme.surface)
-          border.color: tab.active ? Theme.base0B : Theme.surface
+          border.color: tab.active ? Theme.active : Theme.surface
           border.width: fbar.borderWidth
         }
         Rectangle {        // hides the card's border line under the active tab
@@ -93,7 +93,7 @@ Item {
           Text {
             visible: !!tab.modelData.icon
             text: tab.modelData.icon || ""
-            color: tab.active ? Theme.base0B : Theme.foreground
+            color: tab.active ? Theme.active : Theme.foreground
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize + 2
             anchors.verticalCenter: parent.verticalCenter

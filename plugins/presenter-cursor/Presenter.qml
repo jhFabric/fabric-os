@@ -48,7 +48,7 @@ Scope {
   // Hyprland's temporary bindings and shader, even if the shell crashes.
   Variants {
     model: root.showing ? [root.mode + (root.locked ? "-locked" : "-free")
-      + "-" + Theme.base08.toString().slice(1)] : []
+      + "-" + Theme.danger.toString().slice(1)] : []
 
     PanelWindow {
       required property string modelData

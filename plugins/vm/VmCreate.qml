@@ -326,7 +326,7 @@ Scope {
                   anchors.fill: parent
                   color: "transparent"
                   border.width: 1
-                  border.color: usbList.activeFocus ? Theme.accent : Theme.base02
+                  border.color: usbList.activeFocus ? Theme.accent : Theme.border
                   radius: 4
                 }
                 Column {
@@ -380,7 +380,7 @@ Scope {
                 wrapMode: Text.Wrap
                 anchors { left: parent.left; right: buttons.left; rightMargin: 12; verticalCenter: parent.verticalCenter }
                 text: win.status
-                color: win.failed ? Theme.base08 : Theme.muted
+                color: win.failed ? Theme.danger : Theme.muted
               }
               Row {
                 id: buttons

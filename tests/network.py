@@ -54,6 +54,7 @@ with tempfile.TemporaryDirectory() as home:
     (config / "components").mkdir(parents=True)
     for name in ("NetworkState.qml", "NetworkEvents.qml", "Nm.js"):
         shutil.copy(Path("shell") / name, config)
+    shutil.copy("shell/components/Command.qml", config / "components")
     (config / "components/Run.qml").write_text(RUN)
     (config / "shell.qml").write_text(SHELL)
     (root / "nmcli").write_text(NMCLI)

@@ -2,6 +2,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.components
 
 // The wallpaper state: the current picture (~/.config/fabric/wallpaper, set by
 // bin/fabric-wallpaper) and the pictures in ~/Pictures/Wallpaper to choose
@@ -23,12 +24,10 @@ Singleton {
     onLoadFailed: root.current = ""
   }
 
-  Process {
+  Command {
     id: lister
     command: ["fabric-wallpaper", "list"]
-    stdout: StdioCollector {
-      onStreamFinished: root.images = text.split("\n").filter(l => l !== "")
-    }
+    onOutput: (text) => root.images = text.split("\n").filter(l => l !== "")
   }
 
   // The folder is read again each time the picker opens, so new pictures show.

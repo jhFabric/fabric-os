@@ -26,6 +26,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `pkg/fabric-plugin/plugin.schema.json`, so a mistyped key fails; it needs
   python-jsonschema.
 
+- For plugins: `Command` (`qs.components`), a program whose output is read
+  when it ends, and the `Theme` roles `danger`, `active`, `border`,
+  `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
+
 ### Changed
 - NetworkManager's state is read once for the bars of all screens and the
   WireGuard tunnels (`shell/NetworkState.qml`); a change during a read is

@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import plistlib
+import re
 import runpy
 import shutil
 import subprocess
@@ -89,6 +90,16 @@ class Theme(unittest.TestCase):
         self.build.side_effect = self.build_cache
         self.render()
         self.assertIn("--theme=Fabric", (self.config / "bat/config").read_text())
+
+
+class Roles(unittest.TestCase):
+    def test_every_role_used_exists(self):
+        # A role Theme.qml lacks is only "undefined" while the shell runs.
+        known = set(re.findall(r"property \w+ (\w+)", Path("shell/Theme.qml").read_text())) | {"glyph", "slot"}
+        for root in ("shell", "plugins"):
+            for path in Path(root).rglob("*.qml"):
+                code = re.sub(r"//.*", "", path.read_text())
+                self.assertLessEqual(set(re.findall(r"\bTheme\.(\w+)", code)), known, path)
 
 
 @unittest.skipUnless(shutil.which("fastfetch"), "fastfetch is not installed")

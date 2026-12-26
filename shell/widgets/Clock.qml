@@ -76,13 +76,11 @@ BarButton {
     events.running = true
   }
 
-  Process {
+  Command {
     id: events
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try { root.days = JSON.parse(text).days || {}; root.calError = "" }
-        catch (e) { root.calError = "Calendar unavailable" }
-      }
+    onOutput: (text) => {
+      try { root.days = JSON.parse(text).days || {}; root.calError = "" }
+      catch (e) { root.calError = "Calendar unavailable" }
     }
     onExited: (code) => { if (code !== 0) root.calError = "Calendar unavailable" }
   }
@@ -136,16 +134,14 @@ BarButton {
     event.accepted = true
   }
 
-  Process {
+  Command {
     id: calList
     command: [root.calendarCommand, "calendars"]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        try {
-          const names = JSON.parse(text)
-          if (names.length) { root.calendars = names; if (!names.includes(root.calendar)) root.calendar = names[0] }
-        } catch (e) {}
-      }
+    onOutput: (text) => {
+      try {
+        const names = JSON.parse(text)
+        if (names.length) { root.calendars = names; if (!names.includes(root.calendar)) root.calendar = names[0] }
+      } catch (e) {}
     }
   }
 
@@ -181,7 +177,7 @@ BarButton {
         Label {
           anchors.verticalCenter: parent.verticalCenter
           text: Qt.formatDate(root.month, "MMMM yyyy")
-          font.pixelSize: 15
+          font.pixelSize: Theme.textSize
         }
         Row {
           anchors { right: parent.right; verticalCenter: parent.verticalCenter }
@@ -204,7 +200,7 @@ BarButton {
             horizontalAlignment: Text.AlignHCenter
             text: modelData
             color: Theme.muted
-            font.pixelSize: 11
+            font.pixelSize: Theme.textXs
           }
         }
 
@@ -232,15 +228,15 @@ BarButton {
               width: 28; height: 26
               visible: !cellItem.weekCol && (cellItem.today || cellItem.key === root.picked)
               color: cellItem.today ? Theme.accent : "transparent"
-              border.color: Theme.base0B
+              border.color: Theme.active
               border.width: cellItem.key === root.picked && !cellItem.today ? 1 : 0
             }
             Label {
               anchors.centerIn: parent
               text: cellItem.weekCol ? root.isoWeek(cellItem.day) : cellItem.day.getDate()
-              color: cellItem.weekCol ? Theme.base03
+              color: cellItem.weekCol ? Theme.dim
                    : cellItem.today ? Theme.background
-                   : cellItem.inMonth ? Theme.foreground : Theme.base03
+                   : cellItem.inMonth ? Theme.foreground : Theme.dim
               font.pixelSize: cellItem.weekCol ? 10 : 12
             }
             Rectangle {
@@ -260,7 +256,7 @@ BarButton {
         }
       }
 
-      Rectangle { width: parent.width; height: 1; color: Theme.base02 }
+      Rectangle { width: parent.width; height: 1; color: Theme.border }
 
       // The picked day's events.
       Heading { text: Qt.formatDate(new Date(root.picked + "T00:00"), "dddd d MMMM") }
@@ -291,7 +287,7 @@ BarButton {
         property bool navigable: true
         property bool keyFocus: false
         function activate() { root.startNew() }
-        font.pixelSize: 12
+        font.pixelSize: Theme.fontSize
         MouseArea {
           id: newLink
           anchors.fill: parent
@@ -346,8 +342,8 @@ BarButton {
           text: create.running ? (guestsField.text.trim() !== "" ? "Saving and sending invitations…" : "Saving…")
               : root.newError !== "" ? root.newError
               : "Enter saves · Esc cancels · no times = all day · no end = 1 h"
-          color: root.newError !== "" && !create.running ? Theme.base08 : Theme.muted
-          font.pixelSize: 11
+          color: root.newError !== "" && !create.running ? Theme.danger : Theme.muted
+          font.pixelSize: Theme.textXs
           wrapMode: Text.Wrap
         }
       }
