@@ -237,15 +237,9 @@ esac""")
 
     def test_package(self):
         root = self.d/"root"
-        make = Path("Makefile").read_text()
-        self.assertIn("install -Dm755 -t $(USR)/lib/fabric libexec/*", make)
+        subprocess.run(["make", "-s", f"DESTDIR={root}", "PREFIX=/usr", "install"], check=True, capture_output=True)
         # As installed, the client finds its module without a checkout.
-        (root/"usr/lib/fabric").mkdir(parents=True)
-        (root/"usr/share/fabric").mkdir(parents=True)
         client = root/"usr/lib/fabric/fabric-lock-hold"
-        client.write_bytes(CLIENT.read_bytes())
-        client.chmod(0o755)
-        (root/"usr/share/fabric/python").symlink_to(Path("share/python").absolute())
         self.say("unit", "active")
         p = subprocess.run([client], env=self.env, text=True, capture_output=True, timeout=20)
         self.assertEqual(p.returncode, 0, p.stderr)
