@@ -160,6 +160,8 @@ hl.config({
 -- the screens stay locked and a restarted shell may take the lock over.
 hl.config({
   misc = {
+    -- The session is named Fabric:Hyprland on purpose (ADR 0017).
+    disable_xdg_env_checks = true,
     key_press_enables_dpms     = true,
     -- A window that asks to be activated gets the focus, on its workspace:
     -- a link from a web app shows the browser it opened in.
