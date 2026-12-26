@@ -32,7 +32,7 @@ jobs:
       options: --init
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed base-devel git make jq python python-gobject dbus lua fastfetch shellcheck qt6-declarative quickshell github-cli
+        run: pacman -Syu --noconfirm --needed base-devel git make jq python python-gobject python-jsonschema dbus lua fastfetch shellcheck qt6-declarative quickshell github-cli
 
       - uses: actions/checkout@v4
         with:

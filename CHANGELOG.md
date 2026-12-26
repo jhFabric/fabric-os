@@ -20,7 +20,16 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   to recognize them, and that they are removed by hand only when no Fabric
   write is running; setup never deletes them automatically.
 
+- `fabric.sh` gained `fab_exec` and `fab_in_terminal` (a program or a terminal
+  window in place of the script) and `fab_gpu` (the GPU programs compute on).
+- `make check` compares every `plugin.json` with
+  `pkg/fabric-plugin/plugin.schema.json`, so a mistyped key fails; it needs
+  python-jsonschema.
+
 ### Changed
+- NetworkManager's state is read once for the bars of all screens and the
+  WireGuard tunnels (`shell/NetworkState.qml`); a change during a read is
+  read again.
 - META+SHIFT+D is push-to-talk like META+D; the longer dictation it started
   and stopped is the launcher command *Voxtype Speech to Phrase*.
 - META+SHIFT+Q closes every window; META+SHIFT+DELETE no longer does.

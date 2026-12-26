@@ -4,6 +4,7 @@
 #
 #   fabric-browser [--private] [url...]   --private: a private window
 set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 private=0
 [[ ${1:-} == --private ]] && { private=1; shift; }
@@ -13,11 +14,11 @@ b=$(fabric-default browser)
 # Firefox comes with the browser plugin (ADR 0010), Chromium is optional.
 command -v "$b" >/dev/null || { [[ $b == firefox ]] && b=chromium || b=firefox; }
 command -v "$b" >/dev/null || {
-  notify-send -a "Fabric OS" "No browser" "Install one: Menu › Setup › Plugins › Fabric-Core › Browser." 2>/dev/null
+  fab_notify "No browser" "Install one: Menu › Setup › Plugins › Fabric-Core › Browser."
   exit 1
 }
 case $b in
   chromium) cmd=(chromium); (( private )) && cmd+=(--incognito) ;;
   firefox) cmd=(firefox); (( private )) && cmd+=(--private-window) ;;
 esac
-exec setsid uwsm app -- "${cmd[@]}" "$@" >/dev/null 2>&1
+fab_exec "${cmd[@]}" "$@"

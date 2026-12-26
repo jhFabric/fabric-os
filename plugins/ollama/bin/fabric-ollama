@@ -52,21 +52,10 @@ bge-m3	embeddings'
 # --- the machine ------------------------------------------------------------
 GPU=cpu VRAM=0 RAM=0
 hardware() {
-  local d vram
+  local kind
   RAM=$(awk '/^MemTotal/ { printf "%.1f", $2 / 1024 / 1024 }' /proc/meminfo)
-  if command -v nvidia-smi >/dev/null 2>&1 &&
-     vram=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1) && [[ -n $vram ]]; then
-    GPU=cuda VRAM=$(awk -v m="$vram" 'BEGIN { printf "%.1f", m / 1024 }')
-    return
-  fi
-  for d in /sys/class/drm/card[0-9]*/device; do
-    [[ $(cat "$d/vendor" 2>/dev/null) == 0x1002 ]] || continue
-    vram=$(cat "$d/mem_info_vram_total" 2>/dev/null || echo 0)
-    if ((vram > 4 * 1024 ** 3)); then
-      GPU=rocm VRAM=$(awk -v b="$vram" 'BEGIN { printf "%.1f", b / 1024 ^ 3 }')
-      return
-    fi
-  done
+  IFS=$'\t' read -r kind VRAM < <(fab_gpu)
+  case $kind in nvidia) GPU=cuda ;; amd) GPU=rocm ;; esac
 }
 
 # fit SIZE_GB: "GPU", "processor" or "too big"

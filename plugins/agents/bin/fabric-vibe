@@ -2,6 +2,7 @@
 # Open Mistral Vibe in its own workspace regardless of the shell's working
 # directory.
 set -eu
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 usage() { echo "Usage: fabric-vibe [--continue|--resume]"; }
 if (( $# > 1 )); then usage >&2; exit 2; fi
 args=()
@@ -17,5 +18,5 @@ if ! command -v vibe >/dev/null; then
   exit 1
 fi
 mkdir -p "$HOME/Agents/Mistral"
-exec setsid uwsm app -- foot --app-id=fabric.vibe --title="Mistral Vibe" \
-  --working-directory="$HOME/Agents/Mistral" vibe "${args[@]}" </dev/null >/dev/null 2>&1
+cd "$HOME/Agents/Mistral"
+fab_in_terminal fabric.vibe "Mistral Vibe" vibe "${args[@]}"

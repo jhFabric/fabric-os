@@ -49,5 +49,4 @@ if [[ $inline == true ]]; then
   printf '\e]2;Claude Code\a'
   exec claude "${sub[@]}" "${args[@]}"
 fi
-exec setsid uwsm app -- foot --app-id=fabric.claude --title="Claude Code" \
-  --working-directory="$PWD" claude "${sub[@]}" "${args[@]}" </dev/null >/dev/null 2>&1
+fab_in_terminal fabric.claude "Claude Code" claude "${sub[@]}" "${args[@]}"

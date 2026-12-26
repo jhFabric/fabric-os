@@ -73,7 +73,7 @@ desktop_exists() {
 }
 [[ -n $editor ]] && ! desktop_exists "$editor" && editor=
 if [[ -n $editor ]]; then
-  exec setsid uwsm app -- "$editor" "$file" >/dev/null 2>&1
+  fab_exec "$editor" "$file"
 fi
 # No default editor yet: a terminal editor in a floating window.
 for e in ${EDITOR:-} nvim vim nano vi; do

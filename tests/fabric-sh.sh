@@ -77,4 +77,21 @@ ok "busy: names the holder" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"
 ok "busy: Nautilus gets a hint, no eject" 'grep -q "open another folder" "$U/err" && grep -q "do not eject" "$U/err"'
 ok "busy, quiet: says nothing" 'printf "%s\n" "/run/media/j/My Stick" >"$U/mounted"; touch "$U/busy"; ! PATH=$U/bin:$PATH fab_unmount_device -q /dev/x 2>"$U/err" && [[ ! -s $U/err ]]'
 ok "nothing mounted" 'rm -f "$U/busy"; : >"$U/mounted"; PATH=$U/bin:$PATH fab_unmount_device /dev/x'
+# Launching on stand-ins: what setsid is given, in place of the script or not.
+mkdir -p "$T/l"; printf '#!/bin/bash\nprintf "<%%s>" "$@" >"%s/launched"\n' "$T" >"$T/l/setsid"; printf '#!/bin/sh\n' >"$T/l/uwsm"; chmod +x "$T"/l/*
+ok "exec replaces the script" '[[ -z $(PATH=$T/l:$PATH; fab_exec prog "a b"; echo not) && $(<"$T/launched") == "<uwsm><app><--><prog><a b>" ]]'
+ok "terminal: class, title, folder" '(cd "$T"; PATH=$T/l:$PATH; fab_in_terminal c "t t" prog x); [[ $(<"$T/launched") == "<uwsm><app><--><foot><--app-id=c><--title=t t><--working-directory=$T><prog><x>" ]]'
+ok "terminal: its own class" '(cd "$T"; PATH=$T/l:$PATH; fab_in_terminal "" t prog); [[ $(<"$T/launched") == "<uwsm><app><--><foot><--title=t><--working-directory=$T><prog>" ]]'
+# GPUs on a fake /sys, with and without nvidia-smi.
+G=$T/g; card() { mkdir -p "$G/class/drm/card$1/device"; echo "$2" >"$G/class/drm/card$1/device/vendor"; [[ -z ${3:-} ]] || echo "$3" >"$G/class/drm/card$1/device/mem_info_vram_total"; }
+gpu() ( FABRIC_SYSFS=$G; PATH=$1:$T/plain; fab_gpu )
+mkdir -p "$T/plain" "$T/nv" "$T/nvbad"; for c in awk cat head timeout; do ln -s "$(command -v $c)" "$T/plain/$c"; done
+printf '#!/bin/sh\necho 12282\n' >"$T/nv/nvidia-smi"; printf '#!/bin/sh\necho "NVIDIA-SMI has failed"; exit 9\n' >"$T/nvbad/nvidia-smi"; chmod +x "$T"/nv*/nvidia-smi
+PATH_SH=$(dirname "$(command -v sh)"); ln -s "$PATH_SH/sh" "$T/plain/sh"
+ok "gpu: none" '[[ $(gpu /none) == $'"'none\t0'"' ]]'
+ok "gpu: intel" 'card 0 0x8086; [[ $(gpu /none) == $'"'shared\t0'"' ]]'
+ok "gpu: amd in the processor" 'card 0 0x1002 536870912; [[ $(gpu /none) == $'"'shared\t0'"' ]]'
+ok "gpu: a separate amd wins" 'card 1 0x1002 17163091968; [[ $(gpu /none) == $'"'amd\t16.0'"' ]]'
+ok "gpu: nvidia" '[[ $(gpu "$T/nv") == $'"'nvidia\t12.0'"' ]]'
+ok "gpu: a broken nvidia driver" '[[ $(gpu "$T/nvbad") == $'"'amd\t16.0'"' ]]'
 rm -rf "$T"; exit $fail

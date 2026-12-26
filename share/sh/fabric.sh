@@ -67,10 +67,20 @@
 #
 # Desktop:
 #   fab_launch CMD…         detached, as its own app unit (uwsm app), quiet
+#   fab_exec CMD…           the same in place of the script: does not return
+#   fab_in_terminal CLASS TITLE CMD…
+#                           fab_exec in a terminal window of its own, with this
+#                           window class and title ("" for either: the
+#                           terminal's own), in the current folder
 #   fab_ipc TARGET FN [ARG…]  call Fabric's shell (qs -c fabric ipc call); the
 #                           answer's last line on stdout
 #   fab_hypr_reload         hyprctl reload, quiet, never fails
 #   fab_focused_monitor     the focused monitor's name
+#
+# Hardware:
+#   fab_gpu                 the GPU programs compute on, as KIND<TAB>GIB:
+#                           nvidia or amd (a separate one, GIB its own memory),
+#                           shared (in the processor, GIB 0) or none
 
 [[ -n ${FABRIC_SH_LOADED:-} ]] && return 0
 FABRIC_SH_LOADED=1
@@ -291,6 +301,19 @@ fab_launch() {
   fi
 }
 
+fab_exec() {
+  if command -v uwsm >/dev/null; then exec setsid uwsm app -- "$@" </dev/null >/dev/null 2>&1
+  else exec setsid "$@" </dev/null >/dev/null 2>&1; fi
+}
+
+fab_in_terminal() {
+  local args=()
+  [[ -n $1 ]] && args+=(--app-id="$1")
+  [[ -n $2 ]] && args+=(--title="$2")
+  shift 2
+  fab_exec foot "${args[@]}" --working-directory="$PWD" "$@"
+}
+
 fab_ipc() {
   local answer
   answer=$(fabric-ipc "$@") || return "$?"
@@ -300,3 +323,27 @@ fab_ipc() {
 fab_hypr_reload() { timeout -k 1 5 hyprctl reload >/dev/null 2>&1 || true; }
 
 fab_focused_monitor() { timeout -k 1 2 hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name'; }
+
+# --- hardware ---------------------------------------------------------------
+
+# NVIDIA by its own tool. AMD tells a separate GPU by its memory: one in the
+# processor has at most 4 GB set aside. FABRIC_SYSFS: a stand-in for tests.
+fab_gpu() {
+  local d mib bytes kind=none
+  if command -v nvidia-smi >/dev/null; then
+    mib=$(timeout -k 1 10 nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+    if [[ $mib =~ ^[0-9]+$ ]]; then awk -v m="$mib" 'BEGIN { printf "nvidia\t%.1f\n", m / 1024 }'; return; fi
+  fi
+  for d in "${FABRIC_SYSFS:-/sys}"/class/drm/card[0-9]*/device; do
+    case $(cat "$d/vendor" 2>/dev/null) in
+      0x1002)
+        bytes=$(cat "$d/mem_info_vram_total" 2>/dev/null || echo 0)
+        if ((bytes > 4 * 1024 ** 3)); then
+          awk -v b="$bytes" 'BEGIN { printf "amd\t%.1f\n", b / 1024 ^ 3 }'; return
+        fi
+        kind=shared ;;
+      0x8086) kind=shared ;;
+    esac
+  done
+  printf '%s\t0\n' "$kind"
+}

@@ -60,7 +60,7 @@ case ${1:-} in
     fi
     [[ -f $page ]] || { notify-send -a "Fabric OS" "Wiki" "No page $page"; exit 1; }
     if command -v fabric-pad >/dev/null; then
-      exec setsid uwsm app -- fabric-pad --view "$page" >/dev/null 2>&1
+      fab_exec fabric-pad --view "$page"
     fi
     exec fabric-edit "$page" ;;
   path) echo "$WIKI" ;;

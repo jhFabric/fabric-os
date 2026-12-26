@@ -75,7 +75,7 @@ install() {
 start() {
   case $ID in
     syncthing) xdg-open http://127.0.0.1:8384 >/dev/null 2>&1 & disown ;;
-    nextcloud|thunderbird) setsid uwsm app -- "$CMD" >/dev/null 2>&1 < /dev/null & disown ;;
+    nextcloud|thunderbird) fab_launch "$CMD" ;;
     *) fab_dim "Starting $CMD — log in there; Ctrl+C or /exit ends it."; $LOGIN ;;
   esac
 }

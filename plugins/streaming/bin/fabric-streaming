@@ -97,7 +97,7 @@ quiet_app_notes() {
 start() {
   quiet_app_notes
   if [[ -n $APP ]]; then
-    setsid uwsm app -- "$APP" >/dev/null 2>&1 </dev/null &
+    fab_launch "$APP"
     return
   fi
   command -v fabric-webapp-launch >/dev/null \

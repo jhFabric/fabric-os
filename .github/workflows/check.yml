@@ -14,7 +14,7 @@ jobs:
       options: --init
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git make jq diffutils python python-gobject dbus lua fastfetch shellcheck qt6-declarative quickshell fakeroot
+        run: pacman -Syu --noconfirm --needed git make jq diffutils python python-gobject python-jsonschema dbus lua fastfetch shellcheck qt6-declarative quickshell fakeroot
       - uses: actions/checkout@v4
       - name: make check
         run: |

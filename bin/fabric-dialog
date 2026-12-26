@@ -9,8 +9,8 @@
 # The window class fabric.dialog is floated and centred by a Hyprland window
 # rule (defaults/hypr/hyprland.lua).
 if [[ ${FABRIC_DIALOG_INNER:-} != 1 ]]; then
-  exec setsid uwsm app -- foot --app-id=fabric.dialog \
-    env FABRIC_DIALOG_INNER=1 "$0" "$@"
+  . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+  fab_in_terminal fabric.dialog "" env FABRIC_DIALOG_INNER=1 "$0" "$@"
 fi
 # Only this script reads the marker; what the command starts must not see it.
 # A shell restarted by an update in here (fabric-update) kept it, and every

@@ -94,18 +94,15 @@ install-plugin:
 	if [ -n "$$(ls -A $(PLUGIN)/dbus 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/dbus-1/services $(PLUGIN)/dbus/*.service; fi
 
 check:
-	@for f in plugins/*/plugin.json; do jq -e '.id and .api' $$f >/dev/null || { echo "$$f: id and api required"; exit 1; }; done
+	@python3 tests/plugin-schema.py
 	@for f in plugins/*/plugin.json; do jq -e '((.tier // "addon") | IN("core", "addon")) and (.installOnUpdate == null or .installOnUpdate == false or (.installOnUpdate == true and .tier == "core"))' $$f >/dev/null || { echo "$$f: tier is core or addon (ADR 0010)"; exit 1; }; \
 	  for r in $$(jq -r '.requires // [] | .[]' $$f); do [ -f plugins/$$r/plugin.json ] || { echo "$$f: requires unknown plugin $$r"; exit 1; }; done; \
 	  h=$$(jq -r '.hypr // empty' $$f); [ -z "$$h" ] || [ -f "$$(dirname $$f)/$$h" ] || { echo "$$f: hypr file $$h missing"; exit 1; }; \
-	  jq -e '(.capture // []) | all(.id and .name and .command)' $$f >/dev/null || { echo "$$f: every capture mode needs id, name and command"; exit 1; }; \
-	  jq -e '(.setup == null or ((.setup.ready | type == "string") and (.setup.run | type == "string"))) and ((.setup != null) or ([.. | objects | select(.needsSetup)] | length == 0))' $$f >/dev/null || { echo "$$f: setup needs ready and run; needsSetup needs a setup"; exit 1; }; done
+	  jq -e '(.setup != null) or ([.. | objects | select(.needsSetup)] | length == 0)' $$f >/dev/null || { echo "$$f: needsSetup needs a setup"; exit 1; }; done
 	@jq -es 'map(.id) as $$ids | [.[].renamedFrom // [] | .[]] as $$old | ($$old | length) == ($$old | unique | length) and ($$ids - $$old) == $$ids and all(.[]; (.package.replaces // []) as $$r | all(.renamedFrom // [] | .[]; . as $$o | ($$o | test("^[a-z0-9][a-z0-9-]{0,39}$$")) and ($$r | index("fabric-plugin-" + $$o)) != null))' \
 	  plugins/*/plugin.json >/dev/null || { echo "renamedFrom: former ids are unique, no longer in use and named in package.replaces"; exit 1; }
 	@for d in plugins/*/; do id=$$(basename $$d); \
-	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; \
-	  jq -e '(.version | test("^[0-9]+\\.[0-9]+\\.[0-9]+$$")) and (.package.description | type == "string") and (.package.depends | type == "array")' $$d/plugin.json >/dev/null || \
-	    { echo "$$d: plugin.json needs version (x.y.z) and package.description, package.depends (pkg/fabric-plugin/PKGBUILD)"; exit 1; }; done
+	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; done
 	@for f in bin/* libexec/* install.sh pkg/build.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
@@ -125,6 +122,7 @@ check:
 	@python3 tests/lock-hold.py
 	@python3 tests/handover.py
 	@python3 tests/monitor.py
+	@python3 tests/network.py
 	@python3 tests/nvidia-resume.py
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py

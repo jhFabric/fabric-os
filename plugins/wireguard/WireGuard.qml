@@ -1,9 +1,6 @@
 import QtQuick
-import Quickshell
-import Quickshell.Io
 import qs
 import qs.components
-import "Nm.js" as Nm
 
 // WireGuard tunnels: every tunnel is a
 // NetworkManager profile of type wireguard, switched with nmcli, which needs
@@ -14,9 +11,9 @@ import "Nm.js" as Nm
 BarButton {
   id: root
 
-  property var tunnels: []        // [{name, uuid, active}]
+  readonly property var tunnels: NetworkState.connections.filter(c => c.type === "wireguard")
   property string lastUuid: ""
-  property string address: ""
+  readonly property string address: NetworkState.tunnelAddress
 
   readonly property var up: tunnels.find(t => t.active) || null
 
@@ -30,7 +27,7 @@ BarButton {
       const fav = Favourites.get(popup.favourites)
       const t = up || tunnels.find(x => x.uuid === fav) || tunnels.find(x => x.uuid === lastUuid) || tunnels[0]
       if (t) toggleTunnel(t)
-    } else refresh()
+    } else NetworkState.refresh()
   }
 
   function toggleTunnel(t) {
@@ -38,38 +35,13 @@ BarButton {
     Run.cmd("nmcli connection " + (t.active ? "down" : "up") + " uuid " + t.uuid)
   }
 
-  function refresh() { if (!read.running) read.running = true }
-
-  Process {
-    id: read
-    command: ["bash", "-c", `nmcli -t -f NAME,UUID,TYPE,ACTIVE connection show
-      echo '#address'
-      uuid=$(nmcli -t -f UUID,TYPE,ACTIVE connection show --active | grep ':wireguard:' | head -1 | cut -d: -f1)
-      [ -n "$uuid" ] && nmcli -g IP4.ADDRESS connection show "$uuid" | head -1`]
-    stdout: StdioCollector {
-      onStreamFinished: {
-        const [list, addr] = text.split("#address\n")
-        root.tunnels = Nm.rows(list).filter(f => f[2] === "wireguard")
-          .map(f => ({ name: f[0], uuid: f[1], active: f[3] === "yes" }))
-        root.address = (addr || "").trim()
-      }
-    }
-  }
-
-  Connections {
-    target: NetworkEvents
-    function onChanged() { root.refresh() }
-  }
-  // nmcli monitor reports changes; the timer is only a fallback.
-  Timer { interval: 60000; running: true; repeat: true; triggeredOnStart: true; onTriggered: root.refresh() }
-
   Popup {
     id: popup
     owner: root
     name: "wireguard"
     favourites: "wireguard-tunnels"  // f marks a tunnel (Favourites.qml)
     contentWidth: 260
-    onAboutToOpen: { root.refresh(); Qt.callLater(popup.preselect) }
+    onAboutToOpen: { NetworkState.refresh(); Qt.callLater(popup.preselect) }
 
     Column {
       width: parent.width

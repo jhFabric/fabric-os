@@ -50,28 +50,15 @@ PARAKEET_LANGS=" bg hr cs da nl en et fi fr de el hu it lv lt mt pl pt ro sk sl 
 # --- what the machine has -------------------------------------------------
 GPU=cpu GPU_NAME="" VRAM=0 CPU_SCORE=8 CPU_NAME="" RAM=0 LAPTOP=0
 hardware() {
-  local d vendor vram
-  if command -v nvidia-smi >/dev/null 2>&1 &&
-     IFS=, read -r GPU_NAME vram < <(nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>/dev/null | head -1) &&
-     [[ -n $vram ]]; then
-    GPU=dgpu VRAM=$(awk -v m="$vram" 'BEGIN { printf "%.1f", m / 1024 }')
-  else
-    for d in /sys/class/drm/card[0-9]*/device; do
-      [[ -e $d/vendor ]] || continue
-      vendor=$(<"$d/vendor")
-      case $vendor in
-        0x1002)
-          vram=$(cat "$d/mem_info_vram_total" 2>/dev/null || echo 0)
-          if ((vram > 4 * 1024 ** 3)); then
-            GPU=dgpu VRAM=$(awk -v b="$vram" 'BEGIN { printf "%.1f", b / 1024 ^ 3 }')
-          elif [[ $GPU == cpu ]]; then GPU=igpu
-          fi ;;
-        0x8086) [[ $GPU == cpu ]] && GPU=igpu ;;
-      esac
-      [[ $GPU == dgpu ]] && break
-    done
-    [[ $GPU != cpu ]] && GPU_NAME=$(lspci 2>/dev/null | grep -E 'VGA|Display|3D' | sed 's/^[^ ]* [^:]*: //' | tail -1)
-  fi
+  local kind
+  IFS=$'\t' read -r kind VRAM < <(fab_gpu)
+  case $kind in
+    nvidia) GPU=dgpu GPU_NAME=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | head -1) ;;
+    amd) GPU=dgpu ;;
+    shared) GPU=igpu ;;
+  esac
+  [[ $GPU != cpu && -z $GPU_NAME ]] &&
+    GPU_NAME=$(lspci 2>/dev/null | grep -E 'VGA|Display|3D' | sed 's/^[^ ]* [^:]*: //' | tail -1)
   local cores sockets avx=0.4
   cores=$(lscpu | awk -F: '/^Core\(s\) per socket/ { gsub(/ /, "", $2); print $2 }')
   sockets=$(lscpu | awk -F: '/^Socket\(s\)/ { gsub(/ /, "", $2); print $2 }')

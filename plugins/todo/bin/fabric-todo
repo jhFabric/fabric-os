@@ -36,7 +36,7 @@ PY
     command -v vdirsyncer >/dev/null || exit 0
     exec flock -n "${XDG_RUNTIME_DIR:-/tmp}/fabric-todo-sync.lock" vdirsyncer -v WARNING sync ;;
   pad)
-    setsid uwsm app -- foot -a fabric-todo -T Todos sh -c 'todo list; printf "\n(any key closes)"; read -rsn1' \
-      >/dev/null 2>&1 </dev/null & ;;
+    # shellcheck disable=SC2016
+    fab_in_terminal fabric-todo Todos bash -c 'todo list; printf "\n(any key closes)"; read -rsn1' ;;
   *) fab_usage 2 ;;
 esac

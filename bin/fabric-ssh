@@ -49,7 +49,7 @@ case ${1:-} in
   ""|-h|--help) fab_usage ;;
   *)
     if [[ ${FABRIC_SSH_INNER:-} != 1 ]]; then
-      exec setsid uwsm app -- foot --title="ssh $*" env FABRIC_SSH_INNER=1 "$0" "$@" >/dev/null 2>&1
+      fab_in_terminal "" "ssh $*" env FABRIC_SSH_INNER=1 "$0" "$@"
     fi
     ssh "$@"
     status=$?

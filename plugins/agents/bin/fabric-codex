@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Open Codex in its own workspace regardless of the shell's working directory.
 set -eu
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 usage() { echo "Usage: fabric-codex [--continue|--resume]"; }
 if (( $# > 1 )); then usage >&2; exit 2; fi
 args=()
@@ -16,5 +17,5 @@ if ! command -v codex >/dev/null; then
   exit 1
 fi
 mkdir -p "$HOME/Agents/Codex"
-exec setsid uwsm app -- foot --app-id=fabric.codex --title=Codex \
-  --working-directory="$HOME/Agents/Codex" codex "${args[@]}" </dev/null >/dev/null 2>&1
+cd "$HOME/Agents/Codex"
+fab_in_terminal fabric.codex Codex codex "${args[@]}"
