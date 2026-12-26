@@ -7,7 +7,11 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    container: archlinux:latest
+    container:
+      image: archlinux:latest
+      # A reaping PID 1: without it killed test programs stay zombies that
+      # ps and pgrep still report as running (tests/toggles.py).
+      options: --init
     steps:
       - name: Tools
         run: pacman -Syu --noconfirm --needed git make jq diffutils python python-gobject dbus lua fastfetch shellcheck qt6-declarative quickshell fakeroot
