@@ -147,7 +147,7 @@ class Check(unittest.TestCase):
                  'return {{combo="SUPER + F12", description="Mine", submap="", mask=64, key="F9", rebind=true}}')
         self.put("hypr/user.lua", 'hl.bind("SUPER + F9", nil, { description = "Mine" })')
         self.lua()
-        self.assertEqual(self.check(), ["META + F9 is set in your user.lua and in META+K, META+K wins"])
+        self.assertEqual(self.check(), ["META+F9 is set in your user.lua and in META+K, META+K wins"])
         # The editor marks it, and takes the marked row back.
         self.put("hypr/keybindings.lua", "-- " + json.dumps([dict(
             mask=64, key="F12", combo="SUPER + F12", keys="SUPER + F12", description="Mine", submap="", disabled=False,

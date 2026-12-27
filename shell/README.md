@@ -21,7 +21,7 @@ developing, run it straight from the repo with `qs -p shell`.
 | `Screens.qml` | The focused screen (`Screens.focused`, `Screens.focusedName`): where the menu, cards and the on-screen display show |
 | `Features.qml` | The plugin settings chosen in a plugin's menu under Menu › Setup › Plugins, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below), `LegendBox` (the legend, see *Legend*) |
-| `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) ; its rows are `share/config/menu.json` with `~/.config/fabric/menu.json` merges on top |
+| `menu/` | The menu: `Menu.qml` (card, search, keys, IPC); its rows are `share/config/menu.json` with `~/.config/fabric/menu.json` merged on top |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |

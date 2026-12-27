@@ -1,6 +1,7 @@
 # ADR 0003 — Configuration layers and the update contract
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); the update contract is replaced by
+[ADR 0020](0020-configuration-rules.md)
 
 ## Context
 

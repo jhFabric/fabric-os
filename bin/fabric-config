@@ -144,7 +144,7 @@ def keys(registry):
         elif kind == "binding" and rest[1] not in off:
             yield f"META+K: Fabric OS changed or dropped the binding “{rest[1]}”, your choice for it does nothing"
         elif kind == "menu-wins":
-            yield f"{rest[0].replace('SUPER', 'META')} is set in your user.lua and in META+K, META+K wins"
+            yield f"{rest[0].replace('SUPER', 'META').replace(' + ', '+')} is set in your user.lua and in META+K, META+K wins"
 
 
 def check():
@@ -192,9 +192,10 @@ def notify(found):
     news = [f for f in found if f not in known]
     if not news:
         return
-    body = "\n".join(news[:3]) + (f"\n… and {len(news) - 3} more" if len(news) > 3 else "")
+    more = f" And {len(news) - 1} more." if len(news) > 1 else ""
+    body = f"{news[0]}.{more} All of it: fabric-config check"
     subprocess.run(["notify-send", "-a", "Fabric OS", "Your configuration needs a look",
-                    body.replace("&", "&amp;").replace("<", "&lt;") + "\nAll of it: fabric-config check"])
+                    body.replace("&", "&amp;").replace("<", "&lt;")])
 
 
 def shell_is_up():

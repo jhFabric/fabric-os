@@ -1,7 +1,7 @@
 # ADR 0020 — Configuration rules and the update contract, version 2
 
 Status: accepted (2026-12-27). Replaces the update contract of
-[ADR 0003](0003-configuration-layers.md); its layers stay.
+[ADR 0003](0003-configuration-layers-and-the-update-contract.md); its layers stay.
 
 ## Context
 
