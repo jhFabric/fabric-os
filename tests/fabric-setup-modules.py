@@ -131,3 +131,18 @@ with repo.setup_case("recorded", fabric_section=repo.DEFAULT_SECTION) as case:
     out = setup(case, "revert", "services")
     assert (case.root/"units/fstrim.timer").read_text() == "enabled\n" and "left on" in out, out
 print("ok - an older setup is recorded without a change")
+
+with repo.setup_case("carried", fabric_section=repo.DEFAULT_SECTION) as case:
+    # The package's upgrade script on a machine whose setup was never recorded:
+    # what the package held until r368 has to be there afterwards.
+    prepare(case, {**UNITS, "greetd.service": "enabled", "fabric-hardware.service": "enabled"}, fabric_greetd=True)
+    etc = case.root/"etc"
+    (etc/"mkinitcpio.conf.d/zz-fabric-plymouth.conf").write_text("# splash\n")
+    before = state(case)
+    out = setup(case, "carry")
+    assert case.result.returncode == 0, out
+    new = {str(Path(k).relative_to(etc)) for k in state(case).keys() - before.keys()}
+    assert new == {"sudoers.d/21-fabric-plymouth-theme", "systemd/logind.conf.d/10-fabric-power-key.conf",
+                   "systemd/logind.conf.d/20-fabric-lid-on-power.conf"}, (new, out)
+    assert all(state(case)[k] == v for k, v in before.items()), "the hand-over changed something else"
+print("ok - an update hands the packaged rules to an unrecorded setup")
