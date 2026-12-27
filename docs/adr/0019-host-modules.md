@@ -27,7 +27,8 @@ plain files in `/var/lib/fabric/setup`.
 
 ## Consequences
 
-The logind files and sudo rules still come with the package, and `fabric-os`
-still depends on `fabric-greeter`. Moving them into modules is a step of its
-own (ADR 0018), because an update must not take them from a machine in use.
-Printing stays in `services` until plugins can name their units.
+The logind files and sudo rules left the package for the modules `power`,
+`splash` and `snapshots`. Its upgrade script hands them over once, the one case
+in which an update writes to `/etc`: otherwise the power key would switch
+machines off after an update. `fabric-os` still depends on `fabric-greeter`
+until every machine has it (ADR 0018). Printing stays in `services` until plugins can name their units.

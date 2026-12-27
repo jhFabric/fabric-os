@@ -6,6 +6,9 @@
 #   fabric-user-init            run what this user still lacks, and say what it did
 #   fabric-user-init --login    the same, silent; Hyprland runs it at every start
 #   fabric-user-init --force    also repeat the one-time steps (icon theme, sounds)
+#   fabric-user-init --remove   before removing Fabric OS: take back the line in
+#                               ~/.bashrc and the user services; settings,
+#                               themes and the keyring stay
 #
 # Additive only: it creates what is missing and never replaces a file the
 # user wrote. Fabric OS's defaults themselves stay in /usr/share/fabric and
@@ -18,11 +21,12 @@
 set -euo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
-quiet=0 force=0
+quiet=0 force=0 remove=0
 for a in "$@"; do
   case $a in
     --login) quiet=1 ;;
     --force) force=1 ;;
+    --remove) remove=1 ;;
     -h|--help) fab_usage 0 ;;
     *) echo "fabric-user-init: unknown option $a" >&2; exit 2 ;;
   esac
@@ -51,6 +55,28 @@ aside() {
   mv -T --update=none-fail -- "$1" "$dest"
   say "moved aside: ${1/#$HOME/\~} → ${dest/#$HOME/\~}"
 }
+
+if (( remove )); then
+  rc=$HOME/.bashrc
+  if [[ -f $rc && ! -L $rc ]] && grep -qF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$rc"; then
+    tmp=$(mktemp)
+    grep -vF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$rc" >"$tmp" || true
+    /usr/lib/fabric/fabric-host-files put "$tmp" "$rc"
+    rm -f "$tmp"
+    say "~/.bashrc: Fabric's line removed"
+  fi
+  # The stub of a login from before the Fabric session.
+  stub=$CONFIG/hypr/hyprland.lua
+  if [[ -f $stub && ! -L $stub ]] && grep -qF 'dofile("/usr/share/fabric/hypr/hyprland.lua")' "$stub"; then aside "$stub"; fi
+  for u in fabric-pointer-off.service fabric-clock-resync.timer wayland-pipewire-idle-inhibit.service; do
+    rm -f -- "$CONFIG/systemd/user/fabric-session.target.wants/$u"
+  done
+  systemctl --user daemon-reload 2>/dev/null || true
+  rm -f -- "$DONE"
+  say "Fabric's user services: off from the next login"
+  say "kept: ~/.config/fabric, the themes in other apps and the keyring (it has no password if Fabric made it)"
+  exit 0
+fi
 
 # --- bash: one line in ~/.bashrc loads Fabric's defaults ---------------------
 line='[[ -r /usr/share/fabric/bash/bashrc ]] && . /usr/share/fabric/bash/bashrc  # Fabric OS'

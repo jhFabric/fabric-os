@@ -10,6 +10,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - `fabric-setup` works in modules: `status` lists them, `apply` and `revert`
   switch one on or off, `revert --all` undoes everything (ADR 0019,
   `docs/host-modules.md`). A machine set up before is recorded as it is.
+- `fabric-user-init --remove` takes back what Fabric did in the home folder;
+  `docs/host-modules.md` describes how to remove Fabric OS.
+- The boot splash also shows on machines installed with archinstall
+  (`sudo fabric-setup`).
 - `[fabric]` carries the icon theme and, while Arch's Quickshell lags behind
   Qt, a matching Quickshell: machines no longer build it after a Qt update.
   Fabric OS needs nothing from the AUR; `yay` is optional. What only the old
@@ -53,6 +57,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- The logind files (power key, lid) and two sudo rules moved from the package
+  into `fabric-setup`'s modules. The update keeps what they do.
 - A theme or style picked in btop, Qt, KDE, Kate, KWrite, GTK or Neovim stays:
   neither an update nor a new colour theme puts Fabric's back. Picking *Fabric*
   in the app (Neovim: removing the own link) follows the colour theme again.

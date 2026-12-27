@@ -609,7 +609,7 @@ def t_plymouth(slug):
     helper = "/usr/lib/fabric/fabric-plymouth-theme"
     if not os.access(helper, os.X_OK) or not shutil.which("plymouth"):
         return
-    # One sudoers rule (defaults/sudoers) lets exactly this helper run
+    # One sudo rule (fabric-setup, module splash) lets exactly this helper run
     # without a password; it checks its five colours itself. It rebuilds the
     # boot images, which takes a while: in the background, with a note.
     # The helper's last error line goes into the note (a missing sudo rule

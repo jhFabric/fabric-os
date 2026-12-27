@@ -15,6 +15,13 @@ them and needs no root; `fabric-setup --help` names them.
 | `network` | no | NetworkManager has another `dns=`, openresolv, a `resolv.conf` written by hand |
 | `power` | yes | tlp, tuned or auto-cpufreq is enabled |
 | `services` | yes | never; time sync is left out beside chrony or ntpd |
+| `snapshots` | yes | snapper has no configuration for `/` |
+
+The splash adds `quiet splash` to every systemd-boot entry of the running
+system: same encrypted disk, root and subvolume. `power` also holds the logind
+files (power key, lid), `splash` and `snapshots` one sudo rule each. Until r368
+these came with the package; the update to the next version hands them to the
+modules without a change in behaviour.
 
 A module that is on stays on, also when a later run finds a reason above.
 
@@ -40,7 +47,15 @@ MODULE` uses that:
 - The firewall goes off with its module if Fabric switched it on.
 - The running session is not ended: the login screen changes at the next boot.
 
-`fabric-setup revert --all` is the first step of removing Fabric OS. The
-`.pre-fabric` copies beside changed files stay ([recovery](backup-safety.md)).
-Before removing the login screen, enable another one, or the machine starts
-to a text login.
+The `.pre-fabric` copies beside changed files stay ([recovery](backup-safety.md)).
+
+## Removing Fabric OS
+
+1. As each user, outside the Fabric session: `fabric-user-init --remove`.
+2. `sudo fabric-setup revert --all`. Then enable another login screen, or the
+   machine starts to a text login.
+3. `sudo pacman -Rns` with `fabric-os`, `fabric-greeter` and the plugins
+   (`pacman -Qq | grep ^fabric-`).
+
+What stays: `~/.config/fabric`, the user's state, the colours in other apps and
+the keyring.

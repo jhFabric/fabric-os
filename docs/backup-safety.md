@@ -18,10 +18,9 @@ authentication when handling system files. It accepts arbitrary paths.
 - Setup reads the current pacman configuration for both edits. A legacy
   backup containing Fabric's cosmetic settings may already have lost the
   original. Verify it against an independent snapshot before restoring.
-- The splash edit requires an installer filename, title and kernel, a single
-  options line and a matching encrypted root identifier from the running
-  kernel. Other entries stay unchanged. Logind reads vendor drop-ins
-  from the package. Setup leaves local logind files alone.
+- The splash edit requires a single options line with the encrypted disk, root
+  and subvolume of the running kernel. Other entries stay unchanged. Fabric's
+  logind files have names of their own; others stay alone.
 - DNS changes require Fabric's header on an existing drop-in. Hostname
   changes only edit matching aliases on the local 127.0.1.1 line.
 - Fingerprint and FIDO2 setup preflight both PAM services. An absent local

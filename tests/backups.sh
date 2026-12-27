@@ -92,13 +92,20 @@ with tempfile.TemporaryDirectory() as root:
     own = d/"fabric.conf"
     foreign = d/"other.conf"
     own.write_bytes(content)
-    foreign.write_bytes(content)
+    foreign.write_bytes(content.replace(b"aaa", b"ccc"))
+    archinstall = d/"2026-12-09_linux.conf"
+    archinstall.write_bytes(content.replace(b"title   Fabric OS", b"title\tArch Linux (linux)"))
+    snapshot = d/"snapshot.conf"
+    snapshot.write_bytes(content.rstrip() + b" rootflags=subvol=@old\n")
     splash(d, options.replace("aaa","bbb"))
     assert own.read_bytes() == content
     splash(d, options)
     splash(d, options)
     assert own.read_bytes() == content.rstrip() + b" quiet splash\n"
-    assert foreign.read_bytes() == (d/"fabric.conf.pre-fabric").read_bytes() == content
+    assert (d/"fabric.conf.pre-fabric").read_bytes() == content
+    assert foreign.read_bytes() == content.replace(b"aaa", b"ccc")
+    assert archinstall.read_bytes().endswith(options.encode() + b" quiet splash\n")
+    assert snapshot.read_bytes().endswith(b"subvol=@old\n")
     assert not list(d.glob("fabric.conf.pre-fabric.*"))
 print("backup, restore, PAM and boot entry isolation: ok")
 PY

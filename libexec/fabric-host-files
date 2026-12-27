@@ -145,28 +145,28 @@ def pam(action, module, directory=Path("/etc/pam.d")):
 
 
 def splash(directory, cmdline):
-    # Only the two templates in contrib/install-base, on this encrypted root.
-    for suffix, title in (("", "Fabric OS"), ("-lts", "Fabric OS (LTS kernel)")):
-        path = directory/f"fabric{suffix}.conf"
+    # Only entries of the running system: the same encrypted disk, root and
+    # subvolume as on its command line. Other installations, snapshots and
+    # Windows on the same boot partition stay as they are.
+    def identity(options):
+        return sorted(v for v in options if v.startswith((b"cryptdevice=", b"root=", b"rootflags=")))
+    running = identity(cmdline.encode().split())
+    if not any(v.startswith(b"cryptdevice=") for v in running):
+        return
+    for path in sorted(directory.glob("*.conf")):
         if path.is_symlink() or not path.is_file():
             continue
         lines = path.read_bytes().splitlines(keepends=True)
         fields = [line.split(maxsplit=1) for line in lines]
-        def values(key):
-            return [row[1].strip() for row in fields if len(row) == 2 and row[0] == key]
-        if (values(b"title") != [title.encode()] or
-                values(b"linux") != [f"/vmlinuz-linux{suffix}".encode()] or
-                len(values(b"options")) != 1):
+        found = [i for i, row in enumerate(fields) if len(row) == 2 and row[0] == b"options"]
+        if len(found) != 1:
             continue
-        options = values(b"options")[0].split()
-        disks = [v for v in options if v.startswith(b"cryptdevice=UUID=")]
-        if (len(disks) != 1 or disks[0] not in cmdline.encode().split() or
-                b"root=/dev/mapper/root" not in options):
+        options = fields[found[0]][1].split()
+        if identity(options) != running:
             continue
         extra = b"".join(b" " + v for v in (b"quiet", b"splash") if v not in options)
         if extra:
-            i = next(i for i, row in enumerate(fields) if row[:1] == [b"options"])
-            lines[i] = lines[i].rstrip() + extra + b"\n"
+            lines[found[0]] = lines[found[0]].rstrip() + extra + b"\n"
             update(path, b"".join(lines))
 
 

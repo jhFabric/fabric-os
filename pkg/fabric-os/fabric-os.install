@@ -11,6 +11,17 @@ post_install() {
 EOF
 }
 
-post_upgrade() {
+post_upgrade() {   # NEW OLD
   /usr/lib/fabric/fabric-delivery init
+  # Until r368 the package held the logind files and sudo rules (ADR 0019).
+  if (( $(vercmp "$2" 0.2.0.r369) < 0 )); then /usr/bin/fabric-setup carry || true; fi
+}
+
+pre_remove() {
+  [[ -d /var/lib/fabric/setup ]] || return 0
+  cat <<'EOF'
+==> What Fabric OS changed on this machine stays. It is undone only while the
+    package is installed: sudo fabric-setup revert --all, and as each user
+    fabric-user-init --remove.
+EOF
 }

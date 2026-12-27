@@ -14,7 +14,9 @@
 #   share/{applications,icons} -> /usr/share/{applications,icons/hicolor/scalable/apps}
 #                    (applications/ also holds hyprland-mimeapps.list, the default apps)
 #   skel/     -> /etc/skel              stubs a new user's home starts with
-#   system/   -> /usr/lib/systemd/..., /etc/sudoers.d, /etc/profile.d,
+#                    (share/logind and share/sudoers: fabric-setup's modules
+#                    power, splash and snapshots place them in /etc)
+#   system/   -> /usr/lib/systemd/..., /etc/profile.d,
 #                /usr/share/libalpm/hooks
 #   share/initcpio -> /usr/share/fabric/initcpio, not /usr/lib/initcpio:
 #                fabric-setup places the hooks in /etc/initcpio
@@ -32,7 +34,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth mkinitcpio initcpio quickshell keys python sh
+DATA     = hypr bash themes plymouth mkinitcpio initcpio logind sudoers quickshell keys python sh
 
 # The login screen is the package fabric-greeter (install-greeter).
 GREETER  = libexec/fabric-greeter libexec/fabric-greeter-sessions
@@ -70,12 +72,9 @@ install:
 	install -Dm644 share/applications/fabric-mimeapps.list $(USR)/share/applications/fabric-mimeapps.list
 	install -Dm644 -t $(USR)/share/wayland-sessions share/wayland-sessions/fabric.desktop
 	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
-	install -Dm644 -t $(USR)/lib/systemd/logind.conf.d system/logind.conf.d/*.conf
 	install -Dm644 -t $(USR)/lib/systemd/system system/systemd/*.service
 	install -Dm644 -t $(USR)/lib/systemd/user system/systemd-user/*.service system/systemd-user/*.timer system/systemd-user/*.target
 	install -Dm644 -t $(USR)/share/libalpm/hooks system/libalpm-hooks/*.hook
-	install -dm750 $(DESTDIR)/etc/sudoers.d
-	install -m440 -t $(DESTDIR)/etc/sudoers.d system/sudoers.d/*
 	install -Dm644 -t $(DESTDIR)/etc/profile.d system/profile.d/*.sh
 	install -Dm644 -t $(USR)/share/doc/fabric-os docs/*.md CHANGELOG.md
 	install -Dm644 -t $(USR)/share/doc/fabric-os/adr docs/adr/*.md

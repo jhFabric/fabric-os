@@ -81,7 +81,7 @@ not start that process: the shell registers Hyprland global shortcuts
 the key instead of about 55, measured on venus). A key bound on release
 (tapping META) works too.
 Hyprland binds META+SPACE to the top menu, META+ESCAPE and the power key to
-On/Off (logind ignores the key, `system/logind.conf.d/`).
+On/Off (logind ignores the key, `share/logind/`, placed by `fabric-setup`).
 
 **META+Q closes from the top down.** `fabric.dismiss()` (Lua) looks at
 Hyprland's layers: a `fabric-*` layer that holds the keyboard means the
@@ -116,7 +116,7 @@ power-on reaches Windows when Linux does not start.
 they are. *Create* is a prompt for a description; `fabric-update` takes one
 ("before update") before every upgrade. Snapper keeps the last 5. *Roll back*
 lists them (the generic `list` provider; one sudo rule,
-`system/sudoers.d/20-fabric-snapshots`, lets exactly that read-only list run
+`share/sudoers/20-fabric-snapshots`, lets exactly that read-only list run
 without a password) and, after a confirmation, runs `snapper --ambit classic
 rollback`: a writable copy of the snapshot becomes btrfs's default subvolume,
 which `/` is mounted from (no `subvol=` in fstab or on the kernel command
@@ -420,7 +420,7 @@ run with `FABRIC_THEME`, `FABRIC_THEME_MODE` and `FABRIC_PALETTE` set
 (Fabric-Userspace-Jonas themes Firefox, Thunderbird, VS Code, Claude Code and an
 Obsidian snippet there). Last, the boot splash: always the dark variant,
 through `libexec/fabric-plymouth-theme`, the one root helper
-`system/sudoers.d/21-fabric-plymouth-theme` allows without a password; it
+`share/sudoers/21-fabric-plymouth-theme` allows without a password; it
 takes five checked colours and rebuilds the boot images in the background.
 
 ### Panel keyboard conventions

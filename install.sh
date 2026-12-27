@@ -106,14 +106,10 @@ fab_step "Files from an install before v0.1 (/usr/local)"
 # Installs before v0.1 copied Fabric OS into /usr/local, which pacman does
 # not know and which comes first in PATH, so those copies would hide the
 # package's.
-# Only files no package owns are removed; the sudoers and logind files go
-# first because the package now ships them itself.
+# Only files no package owns are removed.
 legacy=(/usr/local/share/fabric /usr/local/share/doc/fabric-os
         /usr/local/share/applications/fabric-claude.desktop
-        /usr/local/share/icons/hicolor/scalable/apps/fabric-claude.svg
-        /etc/sudoers.d/20-fabric-snapshots /etc/sudoers.d/21-fabric-plymouth-theme
-        /etc/systemd/logind.conf.d/10-fabric-power-key.conf
-        /etc/systemd/logind.conf.d/20-fabric-lid-on-power.conf)
+        /usr/local/share/icons/hicolor/scalable/apps/fabric-claude.svg)
 for f in /usr/local/bin/fabric-*; do [[ -e $f ]] && legacy+=("$f"); done
 found=0
 for f in "${legacy[@]}"; do

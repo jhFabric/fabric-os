@@ -20,8 +20,10 @@
 #   numlock    num lock at that prompt on a desktop machine
 #   firewall   ufw: incoming denied, outgoing allowed
 #   network    DNS through systemd-resolved, .local names through Avahi
-#   power      power profiles
+#   power      power profiles; the power key opens the menu, a closed lid does
+#              not suspend on mains power
 #   services   printing, .local names, TRIM, Bluetooth, time sync, hardware page
+#   snapshots  the menu lists the snapshots of / without a password
 #
 # Options of a run without a command:
 #   --autologin USER   also sign USER in after boot (an encrypted disk with one
@@ -46,7 +48,7 @@ STATE=/var/lib/fabric/setup
 THEME=/usr/share/plymouth/themes/fabric
 lib=/usr/lib/fabric
 files=$lib/fabric-host-files
-MODULES=(repo greeter autologin splash numlock firewall network power services)
+MODULES=(repo greeter autologin splash numlock firewall network power services snapshots)
 
 # --- what a module keeps: STATE/MODULE/… --------------------------------------
 #   on                 the module is on
@@ -103,6 +105,18 @@ restore() {   # PATH: back to the original, unless someone changed it since
     rm -f -- "$1"
     echo "  $1: removed"
   fi
+}
+
+rule() {   # NAME: one of Fabric's sudo rules, checked before it counts
+  local to=$ETC/sudoers.d/$1
+  if cmp -s "$SHARE/sudoers/$1" "$to"; then return 0; fi
+  record "$to"
+  visudo -cqf "$SHARE/sudoers/$1" || { echo "  $to: invalid, left out"; return 0; }
+  # sudo skips names with a dot, so a half-written file is never read.
+  install -Dm440 "$SHARE/sudoers/$1" "$to.new"
+  mv -T -- "$to.new" "$to"
+  seal "$to"
+  echo "  $to"
 }
 
 unit_there() { systemctl cat "$1" >/dev/null 2>&1; }
@@ -302,7 +316,7 @@ conflict_splash() {
 }
 suggest_splash() { true; }
 old_splash() { [[ -e $ETC/mkinitcpio.conf.d/zz-fabric-plymouth.conf ]]; }
-entries() { printf '%s\n' "$BOOT/loader/entries/fabric.conf" "$BOOT/loader/entries/fabric-lts.conf"; }
+entries() { find "$BOOT/loader/entries" -maxdepth 1 -name '*.conf' 2>/dev/null | sort; }
 SPLASH_FILES=("$ETC/mkinitcpio.conf.d/zz-fabric-plymouth.conf" "$ETC/systemd/system/plymouth-quit.service.d/fabric-retain-splash.conf")
 adopt_splash() {
   local f
@@ -352,11 +366,12 @@ on_splash() {
     "$files" splash
     if [[ $(sum "$f") != "$before" ]]; then record "$f" "$tmp"; seal "$f"; fi
   done < <(entries)
+  rule 21-fabric-plymouth-theme
 }
 off_splash() {
   local f theme
   while IFS= read -r f; do restore "$f"; done < <(entries)
-  for f in "${SPLASH_FILES[@]}"; do restore "$f"; done
+  for f in "${SPLASH_FILES[@]}" "$ETC/sudoers.d/21-fabric-plymouth-theme"; do restore "$f"; done
   systemctl daemon-reload
   restore "$ETC/plymouth/plymouthd.conf"
   if [[ $(plymouth-set-default-theme) == fabric ]]; then
@@ -529,8 +544,25 @@ conflict_power() {
 suggest_power() { true; }
 old_power() { [[ -n ${old_machine:-} ]] && unit_enabled power-profiles-daemon.service; }
 adopt_power() { note units/power-profiles-daemon.service unknown; }
-on_power() { unit_on power-profiles-daemon.service --now; }
-off_power() { units_back --now; }
+LOGIND=(10-fabric-power-key.conf 20-fabric-lid-on-power.conf)
+# logind reads its configuration again on SIGHUP; no restart, no logout.
+reload_logind() { systemctl kill -s HUP systemd-logind 2>/dev/null || true; }
+on_power() {
+  local f changed=0
+  unit_on power-profiles-daemon.service --now
+  for f in "${LOGIND[@]}"; do
+    if cmp -s "$SHARE/logind/$f" "$ETC/systemd/logind.conf.d/$f"; then continue; fi
+    put "$SHARE/logind/$f" "$ETC/systemd/logind.conf.d/$f"
+    changed=1
+  done
+  (( ! changed )) || reload_logind
+}
+off_power() {
+  local f
+  units_back --now
+  for f in "${LOGIND[@]}"; do restore "$ETC/systemd/logind.conf.d/$f"; done
+  reload_logind
+}
 
 conflict_services() { :; }
 suggest_services() { true; }
@@ -557,6 +589,13 @@ on_services() {
 }
 off_services() { units_back --now; }
 
+conflict_snapshots() { [[ -e $ETC/snapper/configs/root ]] || echo "snapper has no configuration for /"; }
+suggest_snapshots() { true; }
+old_snapshots() { false; }
+adopt_snapshots() { :; }
+on_snapshots() { rule 20-fabric-snapshots; }
+off_snapshots() { restore "$ETC/sudoers.d/20-fabric-snapshots"; }
+
 # --- commands -------------------------------------------------------------------
 
 title() {
@@ -570,6 +609,7 @@ title() {
     network) echo "Name resolution: systemd-resolved, one mDNS stack (Avahi)" ;;
     power) echo "Power profiles" ;;
     services) echo "System services" ;;
+    snapshots) echo "Snapshots in the menu" ;;
   esac
 }
 
@@ -630,7 +670,7 @@ status() {
 known() { [[ " ${MODULES[*]} " == *" $1 "* ]] || fab_die "no module '$1' (there are: ${MODULES[*]})"; }
 
 command=run autologin="" autologin_given=0 all=0 names=() skip=()
-case ${1:-} in status|apply|revert|adopt) command=$1; shift ;; esac
+case ${1:-} in status|apply|revert|adopt|carry) command=$1; shift ;; esac
 while (( $# )); do
   case $command:$1 in
     *:-h|*:--help) fab_usage 0 ;;
@@ -706,6 +746,28 @@ case $command in
     for m in "${names[@]}"; do switch_off "$m"; done
     if (( all )); then rm -rf -- "${STATE:?}"; fi ;;
   adopt) ;;
+  carry)
+    # Not for people: the package's upgrade script. Until r368 the logind files
+    # and sudo rules came with the package; a machine that had them keeps what
+    # they did, now through its modules. No service changes.
+    for m in power splash snapshots; do
+      if ! is_on "$m"; then
+        case $m in
+          power) M=power; note units/power-profiles-daemon.service unknown ;;
+          splash) continue ;;
+          snapshots) [[ -z $(conflict_snapshots) ]] || continue ;;
+        esac
+      fi
+      M=$m
+      mkdir -p "$STATE/$m"
+      chmod 755 "$STATE" "$STATE/$m"
+      : >"$STATE/$m/on"
+      case $m in
+        power) for f in "${LOGIND[@]}"; do put "$SHARE/logind/$f" "$ETC/systemd/logind.conf.d/$f"; done; reload_logind ;;
+        splash) rule 21-fabric-plymouth-theme ;;
+        snapshots) rule 20-fabric-snapshots ;;
+      esac
+    done ;;
 esac
 
 if (( rebuild )); then
