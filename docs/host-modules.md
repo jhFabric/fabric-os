@@ -54,8 +54,10 @@ The `.pre-fabric` copies beside changed files stay ([recovery](backup-safety.md)
 1. As each user, outside the Fabric session: `fabric-user-init --remove`.
 2. `sudo fabric-setup revert --all`. Then enable another login screen, or the
    machine starts to a text login.
-3. `sudo pacman -Rns` with `fabric-os`, `fabric-greeter` and the plugins
-   (`pacman -Qq | grep ^fabric-`).
+3. `sudo pacman -Rn $(pacman -Qq | grep ^fabric-)` removes the system, the login
+   screen and the plugins. Not `-Rns`: that also takes everything that came as
+   a dependency, NetworkManager for example. `pacman -Qdt` lists what is left
+   over; keep what you use with `sudo pacman -D --asexplicit NAME`.
 
 What stays: `~/.config/fabric`, the user's state, the colours in other apps and
 the keyring.
