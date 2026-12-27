@@ -1,177 +1,182 @@
 #!/usr/bin/env bash
 #
-# fabric-setup — switch an Arch system over to Fabric OS (run as root).
+# fabric-setup — what Fabric OS changes on the machine itself, in modules.
 #
-#   sudo fabric-setup [--autologin USER | --no-autologin] [--no-firewall] [--no-splash]
+#   fabric-setup status              every module: on, off, or why it cannot be
+#   sudo fabric-setup                first run: the suggested modules; later
+#                                    runs: the modules that are on, once more
+#   sudo fabric-setup apply MODULE…  switch modules on
+#   sudo fabric-setup revert MODULE… switch them off: the files and services as
+#                                    they were before (--all: every module, the
+#                                    first step of removing Fabric OS)
+#   sudo fabric-setup adopt          record what an older fabric-setup did as
+#                                    modules (every other command does it first)
 #
-# The package only puts files in place; it enables nothing (Arch's rule).
-# This command is the one deliberate fab_step that does: ./install.sh runs it
-# once, a package update never does. Running it again changes nothing that
-# is already set up. See docs/backup-safety.md for versioned file backups and recovery limits.
+# Modules:
+#   repo       pacman: the signed [fabric] repository
+#   greeter    greetd with Fabric's login screen, start into the desktop
+#   autologin  sign one user in after boot
+#   splash     Plymouth with the prompt for the disk password
+#   numlock    num lock at that prompt on a desktop machine
+#   firewall   ufw: incoming denied, outgoing allowed
+#   network    DNS through systemd-resolved, .local names through Avahi
+#   power      power profiles
+#   services   printing, .local names, TRIM, Bluetooth, time sync, hardware page
 #
-#   --autologin USER   greetd signs USER in after boot (meant for a system
-#                      whose disk is encrypted: the disk password is the
-#                      login)
-#   --no-autologin     greetd asks for user and password
-#                      Without either, a run keeps what /etc/greetd/config.toml
-#                      has now (a fresh system: no autologin).
-#   --no-firewall      leave ufw alone
-#   --no-splash        leave Plymouth, the initramfs and the boot entries alone
-#   --no-repo          leave pacman without the [fabric] repository (Fabric OS
-#                      is then updated only from a checkout: ./install.sh --update)
+# Options of a run without a command:
+#   --autologin USER   also sign USER in after boot (an encrypted disk with one
+#                      user only: the disk password is the login)
+#   --no-autologin     ask for user and password. Without either, the present
+#                      choice stays.
+#   --no-firewall, --no-splash, --no-repo
+#                      leave these modules out (--no-splash: numlock too)
+#
+# The package only puts files in place; it enables nothing (Arch's rule), and
+# a package update never runs this command. Each module keeps the state from
+# before in /var/lib/fabric/setup/MODULE. A service that was switched off by
+# hand stays off. See docs/host-modules.md.
 set -euo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
+ETC=/etc
+BOOT=/boot
+SYS=/sys
 SHARE=/usr/share/fabric
-autologin="" autologin_given=0 firewall=1 splash=1 repo=1
-while (( $# )); do
-  case $1 in
-    --autologin) autologin=${2:?--autologin needs a user}; autologin_given=1; shift ;;
-    --no-autologin) autologin=""; autologin_given=1 ;;
-    --no-firewall) firewall=0 ;;
-    --no-splash) splash=0 ;;
-    --no-repo) repo=0 ;;
-    -h|--help) fab_usage 0 ;;
-    *) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;
-  esac
-  shift
-done
-(( EUID == 0 )) || { echo "fabric-setup: run as root (sudo fabric-setup)" >&2; exit 1; }
-umask 022
-[[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
-
+STATE=/var/lib/fabric/setup
+THEME=/usr/share/plymouth/themes/fabric
 lib=/usr/lib/fabric
 files=$lib/fabric-host-files
-put() { "$files" put "$1" "$2"; }
-exec 9>/run/fabric-setup.lock
-flock -n 9 || { echo "fabric-setup already running" >&2; exit 1; }
+MODULES=(repo greeter autologin splash numlock firewall network power services)
 
-fab_step "Login: greetd into Hyprland (through uwsm)"
-tmp=$(mktemp)
-trap 'rm -f "$tmp"' EXIT
-if (( ! autologin_given )) && [[ -f /etc/greetd/config.toml ]]; then
-  # A re-run keeps the current choice: the user of [initial_session], if any.
-  autologin=$(awk '/^\[/ { s = ($0 == "[initial_session]") }
-                   s && /^user[[:space:]]*=/ { gsub(/^[^"]*"|".*$/, ""); print; exit }' /etc/greetd/config.toml)
-  if [[ -n $autologin ]] && ! id "$autologin" >/dev/null 2>&1; then
-    echo "  autologin user $autologin no longer exists: dropped"; autologin=""
-  fi
-  if [[ -n $autologin ]]; then echo "  keeping the autologin of $autologin (--no-autologin drops it)"; fi
-fi
-if [[ -n $autologin ]]; then
-  id "$autologin" >/dev/null 2>&1 || { echo "fabric-setup: no user $autologin" >&2; exit 1; }
-  sed "s/@USER@/$autologin/" "$SHARE/greetd/config.toml" >"$tmp"
-else
-  # Without autologin only the greeter: drop the [initial_session] block.
-  sed '/^\[initial_session\]/,/^$/d' "$SHARE/greetd/config.toml" >"$tmp"
-fi
-# greetd reads its configuration once, when it starts; restarting it would end
-# the running session, so a change waits for the next boot.
-if ! cmp -s "$tmp" /etc/greetd/config.toml; then
-  put "$tmp" /etc/greetd/config.toml
-  systemctl is-active -q greetd.service && echo "  greetd reads it at the next boot (the running greetd keeps the old one)"
-fi
-systemctl enable -q greetd.service
-previous=$(systemctl get-default)
-if [[ $previous != graphical.target ]]; then
-  "$files" backup /etc/systemd/system/default.target
-  systemctl set-default graphical.target
-fi
-echo "  greetd enabled${autologin:+, autologin: $autologin}"
+# --- what a module keeps: STATE/MODULE/… --------------------------------------
+#   on                 the module is on
+#   files/PATH         the file as it was before (absent/PATH: there was none)
+#   written/PATH       checksum of what Fabric wrote
+#   units/UNIT         systemctl is-enabled before; "unknown" when adopted
+#   values/NAME        any other earlier value
+#   complete           (in STATE itself) the first run went through
+M=        # the module at work
+asked=0   # 1: switched on by name, so a service switched off by hand comes back
 
-fab_step "System services"
-# Printing (socket-activated), mDNS for printers and .local names, DNS
-# through systemd-resolved, power profiles, weekly TRIM, Bluetooth, time
-# sync; USB printers over IPP and logiops when they are installed; the
-# hardware page of Menu › Knowledge, written at every boot. A unit whose package
-# is missing is skipped.
-for u in cups.socket avahi-daemon.service systemd-resolved.service power-profiles-daemon.service \
-         fstrim.timer bluetooth.service systemd-timesyncd.service ipp-usb.service logid.service \
-         fabric-hardware.service; do
-  if systemctl cat "$u" >/dev/null 2>&1; then systemctl enable --now -q "$u" && echo "  $u"; fi
-done
-if [[ $(readlink /etc/resolv.conf) != *stub-resolv.conf ]]; then
-  "$files" backup /etc/resolv.conf
-  ln -sfT ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-fi
+is_on() { [[ -e $STATE/$1/on ]]; }
+note() {   # KIND/NAME VALUE: kept from the first time, never overwritten
+  local f=$STATE/$M/$1
+  [[ -e $f ]] && return 0
+  mkdir -p "$(dirname "$f")"
+  printf '%s\n' "$2" >"$f"
+}
+noted() { cat "$STATE/$M/$1" 2>/dev/null || true; }
+sum() { [[ -f $1 && ! -L $1 ]] && sha256sum <"$1" | cut -d' ' -f1; }
 
-fab_step "Name resolution: one mDNS stack (Avahi), no LLMNR"
-# Avahi and systemd-resolved both answered mDNS: Avahi warned about "another
-# mDNS stack" and the host appeared on the network as <host>-2. Avahi stays
-# (CUPS finds printers through it) and nss-mdns resolves .local names;
-# resolved does unicast DNS only. LLMNR is off: on a shared network anyone
-# can answer its name queries.
-printf '%s\n' "# Fabric OS (fabric-setup): mDNS through Avahi, no LLMNR." \
-  "[Resolve]" "MulticastDNS=no" "LLMNR=no" >"$tmp"
-changed=0
-cmp -s "$tmp" /etc/systemd/resolved.conf.d/fabric.conf || changed=1
-put "$tmp" /etc/systemd/resolved.conf.d/fabric.conf
-if ! grep -Eq '^hosts:.*mdns' /etc/nsswitch.conf; then
-  # Arch's line with mdns_minimal before resolve: .local names go to Avahi,
-  # everything else on as before.
-  if grep -Eq '^hosts:.*[[:space:]]resolve([[:space:]]|$)' /etc/nsswitch.conf; then
-    sed -E '/^hosts:/ s/[[:space:]]resolve([[:space:]]|$)/ mdns_minimal [NOTFOUND=return] resolve\1/' /etc/nsswitch.conf >"$tmp"
+record() {   # PATH [ORIGINAL]: keep the file as it is now, or a known original
+  local kept=$STATE/$M/files$1 absent=$STATE/$M/absent$1 source=${2:-$1}
+  [[ -e $kept || -L $kept || -e $absent ]] && return 0
+  if [[ -e $source || -L $source ]]; then
+    mkdir -p "$(dirname "$kept")"
+    cp -aT -- "$source" "$kept.new"
+    mv -T -- "$kept.new" "$kept"
   else
-    sed -E '/^hosts:/ s/^hosts:[[:space:]]*/hosts: mdns_minimal [NOTFOUND=return] /' /etc/nsswitch.conf >"$tmp"
+    mkdir -p "$(dirname "$absent")"
+    : >"$absent"
   fi
-  put "$tmp" /etc/nsswitch.conf
-  changed=1
-fi
-(( changed )) && systemctl try-restart systemd-resolved.service && echo "  systemd-resolved restarted"
+}
+seal() {   # PATH: what is there now is what Fabric wrote
+  [[ -f $1 ]] || return 0
+  mkdir -p "$(dirname "$STATE/$M/written$1")"
+  sum "$1" >"$STATE/$M/written$1"
+}
+put() { record "$2"; "$files" put "$1" "$2"; seal "$2"; }
 
-if (( firewall )) && command -v ufw >/dev/null; then
-  fab_step "Firewall (ufw): incoming denied, outgoing allowed"
-  # SSH stays reachable from the local network only while sshd is enabled
-  # (fabric-ssh-firewall; Menu › Setup › Security › SSHD adds and removes
-  # that rule later).
-  ufw default deny incoming >/dev/null
-  ufw default allow outgoing >/dev/null
-  if systemctl is-enabled -q sshd.service 2>/dev/null; then
-    fabric-ssh-firewall on | sed 's/^/  /' || true
+restore() {   # PATH: back to the original, unless someone changed it since
+  local kept=$STATE/$M/files$1 written
+  written=$(noted "written$1")
+  if [[ -n $written && ( -e $1 || -L $1 ) && $(sum "$1") != "$written" ]]; then
+    echo "  $1: changed since, left as it is"
+    return 0
   fi
-  # LAN multicast (router IGMP queries, Syncthing and SSDP discovery, LLMNR)
-  # stays dropped like everything unasked, but without a log line each: ufw
-  # already does this for broadcast; it flooded the journal with thousands of
-  # [UFW BLOCK] lines a day.
-  for f in /etc/ufw/after.rules:ufw:"-m addrtype --dst-type MULTICAST" \
-           /etc/ufw/after6.rules:ufw6:"-d ff00::/8"; do
-    file=${f%%:*} rest=${f#*:}; chain=${rest%%:*} match=${rest#*:}
-    [[ -f $file ]] && ! grep -q 'Fabric OS: no log for multicast' "$file" || continue
-    awk -v line="-A $chain-after-input $match -j $chain-skip-to-policy-input" '
-      /^COMMIT$/ && !done { print "# Fabric OS: no log for multicast (fabric-setup)"; print line; done = 1 }
-      { print }' "$file" >"$tmp"
-    put "$tmp" "$file"
-    echo "  $file: multicast dropped without logging"
+  if [[ -e $kept || -L $kept ]]; then
+    # Beside the target first, so the file is never half-written.
+    cp -aT -- "$kept" "$1.fabric-setup"
+    mv -T -- "$1.fabric-setup" "$1"
+    echo "  $1: restored"
+  elif [[ -e $STATE/$M/absent$1 && ( -e $1 || -L $1 ) ]]; then
+    rm -f -- "$1"
+    echo "  $1: removed"
+  fi
+}
+
+unit_there() { systemctl cat "$1" >/dev/null 2>&1; }
+unit_enabled() { systemctl is-enabled -q "$1" 2>/dev/null; }
+unit_on() {   # UNIT [--now]
+  local before
+  unit_there "$1" || return 0
+  if (( ! asked )) && [[ -e $STATE/$M/units/$1 ]] && ! unit_enabled "$1"; then
+    echo "  $1: switched off since, left off"
+    return 0
+  fi
+  before=$(systemctl is-enabled "$1" 2>/dev/null || true)
+  note "units/$1" "${before:-disabled}"
+  systemctl enable -q ${2:+"$2"} "$1"
+  echo "  $1"
+}
+units_back() {   # [--now]: disable what this module enabled
+  local f u
+  for f in "$STATE/$M/units/"*; do
+    [[ -e $f ]] || continue
+    u=${f##*/}
+    unit_enabled "$u" || continue
+    case $(<"$f") in
+      enabled*|static|alias|indirect) ;;
+      unknown) echo "  $u: on, perhaps from before Fabric OS; left on" ;;
+      *) systemctl disable -q ${1:+"$1"} "$u"; echo "  $u: off" ;;
+    esac
   done
-  ufw --force enable >/dev/null
-  ufw reload >/dev/null
-  systemctl enable -q ufw.service
-  ufw status | sed 's/^/  /'
-fi
+}
 
-fab_step "pacman: colour and the Pac-Man progress bar"
-# pacman.conf has no drop-in folder for [options], so the two lines go into
-# /etc/pacman.conf itself: Color uncommented, ILoveCandy added after it.
-conf=/etc/pacman.conf
-if [[ -f $conf ]] && ! { grep -qE '^Color([[:space:]]|$)' "$conf" && grep -qE '^ILoveCandy([[:space:]]|$)' "$conf"; }; then
-  awk '
-    /^\[/ { if (opts && !done) { print "Color"; print "ILoveCandy"; done = 1 }
-            opts = ($0 == "[options]") }
-    opts && /^#?[[:space:]]*Color([[:space:]]|$)/ { next }
-    opts && /^ILoveCandy([[:space:]]|$)/ { next }
-    { print }
-    opts && /^\[options\]$/ { print "Color"; print "ILoveCandy"; done = 1 }
-  ' "$conf" > "$tmp"
-  put "$tmp" "$conf"
-  echo "  $conf: Color, ILoveCandy"
-fi
+# --- the machine ----------------------------------------------------------------
+hooks() {   # mkinitcpio's effective HOOKS
+  (
+    set +eu
+    HOOKS=()
+    # shellcheck disable=SC1090,SC1091
+    . "$ETC/mkinitcpio.conf"
+    for f in "$ETC"/mkinitcpio.conf.d/*.conf; do
+      # shellcheck disable=SC1090
+      [[ -f $f ]] && . "$f"
+    done
+    echo " ${HOOKS[*]} "
+  ) 2>/dev/null
+}
+encrypted_root() {
+  local src
+  src=$(findmnt -no SOURCE / | sed 's/\[.*//')
+  [[ $(lsblk -nso TYPE "$src" 2>/dev/null) == *crypt* ]]
+}
+people() { getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }'; }
+login_user() {   # the user of greetd's [initial_session], if any
+  awk '/^\[/ { s = ($0 == "[initial_session]") }
+       s && /^user[[:space:]]*=/ { gsub(/^[^"]*"|".*$/, ""); print; exit }' "$ETC/greetd/config.toml" 2>/dev/null || true
+}
+desktop_machine() {
+  case $(cat "$ETC/fabric/numlock" 2>/dev/null) in on) return 0 ;; off) return 1 ;; esac
+  case $(cat "$SYS/class/dmi/id/chassis_type" 2>/dev/null) in 3|4|5|6|7|13|15|16|24|35|36) return 0 ;; esac
+  return 1
+}
+rebuild=0
 
-if (( repo )); then
-  fab_step "pacman: the Fabric OS repository [fabric]"
-  # Fabric OS and its plugins are updated like every other package: CI builds
-  # them from main and publishes a signed repository as the GitHub release
-  # "repo" (ADR 0009). The signing key ships in this package; it is added to
-  # pacman's keyring and signed locally, so pacman trusts exactly it.
+# --- modules: conflict_M prints why it cannot be switched on, suggest_M is true
+# when a first run takes it, old_M when an older fabric-setup did it, adopt_M
+# records that, on_M and off_M do the work ---------------------------------------
+
+conflict_repo() { :; }
+suggest_repo() { true; }
+old_repo() { grep -qx '\[fabric\]' "$ETC/pacman.conf" 2>/dev/null; }
+adopt_repo() { :; }
+on_repo() {
+  # CI builds Fabric OS and its plugins from main and publishes a signed
+  # repository as the GitHub release "repo" (ADR 0009). The signing key ships
+  # in this package; pacman's keyring gets it, signed locally.
+  local fpr conf=$ETC/pacman.conf
   fpr=$(<"$SHARE/keys/repo.fingerprint")
   if ! pacman-key --list-keys "$fpr" &>/dev/null; then
     pacman-key --add "$SHARE/keys/repo.asc" &>/dev/null
@@ -182,71 +187,535 @@ if (( repo )); then
     cat "$conf" >"$tmp"
     printf '\n[fabric]\nSigLevel = Required DatabaseRequired\nServer = %s\n' \
       https://github.com/jhFabric/fabric-os/releases/download/repo >>"$tmp"
-    put "$tmp" "$conf"
+    "$files" put "$tmp" "$conf"
     echo "  $conf: [fabric]"
   fi
-  # The section alone leaves every pacman -S failing with "could not find
-  # database": the [fabric] database must exist first. Fetch only that
-  # database when it is missing — never core or extra (a lone refresh of
-  # them risks a partial upgrade) and never a package. A user-adjusted
-  # [fabric] section keeps its Server and SigLevel; on failure the helper
-  # names problem and remedy in one line and setup continues (the next run
-  # retries, because the database is still missing).
+  # Without its database every pacman -S fails. The helper fetches only that
+  # one, never core or extra (a partial upgrade), names a problem in one line
+  # and setup goes on; the next run tries again.
   "$lib/fabric-repo-sync" "$conf" || true
-fi
+}
+off_repo() {
+  local fpr conf=$ETC/pacman.conf
+  # Only the section goes: the rest of the file may have changed since.
+  awk '/^\[/ { skip = ($0 == "[fabric]") }
+       skip { next }
+       /^[[:space:]]*$/ { blank = blank $0 "\n"; next }
+       { printf "%s", blank; blank = ""; print }' "$conf" >"$tmp"
+  "$files" put "$tmp" "$conf"
+  echo "  $conf: [fabric] removed"
+  fpr=$(<"$SHARE/keys/repo.fingerprint")
+  pacman-key --delete "$fpr" &>/dev/null && echo "  pacman keyring: key $fpr removed" || true
+}
 
-fab_step "logind: Fabric's drop-ins (/usr/lib/systemd/logind.conf.d)"
-# Power key → system menu; closing the lid on mains power does not suspend.
-# logind reads its configuration again on SIGHUP; no restart, no logout.
-systemctl kill -s HUP systemd-logind 2>/dev/null && echo "  reloaded"
+conflict_greeter() {
+  local dm
+  [[ -x $lib/fabric-greeter ]] || { echo "the package fabric-greeter is not installed"; return; }
+  dm=$(readlink "$ETC/systemd/system/display-manager.service" 2>/dev/null || true)
+  dm=${dm##*/}
+  if [[ -n $dm && $dm != greetd.service ]]; then
+    echo "${dm%.service} is the login screen here (it offers the session Fabric)"
+  elif [[ -n $dm ]] && ! grep -q 'Fabric OS\|/usr/lib/fabric/' "$ETC/greetd/config.toml" 2>/dev/null; then
+    echo "greetd is in use with a configuration of its own"
+  fi
+}
+suggest_greeter() { true; }
+old_greeter() { unit_enabled greetd.service && grep -q 'Fabric OS\|/usr/lib/fabric/' "$ETC/greetd/config.toml" 2>/dev/null; }
+adopt_greeter() {
+  local first=$ETC/greetd/config.toml.pre-fabric
+  # The first copy can be Fabric's own from an earlier version.
+  if grep -qs 'Fabric OS\|/usr/lib/fabric/' "$first"; then first=/nonexistent; fi
+  record "$ETC/greetd/config.toml" "$first"
+  seal "$ETC/greetd/config.toml"
+  note units/greetd.service disabled
+}
+greetd_config() {   # USER or "": write greetd's configuration
+  if [[ -n $1 ]]; then
+    sed "s/@USER@/$1/" "$SHARE/greetd/config.toml" >"$tmp"
+  else
+    sed '/^\[initial_session\]/,/^$/d' "$SHARE/greetd/config.toml" >"$tmp"
+  fi
+  # greetd reads it once, when it starts; restarting it would end the session.
+  if ! cmp -s "$tmp" "$ETC/greetd/config.toml"; then
+    put "$tmp" "$ETC/greetd/config.toml"
+    systemctl is-active -q greetd.service && echo "  greetd reads it at the next boot (the running greetd keeps the old one)"
+  fi
+  return 0
+}
+on_greeter() {
+  local user previous
+  user=$(login_user)
+  if [[ -n $user ]] && ! id "$user" >/dev/null 2>&1; then
+    echo "  autologin user $user no longer exists: dropped"
+    user=""
+  fi
+  greetd_config "$user"
+  unit_on greetd.service
+  previous=$(systemctl get-default)
+  if [[ $previous != graphical.target ]]; then
+    note values/target "$previous"
+    systemctl set-default -q graphical.target
+  fi
+}
+off_greeter() {
+  local target
+  if is_on autologin; then rm -rf -- "${STATE:?}/autologin"; fi
+  units_back   # not --now: greetd carries the running session
+  restore "$ETC/greetd/config.toml"
+  target=$(noted values/target)
+  if [[ -n $target && $(systemctl get-default) == graphical.target ]]; then
+    systemctl set-default -q "$target"
+    echo "  starts into $target"
+  fi
+}
 
-rebuild=0
-if (( splash )) && command -v plymouth-set-default-theme >/dev/null; then
-  fab_step "Boot splash: Plymouth with the LUKS prompt"
-  # The theme folder is generated, not shipped: a colour theme change
-  # recolours it (fabric-theme → /usr/lib/fabric/fabric-plymouth-theme).
-  # Here it gets the shipped colours the first time.
-  theme=/usr/share/plymouth/themes/fabric
+conflict_autologin() {
+  local n
+  if ! is_on greeter && [[ -n $(conflict_greeter) ]]; then echo "needs the module greeter"; return; fi
+  encrypted_root || { echo "the disk is not encrypted: anyone could switch the machine on and use it"; return; }
+  n=$(people | wc -l)
+  if ((n > 1)); then echo "$n people use this machine"; fi
+}
+suggest_autologin() { false; }
+old_autologin() { old_greeter && [[ -n $(login_user) ]]; }
+adopt_autologin() { :; }
+on_autologin() {
+  local user=${autologin:-$(login_user)}
+  user=${user:-${SUDO_USER:-}}
+  id "$user" >/dev/null 2>&1 || fab_die "autologin: no user '$user' (fabric-setup --autologin USER)"
+  M=greeter
+  greetd_config "$user"
+  M=autologin
+  echo "  $user"
+}
+off_autologin() { if is_on greeter; then M=greeter; greetd_config ""; M=autologin; fi; }
+
+conflict_splash() {
+  local h theme
+  command -v plymouth-set-default-theme >/dev/null || { echo "plymouth is not installed"; return; }
+  h=$(hooks)
+  [[ $h != *" sd-encrypt "* ]] || { echo "the boot image unlocks the disk with sd-encrypt"; return; }
+  [[ $h == *" encrypt "* || $h == *" encryptssh "* ]] || { echo "no disk password at boot"; return; }
+  [[ -d $BOOT/loader/entries ]] || { echo "the boot loader is not systemd-boot"; return; }
+  theme=$(plymouth-set-default-theme 2>/dev/null || true)
+  case $theme in ""|fabric|bgrt|spinner|text|details) ;; *) echo "Plymouth has the theme $theme" ;; esac
+}
+suggest_splash() { true; }
+old_splash() { [[ -e $ETC/mkinitcpio.conf.d/zz-fabric-plymouth.conf ]]; }
+entries() { printf '%s\n' "$BOOT/loader/entries/fabric.conf" "$BOOT/loader/entries/fabric-lts.conf"; }
+SPLASH_FILES=("$ETC/mkinitcpio.conf.d/zz-fabric-plymouth.conf" "$ETC/systemd/system/plymouth-quit.service.d/fabric-retain-splash.conf")
+adopt_splash() {
+  local f
+  for f in "${SPLASH_FILES[@]}"; do record "$f" /nonexistent; seal "$f"; done
+  # An entry without a copy had "quiet splash" from the start.
+  while IFS= read -r f; do
+    [[ -f $f && -f $f.pre-fabric ]] || continue
+    record "$f" "$f.pre-fabric"; seal "$f"
+  done < <(entries)
+}
+plymouth_theme() {   # its tool leaves a copy "plymouthd.confe" behind
+  local copy=$ETC/plymouth/plymouthd.confe had=0
+  if [[ -e $copy ]]; then had=1; fi
+  plymouth-set-default-theme "$1"
+  (( had )) || rm -f -- "$copy"
+}
+on_splash() {
+  local f theme before
+  # The theme folder is generated, not shipped: a colour theme change recolours
+  # it (fabric-plymouth-theme). Here it gets the shipped colours the first time.
   for f in fabric.plymouth fabric.script logo.png entry.png bullet.png; do
-    [[ -e $theme/$f ]] || { put "$SHARE/plymouth/$f" "$theme/$f"; rebuild=1; }
+    [[ -e $THEME/$f ]] || { "$files" put "$SHARE/plymouth/$f" "$THEME/$f"; rebuild=1; }
   done
-  if [[ $(plymouth-set-default-theme) != fabric ]]; then
-    "$files" backup /etc/plymouth/plymouthd.conf
-    "$files" backup /usr/share/plymouth/themes/default.plymouth
-    plymouth-set-default-theme fabric
+  theme=$(plymouth-set-default-theme)
+  if [[ $theme != fabric ]]; then
+    note values/theme "$theme"
+    record "$ETC/plymouth/plymouthd.conf"
+    plymouth_theme fabric
+    seal "$ETC/plymouth/plymouthd.conf"
     rebuild=1
   fi
-  dropin=/etc/mkinitcpio.conf.d/zz-fabric-plymouth.conf
-  if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"; then
-    put "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "$dropin"
+  if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "${SPLASH_FILES[0]}"; then
+    put "$SHARE/mkinitcpio/zz-fabric-plymouth.conf" "${SPLASH_FILES[0]}"
     rebuild=1
   fi
   # No text between the disk password and the desktop: Plymouth leaves its
   # last frame when it quits, and tty1's text cursor is hidden.
-  dropin=/etc/systemd/system/plymouth-quit.service.d/fabric-retain-splash.conf
-  if ! cmp -s "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin"; then
-    put "$SHARE/greetd/plymouth-quit-retain.conf" "$dropin"
+  if [[ -f $SHARE/greetd/plymouth-quit-retain.conf ]] &&
+     ! cmp -s "$SHARE/greetd/plymouth-quit-retain.conf" "${SPLASH_FILES[1]}"; then
+    put "$SHARE/greetd/plymouth-quit-retain.conf" "${SPLASH_FILES[1]}"
     systemctl daemon-reload
   fi
-  "$files" splash
-fi
-
-fab_step "Num lock at the boot's password prompt (on a desktop chassis)"
-# The initcpio hook fabric-numlock, before plymouth and encrypt; it follows
-# the chassis, or /etc/fabric/numlock ("on" or "off"). Busybox images only.
-placed=$(/usr/lib/fabric/fabric-initcpio-sync fabric-numlock)
-[[ -z $placed ]] || { echo "$placed"; rebuild=1; }
-dropin=/etc/mkinitcpio.conf.d/zz-fabric-numlock.conf
-if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"; then
-  put "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$dropin"
+  while IFS= read -r f; do
+    [[ -f $f ]] || continue
+    cat "$f" >"$tmp"
+    before=$(sum "$f")
+    "$files" splash
+    if [[ $(sum "$f") != "$before" ]]; then record "$f" "$tmp"; seal "$f"; fi
+  done < <(entries)
+}
+off_splash() {
+  local f theme
+  while IFS= read -r f; do restore "$f"; done < <(entries)
+  for f in "${SPLASH_FILES[@]}"; do restore "$f"; done
+  systemctl daemon-reload
+  restore "$ETC/plymouth/plymouthd.conf"
+  if [[ $(plymouth-set-default-theme) == fabric ]]; then
+    theme=$(noted values/theme)
+    plymouth_theme "${theme:-bgrt}"
+    echo "  Plymouth theme: ${theme:-bgrt}"
+  fi
+  rm -rf -- "$THEME"
   rebuild=1
+}
+
+conflict_numlock() {
+  local h
+  h=$(hooks)
+  [[ $h == *" encrypt "* || $h == *" encryptssh "* ]] || echo "no disk password from a busybox boot image"
+}
+suggest_numlock() { desktop_machine; }
+NUMLOCK=$ETC/mkinitcpio.conf.d/zz-fabric-numlock.conf
+old_numlock() { [[ -e $NUMLOCK ]]; }
+adopt_numlock() { record "$NUMLOCK" /nonexistent; seal "$NUMLOCK"; }
+on_numlock() {
+  # The initcpio hook fabric-numlock, before plymouth and encrypt; it follows
+  # the chassis, or /etc/fabric/numlock ("on" or "off").
+  local placed
+  placed=$("$lib/fabric-initcpio-sync" fabric-numlock)
+  [[ -z $placed ]] || { echo "$placed"; rebuild=1; }
+  if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$NUMLOCK"; then
+    put "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$NUMLOCK"
+    rebuild=1
+  fi
+}
+off_numlock() {
+  restore "$NUMLOCK"
+  [[ -e $NUMLOCK ]] || rm -f -- "$ETC"/initcpio/{install,hooks}/fabric-numlock
+  rebuild=1
+}
+
+conflict_firewall() {
+  local u
+  command -v ufw >/dev/null || { echo "ufw is not installed"; return; }
+  for u in firewalld nftables iptables ip6tables; do
+    if unit_enabled "$u.service" || systemctl is-active -q "$u.service" 2>/dev/null; then
+      echo "$u is the firewall here"; return
+    fi
+  done
+}
+suggest_firewall() { true; }
+UFW_NOTE='# Fabric OS: no log for multicast (fabric-setup)'
+old_firewall() { unit_enabled ufw.service && grep -qsF 'Fabric OS: no log for multicast' "$ETC/ufw/after.rules"; }
+adopt_firewall() { note units/ufw.service disabled; }
+on_firewall() {
+  # SSH stays reachable from the local network only while sshd is enabled
+  # (fabric-ssh-firewall; Menu › Setup › Security › SSHD changes it later).
+  local f file rest chain match
+  ufw default deny incoming >/dev/null
+  ufw default allow outgoing >/dev/null
+  if unit_enabled sshd.service; then fabric-ssh-firewall on | sed 's/^/  /' || true; fi
+  # LAN multicast (IGMP, Syncthing and SSDP discovery, LLMNR) stays dropped,
+  # but without a log line each: thousands of [UFW BLOCK] lines a day.
+  for f in after.rules:ufw:"-m addrtype --dst-type MULTICAST" after6.rules:ufw6:"-d ff00::/8"; do
+    file=$ETC/ufw/${f%%:*} rest=${f#*:}; chain=${rest%%:*} match=${rest#*:}
+    [[ -f $file ]] && ! grep -qF 'Fabric OS: no log for multicast' "$file" || continue
+    awk -v note="$UFW_NOTE" -v line="-A $chain-after-input $match -j $chain-skip-to-policy-input" '
+      /^COMMIT$/ && !done { print note; print line; done = 1 }
+      { print }' "$file" >"$tmp"
+    "$files" put "$tmp" "$file"
+    echo "  $file: multicast dropped without logging"
+  done
+  if (( ! asked )) && [[ -e $STATE/$M/units/ufw.service ]] && ! unit_enabled ufw.service; then
+    echo "  ufw: switched off since, left off"
+    return 0
+  fi
+  unit_on ufw.service
+  ufw --force enable >/dev/null
+  ufw reload >/dev/null
+  ufw status | sed 's/^/  /'
+}
+off_firewall() {
+  local file
+  for file in "$ETC/ufw/after.rules" "$ETC/ufw/after6.rules"; do
+    grep -qsF 'Fabric OS: no log for multicast' "$file" || continue
+    awk '/Fabric OS: no log for multicast/ { getline; next } { print }' "$file" >"$tmp"
+    "$files" put "$tmp" "$file"
+  done
+  if [[ $(noted units/ufw.service) == enabled* ]]; then
+    ufw reload >/dev/null
+    echo "  ufw was on before and stays on, with the present rules"
+  elif unit_enabled ufw.service; then
+    ufw --force disable >/dev/null
+    systemctl disable -q ufw.service
+    echo "  ufw: off; this machine has no firewall now"
+  fi
+}
+
+STUB=../run/systemd/resolve/stub-resolv.conf
+RESOLVED=$ETC/systemd/resolved.conf.d/fabric.conf
+conflict_network() {
+  local dns
+  unit_there systemd-resolved.service || { echo "systemd-resolved is not installed"; return; }
+  dns=$(cat "$ETC/NetworkManager/NetworkManager.conf" "$ETC"/NetworkManager/conf.d/*.conf 2>/dev/null |
+        sed -n 's/^[[:space:]]*dns[[:space:]]*=[[:space:]]*//p' | tail -1)
+  case $dns in ""|default|systemd-resolved) ;; *) echo "NetworkManager is set to dns=$dns"; return ;; esac
+  if pacman -Qq openresolv >/dev/null 2>&1; then echo "openresolv manages resolv.conf"; return; fi
+  if [[ -L $ETC/resolv.conf ]]; then
+    case $(readlink "$ETC/resolv.conf") in
+      *systemd/resolve/*|*NetworkManager/*) ;;
+      *) echo "resolv.conf links to $(readlink "$ETC/resolv.conf")" ;;
+    esac
+  elif grep -qs '^[[:space:]]*nameserver' "$ETC/resolv.conf" &&
+       ! grep -q 'Generated by NetworkManager' "$ETC/resolv.conf"; then
+    echo "resolv.conf was written by hand"
+  fi
+}
+suggest_network() { false; }
+old_network() { [[ -e $RESOLVED ]]; }
+adopt_network() {
+  local f
+  record "$RESOLVED" /nonexistent; seal "$RESOLVED"
+  # Without a copy nobody knows what was there: these two then stay.
+  for f in "$ETC/resolv.conf" "$ETC/nsswitch.conf"; do
+    [[ -e $f.pre-fabric || -L $f.pre-fabric ]] && record "$f" "$f.pre-fabric"
+  done
+  note units/systemd-resolved.service unknown
+}
+on_network() {
+  local changed=0
+  unit_on systemd-resolved.service --now
+  if [[ $(readlink "$ETC/resolv.conf") != *stub-resolv.conf ]] && unit_enabled systemd-resolved.service; then
+    record "$ETC/resolv.conf"
+    "$files" backup "$ETC/resolv.conf"
+    ln -sfT "$STUB" "$ETC/resolv.conf"
+    echo "  $ETC/resolv.conf: systemd-resolved"
+  fi
+  # Avahi and systemd-resolved both answered mDNS, and the host appeared as
+  # <host>-2. Avahi stays (CUPS finds printers through it), nss-mdns resolves
+  # .local names. LLMNR is off: anyone on a shared network can answer it.
+  printf '%s\n' "# Fabric OS (fabric-setup): mDNS through Avahi, no LLMNR." \
+    "[Resolve]" "MulticastDNS=no" "LLMNR=no" >"$tmp"
+  if ! cmp -s "$tmp" "$RESOLVED"; then put "$tmp" "$RESOLVED"; changed=1; fi
+  if ! grep -Eq '^hosts:.*mdns' "$ETC/nsswitch.conf"; then
+    # Arch's line with mdns_minimal before resolve: .local names go to Avahi,
+    # everything else on as before.
+    if grep -Eq '^hosts:.*[[:space:]]resolve([[:space:]]|$)' "$ETC/nsswitch.conf"; then
+      sed -E '/^hosts:/ s/[[:space:]]resolve([[:space:]]|$)/ mdns_minimal [NOTFOUND=return] resolve\1/' "$ETC/nsswitch.conf" >"$tmp"
+    else
+      sed -E '/^hosts:/ s/^hosts:[[:space:]]*/hosts: mdns_minimal [NOTFOUND=return] /' "$ETC/nsswitch.conf" >"$tmp"
+    fi
+    put "$tmp" "$ETC/nsswitch.conf"
+    changed=1
+  fi
+  (( ! changed )) || { systemctl try-restart systemd-resolved.service; echo "  systemd-resolved restarted"; }
+}
+off_network() {
+  if [[ $(readlink "$ETC/resolv.conf") == "$STUB" ]]; then restore "$ETC/resolv.conf"; fi
+  restore "$ETC/nsswitch.conf"
+  restore "$RESOLVED"
+  units_back --now
+  systemctl try-restart systemd-resolved.service
+  systemctl try-reload-or-restart NetworkManager.service
+}
+
+conflict_power() {
+  local u
+  unit_there power-profiles-daemon.service || { echo "power-profiles-daemon is not installed"; return; }
+  # It would stop them (Conflicts= in its unit).
+  for u in tlp tuned auto-cpufreq; do
+    if unit_enabled "$u.service"; then echo "$u manages the power"; return; fi
+  done
+}
+suggest_power() { true; }
+old_power() { [[ -n ${old_machine:-} ]] && unit_enabled power-profiles-daemon.service; }
+adopt_power() { note units/power-profiles-daemon.service unknown; }
+on_power() { unit_on power-profiles-daemon.service --now; }
+off_power() { units_back --now; }
+
+conflict_services() { :; }
+suggest_services() { true; }
+old_services() { unit_enabled fabric-hardware.service; }
+SERVICES=(cups.socket avahi-daemon.service fstrim.timer ipp-usb.service fabric-hardware.service)
+adopt_services() {
+  local u
+  note units/fabric-hardware.service disabled
+  for u in "${SERVICES[@]}" bluetooth.service systemd-timesyncd.service; do
+    if unit_there "$u"; then note "units/$u" unknown; fi
+  done
+}
+on_services() {
+  # A unit whose package is missing is skipped.
+  local u
+  for u in "${SERVICES[@]}"; do unit_on "$u" --now; done
+  if [[ -e $STATE/$M/units/bluetooth.service || -n $(ls -A "$SYS/class/bluetooth" 2>/dev/null) ]]; then
+    unit_on bluetooth.service --now
+  fi
+  for u in chronyd ntpd openntpd; do
+    if unit_enabled "$u.service"; then echo "  time sync: $u is on, left alone"; return 0; fi
+  done
+  unit_on systemd-timesyncd.service --now
+}
+off_services() { units_back --now; }
+
+# --- commands -------------------------------------------------------------------
+
+title() {
+  case $1 in
+    repo) echo "pacman: the Fabric OS repository [fabric]" ;;
+    greeter) echo "Login screen (greetd)" ;;
+    autologin) echo "Automatic login" ;;
+    splash) echo "Boot splash: Plymouth with the LUKS prompt" ;;
+    numlock) echo "Num lock at the boot's password prompt" ;;
+    firewall) echo "Firewall (ufw): incoming denied, outgoing allowed" ;;
+    network) echo "Name resolution: systemd-resolved, one mDNS stack (Avahi)" ;;
+    power) echo "Power profiles" ;;
+    services) echo "System services" ;;
+  esac
+}
+
+switch_on() {   # MODULE
+  M=$1
+  fab_step "$(title "$M")"
+  mkdir -p "$STATE/$M"
+  chmod 755 "$STATE" "$STATE/$M"
+  # Marked first: an interrupted module can be reverted.
+  : >"$STATE/$M/on"
+  "on_$M"
+  for d in files written; do [[ ! -d $STATE/$M/$d ]] || chmod 700 "$STATE/$M/$d"; done
+}
+switch_off() {
+  M=$1
+  is_on "$M" || { echo "$M: is off"; return 0; }
+  fab_step "Undo: $(title "$M")"
+  "off_$M"
+  rm -rf -- "${STATE:?}/$M"
+}
+adopt() {
+  local m found=()
+  [[ ! -d $STATE ]] || return 0
+  old_machine=
+  if old_services || old_greeter || old_network; then old_machine=1; fi
+  for m in "${MODULES[@]}"; do if "old_$m"; then found+=("$m"); fi; done
+  mkdir -p "$STATE"
+  chmod 755 "$STATE"
+  ((${#found[@]})) || return 0
+  for m in "${found[@]}"; do
+    M=$m
+    mkdir -p "$STATE/$m"
+    chmod 755 "$STATE/$m"
+    "adopt_$m"
+    : >"$STATE/$m/on"
+    for d in files written; do [[ ! -d $STATE/$m/$d ]] || chmod 700 "$STATE/$m/$d"; done
+  done
+  # One leftover alone (a drop-in) is no finished setup.
+  [[ -z $old_machine ]] || : >"$STATE/complete"
+  echo "Recorded from an earlier fabric-setup: ${found[*]}"
+}
+
+status() {
+  local m why state
+  for m in "${MODULES[@]}"; do
+    if is_on "$m"; then state="on"
+    elif [[ ! -d $STATE ]] && "old_$m" 2>/dev/null; then state="on (from an earlier version, not recorded yet)"
+    else
+      why=$("conflict_$m")
+      if [[ -n $why ]]; then state="off: $why"
+      elif "suggest_$m"; then state="off (suggested)"
+      else state="off"; fi
+    fi
+    printf '%-10s %s\n' "$m" "$state"
+  done
+}
+
+known() { [[ " ${MODULES[*]} " == *" $1 "* ]] || fab_die "no module '$1' (there are: ${MODULES[*]})"; }
+
+command=run autologin="" autologin_given=0 all=0 names=() skip=()
+case ${1:-} in status|apply|revert|adopt) command=$1; shift ;; esac
+while (( $# )); do
+  case $command:$1 in
+    *:-h|*:--help) fab_usage 0 ;;
+    run:--autologin) autologin=${2:?--autologin needs a user}; autologin_given=1; shift ;;
+    run:--no-autologin) autologin=""; autologin_given=1 ;;
+    run:--no-firewall) skip+=(firewall) ;;
+    run:--no-splash) skip+=(splash numlock) ;;
+    run:--no-repo) skip+=(repo) ;;
+    revert:--all) all=1 ;;
+    *:-*) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;
+    apply:*|revert:*) known "$1"; names+=("$1") ;;
+    *) echo "fabric-setup: unknown argument $1" >&2; exit 2 ;;
+  esac
+  shift
+done
+if [[ $command == status ]]; then
+  old_machine=
+  if old_services || old_greeter || old_network; then old_machine=1; fi
+  status
+  exit 0
 fi
+if [[ $command == apply || $command == revert ]] && (( ! all && ! ${#names[@]} )); then
+  echo "fabric-setup $command: which module? (${MODULES[*]})" >&2; exit 2
+fi
+(( EUID == 0 )) || { echo "fabric-setup: run as root (sudo fabric-setup)" >&2; exit 1; }
+umask 022
+[[ -d $SHARE ]] || { echo "fabric-setup: $SHARE missing — install the fabric-os package first" >&2; exit 1; }
+exec 9>/run/fabric-setup.lock
+flock -n 9 || { echo "fabric-setup already running" >&2; exit 1; }
+tmp=$(mktemp)
+trap 'rm -f "$tmp"' EXIT
+
+adopt
+refused=0
+case $command in
+  run)
+    first=1
+    if [[ -e $STATE/complete ]]; then first=0; fi
+    offered=()
+    for m in "${MODULES[@]}"; do
+      [[ $m != autologin ]] || continue
+      [[ " ${skip[*]} " != *" $m "* ]] || continue
+      if is_on "$m"; then switch_on "$m"; continue; fi
+      why=$("conflict_$m")
+      if [[ -n $why ]]; then
+        if (( first )); then fab_step "Left out: $m"; echo "  $why"; fi
+      elif (( first )) && "suggest_$m"; then switch_on "$m"
+      else offered+=("$m"); fi
+    done
+    if (( autologin_given )); then
+      if [[ -z $autologin ]]; then
+        if is_on autologin; then switch_off autologin; fi
+      elif why=$(conflict_autologin); [[ -n $why && $(login_user) != "$autologin" ]]; then
+        fab_step "Left out: autologin"; echo "  $why"
+      else switch_on autologin; fi
+    fi
+    if ((${#offered[@]})); then
+      fab_step "Not switched on: ${offered[*]}"
+      echo "  sudo fabric-setup apply MODULE (what each does: fabric-setup --help)"
+    fi ;;
+  apply)
+    for m in "${names[@]}"; do
+      why=""
+      is_on "$m" || why=$("conflict_$m")
+      if [[ -n $why ]]; then fab_warn "$m not switched on: $why"; refused=1; continue; fi
+      if [[ $m == autologin ]] && ! is_on greeter; then switch_on greeter; fi
+      asked=1
+      switch_on "$m"
+    done ;;
+  revert)
+    # The repository goes last, everything else in the opposite order.
+    if (( all )); then for m in "${MODULES[@]}"; do if is_on "$m"; then names=("$m" "${names[@]}"); fi; done; fi
+    for m in "${names[@]}"; do switch_off "$m"; done
+    if (( all )); then rm -rf -- "${STATE:?}"; fi ;;
+  adopt) ;;
+esac
 
 if (( rebuild )); then
   fab_step "Boot images"
   mkinitcpio -P >/dev/null
   echo "  rebuilt"
 fi
-
-echo
-echo "Fabric OS is set up. It takes effect at the next boot (or: systemctl restart greetd)."
+if [[ $command == run ]]; then
+  : >"$STATE/complete"
+  echo
+  echo "Fabric OS is set up. It takes effect at the next boot (or: systemctl restart greetd)."
+fi
+exit "$refused"

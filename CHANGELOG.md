@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- `fabric-setup` works in modules: `status` lists them, `apply` and `revert`
+  switch one on or off, `revert --all` undoes everything (ADR 0019,
+  `docs/host-modules.md`). A machine set up before is recorded as it is.
 - `[fabric]` carries the icon theme and, while Arch's Quickshell lags behind
   Qt, a matching Quickshell: machines no longer build it after a Qt update.
   Fabric OS needs nothing from the AUR; `yay` is optional. What only the old
@@ -50,6 +53,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- `sudo fabric-setup` repeats only the modules that are on, and a service
+  switched off by hand stays off. On a new machine DNS through systemd-resolved
+  is offered, not set (`fabric-setup apply network`); automatic login needs an
+  encrypted disk and a single user. pacman's colours and `logid` are no longer
+  set; existing settings stay.
 - The login screen is the package `fabric-greeter`. `fabric-os` depends on it,
   so every update brings it along.
 - FIDO2, SSH Agent and Sudoless Docker moved from *Setup › Security* to

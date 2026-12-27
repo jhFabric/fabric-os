@@ -152,14 +152,11 @@ class Case:
             "/usr/share/fabric": str(root/"share"),
             "/usr/lib/fabric": str(root/"lib"),
             "/run/fabric-setup.lock": str(root/"fabric-setup.lock"),
-            "/etc/greetd/config.toml": str(root/"etc/greetd/config.toml"),
-            "/etc/systemd/system/default.target": str(root/"etc/systemd/system/default.target"),
-            "/etc/resolv.conf": str(root/"etc/resolv.conf"),
-            "/etc/systemd/resolved.conf.d/fabric.conf": str(root/"etc/systemd/resolved.conf.d/fabric.conf"),
-            "/etc/nsswitch.conf": str(root/"etc/nsswitch.conf"),
-            "/etc/pacman.conf": str(root/"etc/pacman.conf"),
-            "/etc/mkinitcpio.conf.d/zz-fabric-numlock.conf":
-                str(root/"etc/mkinitcpio.conf.d/zz-fabric-numlock.conf"),
+            "ETC=/etc\n": f"ETC={root/'etc'}\n",
+            "BOOT=/boot\n": f"BOOT={root/'boot'}\n",
+            "SYS=/sys\n": f"SYS={root/'sys'}\n",
+            "STATE=/var/lib/fabric/setup\n": f"STATE={root/'state'}\n",
+            "THEME=/usr/share/plymouth/themes/fabric\n": f"THEME={root/'plymouth'}\n",
         }.items():
             assert old in text, f"{name}: replacement source missing: {old}"
             text = text.replace(old, new)

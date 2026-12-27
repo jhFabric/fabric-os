@@ -2,7 +2,8 @@
 
 An explicit setup can change the login configuration, services, resolver,
 firewall, package policy and boot images. Test in a disposable VM first.
-Review existing machine customisations before setup. A package upgrade can
+`fabric-setup status` names conflicts, `fabric-setup revert` undoes a module
+([host modules](host-modules.md)). A package upgrade can
 also refresh a previously enabled initcpio hook.
 
 For configuration files replaced by Fabric, the internal
@@ -47,7 +48,7 @@ Replacement is atomic per file. A crash between PAM writes can leave the
 pair inconsistent. Check both services and the corresponding credential
 store before retrying. Keep a working rescue session until authentication
 has been verified in the VM. Backups cover configuration files. They cannot
-reverse service state, keyring changes, hardware enrolment, external tool
+reverse keyring changes, hardware enrolment, external tool
 side effects or generated boot images. Use an independent snapshot for
 those. Rebuild affected boot images and verify both boot paths in the VM.
 

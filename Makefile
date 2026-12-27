@@ -125,6 +125,7 @@ check:
 	@bash tests/packages.sh
 	@python3 tests/install-prerequisites.py
 	@python3 tests/fabric-setup-repo.py
+	@python3 tests/fabric-setup-modules.py
 	@python3 tests/repo-sync-real.py
 	@FABRIC_SH=share/sh bash tests/plugin-adopt.sh
 	@python3 tests/keybindings.py

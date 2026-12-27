@@ -24,3 +24,4 @@ editing history away.
 | [0016](0016-phase-zero-recovery.md) | Configuration recovery, machine delivery records and confirmed sleep | accepted in the test VM; hardware acceptance open |
 | [0017](0017-own-session.md) | A session of its own: `fabric.desktop`, `fabric-session`, the user's file in `~/.config/fabric/hypr/` | accepted |
 | [0018](0018-login-screen-package.md) | The login screen is the package `fabric-greeter`, first a dependency, later optional | accepted |
+| [0019](0019-host-modules.md) | Changes to the machine are modules of `fabric-setup` with a way back | accepted |
