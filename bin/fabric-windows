@@ -10,6 +10,7 @@
 #                            when the machine has no Windows entry
 #   fabric-windows reboot    reboot into Windows once (asks for sudo)
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 LABEL="Windows Boot Manager"
 
 # Only an entry whose EFI partition exists in this machine counts: a disk

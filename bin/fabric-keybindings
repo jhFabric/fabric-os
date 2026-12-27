@@ -11,6 +11,10 @@ import sys
 import tempfile
 import time
 
+if sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__.strip())
+    sys.exit(0)
+
 FILE = Path.home() / ".config/fabric/hypr/keybindings.lua"
 MODS = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
 NAMES = {"mouse:272": "left drag", "mouse:273": "right drag", "mouse_down": "scroll down",

@@ -20,6 +20,7 @@
 # Barcode. MODE starts in that mode. Hyprland's submap "fabric-capture"
 # (hyprland.lua) holds Tab, Shift+Tab and Escape while slurp runs.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 STATE=${XDG_RUNTIME_DIR:-/tmp}/fabric-capture
 

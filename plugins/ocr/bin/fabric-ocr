@@ -13,6 +13,7 @@
 # The result goes to the clipboard and into a notification; a web address
 # gets an Open button.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 mode=text
 case ${1:-} in

@@ -6,6 +6,7 @@
 #   fabric-volume mute             output mute on/off
 #   fabric-volume mic-mute         microphone mute on/off
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 step=${2:-5}
 case ${1:-} in
   up)       wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ "${step}%+"; kind=volume ;;

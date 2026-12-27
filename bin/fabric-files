@@ -21,6 +21,10 @@ import sys
 import urllib.parse
 import xml.etree.ElementTree as ET
 
+if sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__.strip())
+    sys.exit(0)
+
 HOME = os.path.expanduser("~")
 XBEL = os.path.join(os.environ.get("XDG_DATA_HOME", os.path.join(HOME, ".local/share")), "recently-used.xbel")
 EXCLUDE = [".cache", ".git", "node_modules", ".local/share/Trash", "__pycache__", ".venv", ".cargo", ".rustup",

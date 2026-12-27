@@ -9,6 +9,7 @@
 # nothing is found there. Data: OpenStreetMap's Nominatim, no key; it asks
 # clients for a name, so a generic one is sent.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 q=${1:-} cc=${2:-}
 [[ ${#q} -ge 2 ]] || { echo '[]'; exit 0; }

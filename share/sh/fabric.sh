@@ -30,6 +30,7 @@
 #   fab_say TITLE BODY      on a terminal: printed; else a notification
 #   fab_usage [CODE]        the script's header comment as its help; with
 #                           CODE, exits with it (CODE ≠ 0: on stderr)
+#                           "fabric-… --help" is answered by this file itself
 #   fab_confirm QUESTION    [y/N]; true on y
 #
 # Files:
@@ -347,3 +348,13 @@ fab_gpu() {
   done
   printf '%s\t0\n' "$kind"
 }
+
+# --- help ---------------------------------------------------------------------
+
+# fabric-… --help is answered here, before the command does anything: a file
+# sourced without arguments sees the script's own. Other scripts (a user's
+# plugin) keep whatever they do with it.
+case ${0##*/}:${1:-} in
+  fabric-hyprctl:*) ;;
+  fabric-*:-h|fabric-*:--help) fab_usage 0 ;;
+esac

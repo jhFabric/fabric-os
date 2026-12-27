@@ -10,6 +10,7 @@
 # (bar.json's lidAwake command) keeps it running on battery too. Only the built-in panel
 # (eDP, LVDS or DSI) is switched, so an external monitor stays on.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 internal=$(timeout -k 1 2 hyprctl monitors all -j | jq -r '[.[] | select(.name | test("^(eDP|LVDS|DSI)-"))][0].name // ""')
 [[ $internal =~ ^[A-Za-z0-9._-]+$ ]] || internal=""

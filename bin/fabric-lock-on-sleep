@@ -10,6 +10,10 @@ base = Path(__file__).resolve().parents[1] / "share"
 sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
 from fabric_session import Failure, confirmed_lock, ipc
 
+if sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__.strip())
+    sys.exit(0)
+
 NAME = "org.freedesktop.login1"
 MANAGER = NAME + ".Manager"
 ROOT = "/org/freedesktop/login1"

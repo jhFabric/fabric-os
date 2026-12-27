@@ -19,6 +19,7 @@
 # Firefox (updated with it by pacman) and the shared web app profile without
 # PWAsForFirefox's title bar (Hyprland closes the window, SUPER+W).
 set -euo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 FFPWA=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa
 

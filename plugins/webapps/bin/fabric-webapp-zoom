@@ -6,6 +6,7 @@
 #   fabric-webapp-zoom 'zoommtg://zoom.us/join?action=join&confno=123&pwd=abc'
 #     -> https://app.zoom.us/wc/join/123?pwd=abc
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 link=${1:-}
 target="https://app.zoom.us/wc/home"

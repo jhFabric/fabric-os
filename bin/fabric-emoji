@@ -8,6 +8,7 @@
 # The emojis are Unicode's own list (package unicode-emoji), without the
 # skin-tone variants.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 DATA=/usr/share/unicode/emoji/emoji-test.txt
 CACHE=${XDG_CACHE_HOME:-$HOME/.cache}/fabric/emoji.tsv

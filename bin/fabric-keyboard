@@ -10,6 +10,7 @@
 # ~/.config/fabric/hypr/keyboard.lua, which Fabric's hyprland.lua loads before
 # the user's own user.lua.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 LST=/usr/share/X11/xkb/rules/base.lst
 OUT=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/hypr/keyboard.lua

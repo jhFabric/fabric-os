@@ -13,6 +13,7 @@
 #
 # <text> is a part of the name: "berlin", "new york"; "de_DE", "en_GB".
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 # ---------------------------------------------------------------- time zone
 

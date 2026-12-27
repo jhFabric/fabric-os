@@ -13,6 +13,7 @@
 # Without on/off it flips the state. on and off return once the state is
 # switched; on a state that is already there does nothing.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 STATE=${XDG_RUNTIME_DIR:-/run/user/$UID}/fabric
 mkdir -p "$STATE"

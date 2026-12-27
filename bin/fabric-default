@@ -11,6 +11,7 @@
 # browser takes web links and HTML, the editor plain text and Markdown (other
 # file types keep whatever the user set for them).
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 # Each choice lists its desktop entries, current name first (VS Code's became
 # com.microsoft.VSCode.desktop in visual-studio-code-bin 1.140; Neovim ships

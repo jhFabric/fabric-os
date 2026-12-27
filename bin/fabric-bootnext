@@ -13,6 +13,7 @@
 # its own row (fabric-windows). Many boards show a generic "Removable Device"
 # entry; a stick plugged in after power-on may only appear there.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 # number<TAB>label<TAB>partition uuid (empty for BBS entries), from one
 # efibootmgr call (no subprocess per entry: the menu lists them on open).

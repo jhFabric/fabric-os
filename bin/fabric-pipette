@@ -4,6 +4,7 @@
 # (shell/pipette/Pipette.qml). This script takes a full-resolution picture of
 # every monitor for it.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 dir=${XDG_RUNTIME_DIR:-/tmp}/fabric-pipette
 mkdir -p "$dir"
 rm -f "$dir"/*.png

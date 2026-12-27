@@ -14,6 +14,7 @@
 # Custom DNS is NetworkManager's global DNS (one conf.d file), which also
 # reaches systemd-resolved; removing the file returns to DHCP.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 files=/usr/lib/fabric/fabric-host-files
 CONF=/etc/NetworkManager/conf.d/20-fabric-dns.conf

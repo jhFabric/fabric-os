@@ -8,6 +8,7 @@
 # Repository and AUR packages are removed with their no longer needed
 # dependencies (pacman -Rns); pacman lists everything and asks first.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 case ${1:-} in
   --flatpak)

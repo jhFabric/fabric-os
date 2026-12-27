@@ -3,6 +3,7 @@
 # uninstalled (launcher, icons and their site data), and launchers that call
 # fabric-webapp-launch directly are deleted with their icons.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 APPS=$HOME/.local/share/applications
 config=${XDG_DATA_HOME:-$HOME/.local/share}/firefoxpwa/config.json

@@ -118,6 +118,7 @@ check:
 	  shellcheck -S warning share/sh/*.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh pkg/extras.sh pkg/publish-quickshell.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
+	@python3 tests/help.py
 	@bash tests/agents.sh
 	@bash tests/update.sh
 	@bash tests/quickshell.sh

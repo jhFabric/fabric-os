@@ -6,6 +6,7 @@
 #   fabric-webapp-launch <url>
 #   fabric-webapp-launch --id <url>    only print the web app's site id (its
 #                                      windows have the class FFPWA-<id>)
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 only_id=0
 [[ ${1:-} == --id ]] && { only_id=1; shift; }
 [[ -n ${1:-} ]] || { echo "usage: fabric-webapp-launch [--id] <url>" >&2; exit 2; }

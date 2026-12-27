@@ -8,6 +8,7 @@
 #
 #   fabric-screenrecord [toggle|start|stop] [--audio]   default: toggle
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 dir=${FABRIC_SCREENRECORD_DIR:-$HOME/Videos/Screenrecordings}
 state=${XDG_RUNTIME_DIR:-/tmp}/fabric-screenrecord

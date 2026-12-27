@@ -16,6 +16,7 @@
 # address here, so the fetch is bounded: http(s) only, redirects to https
 # only, 3 s, 10 MB.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 art=${1:-} title=${2:-} artist=${3:-} app=${4:-Media} bus=${5:-}
 
 pids=()

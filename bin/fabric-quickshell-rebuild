@@ -16,6 +16,7 @@
 # share/quickshell/ in the Fabric OS repository); libexec/fabric-quickshell-version
 # names the package. A failed build changes nothing and leaves a notification.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 RECIPE=/usr/share/fabric/quickshell/PKGBUILD
 VERSION=${FABRIC_LIB:-/usr/lib/fabric}/fabric-quickshell-version

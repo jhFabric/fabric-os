@@ -9,6 +9,7 @@
 # cursor. Arch and Flathub installs ask for confirmation; AUR installs go
 # through fabric-yay: its build-file check instead of questions, then sudo.
 set -uo pipefail
+case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
 case ${1:-} in
   --aur)
