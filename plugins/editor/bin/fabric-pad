@@ -47,7 +47,11 @@ import shutil
 import sys
 import tempfile
 
-import gi
+if sys.argv[1:2] in (["-h"], ["--help"]):   # before GTK, which needs a moment
+    print(__doc__.strip())
+    sys.exit(0)
+
+import gi  # noqa: E402
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
@@ -1256,9 +1260,6 @@ class App(Adw.Application):
         for a in args:
             if a == "--view":
                 view_only = True
-            elif a in ("-h", "--help"):
-                command_line.print_literal(__doc__.split("\n\n")[1] + "\n")
-                return 0
             elif a.startswith("file://"):
                 files.append(Gio.File.new_for_uri(a).get_path())
             else:
