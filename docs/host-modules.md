@@ -17,6 +17,9 @@ them and needs no root; `fabric-setup --help` names them.
 | `services` | yes | never; time sync is left out beside chrony or ntpd |
 | `snapshots` | yes | snapper has no configuration for `/` |
 
+Between the splash and the desktop Plymouth keeps its last frame, but only with
+Fabric's login screen: SDDM's X server would wait for ever for its terminal.
+
 The splash adds `quiet splash` to every systemd-boot entry of the running
 system: same encrypted disk, root and subvolume. `power` also holds the logind
 files (power key, lid), `splash` and `snapshots` one sudo rule each. Until r368

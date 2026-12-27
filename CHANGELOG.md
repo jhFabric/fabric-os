@@ -113,6 +113,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Beside another login screen (SDDM), `fabric-setup` left a machine hanging on
+  the boot splash. The last frame now stays only for Fabric's own login screen.
+- Without the boot splash set up, no note about recolouring it at every login.
 - An update of Fabric OS no longer makes Hyprland read its config while the
   file is being replaced (a red error line for a moment).
 - The bar's switches (night light, stay awake, lid awake, stopping a
