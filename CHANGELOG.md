@@ -10,6 +10,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - `fabric-setup` works in modules: `status` lists them, `apply` and `revert`
   switch one on or off, `revert --all` undoes everything (ADR 0019,
   `docs/host-modules.md`). A machine set up before is recorded as it is.
+- VS Code and Neovim with their new desktop entries are offered as default
+  editor, and VS Code opens system files (`fabric-edit --root`).
 - Every command answers `--help` and does nothing else.
 - `fabric-user-init --remove` takes back what Fabric did in the home folder;
   `docs/host-modules.md` describes how to remove Fabric OS.
@@ -58,6 +60,14 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- A plugin is switched on or off without a password, for this user alone.
+  Installing and removing one is for all users and still asks.
+- What a plugin adds to the desktop comes from its `plugin.json`: the bar's
+  icons for a recording and reminders (`indicators`), Pad as editor and
+  Knowledge viewer and Satty behind *Edit* (`roles`), user services that stop
+  with it (`units`). A copy of Reminders, Screen recording, Pad or Screenshot
+  editor made before needs these keys from the packaged one.
+- An unknown key in a `plugin.json` is named in the journal.
 - The logind files (power key, lid) and two sudo rules moved from the package
   into `fabric-setup`'s modules. The update keeps what they do.
 - A theme or style picked in btop, Qt, KDE, Kate, KWrite, GTK or Neovim stays:

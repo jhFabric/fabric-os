@@ -706,7 +706,7 @@ class PluginRenameRegression(unittest.TestCase):
     def files(self, directory):
         return {p.relative_to(directory): p.read_bytes() for p in directory.rglob("*") if p.is_file()}
 
-    def make_plugin(self, plugin_id, root=None, widget=None, version="1.0.0", hypr=False):
+    def make_plugin(self, plugin_id, root=None, widget=None, version="1.0.0", hypr=False, **extra):
         root = self.system if root is None else root
         widget = widget or plugin_id
         qml = widget[:1].upper() + widget[1:] + ".qml"
@@ -715,7 +715,7 @@ class PluginRenameRegression(unittest.TestCase):
         manifest = dict(id=plugin_id,
                         name="Agents" if plugin_id in ("claude", "agents") else plugin_id,
                         version=version, api=1, tier="core", fromCore=True,
-                        widgets={widget: qml})
+                        widgets={widget: qml}, **extra)
         if hypr:
             manifest["hypr"] = "keys.lua"
             (directory / "keys.lua").write_text("-- synthetic fixture\n")
