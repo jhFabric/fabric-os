@@ -19,6 +19,8 @@ url='https://github.com/jhFabric/fabric-os'
 license=(MIT)
 # make install generates plugin-index.json (jq) and the wiki's plugin pages (python)
 makedepends=(jq python)
+# The plugin API ("api" in plugin.json): pacman refuses a plugin made for another.
+provides=('fabric-plugin-api=1')
 depends=(
   # Compositor, shell, session, login
   hyprland hyprland-guiutils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
