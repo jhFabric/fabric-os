@@ -111,6 +111,12 @@ for p in plugins:
     for key, spec in (p.get("settings") or {}).items():
         vals = " | ".join(str(v.get("value", v)) if isinstance(v, dict) else str(v) for v in spec.get("values", []))
         adds.append(f"- Setting `{key}` (Menu › Setup › Plugins › this plugin): {vals}; default `{spec.get('default')}`")
+    for i in p.get("indicators") or []:
+        adds.append(f"- Bar indicator: {i.get('onTip', i['id'])}")
+    for role, spec in (p.get("roles") or {}).items():
+        adds.append(f"- Fills the role `{role}`: `{spec['command']}`")
+    for u in p.get("units") or []:
+        adds.append(f"- The user unit `{u}` runs only while the plugin is on.")
     for u in p.get("systemUnits") or []:
         adds.append(f"- Enables the system unit `{u}` when installed through `fabric-plugin install`.")
     if adds:

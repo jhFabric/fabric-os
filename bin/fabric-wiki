@@ -59,8 +59,9 @@ case ${1:-} in
       page=$WIKI/$page
     fi
     [[ -f $page ]] || { notify-send -a "Fabric OS" "Wiki" "No page $page"; exit 1; }
-    if command -v fabric-pad >/dev/null; then
-      fab_exec fabric-pad --view "$page"
+    if viewer=$(fabric-plugin role markdown-viewer 2>/dev/null); then
+      read -ra viewer <<<"$viewer"
+      fab_exec "${viewer[@]}" "$page"
     fi
     exec fabric-edit "$page" ;;
   path) echo "$WIKI" ;;

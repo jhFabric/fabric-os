@@ -4,17 +4,17 @@ import qs.components
 import qs.menu
 import qs.notify
 
-// Small icons for desktop states: screen recording, a remote session, pending
-// reminders, do-not-disturb, night light, stay awake, lid awake. An icon shows
-// while its state is on; a click switches it off (recording: stops and saves
-// it; reminders: lists them).
+// Small icons for desktop states: a remote session, do-not-disturb, night
+// light, stay awake, lid awake, and those of the plugins that are on
+// ("indicators" in plugin.json: a screen recording, pending reminders). An
+// icon shows while its state is on; a click switches it off (recording: stops
+// and saves it; reminders: lists them).
 //
 // The states that can be switched on from here stay hidden while off and
 // appear dimmed when the pointer comes to the spot left of the shown icons;
-// a click there switches the state on (reminder: opens Menu › Toolbox ›
-// Reminder › Set one). Recording and the remote session only ever show
-// while on: a recording starts with META+SHIFT+B
-// (fabric-screenrecord), a remote session is not switched on from here.
+// a click there switches the state on (a plugin's "on" command, or the menu
+// "open" names). The remote session, and a plugin's indicator without either,
+// only ever show while on.
 //
 // The bar anchors this widget's right edge to the centred group, so it grows
 // leftwards and nothing in the middle moves. The dimmed
@@ -35,67 +35,64 @@ Item {
 
   // ------------------------------------------------------------ indicators
 
-  readonly property var entries: [
-    { id: "recording", glyph: 0xF044A, alert: true, offerable: false,
-      onTip: "Screen recording — click stops and saves it" },
-    { id: "remote", glyph: 0xF08B9, alert: true, offerable: false,
+  // "order" places them; a plugin's come in between by theirs.
+  readonly property var core: [
+    { id: "remote", order: 20, glyph: 0xF08B9, alert: true, offerable: false,
       onTip: "Remote session: someone is connected through RustDesk" },
-    { id: "reminder", glyph: 0xF0020, offerable: "reminders",
-      offTip: "Set a reminder" },
-    { id: "dnd", glyph: 0xF009B, offerable: true,
+    { id: "dnd", order: 40, glyph: 0xF009B, offerable: true,
       onTip: "Do not disturb — click allows notifications", offTip: "Silence notifications" },
-    { id: "nightlight", glyph: 0xF0594, offerable: true,
+    { id: "nightlight", order: 50, glyph: 0xF0594, offerable: true,
       onTip: "Night light — click switches off", offTip: "Night light" },
-    { id: "stay-awake", glyph: 0xF0176, offerable: true,
+    { id: "stay-awake", order: 60, glyph: 0xF0176, offerable: true,
       onTip: "Stay awake — click allows idle lock again", offTip: "Stay awake (no idle lock or screensaver)" },
-    { id: "lid-awake", glyph: 0xF0322, offerable: "lid",
+    { id: "lid-awake", order: 70, glyph: 0xF0322, offerable: "lid",
       onTip: "Lid awake: keeps running with the lid closed — click switches off",
       offTip: "Keep running with the lid closed" },
   ]
+  readonly property var entries: core.concat(IndicatorStates.contributed).sort((a, b) => a.order - b.order)
 
   function isOn(id) {
     switch (id) {
-      case "recording":  return IndicatorStates.recording
       case "remote":     return IndicatorStates.remote
-      case "reminder":   return IndicatorStates.reminders > 0
       case "dnd":        return Notifications.dnd
       case "nightlight": return IndicatorStates.nightlight
       case "stay-awake": return IndicatorStates.stayAwake
       case "lid-awake":  return IndicatorStates.lidAwake
     }
-    return false
+    return (IndicatorStates.counts[id] || 0) > 0
   }
-  // The reminder indicator belongs to the reminders plugin: offered while it is on.
-  readonly property bool remindersOn: !!Plugins.registry.reminders && Plugins.registry.reminders.enabled === true
   function offerable(e) {
     if (e.offerable === "lid") return IndicatorStates.lidAwakeAvailable
-    if (e.offerable === "reminders") return remindersOn
     return e.offerable === true
   }
   function onTip(e) {
-    if (e.id === "reminder")
-      return IndicatorStates.reminders === 1 ? "1 reminder pending — click to list" : IndicatorStates.reminders + " reminders pending — click to list"
+    const n = IndicatorStates.counts[e.id] || 0
+    if (n > 1 && e.onTipMany) return e.onTipMany.replace("%n", n)
     return e.onTip || ""
   }
+  function plugin(id) { return IndicatorStates.contributed.find(e => e.id === id) || {} }
 
   function switchOn(id) {
     switch (id) {
-      case "reminder":   Menu.open("toolbox.reminder.set"); break
-      case "dnd":        Notifications.setDnd(true); break
-      case "nightlight": Run.watch("fabric-toggle nightlight on"); break
-      case "stay-awake": Run.watch("fabric-toggle stay-awake on"); break
-      case "lid-awake":  Run.watch(IndicatorStates.lidAwakeCmd + " on"); break
+      case "dnd":        Notifications.setDnd(true); return
+      case "nightlight": Run.watch("fabric-toggle nightlight on"); return
+      case "stay-awake": Run.watch("fabric-toggle stay-awake on"); return
+      case "lid-awake":  Run.watch(IndicatorStates.lidAwakeCmd + " on"); return
     }
+    const e = plugin(id)
+    if (e.open) Menu.open(e.open)
+    else if (e.on) Run.watch(e.on)
   }
   function switchOff(id) {
     switch (id) {
-      case "recording":  Run.watch("fabric-screenrecord stop"); break
-      case "reminder":   Run.cmd("fabric-reminder notify"); break
-      case "dnd":        Notifications.setDnd(false); break
-      case "nightlight": Run.watch("fabric-toggle nightlight off"); break
-      case "stay-awake": Run.watch("fabric-toggle stay-awake off"); break
-      case "lid-awake":  Run.watch(IndicatorStates.lidAwakeCmd + " off"); break
+      case "remote":     return
+      case "dnd":        Notifications.setDnd(false); return
+      case "nightlight": Run.watch("fabric-toggle nightlight off"); return
+      case "stay-awake": Run.watch("fabric-toggle stay-awake off"); return
+      case "lid-awake":  Run.watch(IndicatorStates.lidAwakeCmd + " off"); return
     }
+    const e = plugin(id)
+    if (e.off) Run.watch(e.off)
   }
 
   // ------------------------------------------------------------ hover reveal
@@ -147,7 +144,7 @@ Item {
           readonly property bool offered: root.offerable(modelData) && !root.isOn(modelData.id)
           visible: offered && root.revealed
           opacity: 0.45
-          text: Theme.glyph(modelData.glyph)
+          text: modelData.icon || Theme.glyph(modelData.glyph)
           tooltip: modelData.offTip || ""
           onClicked: (button) => { if (button === Qt.LeftButton) root.switchOn(modelData.id) }
         }
@@ -162,7 +159,7 @@ Item {
         BarButton {
           required property var modelData
           visible: root.isOn(modelData.id)
-          text: Theme.glyph(modelData.glyph)
+          text: modelData.icon || Theme.glyph(modelData.glyph)
           textColor: modelData.alert ? Theme.danger : Theme.foreground
           tooltip: root.onTip(modelData)
           onClicked: (button) => { if (button === Qt.LeftButton) root.switchOff(modelData.id) }

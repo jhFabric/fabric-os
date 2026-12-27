@@ -1,7 +1,7 @@
 {
   "id": "editor",
   "name": "Pad",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -18,6 +18,43 @@
       "url": "https://github.com/executablebooks/markdown-it-py"
     }
   ],
+  "menu": {
+    "items": [
+      {
+        "id": "setup",
+        "items": [
+          {
+            "id": "defaults",
+            "items": [
+              {
+                "id": "editor",
+                "items": [
+                  {
+                    "id": "pad",
+                    "label": "Pad",
+                    "icon": "󰏫",
+                    "action": "fabric-default editor pad",
+                    "checked": "fabric-default is editor pad",
+                    "before": "kwrite"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "roles": {
+    "text-editor": {
+      "name": "pad",
+      "command": "fabric-pad",
+      "desktop": "fabric-pad.desktop"
+    },
+    "markdown-viewer": {
+      "command": "fabric-pad --view"
+    }
+  },
   "hypr": "hypr.lua",
   "package": {
     "description": "Fabric OS plugin: Pad, the plain text editor that shows Markdown rendered",

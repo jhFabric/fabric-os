@@ -130,13 +130,13 @@ hold false
 # wl-copy stays running to serve the clipboard: keep it off our output.
 wl-copy --type image/png < "$file" >/dev/null 2>&1
 
-# The notification waits for a click in the background; "Edit" opens Satty
-# when the screenshot-edit plugin brought it (ADR 0010).
-if command -v satty >/dev/null; then
+# The notification waits for a click in the background; "Edit" opens
+# the annotator of the plugin that has one (role image-annotator).
+if editor=$(fabric-plugin role image-annotator 2>/dev/null); then
   (
     action=$(notify-send -a Screenshot -i "$file" -A edit=Edit \
       "Screenshot copied" "Saved as ${file/#$HOME/\~}")
-    [[ $action == edit ]] && exec satty --filename "$file" --output-filename "$file" --copy-command wl-copy
+    [[ $action == edit ]] && exec bash -c "$editor" annotate "$file"
   ) </dev/null >/dev/null 2>&1 &
   disown
 else

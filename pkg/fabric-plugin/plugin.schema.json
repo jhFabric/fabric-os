@@ -74,6 +74,102 @@
       },
       "uniqueItems": true
     },
+    "units": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9@_.-]*\\.(service|timer|socket|path)$"
+      },
+      "uniqueItems": true
+    },
+    "roles": {
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "text-editor",
+          "markdown-viewer",
+          "image-annotator"
+        ]
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "desktop": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "minProperties": 1
+    },
+    "indicators": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "icon",
+          "state"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$"
+          },
+          "icon": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "type": "string",
+            "minLength": 1
+          },
+          "order": {
+            "type": "integer"
+          },
+          "alert": {
+            "type": "boolean"
+          },
+          "onTip": {
+            "type": "string",
+            "minLength": 1
+          },
+          "onTipMany": {
+            "type": "string",
+            "minLength": 1
+          },
+          "offTip": {
+            "type": "string",
+            "minLength": 1
+          },
+          "on": {
+            "type": "string",
+            "minLength": 1
+          },
+          "off": {
+            "type": "string",
+            "minLength": 1
+          },
+          "open": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
     "widgets": {
       "type": "object",
       "propertyNames": {

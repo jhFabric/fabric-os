@@ -1138,6 +1138,49 @@ class PluginRenameRegression(unittest.TestCase):
             self.call("fabric-plugin", "fork", "agents", ok=False)
             self.assertEqual(list(self.own.iterdir()), [])
 
+    def test_switching_is_the_users_own_and_takes_the_units_along(self):
+        self.package_agents()
+        self.package("talk", units=["talk.service", "unused.timer"], tier="addon")
+        log = self.record_removal([])
+        units = self.root / "units"
+        units.mkdir()
+        (units / "talk.service").touch()
+        (self.root / "stubs/systemctl").write_text(f"""#!/bin/bash
+[[ $1 == --user ]] || exit 9
+for u; do :; done
+case $2 in
+  is-enabled) [[ -e "{units}/$u" ]] ;;
+  enable) echo "on $u" >>"{log}"; touch "{units}/$u" ;;
+  disable) echo "off $u" >>"{log}"; rm "{units}/$u" ;;
+esac
+""")
+        (self.root / "stubs/systemctl").chmod(0o755)
+        self.call("fabric-plugin", "act", "off", "talk", input="y\n")
+        self.assertFalse(self.registry()["talk"]["enabled"])
+        self.call("fabric-plugin", "act", "on", "talk")
+        self.assertTrue(self.registry()["talk"]["enabled"])
+        # Neither asked for a password; the unit nobody set up stayed alone.
+        self.assertEqual(log.read_text().split("\n"), ["off talk.service", "on talk.service", ""])
+
+    def test_roles_follow_the_switch_and_yours_wins(self):
+        role = {"image-annotator": {"command": "draw"}}
+        self.package_agents()
+        self.package("paint", roles=role)
+        self.assertEqual(self.call("fabric-plugin", "role", "image-annotator").stdout, "draw\n")
+        self.make_plugin("zz", root=self.own, roles={"image-annotator": {"command": "mine"}})
+        self.assertEqual(self.call("fabric-plugin", "role", "image-annotator").stdout, "mine\n")
+        self.call("fabric-plugin", "disable", "zz")
+        self.call("fabric-plugin", "disable", "paint")
+        p = self.call("fabric-plugin", "role", "image-annotator", ok=False)
+        self.assertEqual((p.returncode, p.stdout), (1, ""))
+
+    def test_unknown_key_is_named(self):
+        self.package_agents()
+        self.make_plugin("mine", root=self.own, comands=[], indicators=[{"id": "x"}])
+        p = self.call("fabric-plugin", "list", "--json")
+        self.assertIn("mine: unknown key 'comands'", p.stderr)
+        self.assertIn("mine: invalid indicators[0]", p.stderr)
+
     def record_removal(self, installed):
         """pacman answers -Q from the installed set; every call is logged."""
         log = self.root / "commands"

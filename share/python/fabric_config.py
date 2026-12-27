@@ -19,6 +19,11 @@ OWN = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share") / "fabric/plugin
 FRESH = {"plugins": {"disabled": []}, "features": {}, "menu": {"items": []},
          "commands": {"commands": []}, "bar": {}}
 INVALID = (OSError, ValueError, RecursionError)
+# The keys of a plugin.json (pkg/fabric-plugin/plugin.schema.json); a copy of a
+# packaged plugin also says what it was forked from.
+KEYS = set("""id name version api tier description fromCore installOnUpdate keybindCommands
+    renamedFrom requires hypr systemUnits units roles indicators widgets overlays capture commands
+    menu setupMenu setup settings media thirdParty package forkedFrom""".split())
 
 
 def warn(source, message):
@@ -181,6 +186,16 @@ def read(name, strict=False, settings=None, audit=False):
     return v
 
 
+def unit(v):
+    return text(v) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9@_.-]*\.(service|timer|socket|path)", v)
+
+
+def indicator(v):
+    return (strings(v, "id icon state") and identifier(v["id"])
+            and all(isinstance(v[k], str) for k in ("on", "off", "open", "onTip", "onTipMany", "offTip") if k in v)
+            and isinstance(v.get("alert", False), bool) and type(v.get("order", 0)) is int)
+
+
 def asset(folder, value, suffix):
     return (text(value) and value.endswith(suffix) and not Path(value).is_absolute()
             and ".." not in Path(value).parts and (folder / value).is_file())
@@ -200,6 +215,24 @@ def manifest(folder, own):
         warn(folder.name, "unsupported plugin API")
         p.pop("settings", None)
         return p
+    unknown = sorted(p.keys() - KEYS - {"own", "dir", "enabled", "renamedTo", "supersededBy"})
+    if unknown:
+        warn(folder.name, "unknown key " + ", ".join(repr(k)[:40] for k in unknown))
+    for key, valid in (("units", unit), ("indicators", indicator)):
+        if key in p:
+            if not isinstance(p[key], list):
+                warn(folder.name, "invalid " + key)
+                p[key] = []
+            for i, v in enumerate(p[key]):
+                if not valid(v):
+                    warn(folder.name, f"invalid {key}[{i}]")
+            p[key] = [v for v in p[key] if valid(v)]
+    if "roles" in p:
+        roles = p["roles"] if isinstance(p["roles"], dict) else {}
+        p["roles"] = {k: v for k, v in roles.items() if identifier(k) and strings(v, "command")
+                      and all(isinstance(s, str) for s in v.values())}
+        if len(roles) != len(p["roles"]) or not roles:
+            warn(folder.name, "invalid roles")
     for key in ("widgets", "overlays"):
         parts = p.get(key, {})
         p[key] = {}

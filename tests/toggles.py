@@ -34,7 +34,7 @@ for f in "$HOME"/run/*; do
   state=$(sed 's/.*) //' "/proc/$pid/stat" 2>/dev/null) || continue
   [[ $state != Z* ]] || continue
   line=$(<"$f")
-  [[ $mode == -x ]] && { [[ ${line%% *} == "$pattern" ]] || continue; }
+  [[ $mode == -x ]] && { name=${line%% *}; [[ ${name:0:15} == "$pattern" ]] || continue; }
   [[ $mode == -f ]] && { [[ $line =~ $pattern ]] || continue; }
   if [[ ${0##*/} == pkill ]]; then kill "$pid"; else echo "$pid"; fi
   found=0
@@ -191,7 +191,8 @@ ShellRoot {
 STUBS = {
     "Theme.qml": 'pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { property int barHeight: 26; '
                  'property color base08; property color foreground; function glyph(c) { return "" } }\n',
-    "Plugins.qml": "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { property var registry: ({}) }\n",
+    "Plugins.qml": "pragma Singleton\nimport QtQuick\nimport Quickshell\n"
+                   "Singleton { property var registry: JSON.parse(Quickshell.env(\"PLUGINS\")) }\n",
     "BarLayout.qml": "pragma Singleton\nimport QtQuick\nimport Quickshell\nSingleton { "
                      "property var indicators: ({ lidAwake: Quickshell.env(\"LID\") || \"\" }); function expand(v) { return v } }\n",
     "components/BarButton.qml": "import QtQuick\nItem { property string text; property string tooltip; "
@@ -216,6 +217,9 @@ class Indicators(Machine):
         for name in ("Run.qml", "Command.qml"):
             shutil.copy(REPO / "shell/components" / name, self.shell / "components")
         self.env["QT_QPA_PLATFORM"] = "offscreen"
+        self.env["PLUGINS"] = json.dumps({
+            p: dict(json.loads((REPO / f"plugins/{p}/plugin.json").read_text()), enabled=True)
+            for p in ("screenrecord", "reminders")})
 
     def click(self, *steps, first=800, **env):
         env = dict(self.env, STEPS=json.dumps(steps), FIRST_CLICK=str(first), **env)
@@ -246,7 +250,20 @@ class Indicators(Machine):
         state = self.d / "runtime/fabric-screenrecord"
         state.with_suffix(".pid").write_text(recorder)
         state.with_suffix(".file").write_text(str(self.d / "video.mp4\n"))
-        self.assertShown(self.click(["recording", True], ["recording", False], UWSM_DELAY="0.5"))
+        self.assertShown(self.click(["screenrecord.recording", True], ["screenrecord.recording", False],
+                                    UWSM_DELAY="0.5"))
+
+    def test_a_plugin_that_is_off_shows_nothing(self):
+        (self.stubs / "fabric-reminder").write_text("#!/bin/bash\necho 2\n")
+        self.assertShown(self.click(["reminders.reminder", True]))
+        plugins = json.loads(self.env["PLUGINS"])
+        plugins["reminders"]["enabled"] = False
+        self.assertEqual(self.click(["reminders.reminder", True], PLUGINS=json.dumps(plugins)), [-1])
+
+    def test_a_broken_state_command_breaks_no_other(self):
+        plugins = json.loads(self.env["PLUGINS"])
+        plugins["aa"] = {"enabled": True, "indicators": [{"id": "x", "icon": "x", "state": "exit 3 # )"}]}
+        self.assertShown(self.click(["stay-awake", True], ["stay-awake", False], PLUGINS=json.dumps(plugins)))
 
     def test_lid_awake(self):
         command = self.stubs / "lid"

@@ -8,6 +8,9 @@
 #   fabric-plugin disable ID        keep it installed, but unused
 #   fabric-plugin path ID           its folder
 #   fabric-plugin on ID             true while it is installed and on (menu "when")
+#   fabric-plugin role ROLE [KEY]   what fills a role: the command (or "name",
+#                                   "desktop") of the plugin that is on and
+#                                   has it; yours before a packaged one
 #   fabric-plugin toggle ID         on ↔ off, with a notification (the menu)
 #   fabric-plugin install ID        install a plugin from the [fabric] repository
 #   fabric-plugin remove ID         remove it; a core plugin asks first and
@@ -28,7 +31,9 @@
 #   fabric-plugin act on|off ID     what Enter (on) and Del (off) run there:
 #                                   switch on with what it requires, install;
 #                                   switch off with what requires it, then
-#                                   uninstall; each behind the password.
+#                                   uninstall. A switch is this user's alone;
+#                                   installing and uninstalling is for all
+#                                   users and asks for the password.
 #                                   ID +new: create a plugin and an agent
 #                                   prompt for it; +fork: copy a packaged
 #                                   one into yours; +folder: open yours
@@ -80,6 +85,22 @@
 #     "thirdParty": [ {"name", "package", "url"} ]   the programs it wraps
 #     "systemUnits": [ "cups.socket" ]   system units enabled when it is
 #                                  installed through fabric-plugin
+#     "units": [ "example.service" ]   user units that run only while it is on:
+#                                  stopped and disabled with it, and back as
+#                                  they were when it is switched on again
+#     "roles": { "text-editor": {"command", "name", "desktop"} }   a part of
+#                                  the desktop it fills: text-editor (waits
+#                                  until the file is closed; "desktop" is its
+#                                  desktop entry, "name" its name for
+#                                  fabric-default), markdown-viewer,
+#                                  image-annotator (the image is $1)
+#     "indicators": [ {"id", "icon", "state", "order", "alert", "onTip",
+#                     "onTipMany", "offTip", "off", "on", "open"} ]   icons of
+#                                  the bar's indicators: shown while "state"
+#                                  (fast, asked every 5 s) prints "on" or a
+#                                  number above 0 (%n in "onTipMany"); a click
+#                                  runs "off"; offered while off with "on" (a
+#                                  command) or "open" (a menu)
 #     "package": {"description", "depends": [ … ], "optdepends": [ … ],
 #                                  "replaces": [ old package names, for a renamed plugin ]}
 #                                  Fabric's own plugins: the pacman package
@@ -170,6 +191,26 @@ enable_units() {
   done
 }
 
+# Per user: what the plugins' "units" do follows whether they are on. A unit
+# that was enabled when its plugin was switched off is enabled again with it;
+# one the user never set up stays as it is.
+UNITS=${XDG_STATE_HOME:-$HOME/.local/state}/fabric/plugin-units
+sync_units() {
+  local id on u
+  while IFS=$'\t' read -r id on u; do
+    [[ -n $u ]] || continue
+    if [[ $on == true ]]; then
+      [[ -e $UNITS/$u ]] || continue
+      if systemctl --user enable --now -q "$u" 2>/dev/null; then rm -f -- "$UNITS/$u"; else fab_warn "could not start $u"; fi
+    elif systemctl --user is-enabled -q "$u" 2>/dev/null; then
+      mkdir -p "$UNITS"
+      : >"$UNITS/$u"
+      systemctl --user disable --now -q "$u" 2>/dev/null || fab_warn "could not stop $u"
+    fi
+  done < <(registry | jq -r '.[] | . as $p | (.units // [])[] | [$p.id, ($p.enabled | tostring), .] | @tsv')
+}
+switched() { reload_hypr; sync_units; }
+
 install_plugin() {
   local id=$1 req pkgs=() requirements
   valid_id "$id"
@@ -232,7 +273,7 @@ remove() {
     jq -r --arg id "$id" '.[$id] | "  \(.name // .id): \(.description // "")"' <<<"$reg"
   fi
   if ((${#dependents[@]})); then echo "These plugins require it and go along: ${dependents[*]}"; fi
-  fab_confirm "Remove ${pkgs[*]}?" || exit 130
+  fab_confirm "Remove ${pkgs[*]} for all users of this machine?" || exit 130
   sudo pacman -Rns "${pkgs[@]}"
   reload_hypr
 }
@@ -400,14 +441,8 @@ rows() {
          + (if .own and .forkedFrom then " · your copy" else "" end)),
         .id, "",
         (if .state == 0 then "details" elif .state == 1 then "switch on" else "install" end),
-        (if .state == 0 then "switch off" elif .state == 1 then (if .own then "delete" else "uninstall" end) else "" end)
+        (if .state == 0 then "switch off" elif .state == 1 then (if .own then "delete" else "uninstall for all" end) else "" end)
       ] | @tsv' <<<"$reg"
-}
-
-# The password guards every change made from the plugin menus.
-password() {
-  echo -e "\e[2mFabric asks for your password before a plugin changes.\e[0m"
-  sudo -v || fab_die "no password, nothing changed"
 }
 
 details() {   # $1: id, $2: the registry
@@ -454,7 +489,7 @@ act() {
     # A previous removal can leave this ID in the disabled list.
     if [[ -s $CONF ]]; then
       save_disabled enable "$id"
-      reload_hypr
+      switched
     fi
     return
   fi
@@ -478,10 +513,9 @@ act() {
       echo "Switch on $name."
       ((${#missing[@]})) && echo -e "\e[33mIt needs plugins that are not installed; they are installed first: ${missing[*]}\e[0m"
       ((${#off[@]})) && echo -e "\e[33mIt needs plugins that are off; they are switched on too: ${off[*]}\e[0m"
-      password
       for d in "${missing[@]}"; do install_plugin "$d" || fab_die "could not install $d"; done
       save_disabled enable "${off[@]}" "$id"
-      reload_hypr
+      switched
       echo "$name: on. A bar widget shows after a shell restart (fabric-shell-restart)."
       ;;
     off)
@@ -494,9 +528,8 @@ act() {
       ((${#dependents[@]})) &&
         echo -e "\e[33mThese plugins require it and are switched off too: ${dependents[*]}\e[0m"
       fab_confirm "Switch it off?" || exit 130
-      password
       save_disabled disable "$id" "${dependents[@]}"
-      reload_hypr
+      switched
       echo "$name: off."
       ;;
     *) fab_die "act on|off ID" ;;
@@ -585,8 +618,11 @@ case ${1:-} in
   info) known "${2:-}"; registry | jq --arg id "$2" '.[$id]' ;;
   path) known "${2:-}"; registry | jq -r --arg id "$2" '.[$id].dir' ;;
   on) registry | jq -e --arg id "${2:-}" '.[$id].enabled == true' >/dev/null ;;
-  enable) known "${2:-}"; save_disabled enable "$2"; reload_hypr; echo "$2: on" ;;
-  disable) known "${2:-}"; save_disabled disable "$2"; reload_hypr; echo "$2: off" ;;
+  role)
+    registry | jq -er --arg role "${2:-}" --arg key "${3:-command}" '
+      [.[] | select(.enabled and .roles[$role][$key])] | sort_by((.own | not), .id) | first // empty | .roles[$role][$key]' || exit 1 ;;
+  enable) known "${2:-}"; save_disabled enable "$2"; switched; echo "$2: on" ;;
+  disable) known "${2:-}"; save_disabled disable "$2"; switched; echo "$2: off" ;;
   toggle)
     known "${2:-}"
     if registry | jq -e --arg id "$2" '.[$id].enabled' >/dev/null; then
@@ -594,7 +630,7 @@ case ${1:-} in
     else
       save_disabled enable "$2"; msg="$2: on"
     fi
-    reload_hypr
+    switched
     notify-send -a "Fabric OS" "Plugins" "$msg" 2>/dev/null || echo "$msg" ;;
   install) [[ -n ${2:-} ]] || fab_die "install ID"; install_plugin "$2" ;;
   remove) [[ -n ${2:-} ]] || fab_die "remove ID"; remove "$2" ;;

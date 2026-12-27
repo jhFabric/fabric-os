@@ -1,7 +1,7 @@
 {
   "id": "screenrecord",
   "name": "Screen recording",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -23,6 +23,17 @@
       ],
       "command": "fabric-screenrecord",
       "icon": "󰑊"
+    }
+  ],
+  "indicators": [
+    {
+      "id": "recording",
+      "order": 10,
+      "icon": "󰑊",
+      "alert": true,
+      "state": "pgrep -x gpu-screen-reco >/dev/null && echo 1",
+      "onTip": "Screen recording — click stops and saves it",
+      "off": "fabric-screenrecord stop"
     }
   ],
   "hypr": "hypr.lua",

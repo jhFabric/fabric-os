@@ -385,14 +385,6 @@
               "icon": "󰷉",
               "items": [
                 {
-                  "id": "pad",
-                  "label": "Pad",
-                  "icon": "󰏫",
-                  "action": "fabric-default editor pad",
-                  "checked": "fabric-default is editor pad",
-                  "when": "[[ -f /usr/share/applications/fabric-pad.desktop || -f /usr/local/share/applications/fabric-pad.desktop ]]"
-                },
-                {
                   "id": "kwrite",
                   "label": "KWrite",
                   "icon": "󰏫",
@@ -406,7 +398,7 @@
                   "icon": "󰨞",
                   "action": "fabric-default editor code",
                   "checked": "fabric-default is editor code",
-                  "when": "[[ -f /usr/share/applications/code.desktop || -f /usr/local/share/applications/code.desktop ]]"
+                  "when": "[[ -f /usr/share/applications/com.microsoft.VSCode.desktop || -f /usr/share/applications/code.desktop || -f /usr/local/share/applications/code.desktop ]]"
                 },
                 {
                   "id": "nvim",
@@ -414,7 +406,7 @@
                   "icon": "",
                   "action": "fabric-default editor nvim",
                   "checked": "fabric-default is editor nvim",
-                  "when": "[[ -f /usr/share/applications/nvim.desktop || -f /usr/local/share/applications/nvim.desktop ]]"
+                  "when": "[[ -f /usr/share/applications/org.neovim.nvim.desktop || -f /usr/share/applications/nvim.desktop || -f /usr/local/share/applications/nvim.desktop ]]"
                 }
               ]
             },
@@ -630,7 +622,7 @@
           "id": "plugins",
           "label": "Plugins",
           "icon": "󰐱",
-          "description": "Fabric-Core, Fabric-Extra and your own; a plugin's settings open from its row; each change asks for the password",
+          "description": "Fabric-Core, Fabric-Extra and your own; a plugin's settings open from its row; installing and removing asks for the password",
           "items": [
             {
               "id": "core",

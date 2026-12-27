@@ -3,8 +3,9 @@
 #
 #   fabric-default browser                print the current one (firefox|chromium)
 #   fabric-default browser firefox        make Firefox the default browser
-#   fabric-default editor                 print the current one (pad|kwrite|code|nvim)
-#   fabric-default editor pad             make Pad (fabric-pad) the default text editor
+#   fabric-default editor                 print the current one (kwrite|code|nvim, or
+#                                         a plugin's: Pad is "pad")
+#   fabric-default editor pad             make Pad the default text editor
 #   fabric-default is browser firefox     exit 0 when it is the default
 #
 # The choice is written to ~/.config/mimeapps.list through xdg-mime: the
@@ -19,7 +20,6 @@ case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; es
 declare -A DESKTOP=(
   [browser/firefox]="firefox.desktop"
   [browser/chromium]="chromium.desktop"
-  [editor/pad]="fabric-pad.desktop"
   [editor/kwrite]="org.kde.kwrite.desktop"
   [editor/code]="com.microsoft.VSCode.desktop code.desktop"
   [editor/nvim]="org.neovim.nvim.desktop nvim.desktop"
@@ -29,10 +29,19 @@ declare -A TYPES=(
   [editor]="text/plain text/markdown text/x-markdown"
 )
 
+# The editor of a plugin (plugin.json "roles": text-editor), asked for only
+# when the choice is none of the above.
+plugin_editor() {
+  local name desktop
+  name=$(fabric-plugin role text-editor name 2>/dev/null) && desktop=$(fabric-plugin role text-editor desktop 2>/dev/null) || return 1
+  DESKTOP[editor/$name]=$desktop
+}
+
 current() {
   local kind=$1 first id
   first=${TYPES[$kind]%% *}
   id=$(xdg-mime query default "$first" 2>/dev/null)
+  [[ $kind != editor || " ${DESKTOP[*]} " == *" $id "* ]] || plugin_editor || true
   for key in "${!DESKTOP[@]}"; do
     [[ $key == "$kind"/* && " ${DESKTOP[$key]} " == *" $id "* ]] && { echo "${key#*/}"; return; }
   done
@@ -48,7 +57,9 @@ installed() {
 }
 
 set_default() {
-  local kind=$1 name=$2 candidates=${DESKTOP[$1/$2]:-} id=
+  local kind=$1 name=$2 candidates id=
+  [[ $kind != editor || -n ${DESKTOP[$1/$2]:-} ]] || plugin_editor || true
+  candidates=${DESKTOP[$1/$2]:-}
   [[ -n $candidates ]] || { echo "fabric-default: unknown $kind '$name'" >&2; exit 2; }
   for c in $candidates; do installed "$c" && { id=$c; break; }; done
   [[ -n $id ]] || { echo "fabric-default: $name is not installed" >&2; exit 1; }

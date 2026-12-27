@@ -14,12 +14,18 @@ set -uo pipefail
 # The command that edits a file and waits until the editor is closed, for the
 # default editor (sudoedit writes the file back only after that).
 waiting_editor() {
-  case $(xdg-mime query default text/plain 2>/dev/null) in
-    fabric-pad.desktop) command -v fabric-pad >/dev/null && { echo fabric-pad; return; } ;;
+  local desktop
+  desktop=$(xdg-mime query default text/plain 2>/dev/null)
+  case $desktop in
+    "") ;;
     org.kde.kwrite.desktop) command -v kwrite >/dev/null && { echo kwrite; return; } ;;
     org.kde.kate.desktop) command -v kate >/dev/null && { echo "kate --block"; return; } ;;
-    code.desktop|visual-studio-code.desktop) command -v code >/dev/null && { echo "code --wait"; return; } ;;
+    com.microsoft.VSCode.desktop|code.desktop|visual-studio-code.desktop) command -v code >/dev/null && { echo "code --wait"; return; } ;;
     codium.desktop|vscodium.desktop) command -v codium >/dev/null && { echo "codium --wait"; return; } ;;
+    *)
+      if [[ $desktop == "$(fabric-plugin role text-editor desktop 2>/dev/null)" ]]; then
+        fabric-plugin role text-editor && return
+      fi ;;
   esac
   local e
   for e in ${EDITOR:-} nvim vim nano vi; do command -v "$e" >/dev/null && { echo "$e"; return; }; done

@@ -1,7 +1,7 @@
 {
   "id": "reminders",
   "name": "Reminders",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -18,6 +18,19 @@
       "command": "f() { fabric-reminder --set \"$*\"; }; f",
       "argument": "15 Tea · 1h30 Call · 14:30 Meeting",
       "icon": "󰀠"
+    }
+  ],
+  "indicators": [
+    {
+      "id": "reminder",
+      "order": 30,
+      "icon": "󰀠",
+      "state": "fabric-reminder count",
+      "onTip": "1 reminder pending — click to list",
+      "onTipMany": "%n reminders pending — click to list",
+      "offTip": "Set a reminder",
+      "open": "toolbox.reminder.set",
+      "off": "fabric-reminder notify"
     }
   ],
   "menu": {

@@ -16,9 +16,15 @@ errors = [f"{f}: {e.json_path}: {e.message[:200]}" for f, m in manifests.items()
 if errors:
     sys.exit("\n".join(errors))
 
+# The check at run time (fabric-plugin list) warns about any other key.
+sys.path.insert(0, "share/python")
+import fabric_config  # noqa: E402
+assert fabric_config.KEYS == set(schema["properties"]) | {"forkedFrom"}
+
 # The schema itself: what it has to refuse.
 good = manifests["plugins/docker/plugin.json"]
-for change in (dict(id="Docker"), dict(version="1.0"), dict(api=2), dict(tier="extra"), dict(comands=[]),
+for change in (dict(id="Docker"), dict(version="1.0"), dict(api=2), dict(tier="extra"), dict(comands=[]), dict(units=["a b"]),
+               dict(roles={"editor": {"command": "x"}}),
                dict(package={"description": "x"}), dict(setup={"ready": "true"}),
                dict(capture=[{"id": "text", "name": "Text"}]), dict(menu={"items": [{"id": "a", "lable": "A"}]})):
     bad = copy.deepcopy(good)
