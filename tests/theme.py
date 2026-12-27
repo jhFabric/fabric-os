@@ -92,6 +92,94 @@ class Theme(unittest.TestCase):
         self.assertIn("--theme=Fabric", (self.config / "bat/config").read_text())
 
 
+class Choices(unittest.TestCase):
+    """What someone picks in an app outlives every later run."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        home = Path(tmp.name)
+        self.config = home / "config"
+        self.state = home / "state/fabric/theme"
+        env = dict(HOME=str(home), XDG_CONFIG_HOME=str(self.config), XDG_DATA_HOME=str(home / "data"),
+                   XDG_STATE_HOME=str(home / "state"), XDG_CACHE_HOME=str(home / "cache"))
+        self.enterContext(patch.dict(os.environ, env))
+        self.theme = runpy.run_path("bin/fabric-theme")
+        self.theme["SHIPPED"][:] = [Path("share/themes")]
+        self.gtk = "'Adwaita'"
+        self.calls = []
+        self.enterContext(patch("subprocess.run", side_effect=self.run_stub))
+        self.enterContext(patch("shutil.which", return_value="/usr/bin/true"))
+        self.btop = self.config / "btop/btop.conf"
+        self.qt = self.config / "qt6ct/qt6ct.conf"
+        self.kde = self.config / "kdeglobals"
+        self.link = self.config / "nvim/lua/plugins/theme.lua"
+        self.btop.parent.mkdir(parents=True)
+        self.btop.write_text('color_theme = "Default"\nupdate_ms = 500\n')
+        self.link.parent.mkdir(parents=True)
+
+    def run_stub(self, args, **kwargs):
+        self.calls.append(args)
+        if args[:2] == ["gsettings", "set"] and args[3] == "gtk-theme":
+            self.gtk = f"'{args[4]}'"
+        return subprocess.CompletedProcess(args, 0, stdout=self.gtk + "\n", stderr="")
+
+    def apply(self, mode="dark"):
+        self.calls.clear()
+        s = self.theme["scheme"]("plateau", mode)
+        for app in ("btop", "neovim", "gtk", "qt", "kate"):
+            self.theme["t_" + app](s, mode)
+        self.theme["t_foot"]("plateau", mode)
+
+    def wrote(self, name):
+        return any(name in call for call in self.calls if call[0] == "kwriteconfig6")
+
+    def test_first_run_chooses_fabric(self):
+        self.apply()
+        self.assertIn('color_theme = "fabric"\nupdate_ms = 500', self.btop.read_text())
+        self.assertIn("style=Fusion", self.qt.read_text())
+        self.assertTrue(self.wrote("kdeglobals") and self.wrote("katerc"))
+        self.assertEqual(self.gtk, "'Adwaita-dark'")
+        self.assertTrue(self.link.is_symlink())
+        self.apply("light")
+        self.assertEqual(self.gtk, "'Adwaita'")
+
+    def change(self):
+        self.btop.write_text('color_theme = "nord"\n')
+        self.qt.write_text(self.qt.read_text().replace("style=Fusion", "style=Breeze"))
+        self.kde.write_text("[General]\nColorScheme=BreezeDark\n")
+        (self.config / "katerc").write_text("[KTextEditor Renderer]\nColor Theme=Dracula\n")
+        self.gtk = "'Nordic'"
+        self.link.unlink()
+        self.link.symlink_to("mine.lua")
+
+    def check_kept(self):
+        self.assertEqual(self.btop.read_text(), 'color_theme = "nord"\n')
+        self.assertIn("style=Breeze", self.qt.read_text())
+        self.assertIn("colors/fabric.conf", self.qt.read_text())
+        self.assertFalse(self.wrote("kdeglobals") or self.wrote("katerc"))
+        self.assertTrue(self.wrote("kwriterc"))
+        self.assertEqual(self.gtk, "'Nordic'")
+        self.assertEqual(self.link.readlink(), Path("mine.lua"))
+
+    def test_own_choice_stays(self):
+        self.apply()
+        self.change()
+        self.apply("light")
+        self.check_kept()
+        # Picking Fabric in the app again brings it back.
+        self.btop.write_text('color_theme = "fabric"\n')
+        self.apply()
+        self.assertIn('"fabric"', self.btop.read_text())
+
+    def test_choice_from_before_the_stamps(self):
+        self.apply()
+        shutil.rmtree(self.state / "chosen")
+        self.change()
+        self.apply()
+        self.check_kept()
+
+
 class Roles(unittest.TestCase):
     def test_every_role_used_exists(self):
         # A role Theme.qml lacks is only "undefined" while the shell runs.

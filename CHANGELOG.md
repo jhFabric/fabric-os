@@ -53,6 +53,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- A theme or style picked in btop, Qt, KDE, Kate, KWrite, GTK or Neovim stays:
+  neither an update nor a new colour theme puts Fabric's back. Picking *Fabric*
+  in the app (Neovim: removing the own link) follows the colour theme again.
 - `sudo fabric-setup` repeats only the modules that are on, and a service
   switched off by hand stays off. On a new machine DNS through systemd-resolved
   is offered, not set (`fabric-setup apply network`); automatic login needs an

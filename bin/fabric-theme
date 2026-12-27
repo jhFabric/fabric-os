@@ -318,6 +318,26 @@ def t_bat(s, mode):
     app_default("bat/config", "# Fabric OS :: bat colours (fabric-theme)\n--theme=Fabric\n")
 
 
+def ours(name, current, wanted, defaults=()):
+    """May Fabric make this choice in a personal file? Yes the first time and
+    as long as its own choice still stands; whoever picks something else in
+    the app keeps that. current: what is chosen there now, "" for nothing;
+    wanted: Fabric's choice, or all of them; defaults: what the app itself
+    writes before anyone chose."""
+    stamp = OUT / "chosen" / name
+    wanted = (wanted,) if isinstance(wanted, str) else wanted
+    if current and current not in wanted:
+        if stamp.exists():
+            return False
+        # A machine themed before these stamps existed: what differs there was
+        # chosen since.
+        if (OUT / "foot.ini").exists() and current not in defaults:
+            return False
+    if not stamp.exists():
+        write(stamp, "")
+    return True
+
+
 def t_btop(s, mode):
     b = s
     keys = {
@@ -341,8 +361,9 @@ def t_btop(s, mode):
     conf = CONFIG / "btop/btop.conf"
     if conf.is_file():
         text = conf.read_text()
+        now = re.search(r'^color_theme\s*=\s*"?([^"\n]*)"?', text, re.M)
         new = re.sub(r'^color_theme\s*=.*$', 'color_theme = "fabric"', text, flags=re.M)
-        if new != text:
+        if ours("btop", now[1].strip() if now else "", "fabric", ("Default",)) and new != text:
             write(conf, new)
 
 
@@ -370,9 +391,8 @@ return {{
 }}
 """)
     link = CONFIG / "nvim/lua/plugins/theme.lua"
-    if link.parent.is_dir() and (link.is_symlink() or not link.exists()):
-        if link.is_symlink():
-            link.unlink()
+    # Another link there is someone's own choice.
+    if link.parent.is_dir() and not link.is_symlink() and not link.exists():
         link.symlink_to(spec)
 
 
@@ -419,7 +439,9 @@ def t_gtk(s, mode):
     scheme_ = "prefer-dark" if mode == "dark" else "prefer-light"
     gtk_theme = "Adwaita-dark" if mode == "dark" else "Adwaita"
     run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme_])
-    run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", gtk_theme])
+    now = output(["gsettings", "get", "org.gnome.desktop.interface", "gtk-theme"]).strip("'")
+    if ours("gtk-theme", now, ("Adwaita", "Adwaita-dark")):
+        run(["gsettings", "set", "org.gnome.desktop.interface", "gtk-theme", gtk_theme])
 
 
 def t_qt(s, mode):
@@ -441,8 +463,11 @@ def t_qt(s, mode):
     write(CONFIG / "qt5ct/colors/fabric.conf", conf)
     for ct in ("qt6ct", "qt5ct"):
         path = CONFIG / ct / f"{ct}.conf"
-        ini_set(path, "Appearance", {"color_scheme_path": str(CONFIG / ct / "colors/fabric.conf"),
-                                     "custom_palette": "true", "style": "Fusion"})
+        values = {"color_scheme_path": str(CONFIG / ct / "colors/fabric.conf"),
+                  "custom_palette": "true", "style": "Fusion"}
+        values = {k: v for k, v in values.items() if ours(f"{ct}-{k}", ini_get(path, "Appearance", k), v)}
+        if values:
+            ini_set(path, "Appearance", values)
     # KDE apps (KWrite, Dolphin) read their colours from kdeglobals.
     c = lambda h: ",".join(str(v) for v in rgb(h))
     groups = {
@@ -450,7 +475,8 @@ def t_qt(s, mode):
         "Button": (s["base01"], s["base02"]), "Tooltip": (s["base01"], s["base02"]),
         "Header": (s["base01"], s["base01"]), "Complementary": (s["base00"], s["base01"]),
     }
-    if shutil.which("kwriteconfig6"):
+    kde = ini_get(CONFIG / "kdeglobals", "General", "ColorScheme")
+    if shutil.which("kwriteconfig6") and ours("kdeglobals", kde, "Fabric"):
         for g, (bgc, alt) in groups.items():
             for key, val in {"BackgroundNormal": bgc, "BackgroundAlternate": alt,
                              "ForegroundNormal": s["base06"], "ForegroundInactive": s["base04"],
@@ -518,8 +544,26 @@ def t_kate(s, mode):
     write(data / "org.kde.syntax-highlighting/themes/fabric.theme", json.dumps(theme, indent=2) + "\n")
     if shutil.which("kwriteconfig6"):
         for rc in ("kwriterc", "katerc"):
+            if not ours(rc, ini_get(CONFIG / rc, "KTextEditor Renderer", "Color Theme"), "Fabric"):
+                continue
             for key, val in (("Auto Color Theme Selection", "false"), ("Color Theme", "Fabric")):
                 run(["kwriteconfig6", "--file", rc, "--group", "KTextEditor Renderer", "--key", key, val])
+
+
+def ini_get(path, group, key):
+    """One key's value in one [group] of an INI file, "" when it is not set."""
+    try:
+        lines = path.read_text().splitlines()
+    except OSError:
+        return ""
+    in_group = False
+    for line in lines:
+        m = re.match(r"\s*\[(.*)\]\s*$", line)
+        if m:
+            in_group = m.group(1) == group
+        elif in_group and line.split("=", 1)[0].strip() == key and "=" in line:
+            return line.split("=", 1)[1].strip()
+    return ""
 
 
 def ini_set(path, group, values):
@@ -575,6 +619,13 @@ def t_plymouth(slug):
               f'"$(tail -n 1 <<<"$err")"; fi')
     subprocess.Popen(["bash", "-c", script, "fabric-theme"] + args, start_new_session=True,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def output(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=20).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
 
 
 def run(cmd):
