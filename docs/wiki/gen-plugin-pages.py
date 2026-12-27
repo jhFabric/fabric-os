@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 repo, out = Path(sys.argv[1]), Path(sys.argv[2])
-menu = json.loads((repo / "shell/menu/menu.json").read_text())
+menu = json.loads((repo / "share/config/menu.json").read_text())
 
 
 def labels(items: list, prefix: tuple = ()) -> dict:

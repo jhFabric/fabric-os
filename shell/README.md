@@ -12,7 +12,7 @@ developing, run it straight from the repo with `qs -p shell`.
 | Path | What |
 |---|---|
 | `shell.qml` | Entry: one `Bar` per screen, loads the menu |
-| `Bar.qml`, `BarLayout.qml`, `BarItem.qml`, `bar.json` | The bar: its layout is `bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
+| `Bar.qml`, `BarLayout.qml`, `BarItem.qml` | The bar: its layout is `share/config/bar.json` (shipped) with `~/.config/fabric/bar.json` laid over it key by key; each entry is a built-in widget, a command button or a plugin's widget (see *Bar layout*) |
 | `Plugins.qml` | The installed plugins (`bin/fabric-plugin list --json`), followed live through `~/.config/fabric/plugins.json` |
 | `Theme.qml` | Colours from the Base16 palette `~/.config/fabric/palette.yaml` (live reload), sizes, font; the legend's look from `legend.json` |
 | `greeter.qml` | The login screen after a logout (a second entry, not part of the running shell): `libexec/fabric-greeter` runs it with `qs -p` inside a Hyprland of its own (`share/greetd/hyprland.lua`) as greetd's user `greeter`; the boot splash's logo and field, the password to greetd (`Quickshell.Services.Greetd`), the user below the field (Up/Down), Reboot and Shut down |
@@ -21,7 +21,7 @@ developing, run it straight from the repo with `qs -p shell`.
 | `Screens.qml` | The focused screen (`Screens.focused`, `Screens.focusedName`): where the menu, cards and the on-screen display show |
 | `Features.qml` | The plugin settings chosen in a plugin's menu under Menu › Setup › Plugins, from `~/.config/fabric/features.json` (live; written by `bin/fabric-feature`); which settings exist, the plugins say (`plugin.json` "settings") |
 | `components/` | `BarButton` (icon or text slot, recoloured icons), `Run` (detached commands, Hyprland dispatch), `FunctionBar` (see below), `LegendBox` (the legend, see *Legend*) |
-| `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) and `menu.json` (its rows; `~/.config/fabric/menu.json` merges on top) |
+| `menu/` | The menu: `Menu.qml` (card, search, keys, IPC) ; its rows are `share/config/menu.json` with `~/.config/fabric/menu.json` merges on top |
 | `notify/` | The notification server: cards at the top right, history, do-not-disturb |
 | `wallpaper/` | The desktop background per screen and the wallpaper picker |
 | `osd/` | On-screen display for volume, microphone and brightness; media-key IPC |
@@ -32,8 +32,10 @@ developing, run it straight from the repo with `qs -p shell`.
 
 ## Bar layout
 
-`bar.json` names what each group shows; `~/.config/fabric/bar.json` replaces
-any of its keys (`left`, `center`, `right`, `indicators`) and follows live.
+`bar.json` names what each group shows; `~/.config/fabric/bar.json` is laid
+over it key by key (`left`, `center`, `right`, `indicators`) and follows live.
+A list replaces the shipped group; `{"add": [ … ], "remove": [ "id", … ]}`
+changes it, so widgets that come with an update still arrive.
 An entry is:
 
 - a built-in widget id: `menu`, `workspaces`, `obsidian`, `clock`, `weather`,
@@ -312,7 +314,7 @@ work (transient systemd user timers, so a reminder survives a shell restart,
 not a logout).
 
 Prompt menus are a general menu type (`provider: "prompt"`, see the `_doc` in
-`menu/menu.json`): what is typed is the input, a `preview` command prints the
+`share/config/menu.json`): what is typed is the input, a `preview` command prints the
 line to show, Enter runs `action`.
 
 ## Keybindings

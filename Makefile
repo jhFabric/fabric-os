@@ -34,7 +34,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = hypr bash themes plymouth mkinitcpio initcpio logind sudoers quickshell keys python sh
+DATA     = config hypr bash themes plymouth mkinitcpio initcpio logind sudoers quickshell keys python sh
 
 # The login screen is the package fabric-greeter (install-greeter).
 GREETER  = libexec/fabric-greeter libexec/fabric-greeter-sessions
@@ -142,6 +142,8 @@ check:
 	@python3 tests/nvidia-resume.py
 	@dbus-run-session -- python3 tests/sleep-bus.py
 	@python3 tests/config.py
+	@python3 tests/config-check.py
+	@python3 tests/names.py
 	@python3 tests/greeter-sessions.py
 	@python3 tests/bar.py
 	@python3 tests/toggles.py

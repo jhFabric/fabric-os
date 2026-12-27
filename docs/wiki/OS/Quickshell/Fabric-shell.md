@@ -19,7 +19,7 @@ is your own fork of the whole shell and wins over the shipped one.
 ## The bar
 
 `~/.config/fabric/bar.json` decides what the bar shows. It has the shape of
-the shipped `/usr/share/fabric/shell/bar.json`; each key it names (`left`,
+the shipped `/usr/share/fabric/config/bar.json`; each key it names (`left`,
 `center`, `right`) replaces the shipped one, and the bar follows at once.
 
 ```json
@@ -30,6 +30,21 @@ the shipped `/usr/share/fabric/shell/bar.json`; each key it names (`left`,
 }
 ```
 
+To change only a few things, name the changes instead of the whole group. New
+widgets of an update then still arrive:
+
+```json
+{
+  "right": {
+    "add": ["todo", {"id": "wireguard", "after": "media"}],
+    "remove": ["keyboard"]
+  }
+}
+```
+
+An added entry goes to the end, or next to the one in `after` or `before`. One
+that is there already gets the settings you add.
+
 An entry is a built-in widget (`menu`, `workspaces`, `clock`, `tray`,
 `keyboard`, `media`, `bluetooth`, `displays`, `audio`, `network`, `power`),
 a plugin's widget (its id, as `fabric-plugin list` shows), or a command
@@ -38,7 +53,7 @@ out.
 
 ## The menu
 
-The rows come from `/usr/share/fabric/shell/menu/menu.json`, from the
+The rows come from `/usr/share/fabric/config/menu.json`, from the
 plugins, and from `~/.config/fabric/menu.json`, which is merged on top:
 your own rows, or a shipped row hidden. Launcher commands (typed into the
 launcher) come from the plugins (Fabric's own from the `commands` plugin)

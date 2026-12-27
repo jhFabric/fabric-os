@@ -14,6 +14,7 @@ STATE = Path(os.getenv("XDG_STATE_HOME") or HOME / ".local/state") / "fabric/con
 # One state home may serve several profiles. Never recover one into another.
 STATE /= hashlib.sha256(os.fsencode(CONFIG.absolute())).hexdigest()
 SYSTEM = Path(os.getenv("FABRIC_PLUGIN_SYSTEM") or "/usr/share/fabric/plugins")
+RENAMES = Path(os.getenv("FABRIC_RENAMES") or Path(__file__).resolve().parent.parent / "config/renames.json")
 INDEX = Path(os.getenv("FABRIC_PLUGIN_INDEX") or "/usr/share/fabric/plugin-index.json")
 OWN = Path(os.getenv("XDG_DATA_HOME") or HOME / ".local/share") / "fabric/plugins"
 FRESH = {"plugins": {"disabled": []}, "features": {}, "menu": {"items": []},
@@ -119,6 +120,10 @@ def validate(name, v, settings):
         require(isinstance(v.get("indicators", {}).get("lidAwake", ""), str))
         for section in ("left", "center", "right"):
             entries = v.get(section, [])
+            if isinstance(entries, dict):   # changes to the shipped section
+                require(entries.keys() <= {"add", "remove", "_doc"})
+                require(isinstance(entries.get("remove", []), list) and all(map(text, entries.get("remove", []))))
+                entries = entries.get("add", [])
             require(isinstance(entries, list))
             for e in entries:
                 require(text(e) or strings(e, "id") or isinstance(e, dict) and e.get("type") == "button")
@@ -332,6 +337,58 @@ def renames():
         return None
 
 
+def changed_names(kind):
+    """{old: new} of share/renames.json, without the names that are just gone."""
+    try:
+        names = load(RENAMES)[kind]
+        require(isinstance(names, dict))
+        return {old: new for old, new in names.items() if text(new)}
+    except (*INVALID, KeyError, TypeError):
+        warn(RENAMES.name, "missing or invalid, renames unknown")
+        return {}
+
+
+def child(node, name):
+    return next((i for i in node.get("items", []) if i["id"] == name), None)
+
+
+def follow_renames(name, v):
+    """The personal menu and commands in today's names. Only in memory: the file
+    stays as its owner wrote it."""
+    if name == "commands":
+        names = changed_names(name)
+        ids = {c["id"] for c in v["commands"]}
+        for c in v["commands"]:
+            if names.get(c["id"], c["id"]) not in ids:
+                c["id"] = names[c["id"]]
+        return v
+    # The deepest first, so "a.b" moves before "a" does.
+    for old, new in sorted(changed_names(name).items(), key=lambda kv: -kv[0].count(".")):
+        *parents, last = old.split(".")
+        above = v
+        for part in parents:
+            above = above and child(above, part)
+        node = above and child(above, last)
+        # With a label it is a row of the user's own under a name that is free again.
+        if not node or "label" in node:
+            continue
+        above["items"].remove(node)
+        target = v
+        for part in new.split("."):
+            row = child(target, part)
+            if row is None:
+                row = {"id": part}
+                target.setdefault("items", []).append(row)
+            target = row
+        for k, value in node.items():
+            if k == "items":
+                target.setdefault("items", []).extend(
+                    i for i in value if child(target, i["id"]) is None)
+            elif k != "id":
+                target.setdefault(k, value)
+    return v
+
+
 def is_off(plugin, choices, names):
     """A disable outlives a rename until the current id was enabled explicitly."""
     disabled = choices["disabled"]
@@ -389,11 +446,16 @@ def registry():
             if not identifier(d.name) or not (d.is_dir() or d.is_symlink()):
                 continue
             # A damaged personal fork must never reveal the packaged default.
-            plugins.pop(d.name, None)
+            packaged = plugins.pop(d.name, None)
             try:
                 plugins[d.name] = manifest(d, folder == OWN)
             except INVALID:
                 warn(d.name, "invalid or missing plugin.json")
+                continue
+            # A sound copy made for another plugin API cannot run here.
+            if packaged and plugins[d.name]["api"] != 1 and packaged["api"] == 1:
+                warn(d.name, "your copy is made for another plugin API, the packaged plugin is used")
+                plugins[d.name] = dict(packaged, ownUnused=str(d))
     return plugins
 
 
@@ -435,6 +497,8 @@ def main(action, name="", *args):
         return names
     v = read(name, strict=action not in ("read", "get"), settings=settings)
     require(v is not None)
+    if name in ("menu", "commands"):
+        follow_renames(name, v)
     if action in ("strict", "read"):
         return v
     if name == "plugins":

@@ -183,7 +183,10 @@ class Config(unittest.TestCase):
         self.assertNotIn("weather", self.registry())
         data = dict(id="weather", name="Test", version="1.0.0", api=2)
         file.write_text(json.dumps(data))
-        self.assertFalse(self.registry()["weather"]["enabled"])
+        # Sound, but for another plugin API: the packaged one runs, and it says so.
+        p = self.call("fabric-plugin", "list", "--json")
+        self.assertFalse(json.loads(p.stdout)["weather"]["own"])
+        self.assertIn("another plugin API", p.stderr)
         row = dict(id="ok", label="OK", action="true")
         cmd = dict(id="ok", name="OK", command="true")
         data.update(api=1, menu=dict(items=[None, {"id":"bad","label":[]}, row]),

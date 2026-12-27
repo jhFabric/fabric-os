@@ -57,7 +57,7 @@ class Bar(unittest.TestCase):
         self.conf.mkdir(parents=True)
         shell = self.root / ".config/quickshell/fabric"
         (shell / "widgets").mkdir(parents=True)
-        for name in ("Plugins.qml", "BarLayout.qml", "JsonFile.qml", "BarItem.qml", "bar.json"):
+        for name in ("Plugins.qml", "BarLayout.qml", "JsonFile.qml", "BarItem.qml"):
             shutil.copy(REPO / "shell" / name, shell)
         (shell / "components").mkdir()
         shutil.copy(REPO / "shell/components/Command.qml", shell / "components")
@@ -152,6 +152,25 @@ class Bar(unittest.TestCase):
     def test_current_fork(self):
         self.plugin(self.own, "agents", forkedFrom="0.5.0")
         self.assertEqual(self.bar(["claude", "neighbour"]), [["own agents", ""], self.NEXT])
+
+    def changes(self, **sections):
+        (self.conf / "bar.json").write_text(json.dumps(sections))
+        return self.probe()
+
+    def test_changes_to_the_shipped_sections(self):
+        # Left and center stay as shipped; so would a widget added to right later.
+        shown = self.changes(right={"remove": ["keyboard", "media", "bluetooth", "gone"], "add": [
+            "agents", {"id": "neighbour", "after": "tray", "custom": "mine"}, {"id": "power", "before": "audio"},
+            {"id": "network", "custom": "changed"}]})
+        self.assertEqual(shown, [
+            ["MenuButton", ""], ["Workspaces", ""], ["Clock", ""], None,
+            ["Tray", ""], ["system neighbour", "mine"], ["Displays", ""], ["Power", ""], ["Audio", ""],
+            ["Network", "changed"], self.NEW])
+
+    def test_damaged_changes_keep_the_last_layout(self):
+        good = self.changes(left={"add": ["agents"]})
+        self.assertEqual(good[:3], [["MenuButton", ""], ["Workspaces", ""], self.NEW])
+        self.assertEqual(self.changes(left={"ad": ["neighbour"]}), good)
 
     def test_missing_first_use_file_uses_shipped_layout(self):
         self.assertEqual(self.probe(), [

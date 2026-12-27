@@ -13,8 +13,8 @@ hl.monitor({
 })
 
 -- The machine's keyboard layout (localectl, /etc/vconsole.conf), so a
--- password is typed as on the console; Fabric's default layout without one.
-local layout, variant = "de", "deadacute"
+-- password is typed as on the console; "us" without one.
+local layout, variant = "us", ""
 do
   local f = io.open("/etc/vconsole.conf")
   if f then
@@ -24,6 +24,11 @@ do
     if l then
       layout = l
       variant = text:match("\nXKBVARIANT=\"?([%w,_-]*)") or text:match("^XKBVARIANT=\"?([%w,_-]*)") or ""
+    else
+      -- Only the console's keymap: "de-latin1" is the layout "de".
+      l = ("\n" .. text):match("\nKEYMAP=\"?(%l%l)%f[^%w]")
+      local known = l and io.open("/usr/share/X11/xkb/symbols/" .. l)
+      if known then known:close() layout = l end
     end
   end
 end

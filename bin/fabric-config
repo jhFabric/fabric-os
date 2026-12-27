@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Fabric OS :: does the personal configuration still fit this Fabric OS?
+
+  fabric-config check            what does not fit, one line each; exit status 1
+                                 when there is something
+  fabric-config check --notify   the same as one notification, only for what
+                                 was not reported before (runs at every login)
+
+It looks for keys bound twice, META+K choices whose binding is gone, menu rows,
+commands and bar entries that name something Fabric OS does not have, files
+that are broken, and copies (plugins, themes, the shell) that hide a newer
+packaged one. It reads only, nothing is changed.
+"""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+
+if sys.argv[1:2] in (["-h"], ["--help"]):
+    print(__doc__.strip())
+    sys.exit(0)
+
+HOME = Path.home()
+CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or HOME / ".config")
+STATE = Path(os.getenv("XDG_STATE_HOME") or HOME / ".local/state") / "fabric"
+SHARE = Path(os.getenv("FABRIC_SH") or "/usr/share/fabric/sh").resolve().parent
+RUNTIME = Path(os.getenv("XDG_RUNTIME_DIR") or "/tmp")
+SYSTEM = Path(os.getenv("FABRIC_PLUGIN_SYSTEM") or "/usr/share/fabric/plugins")
+INDEX = Path(os.getenv("FABRIC_PLUGIN_INDEX") or "/usr/share/fabric/plugin-index.json")
+SHELL = next((d for d in (SHARE / "shell", SHARE.parent / "shell") if d.is_dir()), SHARE / "shell")
+MODS = [(64, "META"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
+
+
+def short(path):
+    return str(path).replace(str(HOME), "~", 1)
+
+
+def load(path, default):
+    try:
+        return json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return default
+
+
+def helper(*args):
+    """fabric_config.py's answer and what it warned about."""
+    p = subprocess.run(["python3", str(SHARE / "python/fabric_config.py"), *args],
+                       capture_output=True, text=True, timeout=20)
+    said = [line.removeprefix("fabric-config: ") for line in p.stderr.splitlines()]
+    try:
+        return json.loads(p.stdout), said
+    except ValueError:
+        return None, said
+
+
+def items(node):
+    return node.get("items") or [] if isinstance(node, dict) else []
+
+
+def merge(base, extra):
+    """The ids only, as shell/menu/Menu.qml merges the menu."""
+    rows = {i["id"]: i for i in items(base)}
+    for e in items(extra):
+        rows[e["id"]] = merge(rows[e["id"]], e) if e["id"] in rows else e
+    return {**base, "items": list(rows.values())}
+
+
+def menu_orphans(base, extra, path=()):
+    known = {i["id"]: i for i in items(base)}
+    for e in items(extra):
+        here = (*path, e["id"])
+        if e["id"] in known:
+            yield from menu_orphans(known[e["id"]], e, here)
+        elif "label" not in e:
+            yield f"menu.json: no menu row {'.'.join(here)}, the changes to it do nothing"
+        for side in ("after", "before"):
+            if e.get(side) and e["id"] not in known and e[side] not in known | {i["id"]: i for i in items(extra)}:
+                yield f"menu.json: {'.'.join(here)} should stand {side} {e[side]}, which is not there"
+
+
+def bar(value, shipped, registry, index):
+    builtin = set(re.findall(r'"([a-z-]+)": [a-z]+C\b', (SHELL / "BarItem.qml").read_text())) if (
+        SHELL / "BarItem.qml").is_file() else set()
+    plugins = set(registry) | set(index)
+    for p in [*registry.values(), *index.values()]:
+        plugins.update(p.get("renamedFrom") or [])
+    name = lambda e: e if isinstance(e, str) else e.get("id", "")
+    for section in ("left", "center", "right"):
+        mine = value.get(section)
+        if mine is None:
+            continue
+        here = {name(e) for e in shipped.get(section, [])}
+        if isinstance(mine, dict):
+            added = mine.get("add", [])
+            for gone in mine.get("remove", []):
+                if gone not in here:
+                    yield f"bar.json: {section} removes {gone}, which is not there"
+            here |= {name(e) for e in added}
+            for e in added:
+                for side in ("after", "before"):
+                    if isinstance(e, dict) and e.get(side) and e[side] not in here:
+                        yield f"bar.json: {name(e)} should stand {side} {e[side]}, which is not there"
+        else:
+            added = mine
+        for e in map(name, added):
+            if e and builtin and e not in builtin and e.split(".")[0] not in plugins:
+                yield f"bar.json: there is no widget {e}"
+
+
+def keys(registry):
+    try:
+        out = subprocess.run(["hyprctl", "binds", "-j"], capture_output=True, text=True, timeout=4).stdout
+        binds = json.loads(out)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return
+    seen = {}
+    for b in binds:
+        # A binding without a description is a helper, such as the release
+        # that belongs to a press.
+        if b.get("description"):
+            seen.setdefault((b["submap"], b["modmask"], (b["key"] or f"code:{b['keycode']}").lower(), b["release"],
+                             b.get("longPress")), []).append(b)
+    for (submap, mask, key, *_), same in seen.items():
+        if len(same) > 1:
+            combo = "+".join([n for m, n in MODS if mask & m] + [key.upper()])
+            yield f"{combo} does several things at once: " + ", ".join(b["description"] for b in same)
+    off = ""
+    for p in registry.values():
+        if not p.get("enabled") and p.get("hypr"):
+            try:
+                off += (Path(p["dir"]) / p["hypr"]).read_text()
+            except OSError:
+                pass
+    try:
+        lines = (RUNTIME / "fabric-hypr-issues").read_text().splitlines()
+    except OSError:
+        lines = []
+    for kind, *rest in (line.split("\t") for line in lines):
+        if kind == "layer":
+            yield f"{short(rest[0])}: an error stops this file, the rest still works (hyprctl configerrors)"
+        elif kind == "binding" and rest[1] not in off:
+            yield f"META+K: Fabric OS changed or dropped the binding “{rest[1]}”, your choice for it does nothing"
+        elif kind == "menu-wins":
+            yield f"{rest[0].replace('SUPER', 'META')} is set in your user.lua and in META+K, META+K wins"
+
+
+def check():
+    registry, said = helper("registry")
+    registry = registry or {}
+    index = load(INDEX, {})
+    found = list(said)
+    values = {}
+    for name in ("features", "bar", "menu", "commands"):
+        values[name], said = helper("read", name)
+        found += said
+    base = load(SHARE / "config/menu.json", {})
+    for p in registry.values():      # a plugin that is off is no orphan
+        base = merge(base, p.get("menu") or {})
+    if base:
+        found += menu_orphans(base, values["menu"] or {})
+    ids = {c["id"] for p in registry.values() for c in p.get("commands", [])}
+    for c in (values["commands"] or {}).get("commands", []):
+        if c["id"] not in ids and not c["id"].endswith("-setup") and not (c.get("name") and c.get("command")):
+            if not c.get("hidden"):
+                found.append(f"commands.json: there is no command {c['id']} to change")
+    shipped = load(SHARE / "config/bar.json", {})
+    found += bar(values["bar"] or {}, shipped, registry, index)
+    found += keys(registry)
+    for id_, p in sorted(registry.items()):
+        packaged = load(SYSTEM / id_ / "plugin.json", {})
+        if p.get("own") and p.get("forkedFrom") and packaged.get("version", p["forkedFrom"]) != p["forkedFrom"]:
+            found.append(f"your copy of the plugin {id_} is from version {p['forkedFrom']}, Fabric OS has {packaged['version']}")
+    for theme in sorted((CONFIG / "fabric/themes").glob("*/")):
+        if (SHARE / "themes" / theme.name).is_dir():
+            found.append(f"your theme {theme.name} hides the one Fabric OS ships")
+    if (CONFIG / "quickshell/fabric").exists():
+        found.append(f"{short(CONFIG / 'quickshell/fabric')} replaces the whole Fabric shell, updates do not reach it")
+    return list(dict.fromkeys(found))
+
+
+def notify(found):
+    file = STATE / "config-check.json"
+    known = load(file, [])
+    if found != known:
+        STATE.mkdir(parents=True, exist_ok=True)
+        new = file.with_suffix(".new")
+        new.write_text(json.dumps(found, ensure_ascii=False, indent=1))
+        new.replace(file)
+    news = [f for f in found if f not in known]
+    if not news:
+        return
+    body = "\n".join(news[:3]) + (f"\n… and {len(news) - 3} more" if len(news) > 3 else "")
+    subprocess.run(["notify-send", "-a", "Fabric OS", "Your configuration needs a look",
+                    body.replace("&", "&amp;").replace("<", "&lt;") + "\nAll of it: fabric-config check"])
+
+
+def shell_is_up():
+    for _ in range(40):
+        p = subprocess.run(["busctl", "--user", "--no-pager", "status", "org.freedesktop.Notifications"],
+                           capture_output=True)
+        if p.returncode == 0:
+            return True
+        time.sleep(1)
+    return False
+
+
+if sys.argv[1:] == ["check"]:
+    problems = check()
+    print("\n".join(problems) if problems else "Your configuration fits.")
+    sys.exit(bool(problems))
+elif sys.argv[1:] == ["check", "--notify"]:
+    if shell_is_up():
+        notify(check())
+else:
+    print(__doc__.strip(), file=sys.stderr)
+    sys.exit(2)

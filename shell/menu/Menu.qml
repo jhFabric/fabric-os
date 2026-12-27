@@ -46,7 +46,7 @@ Singleton {
 
   // ---------------------------------------------------------------- data
 
-  readonly property string basePath: Qt.resolvedUrl("menu.json").toString().replace(/^file:\/\//, "")
+  readonly property string basePath: (Quickshell.env("FABRIC_SH") || "/usr/share/fabric/sh") + "/../config/menu.json"
   FileView { id: baseFile; path: menu.basePath; watchChanges: true; onFileChanged: reload(); onLoaded: menu.rebuild() }
   JsonFile { id: userFile; domain: "menu"; onUpdated: menu.rebuild() }
 
@@ -561,7 +561,7 @@ Singleton {
     const command = b.command && commands.find(c => c.id === b.target)
     const reserved = !b.target && ["esc", "escape", "code:9"].includes(b.combo.toLowerCase())
     return { kind: "binding", binding: b, reserved: reserved, label: command ? command.name : b.description, icon: Theme.glyph(0xF030C),
-             image: "", description: b.keys, keys: b.keys, muted: !!b.disabled }
+             image: "", description: b.keys, keys: b.profile ? "set by your profile  " + b.keys : b.keys, muted: !!b.disabled }
   }
 
   // ---------------------------------------------------------------- prompt

@@ -16,6 +16,7 @@ if sys.argv[1:2] in (["-h"], ["--help"]):
     sys.exit(0)
 
 FILE = Path.home() / ".config/fabric/hypr/keybindings.lua"
+RENAMES = Path(os.getenv("FABRIC_RENAMES") or Path(os.getenv("FABRIC_SH") or "/usr/share/fabric/sh").parent / "config/renames.json")
 MODS = [(64, "SUPER"), (4, "CTRL"), (8, "ALT"), (1, "SHIFT")]
 NAMES = {"mouse:272": "left drag", "mouse:273": "right drag", "mouse_down": "scroll down",
          "mouse_up": "scroll up", "RETURN": "Enter", "ESCAPE": "Esc", "COMMA": ",",
@@ -38,11 +39,26 @@ def live():
     return rows
 
 
+def reworded():
+    """Descriptions Fabric OS changed, old to new."""
+    try:
+        return json.loads(RENAMES.read_text())["bindings"]
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def read():
     if not FILE.exists():
         return []
     with FILE.open() as f:
-        return json.loads(f.readline().removeprefix("-- "))
+        rows = json.loads(f.readline().removeprefix("-- "))
+    new = reworded()
+    for row in rows:
+        if "target" not in row:
+            for r in (row, row.get("original", {})):
+                if new.get(r.get("description")):
+                    r["description"] = new[r["description"]]
+    return rows
 
 
 def write(rows):
@@ -79,6 +95,25 @@ def listing(active, saved):
     custom = {identity(r): r for r in saved if ("target" in r or "original" in r) and not r.get("disabled")}
     return [custom.get(identity(r), r) for r in active if r["description"]] + [
         r for r in saved if r.get("disabled")]
+
+
+def from_profile():
+    """The bindings user.lua sets and a choice made here overrides, as
+    hyprland.lua noted them on its last load."""
+    try:
+        lines = (Path(os.getenv("XDG_RUNTIME_DIR") or "/tmp") / "fabric-hypr-issues").read_text().splitlines()
+    except OSError:
+        return set()
+    return {tuple(line.split("\t")[2:5]) for line in lines if line.startswith("menu-wins\t")}
+
+
+def marked(rows):
+    mine = from_profile()
+    for r in rows:
+        source = r.get("original", r)
+        if "target" not in r and (source["description"], str(source["mask"]), source["key"]) in mine:
+            r = dict(r, profile=True)
+        yield r
 
 
 def check_chord(row):
@@ -158,9 +193,11 @@ def main(action="list", data="{}"):
         return capture()
     saved, active = read(), live()
     if action == "list":
-        print(json.dumps(listing(active, saved)))
+        print(json.dumps(list(marked(listing(active, saved)))))
         return
     row = json.loads(data)
+    for r in (row, row.get("previous", {})):
+        r.pop("profile", None)      # shown, not stored
     updated = change(action, row, active, saved)
     write(updated)
     try:

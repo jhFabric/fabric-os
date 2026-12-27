@@ -7,6 +7,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- `fabric-config check` finds personal settings that no longer fit: a key bound
+  twice, a changed key whose binding is gone, names that do not exist, outdated
+  copies. New findings show once as a notification after the login.
+- `bar.json` can name changes (`add`, `remove`) instead of a whole group, so new
+  widgets still arrive with an update.
 - `fabric-setup` works in modules: `status` lists them, `apply` and `revert`
   switch one on or off, `revert --all` undoes everything (ADR 0019,
   `docs/host-modules.md`). A machine set up before is recorded as it is.
@@ -60,6 +65,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- The keyboard layout comes from the system (`localectl`); without one it is
+  `us`. German without a variant stays `deadacute`. A layout set in the menu wins.
+- Menu rows, commands and key bindings that Fabric renames keep the choices made
+  under their old name (`share/config/renames.json`).
+- A plugin copy made for another plugin API gives way to the packaged plugin.
 - A plugin is switched on or off without a password, for this user alone.
   Installing and removing one is for all users and still asks.
 - What a plugin adds to the desktop comes from its `plugin.json`: the bar's

@@ -10,6 +10,10 @@
 
 -- Optional layers are trusted Lua. Keep failures local and leave arbitrary
 -- error payloads (which may contain private data) out of the journal.
+local issues = {}
+local function issue(kind, ...)
+  issues[#issues + 1] = table.concat({ kind, ... }, "\t")
+end
 local function layer(path, expects_table)
   local file, _, code = io.open(path)
   if file then
@@ -19,11 +23,14 @@ local function layer(path, expects_table)
       local ok, value = pcall(chunk)
       if ok and (not expects_table or type(value) == "table") then return value end
       print("Fabric: runtime or structure error in " .. path)
+      issue("layer", path)
     else
       print("Fabric: syntax or read error in " .. path)
+      issue("layer", path)
     end
   elseif code ~= 2 then
     print("Fabric: cannot open " .. path)
+    issue("layer", path)
   end
   if expects_table then return {} end
 end
@@ -126,6 +133,7 @@ local function menu_key(path) return hl.dsp.global("fabric:menu-" .. path) end
 -- returns at once when they are there).
 hl.on("hyprland.start", function ()
   hl.exec_cmd("fabric-user-init --login")
+  hl.exec_cmd("fabric-config check --notify")
   hl.exec_cmd("systemctl --user start --no-block fabric-session.target fabric-shell.service")
   -- Clipboard history: every copied text and image goes to cliphist.
   hl.exec_cmd("uwsm app -- wl-paste --watch cliphist store")
@@ -337,11 +345,33 @@ do
   end
 end
 
+-- The machine's keyboard layout (localectl, /etc/vconsole.conf). German without
+-- a variant gets the one with a single dead key. "us" without any setting. The
+-- login screen reads the same file (share/greetd/hyprland.lua).
+local kb_layout, kb_variant = "us", ""
+do
+  local f = io.open("/etc/vconsole.conf")
+  if f then
+    local text = "\n" .. (f:read("a") or "")
+    f:close()
+    local l = text:match("\nXKBLAYOUT=\"?([%w,_-]+)")
+    if l then
+      kb_layout, kb_variant = l, text:match("\nXKBVARIANT=\"?([%w,_-]*)") or ""
+    else
+      -- Only the console's keymap: "de-latin1" is the layout "de".
+      l = text:match("\nKEYMAP=\"?(%l%l)%f[^%w]")
+      local known = l and io.open("/usr/share/X11/xkb/symbols/" .. l)
+      if known then known:close() kb_layout = l end
+    end
+  end
+  if kb_layout == "de" and kb_variant == "" then kb_variant = "deadacute" end
+end
+
 hl.config({
     input = {
         numlock_by_default = numlock_desktop,
-        kb_layout  = "de",
-        kb_variant = "deadacute",
+        kb_layout  = kb_layout,
+        kb_variant = kb_variant,
         kb_model   = "",
         kb_options = "",
         kb_rules   = "",
@@ -397,6 +427,17 @@ do
       print("Fabric: invalid keybindings.lua row " .. i)
     end
   end
+  -- A binding is known by its description. One that Fabric reworded keeps the
+  -- choices made under the old one (share/config/renames.json, "bindings").
+  local reworded = {}
+  do
+    local f = io.open(os.getenv("FABRIC_RENAMES") or "/usr/share/fabric/config/renames.json")
+    if f then
+      local part = (f:read("a") or ""):match('"bindings"%s*:%s*(%b{})') or ""
+      f:close()
+      for old, new in part:gmatch('"([^"]+)"%s*:%s*"([^"]+)"') do reworded[old] = new end
+    end
+  end
   local bind = hl.bind
   local paired, universal, paused = {}, {}, {}
   local function register(keys, action, opts)
@@ -439,10 +480,13 @@ do
     local binding = register(keys, action, opts)
     if binding and opts and opts.description and not (binding.modmask == 0 and reserved(keys)) then
       for _, row in ipairs(overrides) do
-        if not row.run and row.submap == binding.submap and row.description == opts.description
+        if not row.run and row.submap == binding.submap
+            and (row.description == opts.description or reworded[row.description] == opts.description)
             and row.mask == binding.modmask and row.key == (binding.keycode > 0
               and "code:" .. binding.keycode or binding.key) then
           if row.rebind and reserved(row.combo) then break end
+          row.found = true
+          if fabric.personal then issue("menu-wins", keys, opts.description, row.mask, row.key) end
           binding:unbind()
           if row.rebind then
             paired[keys] = row.combo
@@ -457,6 +501,7 @@ do
   finish_bindings = function()
     hl.bind = bind
     for _, row in ipairs(overrides) do
+      if not row.run and not row.found then issue("binding", row.combo, row.description) end
       if row.run and not reserved(row.combo) then
         bind(row.combo, hl.dsp.exec_cmd(row.run), { description = row.description })
       end
@@ -1067,7 +1112,9 @@ do
   local path = config .. "/fabric/hypr/user.lua"
   local file, _, code = io.open(path)
   if file then file:close() elseif code == 2 then path = config .. "/hypr/user.lua" end
+  fabric.personal = true
   layer(path)
+  fabric.personal = nil
 end
 
 if not pcall(finish_bindings) then print("Fabric: keybindings.lua apply failed") end
@@ -1080,3 +1127,13 @@ do
   layer(path)
 end
 if not pcall(apply_saved_scales) then print("Fabric: scales.lua apply failed") end
+
+-- What did not fit, for fabric-config check: a file that failed, a choice from
+-- META+K whose binding is gone. Written anew on every load.
+do
+  local f = io.open((os.getenv("XDG_RUNTIME_DIR") or "/tmp") .. "/fabric-hypr-issues", "w")
+  if f then
+    f:write(table.concat(issues, "\n"))
+    f:close()
+  end
+end

@@ -69,6 +69,29 @@ The check needs an installed witness. If the index and the installed
 manifest both lack a rename, or only a personal copy of the renamed plugin
 exists, the plugin looks like one that was never renamed.
 
+## Settings that no longer fit
+
+`fabric-config check` lists what does not fit the installed Fabric OS. It runs
+at every login and reports each finding once as a notification; `fabric-doctor`
+shows all of them. It changes nothing. It finds:
+
+- a key bound twice, for example by a new default and by `user.lua`; both
+  bindings run
+- a choice from META+K whose binding is gone, and a key that both META+K and
+  `user.lua` set; META+K wins
+- menu rows, commands and bar entries that name something that is not there
+- broken files, plugins with unknown keys and Lua files that ended in an error
+- copies that hide newer ones: a plugin fork from another version, a theme with
+  a shipped name, a copy of the whole shell
+
+When Fabric OS renames a menu row, a launcher command or a key binding's
+description, `share/config/renames.json` maps the old name to the new one. Personal
+choices follow in memory, the files stay as they are. `tests/names.py` fails
+when a name disappears without an entry there.
+
+A plugin copy made for another plugin API is skipped and the packaged plugin
+runs in its place. A theme hook is ended after 60 seconds.
+
 ## Repair
 
 1. Inspect stderr or the shell journal for the file name or plugin ID.

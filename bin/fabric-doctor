@@ -5,6 +5,7 @@
 #   failed systemd units (system and user)
 #   error-level journal lines since boot, grouped by source and message
 #   Hyprland config errors
+#   personal settings that do not fit (fabric-config check)
 #   integrity: *.pacnew / *.pacsave in /etc, orphaned packages,
 #   packages whose files differ from what pacman installed (--deep)
 #
@@ -120,6 +121,14 @@ if ls "$rt"/hypr/*/.socket.sock >/dev/null 2>&1; then
 else
   printf '  %s– not running in a Hyprland session%s\n' "$dim" "$off"
 fi
+
+head_ "Configuration"
+as_user=()
+if (( EUID == 0 )) && [[ $user != root ]]; then
+  as_user=(runuser -u "$user" -- env HOME="$home" XDG_RUNTIME_DIR="$rt" HYPRLAND_INSTANCE_SIGNATURE="${HYPRLAND_INSTANCE_SIGNATURE:-}")
+fi
+if out=$("${as_user[@]}" fabric-config check 2>&1); then fine "your own settings fit this Fabric OS"
+else fail "your own settings need a look (nothing was changed):"; show <<<"$out"; fi
 
 head_ "Integrity"
 pac=$(find /etc -xdev \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null | sort)

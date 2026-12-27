@@ -1,0 +1,26 @@
+{
+  "_doc": "Names that changed in Fabric OS, old to new. Choices made under the old name keep working; no personal file is rewritten. bindings: descriptions (hyprland.lua, META+K); menu: paths (Menu.qml has the same list for IPC); commands: launcher ids. A name that is gone without a successor is null. tests/names.py asks for an entry here.",
+  "bindings": {},
+  "menu": {
+    "setup.launcher.commands": "toolbox.commands",
+    "setup.cosmetics": "setup.appearance",
+    "setup.security.fingerprint": "setup.user.fingerprint",
+    "setup.security.fido2": "setup.user.fido2",
+    "setup.security.ssh-agent": "setup.user.ssh-agent",
+    "setup.security.docker": "setup.user.docker",
+    "tools.toggle": "setup.control.toggle",
+    "tools.features": "setup.plugins.core",
+    "setup.plugins.settings.files": "setup.plugins.core.files",
+    "setup.plugins.settings.obsidian": "setup.plugins.core.obsidian",
+    "setup.plugins.settings": "setup.plugins",
+    "tools.doctor": "toolbox.system.doctor",
+    "tools.dictation": "toolbox.ai.dictation",
+    "toolbox.ai.models": "toolbox.ai.ollama",
+    "system.about": "toolbox.system.fastfetch",
+    "system.snapshots": "toolbox.system.snapshots",
+    "system": "onoff",
+    "tools": "toolbox",
+    "wiki": "knowledge"
+  },
+  "commands": {}
+}
