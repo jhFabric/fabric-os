@@ -31,7 +31,9 @@ pkg() {   # FOLDER NAME VERSION [CONTENT]
 }
 has() { [[ -e $R/$1 ]] || fail "missing: $1 ($2)"; }
 in_db() { bsdtar -tf "$R/$1" | grep '/$' | sort | paste -sd' '; }
-publish() { bash pkg/publish.sh "$@" >"$T/out" 2>&1; }
+# The publishing job's container has no diffutils.
+mkdir "$T/slim"; for c in cmp diff; do printf '#!/bin/sh\necho "$0: not in the container" >&2; exit 127\n' >"$T/slim/$c"; done; chmod +x "$T/slim"/*
+publish() { PATH=$T/slim:$PATH bash pkg/publish.sh "$@" >"$T/out" 2>&1; }
 
 for n in 1 2 3 4 5; do
   pkg "$T/b$n" fabric-os 0.r$n; pkg "$T/b$n" fabric-plugin-a 1.0 "built $n"

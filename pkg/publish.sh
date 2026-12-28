@@ -59,7 +59,7 @@ packages=(*.pkg.tar.zst)
 for f in "${packages[@]}"; do gpg --batch --verify "$f.sig" "$f" 2>/dev/null || { echo "::error::bad signature: $f"; exit 1; }; done
 printf '%s\n' "${packages[@]}" | { grep -v '^quickshell-' || true; } >"build-$build.txt"
 if [[ $channel == stable ]]; then
-  cmp "build-$build.txt" "../build-$build.txt" || { echo "::error::not the tested packages"; exit 1; }
+  [[ $(<"build-$build.txt") == "$(<"../build-$build.txt")" ]] || { echo "::error::not the tested packages"; exit 1; }
 fi
 
 repo-add --sign --key "$fpr" "$db.db.tar.gz" "${packages[@]}"
