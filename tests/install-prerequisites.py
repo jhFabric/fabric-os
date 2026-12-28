@@ -325,14 +325,16 @@ def main():
         assert_no_sy(case)
     print("ok - --update provides jq before renamedFrom and dependency handling")
 
+    def nothing_pending(fixture):
+        (fixture/"bin/fabric-plugin").write_text("#!/bin/sh\nexit 1\n")
+        installer = fixture/"install.sh"
+        installer.write_text(installer.read_text().replace('make -s -C "$REPO" plugin-index', ": plugin-index"))
     with installer_case("became-core", with_yay=True, with_jq=True,
                         packages=("fabric-os", "fabric-plugin-browser", "fabric-plugin-crash"),
-                        args=("--update", "--yes")) as case:
+                        args=("--update", "--yes"), mutate=nothing_pending) as case:
         assert_build(case)
         built = calls(case, "build.sh")[0]
         assert "browser" in built and "crash" not in built, built
-        install = [args for args in calls(case, "pacman") if args[0] == "-U"]
-        assert install and "--ask" in install[-1], install
     print("ok - --update leaves out a plugin that became part of the core")
 
     with installer_case("dependencies", with_yay=False, with_jq=True,

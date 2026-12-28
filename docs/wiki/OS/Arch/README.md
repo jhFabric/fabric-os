@@ -11,6 +11,8 @@ packages on top; nothing in Arch is replaced.
 - [Boot](Boot.md): firmware to desktop, disk encryption, the splash
 - [Services](Services.md): systemd units, timers and the journal
 - [Snapshots](Snapshots.md): Btrfs and Snapper, going back after an update
+- [Firewall](Firewall.md): the rules in the menu
+- [Crash notices](Crash-notices.md): what happens when a program crashes
 
 The reference for everything Arch is the ArchWiki,
 <https://wiki.archlinux.org/>, one of the best Linux references whatever
