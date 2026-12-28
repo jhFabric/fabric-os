@@ -113,7 +113,7 @@ case ${1:-all} in
     # scripts and QML, not built against Arch's libraries.
     conf=$(mktemp) || exit
     trap 'rm -f "$conf"' EXIT
-    awk '/^[[:space:]]*\[/ { keep = /^[[:space:]]*\[(options|fabric)\]/ } keep' "${FABRIC_PACMAN_CONF:-/etc/pacman.conf}" >"$conf"
+    awk '/^[[:space:]]*\[/ { keep = /^[[:space:]]*\[(options|fabric|fabric-testing)\]/ } keep' "${FABRIC_PACMAN_CONF:-/etc/pacman.conf}" >"$conf"
     grep -q '^[[:space:]]*\[fabric\]' "$conf" || fab_die "[fabric] is not in /etc/pacman.conf: run sudo fabric-setup"
     snapshot
     echo "==> Fabric OS"

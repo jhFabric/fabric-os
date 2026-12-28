@@ -54,7 +54,8 @@ reboot
 ```
 
 Updates: `fabric-setup` adds Fabric OS's own signed pacman repository
-`[fabric]`, which CI rebuilds from every push to `main` (ADR 0009). From then
+`[fabric]`. A push to `main` first goes to `[fabric-testing]`, a tag releases it
+(ADR 0022, [releases](docs/release.md)). From then
 on *Menu › Update* (`fabric-update`) updates Fabric OS and its plugins with
 the rest of the system, and applies them to the running session. A checkout
 is needed only to try an unpushed change: `./install.sh --update` (package

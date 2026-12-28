@@ -97,6 +97,27 @@ with repo.setup_case("round") as case:
     assert not (case.root/"state").exists()
 print("ok - set up, repeated, switched off by hand, undone: as before")
 
+with repo.setup_case("testing") as case:
+    prepare(case, UNITS)
+    out = setup(case, "apply", "testing")
+    assert case.result.returncode == 1 and "needs the module repo" in out, out
+    setup(case)
+    released = case.conf.read_text()
+    assert "fabric-testing" not in released, "testing is a choice"
+    out = setup(case, "apply", "testing")
+    assert case.result.returncode == 0, out
+    text = case.conf.read_text()
+    assert text.index("[fabric-testing]") < text.index("[fabric]"), text
+    assert "releases/download/testing" in text and text.count("Required DatabaseRequired") == 2, text
+    setup(case)
+    assert case.conf.read_text() == text, "a second run changed the repositories"
+    out = setup(case, "revert", "testing")
+    assert case.conf.read_text() == released, out
+    setup(case, "apply", "testing")
+    out = setup(case, "revert", "repo")
+    assert "[fabric" not in case.conf.read_text(), out
+print("ok - the testing repository: a choice, first in line, gone with the repository")
+
 with repo.setup_case("changed") as case:
     prepare(case, UNITS)
     setup(case)

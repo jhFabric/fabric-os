@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: build fabric-os and the plugin packages from this checkout.
 #
-#   pkg/build.sh OUT [ID…]     fabric-os, fabric-greeter and the named plugins (all without IDs)
+#   pkg/build.sh OUT [ID…]     fabric-os, fabric-greeter, fabric-keyring and the named plugins (all without IDs)
 #                              into OUT; the working tree as it is
 #
 # Used by the repository workflow, install.sh and vm/deploy.sh. makepkg runs
@@ -32,6 +32,7 @@ build() {   # $1: PKGBUILD folder; env as given
 }
 build pkg/fabric-os
 build pkg/fabric-greeter
+build pkg/fabric-keyring
 for id in "${ids[@]}"; do
   [[ -f plugins/$id/plugin.json ]] || { echo "pkg/build.sh: no plugin $id" >&2; exit 1; }
   FABRIC_PLUGIN=$id build pkg/fabric-plugin

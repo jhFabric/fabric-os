@@ -1,31 +1,29 @@
-# Fabric OS :: publish the [fabric] pacman repository (ADR 0009).
+# Fabric OS :: publish the pacman repositories (ADR 0022, docs/release.md).
 #
-# Every push to main builds fabric-os and every fabric-plugin-* from that
-# commit (pkg/build.sh), signs packages and database with the repository key
-# (secret FABRIC_REPO_KEY, public half in share/keys/), and replaces the
-# assets of the GitHub release "repo". A plugin's version changes only with
-# its folder (pkg/fabric-plugin/PKGBUILD): a package whose file name is
-# published already is kept as published, so machines get only what changed.
-# pkg/extras.sh adds the icon theme and, while Arch's Quickshell lags behind Qt,
-# a Quickshell (quickshell.yml looks after that one between pushes). Machines set up by fabric-setup have
-#   Server = https://github.com/jhFabric/fabric-os/releases/download/repo
-# and get the new version with their next pacman -Syu (Menu › Update).
+#   a push to main   -> [fabric-testing], the GitHub release "testing"
+#   a tag vX.Y.Z.rN  -> [fabric], the release "repo": the packages of build N
+#                       as they were tested, nothing is built again
+#
+# The job that builds and runs the checks has no secrets and cannot write. A
+# plugin's version changes only with its folder (pkg/fabric-plugin/PKGBUILD),
+# so machines get only what changed. quickshell.yml looks after Quickshell.
 name: repo
 
 on:
   push:
     branches: [main]
-  workflow_dispatch:
+    tags: ['v[0-9]*.r[0-9]*']
 
 concurrency:
   group: repo
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  publish:
+  build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     container:
       image: archlinux:latest
@@ -35,94 +33,70 @@ jobs:
     steps:
       - name: Tools
         run: pacman -Syu --noconfirm --needed base-devel git make jq python python-gobject python-jsonschema dbus lua fastfetch shellcheck qt6-declarative quickshell github-cli
-
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           fetch-depth: 0              # pkgver counts the commits
-
+          persist-credentials: false
       - name: make check
         run: |
           useradd -m builder
           chown -R builder "$GITHUB_WORKSPACE"
           runuser -u builder -- git config --global --add safe.directory '*'
           runuser -u builder -- make -C "$GITHUB_WORKSPACE" check
-
-      - name: Icon theme and Quickshell
+      - name: Build
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           install -d -o builder "$RUNNER_TEMP/repo"
           gh release view repo --json assets -q '.assets[].name' >"$RUNNER_TEMP/published" 2>/dev/null || true
-          pkg/extras.sh "$RUNNER_TEMP/repo" "$RUNNER_TEMP/published" yaru quickshell
+          pkg/extras.sh "$RUNNER_TEMP/repo" "$RUNNER_TEMP/published" yaru
+          sudo -u builder "$GITHUB_WORKSPACE/pkg/build.sh" "$RUNNER_TEMP/repo"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/repo/*.pkg.tar.zst
+          retention-days: 3
 
-      - name: Signing key
+  publish:
+    needs: build
+    if: always() && (needs.build.result == 'success' || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    permissions:
+      contents: write
+    steps:
+      - name: Tools
+        run: pacman -Syu --noconfirm --needed git github-cli
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: packages
+          path: packages
+      - name: Sign and publish
         env:
           KEY: ${{ secrets.FABRIC_REPO_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           [ -n "$KEY" ] || { echo "::error::secret FABRIC_REPO_KEY is not set"; exit 1; }
+          git config --global --add safe.directory '*'
+          build=$(git rev-list --count HEAD)
+          fpr=$(cat share/keys/repo.fingerprint)
           export GNUPGHOME=$RUNNER_TEMP/gnupg
           install -dm700 "$GNUPGHOME"
           printf '%s\n' "$KEY" | gpg --batch --import
-          fpr=$(cat share/keys/repo.fingerprint)
+          gpg --batch --import share/keys/repo.asc
           gpg --batch --list-secret-keys "$fpr" >/dev/null ||
             { echo "::error::the secret key is not $fpr (share/keys/repo.fingerprint)"; exit 1; }
-          echo "GNUPGHOME=$GNUPGHOME" >>"$GITHUB_ENV"
-          echo "FPR=$fpr" >>"$GITHUB_ENV"
-
-      - name: Build
-        run: |
-          sudo -u builder "$GITHUB_WORKSPACE/pkg/build.sh" "$RUNNER_TEMP/repo"
-
-      - name: Keep unchanged packages
-        working-directory: ${{ runner.temp }}/repo
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          # Same name, same version: the published file and its signature stay,
-          # so its checksum in the database does not change either.
-          for p in *.pkg.tar.zst; do
-            [ ! -e "$p.sig" ] || continue        # extras.sh fetched it already
-            if grep -qxF "$p" "$RUNNER_TEMP/published" && grep -qxF "$p.sig" "$RUNNER_TEMP/published"; then
-              rm "$p"
-              gh release download repo -p "$p" -p "$p.sig"
-              echo "unchanged: $p"
-            else
-              echo "new: $p"
-            fi
-          done
-
-      - name: Sign and index
-        working-directory: ${{ runner.temp }}/repo
-        run: |
-          for p in *.pkg.tar.zst; do
-            [ -e "$p.sig" ] || gpg --batch --yes --detach-sign --no-armor -u "$FPR" "$p"
-          done
-          repo-add --sign --key "$FPR" fabric.db.tar.gz ./*.pkg.tar.zst
-          # Release assets cannot be symlinks: real copies under pacman's names.
-          for f in fabric.db fabric.files; do
-            cp --remove-destination "$f.tar.gz" "$f"
-            cp --remove-destination "$f.tar.gz.sig" "$f.sig"
-          done
-          ls -l
-
-      - name: Publish
-        working-directory: ${{ runner.temp }}/repo
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh release view repo >/dev/null 2>&1 ||
-            gh release create repo --target "$GITHUB_SHA" --prerelease --title "Fabric OS repository" \
-              --notes "The [fabric] pacman repository, rebuilt from main on every push. Not a release to download by hand: fabric-setup adds it to pacman."
-          # Packages first, the database last: a machine never sees a
-          # database whose packages are not there yet.
-          for p in *.pkg.tar.zst; do
-            grep -qxF "$p" "$RUNNER_TEMP/published" || gh release upload repo --clobber "$p" "$p.sig"
-          done
-          gh release upload repo --clobber fabric.db fabric.db.sig fabric.files fabric.files.sig
-          # Drop packages of older builds; pacman keeps its own cache.
-          gh release view repo --json assets -q '.assets[].name' | while read -r a; do
-            [ -e "$a" ] || gh release delete-asset repo "$a" --yes
-          done
+          case $GITHUB_REF in
+            refs/heads/main) pkg/publish.sh testing packages "$build" "$fpr" ;;
+            refs/tags/*)
+              git merge-base --is-ancestor HEAD origin/main || { echo "::error::the tag is not on main"; exit 1; }
+              [ "$GITHUB_REF_NAME" = "v$(cat VERSION).r$build" ] ||
+                { echo "::error::the tag of this commit is v$(cat VERSION).r$build"; exit 1; }
+              pkg/publish.sh stable "$build" "$fpr" ;;
+          esac

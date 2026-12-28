@@ -14,6 +14,8 @@
 #
 # Modules:
 #   repo       pacman: the signed [fabric] repository
+#   testing    pacman: [fabric-testing] first, every new state of Fabric OS
+#              before it is released
 #   greeter    greetd with Fabric's login screen, start into the desktop
 #   autologin  sign one user in after boot
 #   splash     Plymouth with the prompt for the disk password
@@ -48,7 +50,7 @@ STATE=/var/lib/fabric/setup
 THEME=/usr/share/plymouth/themes/fabric
 lib=/usr/lib/fabric
 files=$lib/fabric-host-files
-MODULES=(repo greeter autologin splash numlock firewall network power services snapshots)
+MODULES=(repo testing greeter autologin splash numlock firewall network power services snapshots)
 
 # --- what a module keeps: STATE/MODULE/… --------------------------------------
 #   on                 the module is on
@@ -209,17 +211,42 @@ on_repo() {
   # and setup goes on; the next run tries again.
   "$lib/fabric-repo-sync" "$conf" || true
 }
-off_repo() {
-  local fpr conf=$ETC/pacman.conf
-  # Only the section goes: the rest of the file may have changed since.
-  awk '/^\[/ { skip = ($0 == "[fabric]") }
+drop_section() {   # Only the section goes: the rest of the file may have changed since.
+  local conf=$ETC/pacman.conf
+  awk -v name="[$1]" '/^\[/ { skip = ($0 == name) }
        skip { next }
        /^[[:space:]]*$/ { blank = blank $0 "\n"; next }
        { printf "%s", blank; blank = ""; print }' "$conf" >"$tmp"
   "$files" put "$tmp" "$conf"
-  echo "  $conf: [fabric] removed"
+  echo "  $conf: [$1] removed"
+}
+off_repo() {
+  local fpr
+  # Both repositories are signed with the key that goes.
+  if is_on testing; then switch_off testing; M=repo; fi
+  drop_section fabric
   fpr=$(<"$SHARE/keys/repo.fingerprint")
   pacman-key --delete "$fpr" &>/dev/null && echo "  pacman keyring: key $fpr removed" || true
+}
+
+conflict_testing() { grep -qx '\[fabric\]' "$ETC/pacman.conf" 2>/dev/null || echo "needs the module repo"; }
+suggest_testing() { false; }
+old_testing() { false; }
+adopt_testing() { :; }
+on_testing() {
+  local conf=$ETC/pacman.conf
+  # pacman takes a package from the first repository that has it.
+  if ! grep -qx '\[fabric-testing\]' "$conf"; then
+    awk '$0 == "[fabric]" { print "[fabric-testing]\nSigLevel = Required DatabaseRequired\nServer = https://github.com/jhFabric/fabric-os/releases/download/testing\n" } { print }' "$conf" >"$tmp"
+    "$files" put "$tmp" "$conf"
+    echo "  $conf: [fabric-testing]"
+  fi
+  "$lib/fabric-repo-sync" "$conf" fabric-testing || true
+}
+off_testing() {
+  drop_section fabric-testing
+  rm -f /var/lib/pacman/sync/fabric-testing.{db,files}{,.sig} || true
+  echo "  The installed version stays until [fabric] has a newer one."
 }
 
 conflict_greeter() {
@@ -614,6 +641,7 @@ off_snapshots() { restore "$ETC/sudoers.d/20-fabric-snapshots"; }
 title() {
   case $1 in
     repo) echo "pacman: the Fabric OS repository [fabric]" ;;
+    testing) echo "pacman: new versions before their release [fabric-testing]" ;;
     greeter) echo "Login screen (greetd)" ;;
     autologin) echo "Automatic login" ;;
     splash) echo "Boot splash: Plymouth with the LUKS prompt" ;;

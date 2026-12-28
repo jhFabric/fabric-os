@@ -6,7 +6,8 @@
 # share/quickshell/PKGBUILD of main and publishes that one package; when Arch
 # has caught up, it takes the package out again. Jonas allowed this without
 # asking each time (2026-12-26). It publishes nothing else: Fabric OS and its
-# plugins come from repo.yml, with a push to main.
+# plugins come from repo.yml. It is in [fabric] only, which [fabric-testing]
+# machines have too.
 #
 # The build runs in a job without the signing key.
 name: quickshell
@@ -33,7 +34,7 @@ jobs:
     steps:
       - name: Tools
         run: pacman -Syu --noconfirm --needed base-devel git quickshell github-cli
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Look and build
         id: look
         env:
@@ -52,7 +53,7 @@ jobs:
           echo "published: ${have:-none}, needed: ${want:-none}, action: $action"
           echo "action=$action" >>"$GITHUB_OUTPUT"
       - if: steps.look.outputs.action == 'add'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: quickshell
           path: ${{ runner.temp }}/repo/quickshell-*.zst
@@ -68,9 +69,9 @@ jobs:
     steps:
       - name: Tools
         run: pacman -Syu --noconfirm --needed git github-cli
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - if: needs.build.outputs.action == 'add'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: quickshell
           path: new

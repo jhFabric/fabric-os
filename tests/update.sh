@@ -11,11 +11,11 @@ S
 printf '#!/bin/sh\necho "fabric-os $(cat "$T/version")"\n' >"$T/bin/pacman"
 for c in fabric-snapshot fabric-plugin fabric-user-init fabric-shell-restart systemctl; do printf '#!/bin/sh\necho "%s $*" >>"$T/log"\n' $c >"$T/bin/$c"; done
 chmod +x "$T"/bin/*; export PATH="$T/bin:$PATH" FABRIC_PACMAN_CONF=$T/pacman.conf
-printf '%s\n' '[options]' 'IgnorePkg = x' '[core]' 'Include = /etc/pacman.d/mirrorlist' '#[testing]' '[fabric]' 'Server = https://example.org' '[extra]' 'Include = y' >"$FABRIC_PACMAN_CONF"
+printf '%s\n' '[options]' 'IgnorePkg = x' '[core]' 'Include = /etc/pacman.d/mirrorlist' '#[testing]' '[fabric-testing]' 'Server = https://example.org/t' '[fabric]' 'Server = https://example.org' '[extra]' 'Include = y' >"$FABRIC_PACMAN_CONF"
 fail() { echo "FAIL $1"; exit 1; }
 echo r1 >"$T/version"
 bin/fabric-update fabric >/dev/null || fail "update"
-diff "$T/seen" <(printf '%s\n' '[options]' 'IgnorePkg = x' '[fabric]' 'Server = https://example.org') || fail "repositories"
+diff "$T/seen" <(printf '%s\n' '[options]' 'IgnorePkg = x' '[fabric-testing]' 'Server = https://example.org/t' '[fabric]' 'Server = https://example.org') || fail "repositories"
 grep -q '^pacman -Syu --config ' "$T/args" || fail "arguments"
 diff "$T/log" <(printf '%s\n' 'fabric-snapshot pre-update' 'fabric-plugin adopt' 'fabric-user-init ' 'systemctl --user is-active -q fabric-session.target' \
   'systemctl --user daemon-reload' 'systemctl --user start fabric-session.target' \

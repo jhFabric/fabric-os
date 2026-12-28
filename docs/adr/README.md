@@ -14,7 +14,7 @@ editing history away.
 | [0006](0006-license.md) | MIT license | accepted |
 | [0007](0007-where-a-change-goes.md) | Where a change goes (core, plugin, dependency, `fabric-setup`, user, machine) and how it is made | accepted |
 | [0008](0008-secure-boot-with-own-keys.md) | Secure Boot with own keys (UKIs, sbctl, Microsoft keys kept) as a `fabric-security` opt-in | rejected |
-| [0009](0009-updates-from-the-fabric-repository.md) | Updates from the signed `[fabric]` pacman repository, built from every push to main | accepted |
+| [0009](0009-updates-from-the-fabric-repository.md) | Updates from the signed `[fabric]` pacman repository, built from every push to main | accepted; channels and releases by 0022 |
 | [0010](0010-core-plugins-add-ons-third-party-userspace.md) | Core, core plugins, add-ons, third party, userspace; applications out of the core; plugins bring key bindings; remove, fork, new | accepted |
 | [0011](0011-shared-shell-functions.md) | Shared shell functions: `/usr/share/fabric/sh/fabric.sh`, sourced by every bash command and plugin script | accepted |
 | [0012](0012-plugin-delivery.md) | Deliver a new core plugin once through Menu › Update › All | accepted |
@@ -27,3 +27,4 @@ editing history away.
 | [0019](0019-host-modules.md) | Changes to the machine are modules of `fabric-setup` with a way back | accepted |
 | [0020](0020-configuration-rules.md) | Configuration rules: merging by id, followed renames, a conflict report; the update contract, version 2 | accepted |
 | [0021](0021-core-parts-and-offers.md) | Commands, firewall rows and crash notices are core; plugins offer themselves in the menu | accepted |
+| [0022](0022-two-channels.md) | Every push to main goes to `[fabric-testing]`, a tag releases it to `[fabric]`; signing keys in `fabric-keyring` | accepted |

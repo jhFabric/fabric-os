@@ -1,0 +1,5 @@
+post_upgrade() {
+  # Without a keyring of its own pacman verifies nothing yet: pacman-key --init.
+  if usr/bin/pacman-key -l >/dev/null 2>&1; then usr/bin/pacman-key --populate fabric; fi
+}
+post_install() { post_upgrade; }

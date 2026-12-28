@@ -1,7 +1,8 @@
 # ADR 0009 — Fabric OS is updated from its own pacman repository
 
 Status: accepted (2026-12-13). Supersedes the part of ADR 0002 that builds
-the package on every machine from its own checkout.
+the package on every machine from its own checkout. "Every push to main is a
+release" is superseded by [ADR 0022](0022-two-channels.md).
 
 ## Context
 

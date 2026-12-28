@@ -113,16 +113,17 @@ check:
 	  plugins/*/plugin.json >/dev/null || { echo "renamedFrom: former ids are unique, no longer in use and named in package.replaces"; exit 1; }
 	@for d in plugins/*/; do id=$$(basename $$d); \
 	  [ "$$(jq -r .id $$d/plugin.json)" = "$$id" ] || { echo "$$d: plugin.json id is not $$id"; exit 1; }; done
-	@for f in bin/* libexec/* install.sh pkg/build.sh pkg/extras.sh pkg/publish-quickshell.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
+	@for f in bin/* libexec/* install.sh pkg/build.sh pkg/extras.sh pkg/publish.sh pkg/publish-quickshell.sh contrib/*/* $(wildcard plugins/*/bin/*); do \
 	  case "$$(head -1 $$f)" in *bash*|*/sh*) bash -n $$f || exit 1;; esac; done
 	@if command -v shellcheck >/dev/null; then \
-	  shellcheck -S warning share/sh/*.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh pkg/extras.sh pkg/publish-quickshell.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
+	  shellcheck -S warning share/sh/*.sh $$(grep -lE '^#!.*(bash|/sh)' bin/* libexec/* install.sh tests/*.sh pkg/build.sh pkg/extras.sh pkg/publish.sh pkg/publish-quickshell.sh contrib/*/* vm/*.sh $(wildcard plugins/*/bin/*)); \
 	  else echo "shellcheck missing: sudo pacman -S shellcheck (ADR 0007)"; exit 1; fi
 	@FABRIC_SH=share/sh bash tests/fabric-sh.sh
 	@python3 tests/help.py
 	@bash tests/agents.sh
 	@bash tests/update.sh
 	@bash tests/quickshell.sh
+	@fakeroot bash tests/publish.sh
 	@bash tests/packages.sh
 	@python3 tests/install-prerequisites.py
 	@python3 tests/fabric-setup-repo.py

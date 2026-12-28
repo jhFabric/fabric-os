@@ -382,9 +382,11 @@ adopt() {
   # Installed plugins (including disabled ones) already went through -Syu.
   # Download only the other plugin archives. Setup resolves dependencies
   # when the user chooses installation. Keep --check free of side effects.
-  local archives=()
+  local archives=() repo=fabric
+  # A testing machine takes the newer ones (fabric-setup, module testing).
+  if [[ -e /var/lib/pacman/sync/fabric-testing.db ]] && grep -qx fabric-testing < <(pacman-conf --repo-list); then repo=fabric-testing; fi
   while IFS= read -r id; do
-    packaged "$id" || archives+=("fabric/fabric-plugin-$id")
+    packaged "$id" || archives+=("$repo/fabric-plugin-$id")
   done < <(jq -r 'keys[]' "$INDEX")
   if ((${#archives[@]})); then
     sudo pacman -Swdd --noconfirm "${archives[@]}"

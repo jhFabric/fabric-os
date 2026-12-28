@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- Two channels: new states go to `[fabric-testing]` first (`sudo fabric-setup apply
+  testing`), a tag releases them to `[fabric]`. The last three builds stay there.
+  The package `fabric-keyring` brings the signing keys (ADR 0022).
 - Documentation: installing from the packages, plugins, every settings and state
   file, and generated lists of all commands and IPC calls (`docs/README.md`).
 - `fabric-config check` finds personal settings that no longer fit: a key bound

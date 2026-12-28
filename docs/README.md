@@ -22,6 +22,7 @@ It describes Fabric OS itself, independent of any particular machine.
 | [Configuration](config-safety.md) | broken files, settings that no longer fit |
 | [Plugins](plugins.md) | your own plugin, `plugin.json` |
 | [Commands](commands.md), [IPC](ipc.md) | every command, every call to the shell |
+| [Releases](release.md) | testing and stable, releasing, the signing key |
 | [Session](session-safety.md), [delivery](delivery-safety.md), [backups](backup-safety.md), [users](users.md) | how lock and sleep, plugin delivery, file backups and accounts work |
 
 ## The menu (META + SPACE)

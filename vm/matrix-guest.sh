@@ -76,7 +76,7 @@ install() {   # [core|published]: only the system; what [fabric] serves
   local list=("$M"/pkgs/*.zst)
   etc >"$M/etc.before"
   case ${1:-} in
-    core) list=("$M"/pkgs/fabric-{os,greeter}-[0-9r]*.zst) ;;
+    core) list=("$M"/pkgs/fabric-{os,greeter,keyring}-[0-9r]*.zst) ;;
   esac
   # As docs/install.md says.
   # shellcheck disable=SC2046  # one argument per package

@@ -2,7 +2,9 @@
 # fabric-repo-sync — fetch the [fabric] sync database when it is missing.
 # Internal helper of fabric-setup, which speaks in its voice; not a command.
 #
-#   fabric-repo-sync /etc/pacman.conf
+#   fabric-repo-sync /etc/pacman.conf [fabric-testing]
+#
+# With the second argument it does the same for that repository.
 #
 # After fabric-setup added the signing key and the [fabric] section, every
 # pacman -S fails with "could not find database" until the [fabric] database
@@ -43,7 +45,8 @@
 # Server lines, which are unaffected.
 set -euo pipefail
 
-conf=${1:?usage: fabric-repo-sync PACMAN_CONF}
+conf=${1:?usage: fabric-repo-sync PACMAN_CONF [REPO]}
+repo=${2:-fabric}
 umask 022  # the download user must be able to traverse what is created here
 
 # The value of an [options] key, empty when unset or commented out.
@@ -69,29 +72,29 @@ options_section() {
 }
 
 # The [fabric] section verbatim (first one only), empty when there is none.
-section=$(awk '
+section=$(awk -v name="[$repo]" '
   /^\[/ {
     if (inrepo) exit
-    inrepo = ($0 ~ /^\[fabric\][[:space:]]*$/)
+    line = $0; sub(/[[:space:]]*$/, "", line); inrepo = (line == name)
   }
   inrepo { print }
 ' "$conf")
-[[ -n $section ]] || exit 0  # no [fabric] repository (--no-repo): nothing to do
+[[ -n $section ]] || exit 0  # no such repository (--no-repo): nothing to do
 
 dbpath=$(option DBPath);    dbpath=${dbpath:-/var/lib/pacman}
 gpgdir=$(option GPGDir);    gpgdir=${gpgdir:-/etc/pacman.d/gnupg}
 logfile=$(option LogFile);  logfile=${logfile:-/var/log/pacman.log}
 
 dbpath=${dbpath%/}
-if [[ -e $dbpath/sync/fabric.db ]]; then
-  echo "  [fabric] database present; nothing to do"
+if [[ -e $dbpath/sync/$repo.db ]]; then
+  echo "  [$repo] database present; nothing to do"
   exit 0
 fi
 
 options=$(options_section <"$conf")
 if [[ -n $(option Include) ]] &&
     ! options=$(pacman-conf --config "$conf" | options_section); then
-  echo "fabric-setup: [fabric] database not synced: $conf could not be read. Remedy: check it with pacman-conf, then re-run sudo fabric-setup" >&2
+  echo "fabric-setup: [$repo] database not synced: $conf could not be read. Remedy: check it with pacman-conf, then re-run sudo fabric-setup" >&2
   exit 1
 fi
 
@@ -119,19 +122,19 @@ if ! output=$(LC_ALL=C pacman -Sy --config "$tmp/pacman.conf" \
     problem="download failed (network or server unreachable)"
     remedy="check the network connection"
   fi
-  echo "fabric-setup: [fabric] database not synced: $problem; no incomplete database was left behind. Remedy: $remedy, then re-run sudo fabric-setup" >&2
+  echo "fabric-setup: [$repo] database not synced: $problem; no incomplete database was left behind. Remedy: $remedy, then re-run sudo fabric-setup" >&2
   exit 1
 fi
 
-[[ -f $tmp/db/sync/fabric.db ]] || {
-  echo "fabric-setup: [fabric] database not synced: pacman succeeded but no database arrived. Remedy: re-run sudo fabric-setup" >&2
+[[ -f $tmp/db/sync/$repo.db ]] || {
+  echo "fabric-setup: [$repo] database not synced: pacman succeeded but no database arrived. Remedy: re-run sudo fabric-setup" >&2
   exit 1
 }
 mkdir -p "$dbpath/sync"
-install -m 644 "$tmp/db/sync/fabric.db" "$dbpath/sync/.fabric.db.fabric-setup"
-[[ ! -f $tmp/db/sync/fabric.db.sig ]] || \
-  install -m 644 "$tmp/db/sync/fabric.db.sig" "$dbpath/sync/.fabric.db.sig.fabric-setup"
-mv -T "$dbpath/sync/.fabric.db.fabric-setup" "$dbpath/sync/fabric.db"
-[[ ! -f $dbpath/sync/.fabric.db.sig.fabric-setup ]] || \
-  mv -T "$dbpath/sync/.fabric.db.sig.fabric-setup" "$dbpath/sync/fabric.db.sig"
-echo "  [fabric] database synced (only [fabric]; core and extra untouched, no package installed)"
+install -m 644 "$tmp/db/sync/$repo.db" "$dbpath/sync/.$repo.db.fabric-setup"
+[[ ! -f $tmp/db/sync/$repo.db.sig ]] || \
+  install -m 644 "$tmp/db/sync/$repo.db.sig" "$dbpath/sync/.$repo.db.sig.fabric-setup"
+mv -T "$dbpath/sync/.$repo.db.fabric-setup" "$dbpath/sync/$repo.db"
+[[ ! -f $dbpath/sync/.$repo.db.sig.fabric-setup ]] || \
+  mv -T "$dbpath/sync/.$repo.db.sig.fabric-setup" "$dbpath/sync/$repo.db.sig"
+echo "  [$repo] database synced (only [$repo]; core and extra untouched, no package installed)"

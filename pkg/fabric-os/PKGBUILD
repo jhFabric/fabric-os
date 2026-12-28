@@ -27,7 +27,7 @@ conflicts=("${replaces[@]}")
 depends=(
   # Compositor, shell, session, login
   hyprland hyprland-guiutils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk
-  quickshell uwsm fabric-greeter plymouth xdg-terminal-exec xdg-user-dirs
+  quickshell uwsm fabric-greeter fabric-keyring plymouth xdg-terminal-exec xdg-user-dirs
   # Desktop tools the shell, the menu and the key bindings call
   # (applications are plugins: browser, files, editor, calculator … ADR 0010)
   foot
