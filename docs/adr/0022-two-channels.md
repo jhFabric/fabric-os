@@ -20,7 +20,8 @@ changed without a command on every machine.
   still comes from there.
 - **The packages of the last three builds stay** in each repository.
 - **The build has no secrets.** It hands its packages to a second job, which signs
-  and publishes and runs nothing of the build. Actions are pinned by commit.
+  and publishes and runs nothing of the build. Actions are pinned by commit. Two
+  builds of one commit give the same files, so anybody can check a package.
 - **The keys pacman trusts come with the package `fabric-keyring`**, like Arch's own.
   A key is changed in two releases ([release](../release.md)).
 

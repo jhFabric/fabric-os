@@ -17,10 +17,14 @@ jobs:
       options: --init
     steps:
       - name: Tools
-        run: pacman -Syu --noconfirm --needed git make jq diffutils python python-gobject python-jsonschema dbus lua fastfetch shellcheck qt6-declarative quickshell fakeroot sudo
+        run: pacman -Syu --noconfirm --needed base-devel git make jq diffutils python python-gobject python-jsonschema dbus lua fastfetch shellcheck qt6-declarative quickshell fakeroot sudo
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: make check
         run: |
           useradd -m builder
           chown -R builder "$GITHUB_WORKSPACE"
           runuser -u builder -- make -C "$GITHUB_WORKSPACE" check
+      - name: Two builds are the same
+        run: sudo -u builder bash tests/reproducible.sh

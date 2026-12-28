@@ -51,7 +51,7 @@ jobs:
           install -d -o builder "$RUNNER_TEMP/repo"
           gh release view repo --json assets -q '.assets[].name' >"$RUNNER_TEMP/published" 2>/dev/null || true
           pkg/extras.sh "$RUNNER_TEMP/repo" "$RUNNER_TEMP/published" yaru
-          sudo -u builder "$GITHUB_WORKSPACE/pkg/build.sh" "$RUNNER_TEMP/repo"
+          sudo -u builder pkg/build.sh "$RUNNER_TEMP/repo"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: packages
