@@ -40,7 +40,10 @@ def acquire():
 
 
 def announce():
-    ready.write_text(str(os.getpid()))
+    # In one step: whoever sees the file also reads the PID.
+    new = ready.with_suffix(".new")
+    new.write_text(str(os.getpid()))
+    new.replace(ready)
 
 
 def cover(sleep, limit):
