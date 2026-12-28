@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Fabric OS :: launcher commands (Menu › Toolbox › Commands). A
 # command is a name the launcher shows, aliases that only find it, and a bash
-# command. Fabric's own ones ship with its plugins (plugin.json "commands";
-# the commands plugin holds those of no other plugin); the user's live in
+# command. Fabric's own ones are in share/config/commands.json and, for a
+# plugin's, in its plugin.json ("commands"); the user's live in
 # ~/.config/fabric/commands.json and win on the same id.
 #
 #   fabric-command list            every command: name<TAB>aliases<TAB>id<TAB>line
@@ -20,14 +20,16 @@ set -uo pipefail
 usage() { fab_usage; }
 
 USER_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/fabric/commands.json
-# Shipped commands: those of the plugins that are on (the commands plugin
-# holds Fabric's own).
+CORE_FILE=${FABRIC_SH:-/usr/share/fabric/sh}/../config/commands.json
+# Shipped commands: those of the plugins that are on, then Fabric's own.
 plugin_base() {
   command -v fabric-plugin >/dev/null || { echo '[]'; return; }
   fabric-plugin list --json 2>/dev/null |
     jq -c '[.[] | select(.enabled) | (.commands // [])[]]' 2>/dev/null || echo '[]'
 }
-base() { plugin_base; }
+base() {
+  jq -c --argjson p "$(plugin_base)" 'reduce ($p + .commands)[] as $c ([]; if any(.[]; .id == $c.id) then . else . + [$c] end)' "$CORE_FILE"
+}
 config() { python3 "${FABRIC_SH:-/usr/share/fabric/sh}/../python/fabric_config.py" "$@"; }
 user() { config read commands | jq -c '.commands'; }
 

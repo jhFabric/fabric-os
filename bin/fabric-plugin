@@ -67,6 +67,9 @@
 #     "menu": { "items": [ … ] }   menu rows, merged into the menu by id like
 #                                  ~/.config/fabric/menu.json ("after"/"before"
 #                                  place a new row next to a sibling)
+#     "offer": "…"                 while the plugin is not on, its setup's menu
+#                                  shows a row "Install" with this description
+#                                  (Fabric's plugins; from the packaged index)
 #     "setup": {"ready", "run", "pending", "menu", "name", "description"}
 #                                  set up once per user: "ready" (a shell
 #                                  check, fast) holds once it is, "run" sets
@@ -413,7 +416,7 @@ choices() {
 # (Fabric-Extra: the add-ons) or own (yours and your copies, after a Create
 # row). On first, then off, then not installed; each part by name.
 rows() {
-  local reg idx='{}'
+  local reg kind idx='{}'
   reg=$(registry)
   [[ -f $INDEX ]] && idx=$(jq -c 'objects' "$INDEX" 2>/dev/null || echo '{}')
   if [[ $1 == own ]]; then
@@ -421,9 +424,28 @@ rows() {
       "Fork a plugin" "your copy of a packaged one" "+fork" "fork" \
       "Open the folder" "${OWN/#"$HOME"/\~}" "+folder" "open"
   fi
-  jq -r --arg tier "$1" --argjson idx "${idx:-\{\}}" --argjson api "$API" '
+  local id check waiting='[]' unready='[]' tmp
+  # Is what needs a setup set up? Asked side by side, each for 4 s at most.
+  tmp=$(mktemp -d)
+  while IFS=$'\t' read -r id kind check; do
+    check=$(base64 -d <<<"$check")
+    (if timeout -k 1 4 bash -c "$check" >/dev/null 2>&1; then : >"$tmp/$id.$kind"; fi) &
+    : >"$tmp/$id.asked"
+  done < <(jq -r '.[] | select(.enabled) | .id as $id | .setup // {} | to_entries[]
+                  | select(.key == "ready" or .key == "pending") | [$id, .key, (.value | @base64)] | @tsv' <<<"$reg")
+  wait
+  for id in "$tmp"/*.asked; do
+    [[ -e $id ]] || continue
+    id=${id##*/}; id=${id%.asked}
+    if [[ -e $tmp/$id.pending ]]; then waiting=$(jq -c --arg id "$id" '. + [$id]' <<<"$waiting")
+    elif [[ ! -e $tmp/$id.ready ]]; then unready=$(jq -c --arg id "$id" '. + [$id]' <<<"$unready"); fi
+  done
+  rm -rf -- "$tmp"
+  jq -r --arg tier "$1" --argjson idx "${idx:-\{\}}" --argjson api "$API" \
+     --argjson waiting "$waiting" --argjson unready "$unready" '
     (to_entries | map(.value + {installed: true})) as $inst
     | ($inst | map(.id)) as $ids
+    | ($inst | map(select(.enabled) | .id)) as $on
     | ($idx | to_entries
         | map(select(.key as $k | ($ids | index($k)) == null))
         | map({id: .key, name: (.value.name // .key), tier: (.value.tier // "addon"),
@@ -438,6 +460,11 @@ rows() {
     | [ (.name // .id),
         ((if .state == 0 then "on" elif .state == 1 then "off" else "not installed" end)
          + (if .installed and ((.api // 0) != $api) then " · made for another plugin API" else "" end)
+         + (if .supersededBy then " · your copy \(.supersededBy) is used" else "" end)
+         + (.id as $id | if .state != 0 then ""
+            elif ((.requires // []) - $on | length) > 0 then " · needs \((.requires // []) - $on | join(", "))"
+            elif ($waiting | index($id)) != null then " · log out to finish"
+            elif ($unready | index($id)) != null then " · not set up" else "" end)
          + (if .own and .forkedFrom then " · your copy" else "" end)),
         .id, "",
         (if .state == 0 then "details" elif .state == 1 then "switch on" else "install" end),

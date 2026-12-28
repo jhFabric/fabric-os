@@ -26,3 +26,4 @@ editing history away.
 | [0018](0018-login-screen-package.md) | The login screen is the package `fabric-greeter`, first a dependency, later optional | accepted |
 | [0019](0019-host-modules.md) | Changes to the machine are modules of `fabric-setup` with a way back | accepted |
 | [0020](0020-configuration-rules.md) | Configuration rules: merging by id, followed renames, a conflict report; the update contract, version 2 | accepted |
+| [0021](0021-core-parts-and-offers.md) | Commands, firewall rows and crash notices are core; plugins offer themselves in the menu | accepted |

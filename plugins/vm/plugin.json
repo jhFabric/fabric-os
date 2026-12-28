@@ -11,6 +11,7 @@
     "menu": "toolbox.vm",
     "description": "libvirt on, you in its group, network and firewall"
   },
+  "offer": "The Virtual machines plugin (libvirt, QEMU), or switch it on; then Set up",
   "overlays": {
     "create": "VmCreate.qml"
   },
@@ -100,7 +101,8 @@
                 "description": "From an ISO: memory, CPUs, disk, USB devices, a shared folder",
                 "needsSetup": true
               }
-            ]
+            ],
+            "after": "commands"
           }
         ]
       }

@@ -196,7 +196,7 @@ class Config(unittest.TestCase):
         p = self.call("fabric-plugin","list","--json")
         self.assertIn("weather", p.stderr)
         reg = json.loads(p.stdout)
-        self.assertTrue(reg["commands"]["enabled"])
+        self.assertTrue(reg["calculator"]["enabled"])
         self.assertEqual(reg["weather"]["menu"]["items"], [row])
         self.assertEqual(reg["weather"]["commands"], [cmd])
         self.assertEqual(reg["weather"]["overlays"], {})

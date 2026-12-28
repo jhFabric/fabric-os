@@ -142,7 +142,10 @@ else
   for i in "${!want[@]}"; do
     new_id=$(jq -r --arg id "${want[i]}" 'select((.renamedFrom // []) | index($id)) | .id' "$REPO"/plugins/*/plugin.json)
     want[i]=${new_id:-${want[i]}}
+    # Part of fabric-os by now (its "replaces").
+    [[ -f $REPO/plugins/${want[i]}/plugin.json ]] || unset "want[i]"
   done
+  want=("${want[@]}")
   if [[ -z $plugins ]]; then
     # The uninstalled checkout's catalogue is read only by this account.
     make -s -C "$REPO" plugin-index OUT="$build/index.json"
@@ -212,7 +215,8 @@ if ((${#need[@]})); then sudo pacman -S --needed --asdeps "${yes[@]}" "${need[@]
 "$REPO/pkg/build.sh" "$build" "${want[@]}"
 files=("$build"/fabric-os-[0-9]*.pkg.tar.* "$build"/fabric-greeter-[0-9]*.pkg.tar.*)
 for p in "${want[@]}"; do files+=("$build"/fabric-plugin-"$p"-[0-9]*.pkg.tar.*); done
-sudo pacman -U "${yes[@]}" "${files[@]}"
+# --noconfirm answers "no" when a package replaces another; --ask 4 turns that.
+sudo pacman -U "${yes[@]}" ${yes[0]:+--ask 4} "${files[@]}"
 if (( explicit )); then
   drop=()
   packages=$(pacman -Qq) || fab_die "cannot read installed packages"

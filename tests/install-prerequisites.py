@@ -114,7 +114,7 @@ def assert_selection(case):
         data = json.loads(manifest.read_text())
         target = core if data.get("tier", "addon") == "core" else optional
         target.append(data["id"])
-    assert len(core) == 22 and len(optional) == 4, (core, optional)
+    assert len(core) == 19 and len(optional) == 4, (core, optional)
     lines = case.result.stdout.splitlines()
     plugin_line = next(line for line in lines if line.startswith("  plugins: "))
     actual = plugin_line.removeprefix("  plugins: ").split()
@@ -324,6 +324,16 @@ def main():
         assert calls(case, "build.sh")[0][-1] == "browser"
         assert_no_sy(case)
     print("ok - --update provides jq before renamedFrom and dependency handling")
+
+    with installer_case("became-core", with_yay=True, with_jq=True,
+                        packages=("fabric-os", "fabric-plugin-browser", "fabric-plugin-crash"),
+                        args=("--update", "--yes")) as case:
+        assert_build(case)
+        built = calls(case, "build.sh")[0]
+        assert "browser" in built and "crash" not in built, built
+        install = [args for args in calls(case, "pacman") if args[0] == "-U"]
+        assert install and "--ask" in install[-1], install
+    print("ok - --update leaves out a plugin that became part of the core")
 
     with installer_case("dependencies", with_yay=False, with_jq=True,
                         missing_deps=("fzf", "foot"),

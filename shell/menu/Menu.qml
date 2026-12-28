@@ -133,6 +133,10 @@ Singleton {
     let t = parse(baseFile)
     if (!t) return
     const reg = Plugins.registry
+    // "Install" for the plugins that offer it and are not on.
+    const offers = Plugins.offers
+    for (const id of Object.keys(offers).sort())
+      if (!reg[id] || !reg[id].enabled && !reg[id].supersededBy) t = merge(t, offers[id])
     if (userFile.value) for (const id of Object.keys(reg).sort()) {
       const p = reg[id]
       if (!p.enabled || !p.menu) continue
@@ -152,6 +156,7 @@ Singleton {
   Connections {
     target: Plugins
     function onRegistryChanged() { menu.rebuild(); menu.rebuildCommands() }
+    function onOffersChanged() { menu.rebuild() }
   }
 
   // `when` and `checked` conditions run in one bash call on every open, all at
@@ -227,13 +232,21 @@ Singleton {
 
   // Launcher commands: a shown name, aliases that only find it, a bash
   // command. Fabric's come from the plugins that are on (plugin.json
-  // "commands"; the commands plugin holds those of no other plugin), the
+  // "commands") and from share/config/commands.json, the
   // user's from ~/.config/fabric/commands.json, merged on top by id
   // ("hidden": true removes a shipped one); a new id of the user's is
   // *theirs* in the launcher. They are found by typing in the launcher
   // (tapping META), not in the menu's search.
   property var commands: []
   JsonFile { id: cmdUser; domain: "commands"; onUpdated: menu.rebuildCommands() }
+
+  FileView {
+    id: coreCommands
+    path: menu.basePath.replace(/menu\.json$/, "commands.json")
+    watchChanges: true
+    onFileChanged: reload()
+    onLoaded: menu.rebuildCommands()
+  }
 
   function rebuildCommands() {
     const user = cmdUser.value
@@ -246,6 +259,7 @@ Singleton {
         for (const c of reg[id].commands) if (!list.some(x => x.id === c.id)) list.push(c)
       } catch (e) { console.warn("Plugin", id, "invalid commands") }
     }
+    for (const c of (parse(coreCommands) || {}).commands || []) if (!list.some(x => x.id === c.id)) list.push(c)
     for (const st of setups()) if (!list.some(x => x.id === st.id + "-setup"))
       list.push({ id: st.id + "-setup", name: st.name + ": set up", icon: "󰏗",
                   command: "fabric-dialog " + st.run, when: `! (${st.ready})` })
@@ -528,7 +542,6 @@ Singleton {
 
   property var binds: []
   readonly property bool inBindings: !!current && current.provider === "keybindings"
-  readonly property bool hasCommandTargets: pluginParts("keybindCommands").length > 0
   signal commandSaved(var command)
   signal bindingSaved(string error)
   signal editBinding(var binding)
@@ -632,7 +645,7 @@ Singleton {
   function runStaying(command) {
     if (stayProc.running) return
     stayProc.prompt = current.provider === "prompt" ? current : null
-    stayProc.offerKeybind = current.action === "fabric-command --save" && hasCommandTargets
+    stayProc.offerKeybind = current.action === "fabric-command --save"
     stayProc.command = command
     stayProc.running = true
   }
@@ -1325,7 +1338,7 @@ Singleton {
       }
       KeybindMessage {
         id: editor
-        hasCommands: menu.hasCommandTargets
+        hasCommands: true
         commands: menu.liveCommands().filter(c => !menu.setups().some(s => s.id + "-setup" === c.id))
         onSave: binding => menu.changeBind(binding.previous ? "edit" : "add", binding)
         onCancelled: input.forceActiveFocus()

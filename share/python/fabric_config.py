@@ -24,7 +24,7 @@ INVALID = (OSError, ValueError, RecursionError)
 # packaged plugin also says what it was forked from.
 KEYS = set("""id name version api tier description fromCore installOnUpdate keybindCommands
     renamedFrom requires hypr systemUnits units roles indicators widgets overlays capture commands
-    menu setupMenu setup settings media thirdParty package forkedFrom""".split())
+    menu setupMenu setup offer settings media thirdParty package forkedFrom""".split())
 
 
 def warn(source, message):

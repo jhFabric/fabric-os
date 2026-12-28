@@ -43,7 +43,7 @@ GREETER  = libexec/fabric-greeter libexec/fabric-greeter-sessions
 # the tests build it with this same rule.
 PLUGINS ?= plugins
 define PLUGIN_INDEX
-jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), installOnUpdate: (.installOnUpdate // false), requires: (.requires // []), renamedFrom: (.renamedFrom // []), description}}) | from_entries' $(PLUGINS)/*/plugin.json
+jq -s 'map({key: .id, value: {name, tier: (.tier // "addon"), fromCore: (.fromCore // false), installOnUpdate: (.installOnUpdate // false), requires: (.requires // []), renamedFrom: (.renamedFrom // []), description, offer: (if .offer then . as $$p | def path($$ids): {items: [.items[] | select(.id == $$ids[0]) | . as $$row | del(.items) + (if ($$ids | length) > 1 then ($$row | path($$ids[1:])) else {items: [{id: "install", label: "Install", icon: "󰇚", description: $$p.offer, action: ("fabric-dialog fabric-plugin act on " + $$p.id)}]} end)]}; (.menu | path($$p.setup.menu / ".")) else null end)} | del(.offer | nulls)}) | from_entries' $(PLUGINS)/*/plugin.json
 endef
 
 .PHONY: install install-greeter install-plugin plugin-index check
@@ -144,6 +144,7 @@ check:
 	@python3 tests/config.py
 	@python3 tests/config-check.py
 	@python3 tests/names.py
+	@python3 tests/core-parts.py
 	@python3 tests/greeter-sessions.py
 	@python3 tests/bar.py
 	@python3 tests/toggles.py

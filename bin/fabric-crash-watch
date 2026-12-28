@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fabric OS :: a notification when one of your programs crashes (it dumped
-# core) or the kernel ended it for lack of memory (crash plugin). Started
-# with the session (the plugin's hypr.lua); runs until the session ends.
+# core) or the kernel ended it for lack of memory. The user unit
+# fabric-crash.service runs it in a Fabric session.
 #
 #   fabric-crash-watch              watch the journal and notify
 #   fabric-crash-watch show PID     the crash's details (coredumpctl info)
@@ -10,9 +10,10 @@
 # business and has its own log (Menu › Toolbox › System Manager › System
 # check). One program is named at most once a minute, so a crash loop is
 # one notice. A click on the notice opens its details in a terminal window.
-# Switched off in Menu › Setup › Plugins it is quiet at once; switched on,
-# it starts at the next login. One watcher per session (a lock in
-# $XDG_RUNTIME_DIR).
+# Not wanted: systemctl --user mask --now fabric-crash. Who had switched it
+# off while it was a plugin ("crash" under "disabled" in
+# ~/.config/fabric/plugins.json) still gets no notices. One watcher per
+# session (a lock in $XDG_RUNTIME_DIR).
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
@@ -27,13 +28,16 @@ QUIET_SECONDS=60
 
 declare -A last=()
 
-# True once a minute per name; the plugin switched off keeps it quiet.
+switched_off() {
+  jq -e '(.disabled // []) | index("crash")' "${XDG_CONFIG_HOME:-$HOME/.config}/fabric/plugins.json" >/dev/null 2>&1
+}
+
+# True once a minute per name.
 due() {
   local now
   now=$(date +%s)
   (( now - ${last[$1]:-0} >= QUIET_SECONDS )) || return 1
   last[$1]=$now
-  fabric-plugin on crash
 }
 
 # The notice waits for a click in the background, so the watch goes on.
@@ -52,6 +56,7 @@ notice() {
 }
 
 watch() {
+  if switched_off; then exit 0; fi
   local lock=$FABRIC_RUNTIME/fabric-crash-watch.lock
   exec 9>"$lock"
   flock -n 9 || exit 0

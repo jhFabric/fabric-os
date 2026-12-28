@@ -37,8 +37,8 @@ label<TAB>detail<TAB>value, offered while typing).
 
 **Every plugin** can bring commands the same way, in its `plugin.json`
 (`"commands": [ … ]`): they are in the launcher while the plugin is on and
-gone when it is off or removed. This plugin holds the ones that belong to
-no other plugin.
+gone when it is off or removed. The ones above belong to no plugin and are
+in `/usr/share/fabric/config/commands.json`.
 
 **Your own commands** live in `~/.config/fabric/commands.json` (the same
 shape) and are merged on top: a command with an existing id changes it, a

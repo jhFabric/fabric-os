@@ -12,6 +12,7 @@
     "menu": "toolbox.ai.ollama",
     "description": "Installs Ollama for this machine's GPU (CUDA, ROCm or the processor) and starts it"
   },
+  "offer": "The Ollama models plugin, or switch it on; then Set up",
   "commands": [
     {
       "id": "ollama-chat",

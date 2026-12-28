@@ -11,6 +11,7 @@
     "menu": "toolbox.docker",
     "description": "Docker and compose installed, docker.socket on, then sudoless Docker if wanted"
   },
+  "offer": "The Docker plugin, or switch it on; then Set up",
   "commands": [
     {
       "id": "docker-stacks",
@@ -222,7 +223,8 @@
                 "description": "Shows the space used, then removes what is unused",
                 "when": "command -v docker"
               }
-            ]
+            ],
+            "before": "ai"
           }
         ]
       }

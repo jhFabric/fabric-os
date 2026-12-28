@@ -53,6 +53,23 @@ Singleton {
     return out
   }
 
+  // Menu rows that offer a plugin of Fabric's while it is not on, by plugin
+  // id ("offer" in its plugin.json, prepared in the packaged index).
+  property var offers: ({})
+  FileView {
+    path: Quickshell.env("FABRIC_PLUGIN_INDEX") || "/usr/share/fabric/plugin-index.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      try {
+        const index = JSON.parse(text()), out = {}
+        for (const id in index) if (index[id].offer) out[id] = index[id].offer
+        plugins.offers = out
+      } catch (e) { console.warn("plugin index: invalid") }
+    }
+  }
+
   property bool pending: false
   function refresh() {
     if (list.running) pending = true

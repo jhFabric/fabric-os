@@ -196,7 +196,7 @@ are not part of Fabric OS. Rows:
 | Audio, Wi-Fi, Bluetooth, Displays | open the bar's panel (Wi-Fi and Bluetooth only with the hardware) | `qs … ipc call bar toggle <panel>` |
 | Power Profile | Power saver / Balanced / Performance, the current one ticked | `powerprofilesctl` |
 | Defaults › Browser, Editor | Firefox / Chromium; Pad / KWrite / VS Code / Neovim — only installed ones, the current one ticked; writes `mimeapps.list` (web links and HTML; plain text and Markdown). Firefox and Pad are the defaults out of the box (`/usr/share/applications/hyprland-mimeapps.list`), until a choice here overrides them | `fabric-default` |
-| Security | Firewall (the `firewall` plugin: show, add and remove rules, switch on and off — all with the password), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule: port 22 from the local network only), Sudoless Docker (only with a docker group) — toggles, ticked while on; the row under the cursor says what it does | `fabric-firewall`, `fabric-security` |
+| Security | Firewall (`fabric-firewall`: show, add and remove rules, switch on and off — all with the password), FIDO2 — enrol, then sudo and polkit accept it (`sufficient`, the password stays); SSH Agent, SSHD (with its ufw rule: port 22 from the local network only), Sudoless Docker (only with a docker group) — toggles, ticked while on; the row under the cursor says what it does | `fabric-firewall`, `fabric-security` |
 | Plugins | Fabric-Core, Fabric-Extra (add-ons), User plugins: on first, then off and not installed. Enter switches on (installs, with what it requires) or shows details; Del switches off (with what requires it), then uninstalls — yours go to the trash; each with warnings and the password. User plugins: Create (a skeleton and `PROMPT.md` for a coding agent, opened in the editor), Fork, Open the folder. Settings: what plugins offer to set | `fabric-plugin rows`, `act`, `fabric-feature` |
 | Accounts | third-party accounts by group — Streaming services (the streaming plugin: log in, default service), AI labs (Claude Code, Codex, Gemini CLI, Mistral Vibe), Files and sync (Nextcloud, Syncthing), Mail (Thunderbird), Code hosting (GitHub); a row shows active or not; Enter on an inactive one installs its software (repositories or AUR) and starts its login, on an active one offers open, log in again, or deactivate (removes the software, keeps settings). Fabric keeps no credentials; a user's own accounts (CalDAV, storage) come from their menu.json | `fabric-account`, `fabric-streaming` |
 | User | Password (`passwd`), Fingerprint (only with a reader: enrol, then sudo, polkit and the lock screen accept it), README (user management, planned), Git: asks for name and e-mail, writes the user's `~/.gitconfig` | `fabric-security`, `fabric-git` |
@@ -332,14 +332,13 @@ either kind of row permanently for this user.
 
 Ctrl+N opens a message even during a search. Press Enter or click Keybind,
 then press the chord. Enter a Bash line including any arguments in *Pfad*.
-With Commands enabled, Tab or a click switches to *Commands*, where a
+Tab or a click switches to *Commands*, where a
 name or alias filters the choices. Choose with the arrows and press Enter
 to save. During capture other bindings pause until the chord is released.
 Escape always cancels capture, including with modifiers. The editor reserves
 Escape and its physical keycode. An occupied key stays with its current binding.
 
-The Commands plugin declares `keybindCommands`. After a successful add
-or edit in Toolbox › Commands, *Create Keybind?* offers the same recorder
+After a successful add or edit in Toolbox › Commands, *Create Keybind?* offers the same recorder
 with the saved command already selected. The binding uses
 `fabric-command run ID`, so editing the command keeps the shortcut current.
 

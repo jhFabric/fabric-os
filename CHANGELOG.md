@@ -65,6 +65,12 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- Launcher commands, the firewall in the menu and the crash notices are part of
+  `fabric-os` and no longer plugins (ADR 0021). The update replaces the
+  packages. Crash notices are new on systems without that plugin;
+  `systemctl --user mask --now fabric-crash` switches them off.
+- The plugin list names what a plugin still needs: *not set up*, *log out to
+  finish*, *needs …*.
 - The keyboard layout comes from the system (`localectl`); without one it is
   `us`. German without a variant stays `deadacute`. A layout set in the menu wins.
 - Menu rows, commands and key bindings that Fabric renames keep the choices made

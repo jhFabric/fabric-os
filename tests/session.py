@@ -781,7 +781,7 @@ esac""")
     def test_lock_callers_use_the_kept_request(self):
         call = "fabric-ipc lock lock"
         self.assertIn(f'" + SHIFT + L", hl.dsp.exec_cmd("{call}")', Path("share/hypr/hyprland.lua").read_text())
-        for path in ("share/config/menu.json", "plugins/commands/plugin.json"):
+        for path in ("share/config/menu.json", "share/config/commands.json"):
             self.assertIn(f'"{call}"', Path(path).read_text())
 
     def test_private_diagnostics(self):

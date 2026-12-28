@@ -157,11 +157,12 @@ def check():
         values[name], said = helper("read", name)
         found += said
     base = load(SHARE / "config/menu.json", {})
-    for p in registry.values():      # a plugin that is off is no orphan
+    for p in [*index.values(), *registry.values()]:      # a plugin that is off is no orphan
+        base = merge(base, p.get("offer") if isinstance(p.get("offer"), dict) else {})
         base = merge(base, p.get("menu") or {})
     if base:
         found += menu_orphans(base, values["menu"] or {})
-    ids = {c["id"] for p in registry.values() for c in p.get("commands", [])}
+    ids = {c["id"] for p in [load(SHARE / "config/commands.json", {}), *registry.values()] for c in p.get("commands", [])}
     for c in (values["commands"] or {}).get("commands", []):
         if c["id"] not in ids and not c["id"].endswith("-setup") and not (c.get("name") and c.get("command")):
             if not c.get("hidden"):

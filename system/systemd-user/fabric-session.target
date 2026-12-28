@@ -5,3 +5,4 @@ Description=Fabric OS session
 PartOf=graphical-session.target
 After=graphical-session.target
 Requisite=graphical-session.target
+Wants=fabric-crash.service

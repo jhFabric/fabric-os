@@ -1,0 +1,13 @@
+# Fabric OS :: a notice when one of your programs crashes. Runs only in a
+# Fabric session. Not wanted: systemctl --user mask --now fabric-crash
+[Unit]
+Description=Fabric OS crash notices
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/fabric-crash-watch
+Restart=on-failure
+RestartSec=5s
+# A notice still open and the details window belong to the session.
+KillMode=process

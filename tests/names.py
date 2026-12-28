@@ -19,17 +19,19 @@ def paths(node, above=()):
     for row in node.get("items", []):
         here = (*above, row["id"])
         yield ".".join(here)
-        if row.get("pluginMenus"):      # filled at run time with the plugins' settings
-            yield from (".".join((*here, m["id"])) for m in manifests)
         yield from paths(row, here)
 
 
 lua = "".join(open(f).read() for f in ["share/hypr/hyprland.lua", *sorted(glob.glob("plugins/*/hypr.lua"))])
 menus = [json.load(open("share/config/menu.json")), *(m["menu"] for m in manifests if "menu" in m)]
+core = json.load(open("share/config/commands.json"))["commands"]
 now = {"bindings": set(re.findall(r'description = "([^"]+)"', lua)) | set(re.findall(r'with\([^"]*"([^"]+)"\)', lua)),
-       "menu": {p for m in menus for p in paths(m)},
-       "commands": {c["id"] for m in manifests for c in m.get("commands", [])}}
+       "menu": {p for m in menus for p in paths(m)} | {m["setup"]["menu"] + ".install" for m in manifests if "offer" in m},
+       "commands": {c["id"] for c in core} | {c["id"] for m in manifests for c in m.get("commands", [])}}
 assert all(len(v) > 20 for v in now.values()), {k: len(v) for k, v in now.items()}
+
+# The plugins' settings: rows that exist at run time only, so nothing to record.
+settings = {f"setup.plugins.{tier}.{m['id']}" for m in manifests for tier in ("core", "extra")}
 
 known = {k: set(v) for k, v in json.loads(FILE.read_text()).items()} if FILE.exists() else {k: set() for k in now}
 for kind, names in now.items():
@@ -40,7 +42,7 @@ for kind, names in now.items():
     assert not gone, f"{kind} gone without an entry in share/config/renames.json: {gone}"
     for old, new in moved.items():
         assert old not in names, f"{kind}: {old} is renamed and still there"
-        assert new is None or new in names, f"{kind}: {old} is renamed to {new}, which is not there"
+        assert new is None or new in names | settings, f"{kind}: {old} is renamed to {new}, which is not there"
 if "--update" in sys.argv:
     FILE.write_text(json.dumps({k: sorted(known[k] | now[k]) for k in now}, ensure_ascii=False, indent=1) + "\n")
 else:

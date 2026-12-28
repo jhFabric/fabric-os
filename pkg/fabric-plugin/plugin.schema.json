@@ -288,6 +288,10 @@
         }
       }
     },
+    "offer": {
+      "type": "string",
+      "minLength": 1
+    },
     "settings": {
       "type": "object",
       "propertyNames": {
@@ -537,5 +541,11 @@
         }
       }
     }
+  },
+  "dependentRequired": {
+    "offer": [
+      "menu",
+      "setup"
+    ]
   }
 }

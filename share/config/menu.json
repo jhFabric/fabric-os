@@ -671,6 +671,52 @@
           "icon": "󰦝",
           "items": [
             {
+              "id": "firewall",
+              "label": "Firewall",
+              "icon": "",
+              "description": "Which connections from outside get in (ufw)",
+              "checked": "fabric-firewall active",
+              "items": [
+                {
+                  "id": "show",
+                  "label": "Show rules",
+                  "icon": "󰈙",
+                  "description": "The policy and every rule",
+                  "action": "fabric-dialog fabric-firewall show"
+                },
+                {
+                  "id": "add",
+                  "label": "Add rule",
+                  "icon": "󰐕",
+                  "description": "Allow or deny a port, from the local network, anywhere or one address",
+                  "action": "fabric-dialog fabric-firewall add"
+                },
+                {
+                  "id": "remove",
+                  "label": "Remove rule",
+                  "icon": "󰆴",
+                  "description": "Pick rules and delete them",
+                  "action": "fabric-dialog fabric-firewall remove"
+                },
+                {
+                  "id": "on",
+                  "label": "Switch on",
+                  "icon": "󰐥",
+                  "description": "Incoming denied, outgoing allowed",
+                  "when": "! fabric-firewall active",
+                  "action": "fabric-dialog fabric-firewall enable"
+                },
+                {
+                  "id": "off",
+                  "label": "Switch off",
+                  "icon": "󰐥",
+                  "description": "Everything on this machine becomes reachable — with a warning",
+                  "when": "fabric-firewall active",
+                  "action": "fabric-dialog fabric-firewall disable"
+                }
+              ]
+            },
+            {
               "id": "sshd",
               "label": "SSHD",
               "icon": "󰒍",
@@ -1176,59 +1222,10 @@
           ]
         },
         {
-          "id": "vm",
-          "label": "Virtual machines",
-          "icon": "󰍹",
-          "description": "libvirt: your machines, create one",
-          "items": [
-            {
-              "id": "install",
-              "label": "Install",
-              "icon": "󰇚",
-              "description": "The Virtual machines plugin (libvirt, QEMU), or switch it on; then Set up",
-              "action": "fabric-dialog fabric-plugin act on vm",
-              "when": "! fabric-plugin on vm"
-            }
-          ]
-        },
-        {
-          "id": "docker",
-          "label": "Docker",
-          "icon": "󰡨",
-          "description": "Compose projects and containers, here or on a host over SSH",
-          "items": [
-            {
-              "id": "install",
-              "label": "Install",
-              "icon": "󰇚",
-              "description": "The Docker plugin, or switch it on; then Set up",
-              "action": "fabric-dialog fabric-plugin act on docker",
-              "when": "! fabric-plugin on docker"
-            }
-          ]
-        },
-        {
           "id": "ai",
           "label": "Local AI",
           "icon": "󰚩",
-          "items": [
-            {
-              "id": "ollama",
-              "label": "Ollama models",
-              "icon": "󰚩",
-              "description": "Local language models: install, chat, remove",
-              "items": [
-                {
-                  "id": "install",
-                  "label": "Install",
-                  "icon": "󰇚",
-                  "description": "The Ollama models plugin, or switch it on; then Set up",
-                  "action": "fabric-dialog fabric-plugin act on ollama",
-                  "when": "! fabric-plugin on ollama"
-                }
-              ]
-            }
-          ]
+          "items": []
         }
       ]
     },

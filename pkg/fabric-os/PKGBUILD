@@ -21,6 +21,9 @@ license=(MIT)
 makedepends=(jq python)
 # The plugin API ("api" in plugin.json): pacman refuses a plugin made for another.
 provides=('fabric-plugin-api=1')
+# Plugins that became part of the core (ADR 0021).
+replaces=(fabric-plugin-commands fabric-plugin-firewall fabric-plugin-crash)
+conflicts=("${replaces[@]}")
 depends=(
   # Compositor, shell, session, login
   hyprland hyprland-guiutils xdg-desktop-portal-hyprland xdg-desktop-portal-gtk

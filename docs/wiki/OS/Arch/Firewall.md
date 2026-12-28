@@ -1,10 +1,8 @@
 # Firewall
 
-The plugin puts the firewall, ufw, into Menu › Setup › Security › Firewall.
-ufw itself stays part of the core: `fabric-setup` switches it on with
-incoming connections denied and outgoing allowed, and Setup › Security ›
-SSHD adds and removes the rule for SSH. Removing this plugin removes only
-the menu rows, never the firewall.
+The firewall, ufw, is in Menu › Setup › Security › Firewall. `fabric-setup`
+switches it on with incoming connections denied and outgoing allowed, and
+Setup › Security › SSHD adds and removes the rule for SSH.
 
 | Row | What it does |
 |---|---|
