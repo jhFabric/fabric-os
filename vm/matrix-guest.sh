@@ -196,9 +196,9 @@ other() {   # kde|gnome, signed in at boot; with an app chosen for every kind of
   mkdir -p ~/.local/share/applications
   printf '[Desktop Entry]\nType=Application\nName=Theirs\nExec=/usr/bin/cat %%f\nMimeType=text/plain;inode/directory;text/html;image/png;\n' >~/.local/share/applications/theirs.desktop
   case $1 in
-    kde) sudo pacman -S --noconfirm --needed plasma-desktop sddm konsole && sudo systemctl enable sddm
+    kde) sudo pacman -S --noconfirm --needed plasma-desktop sddm konsole xdg-utils && sudo systemctl enable sddm
          sudo mkdir -p /etc/sddm.conf.d; printf '[Autologin]\nUser=tester\nSession=plasma\n' | sudo tee /etc/sddm.conf.d/test.conf ;;
-    gnome) sudo pacman -S --noconfirm --needed gnome-shell gdm gnome-session gnome-console && sudo systemctl enable gdm
+    gnome) sudo pacman -S --noconfirm --needed gnome-shell gdm gnome-session gnome-console xdg-utils && sudo systemctl enable gdm
          printf '[daemon]\nAutomaticLoginEnable=True\nAutomaticLogin=tester\n' | sudo tee /etc/gdm/custom.conf ;;
   esac >/dev/null
   mkdir -p ~/.config
