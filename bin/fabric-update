@@ -38,9 +38,17 @@ quickshell() {
 }
 
 # Fabric OS itself comes from the [fabric] repository (ADR 0009). After it
-# changed: the user's new defaults, Hyprland's and the shell's new files.
+# changed: the user's new defaults, Hyprland's files, the background services
+# and the shell. Open programs stay, nobody has to log out.
 fabric_version() { pacman -Q fabric-os 2>/dev/null; }
 fabric_before=$(fabric_version)
+services() {
+  systemctl --user is-active -q fabric-session.target || return 0
+  # Starts what is new in the session, then renews what runs an old version.
+  # Not fabric-lock-hold: it keeps lock requests.
+  systemctl --user daemon-reload && systemctl --user start fabric-session.target &&
+    systemctl --user try-restart fabric-lock-on-sleep.service fabric-crash.service
+}
 fabric_applied() {
   # Refresh the whole plugin catalogue even on a retry with unchanged core.
   fabric-plugin adopt || failed+=("Fabric plugins")
@@ -50,6 +58,7 @@ fabric_applied() {
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
     timeout -k 1 5 hyprctl reload >/dev/null || failed+=("Hyprland reload")
   fi
+  services || failed+=("Fabric background services")
   fabric-shell-restart --if-running || failed+=("Fabric shell restart")
   echo "  What changed: /usr/share/doc/fabric-os/CHANGELOG.md"
 }

@@ -65,6 +65,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- `fabric-update` also starts new background services and renews running ones, so
+  an update needs no new login.
 - Launcher commands, the firewall in the menu and the crash notices are part of
   `fabric-os` and no longer plugins (ADR 0021). The update replaces the
   packages. Crash notices are new on systems without that plugin;
