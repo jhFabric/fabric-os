@@ -194,7 +194,7 @@ kept() {
 # --- beside another desktop ---------------------------------------------------------
 other() {   # kde|gnome, signed in at boot; with an app chosen for every kind of file
   mkdir -p ~/.local/share/applications
-  printf '[Desktop Entry]\nType=Application\nName=Theirs\nExec=true %%f\nMimeType=text/plain;inode/directory;text/html;image/png;\n' >~/.local/share/applications/theirs.desktop
+  printf '[Desktop Entry]\nType=Application\nName=Theirs\nExec=/usr/bin/cat %%f\nMimeType=text/plain;inode/directory;text/html;image/png;\n' >~/.local/share/applications/theirs.desktop
   case $1 in
     kde) sudo pacman -S --noconfirm --needed plasma-desktop sddm konsole && sudo systemctl enable sddm
          sudo mkdir -p /etc/sddm.conf.d; printf '[Autologin]\nUser=tester\nSession=plasma\n' | sudo tee /etc/sddm.conf.d/test.conf ;;
