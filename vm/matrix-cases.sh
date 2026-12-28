@@ -1,0 +1,54 @@
+# shellcheck shell=bash
+# The cases of vm/matrix.sh. A case is a list of stages (vm/matrix-guest.sh)
+# with what only the outside can do: reboots, keys, waking the machine.
+
+# Fresh Arch: packages, setup, desktop, lock, suspend, and everything back out.
+case_fresh() {
+  stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot after the setup"; return; }
+  stage desktop; stage crash
+  ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a crash
+  local i
+  for i in 1 2 3; do
+    stage suspend; sleep 6
+    ctl cmd system_wakeup; sleep 4
+    stage resumed "$i"
+    ctl type "$PASS"; ctl key ret; sleep 4
+    stage unlocked wake "$i"
+  done
+  stage remove; reboot || { note "FAIL - reboot after the removal"; return; }
+  stage gone
+}
+
+# The packages without any plugin still make a desktop.
+case_noplugins() {
+  stage install core; stage setup --autologin tester; reboot || { note "FAIL - reboot"; return; }
+  stage desktop; stage bare
+}
+
+# Two people: choices stay personal, the login screen asks.
+case_users() {
+  stage install; stage second_user; stage setup; reboot || { note "FAIL - reboot"; return; }
+  stage greeter; stage choices
+}
+
+# From what [fabric] serves today to this checkout, with a profile in place.
+case_upgrade() {
+  stage install published; stage setup --autologin tester; stage profile
+  reboot || { note "FAIL - reboot"; return; }
+  stage desktop; stage upgrade; stage kept; stage desktop
+}
+
+# Beside another desktop: it stays the default and stays as it was.
+case_kde() { beside kde; }
+case_gnome() { beside gnome; }
+beside() {
+  stage other "$1"; reboot || { note "FAIL - reboot into $1"; return; }
+  stage beside "$1" before
+  stage install; stage setup; stage guest_of "$1"; reboot || { note "FAIL - reboot with Fabric"; return; }
+  stage beside "$1" after
+  stage pick "$1"; reboot || { note "FAIL - reboot into Fabric"; return; }
+  stage desktop
+}
+
+# Someone with a Hyprland of their own keeps it.
+case_hyprland() { stage own_hyprland; reboot || { note "FAIL - reboot"; return; }; stage still_own; }

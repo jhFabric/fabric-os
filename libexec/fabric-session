@@ -23,6 +23,16 @@ esac
 config=${XDG_RUNTIME_DIR:?}/fabric-hyprland.lua
 printf 'dofile("%s/hypr/hyprland.lua")\n' "${FABRIC_SHARE:-/usr/share/fabric}" >"$config"
 
+# GDM brings its login screen back after ten seconds when a session it signed in
+# by itself does not report. Without GDM the call fails at once.
+busctl --system --auto-start=no --timeout=3 call org.gnome.DisplayManager /org/gnome/DisplayManager/Manager \
+  org.gnome.DisplayManager.Manager RegisterSession 'a{sv}' 0 >/dev/null 2>&1 || true
+
+# uwsm waits until the system has started, which includes the end of the boot
+# splash. GDM ends that only for a running session, so do not wait for it then.
+wait=()
+[[ $(systemctl show -p ActiveState --value plymouth-quit-wait.service 2>/dev/null) != activating ]] || wait=(-g -1)
+
 # start-hyprland as the program name: uwsm picks its Hyprland plugin by it.
-exec uwsm start -e -D Fabric:Hyprland -N Fabric -- \
+exec uwsm start "${wait[@]}" -e -D Fabric:Hyprland -N Fabric -- \
   start-hyprland -- --config "$config"

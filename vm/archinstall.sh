@@ -24,7 +24,7 @@ DIR=${FABRIC_VM_DIR:-$HOME/.local/share/fabric-os/vm}
 VMUSER=${FABRIC_VM_USER:-$USER}
 KEY=${FABRIC_VM_KEY:-$HOME/.ssh/venus-to-fabric-vm}
 PASS=fabric
-SSH=(ssh -p 2222 -i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no
+SSH=(ssh -p "${FABRIC_VM_PORT:-2222}" -i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no
      -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -o ConnectTimeout=5 -o BatchMode=yes root@localhost)
 [[ -f $KEY.pub ]] || { echo "no $KEY.pub: ssh-keygen -t ed25519 -f $KEY" >&2; exit 1; }
 [[ -S $DIR/monitor.sock ]] || { echo "the VM is not running: vm/run.sh --iso" >&2; exit 1; }
@@ -92,9 +92,14 @@ del creds["root_enc_password"]
 json.dump(config, open(f"{out}/config.json", "w"), indent=2)
 json.dump(creds, open(f"{out}/creds.json", "w"), indent=2)
 PY
-scp -q -P 2222 -i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+scp -q -P "${FABRIC_VM_PORT:-2222}" -i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
   -o LogLevel=ERROR "$cfg/config.json" "$cfg/creds.json" root@localhost:/root/
 rm -rf "$cfg"
+
+# Packages the host has already, served by the caller (vm/matrix.sh).
+if [[ -n ${FABRIC_VM_CACHE:-} ]]; then
+  "${SSH[@]}" "sed -i -e '/^\[options\]/a DisableDownloadTimeout' -e '/^\[\(core\|extra\)\]/a CacheServer = $FABRIC_VM_CACHE' /etc/pacman.conf"
+fi
 
 echo "==> archinstall (silent)"
 "${SSH[@]}" "archinstall --config /root/config.json --creds /root/creds.json --silent --skip-version-check" ||

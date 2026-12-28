@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# Fabric OS :: what vm/matrix.sh runs inside a test machine: one stage a call.
+# Never run this on a real system: it installs, removes and reboots at will.
+set -u
+[[ $(</etc/hostname) == fabric-vm ]] || { echo "only for the test machine"; exit 1; }
+M=/var/tmp/matrix
+
+add_repo() {
+  cd /var/tmp || return
+  local f
+  for f in repo.asc repo.fingerprint; do curl -fsSLO "https://raw.githubusercontent.com/jhFabric/fabric-os/main/share/keys/$f" || return; done
+  sudo pacman-key --add repo.asc && sudo pacman-key --lsign-key "$(cat repo.fingerprint)" || return
+  printf '\n[fabric]\nSigLevel = Required DatabaseRequired\nServer = https://github.com/jhFabric/fabric-os/releases/download/repo\n' |
+    sudo tee -a /etc/pacman.conf >/dev/null
+}
+
+load() {   # CACHE DEPENDS…: into the package cache only, so the cases need little network
+  sudo cp /etc/pacman.conf /var/tmp/pacman.conf
+  sudo sed -i -e '/^\[options\]/a DisableDownloadTimeout' -e "/^\[\(core\|extra\)\]/a CacheServer = $1" /etc/pacman.conf
+  shift
+  sudo pacman -Syu --noconfirm && fetch "$@" || return
+  sudo cp /var/tmp/pacman.conf /etc/pacman.conf && add_repo && sudo pacman -Sy || return
+  # shellcheck disable=SC2046  # one argument per package
+  sudo pacman -Sw --noconfirm $(pacman -Slq fabric | grep -v -- -debug)
+}
+fetch() {
+  sudo pacman -Sw --noconfirm hyprland uwsm foot greetd "$@" || return
+  sudo pacman -Sw --noconfirm plasma-desktop sddm konsole || return
+  sudo pacman -Sw --noconfirm gnome-shell gdm gnome-session gnome-console
+}
+
+# --- checking -------------------------------------------------------------------
+ok() { echo "ok - $*"; }
+bad() { echo "FAIL - $*"; }
+check() { local what=$1; shift; if "$@" >/dev/null 2>&1; then ok "$what"; else bad "$what"; fi; }
+wait_for() {   # SECONDS COMMAND…
+  local n=$1; shift
+  while ((n-- > 0)); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done
+  return 1
+}
+# Everything under /etc and the boot entries, one checksum a line.
+etc() {
+  sudo find /etc /boot/loader \( -type f -o -type l \) ! -path '/etc/pacman.d/gnupg/*' ! -name '*.cache' \
+    ! -name resolv.conf ! -name random-seed ! -name '*.pre-fabric' -print0 | sort -z |
+    sudo xargs -0 -I{} sh -c 'if [ -L "{}" ]; then echo "$(readlink "{}")  {}"; else sha256sum "{}"; fi'
+}
+changed() { diff "$M/$1" "$M/$2" | sed -n 's/^[<>] .*  //p' | sort -u; }
+# The same without what no one set: files of packages, what their install
+# scripts and hooks write, units that Arch's own packages switch on for users,
+# and the .pre-fabric copies, which stay on purpose (docs/host-modules.md).
+foreign() {   # BEFORE AFTER
+  local f
+  while read -r f; do
+    [[ -n $f ]] || continue
+    pacman -Qo "$f" >/dev/null 2>&1 && continue
+    case $f in
+      *.pre-fabric.*|/etc/passwd*|/etc/group*|/etc/shadow*|/etc/gshadow*|/etc/.updated|/etc/shells) ;;
+      /etc/ca-certificates/*|/etc/ssl/*|/etc/fonts/*|/etc/xml/*) ;;
+      /etc/systemd/user/*) [[ $(readlink "$f") == /usr/lib/systemd/user/* && $f != *fabric* ]] || echo "$f" ;;
+      *) echo "$f" ;;
+    esac
+  done < <(changed "$1" "$2")
+}
+session() {   # the environment of the running desktop
+  export XDG_RUNTIME_DIR=/run/user/$UID DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$UID/bus LANG=C.UTF-8
+  WAYLAND_DISPLAY=$(cd "$XDG_RUNTIME_DIR" && find . -maxdepth 1 -name "wayland-[0-9]" -printf "%f\n" | sort | head -1)
+  HYPRLAND_INSTANCE_SIGNATURE=$(ls -t "$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -1)
+  export WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE
+}
+lock_is() { [[ $(fabric-ipc lock state 2>/dev/null) == "$1" ]]; }
+layer() { hyprctl layers | grep -q "namespace: $1"; }
+fabric_packages() { pacman -Qq | grep '^fabric-'; }
+
+# --- packages and setup ---------------------------------------------------------
+install() {   # [core|published]: only the system; what [fabric] serves
+  local list=("$M"/pkgs/*.zst)
+  etc >"$M/etc.before"
+  case ${1:-} in
+    core) list=("$M"/pkgs/fabric-{os,greeter}-[0-9r]*.zst) ;;
+    published) mapfile -t list < <(pacman -Slq fabric | grep '^fabric-') ;;
+  esac
+  if [[ ${1:-} == published ]]; then sudo pacman -S --noconfirm "${list[@]}" yaru-icon-theme
+  else sudo pacman -U --noconfirm "${list[@]}"; fi || { bad "the packages install"; return 1; }
+  ok "the packages install"
+  etc >"$M/etc.packages"
+  local foreign; mapfile -t foreign < <(foreign etc.before etc.packages)
+  if ((${#foreign[@]})); then bad "the packages changed: ${foreign[*]}"; else ok "the packages change no setting"; fi
+}
+# shellcheck disable=SC2120  # the caller is the dispatcher at the end
+setup() {   # [--autologin USER]
+  fabric-setup status
+  sudo fabric-setup "$@" || { bad "fabric-setup"; return 1; }
+  ok "fabric-setup"
+  fabric-setup status
+  etc >"$M/etc.setup"; sudo fabric-setup || bad "the second run"
+  etc >"$M/etc.second"
+  if cmp -s "$M/etc.setup" "$M/etc.second"; then ok "a second run changes nothing"
+  else bad "a second run changed: $(changed etc.setup etc.second | paste -sd' ')"; fi
+}
+
+# --- the desktop ------------------------------------------------------------------
+desktop() {
+  wait_for 40 systemctl --user is-active -q fabric-session.target || { bad "the Fabric session starts"; systemctl --failed --no-legend; return; }
+  session
+  wait_for 20 lock_is unlocked && ok "the shell answers" || bad "the shell does not answer"
+  check "bar" wait_for 10 layer fabric-bar
+  local at; at=$(systemctl --user show -p ActiveEnterTimestampMonotonic --value fabric-session.target)
+  at=$(((at - $(systemctl show -p ActiveEnterTimestampMonotonic --value systemd-user-sessions)) / 1000000))
+  ((at < 9)) && ok "there $at s after the first login was possible" || bad "slow: $at s after the first login was possible"
+  check "session name" grep -qz '^XDG_CURRENT_DESKTOP=Fabric:Hyprland' "/proc/$(systemctl --user show -p MainPID --value fabric-shell)/environ"
+  local e; e=$(hyprctl configerrors | tr -d '\n '); [[ -z $e || $e == noerrors ]] && ok "no Hyprland errors" || bad "Hyprland: $e"
+  e=$(systemctl --failed --no-legend --plain; systemctl --user --failed --no-legend --plain)
+  [[ -z $e ]] && ok "no failed service" || bad "failed: $(awk '{print $1}' <<<"$e" | paste -sd' ')"
+  qs -c fabric ipc call menu open "" >/dev/null 2>&1; check "menu" wait_for 5 layer fabric-menu
+  qs -c fabric ipc call menu close >/dev/null 2>&1
+  e=$(journalctl --user -b -u fabric-shell -o cat | grep -E 'ReferenceError|TypeError|is not a type|Failed to load' | sort -u | head -5)
+  [[ -z $e ]] && ok "no script errors in the shell" || bad "shell: $e"
+}
+shell_pid() { systemctl --user show -p MainPID --value fabric-shell; }
+crash() {
+  session
+  local old; old=$(shell_pid); kill -9 "$old"
+  new_shell() { local p; p=$(shell_pid); [[ $p != 0 && $p != "$old" ]] && lock_is secure; }
+  # Nobody knows what a crash left open: it comes back locked (ADR 0016).
+  check "a killed shell is back within 10 s, locked" wait_for 10 new_shell
+}
+suspend() {
+  session
+  lock_is unlocked || { bad "not unlocked before suspend"; return; }
+  journalctl --user --sync 2>/dev/null; date +%s >"$M/slept"
+  # The answer comes after the wake; the connection must not wait for it.
+  # In the user's own services, as from the menu: an SSH login may not suspend.
+  systemd-run --user --collect -q -p "StandardError=truncate:$M/sleep.out" fabric-sleep suspend
+}
+resumed() {
+  session
+  journalctl -k --since "@$(cat "$M/slept")" -o cat | grep -q 'PM: suspend entry' && ok "suspend $1 happened" || bad "suspend $1: $(cat "$M/sleep.out")"
+  check "locked after wake $1" wait_for 8 lock_is secure
+}
+unlocked() { session; check "the password unlocks after $*" wait_for 10 lock_is unlocked; }
+
+bare() {
+  session
+  local left; left=$(fabric_packages | grep '^fabric-plugin-' | paste -sd' ')
+  [[ -z $left ]] && ok "no plugin installed" || bad "plugins: $left"
+  check "launcher" sh -c 'qs -c fabric ipc call menu open apps && sleep 1 && hyprctl layers | grep -q fabric-menu'
+  qs -c fabric ipc call menu close >/dev/null 2>&1
+  notify-send matrix test; check "notification" wait_for 5 layer fabric-notifications
+  fabric-ipc lock lock; check "lock" wait_for 8 lock_is secure
+}
+
+# --- two users --------------------------------------------------------------------
+second_user() { sudo useradd -m -G wheel second && echo 'second:fabric' | sudo chpasswd && ok "second user"; }
+greeter() {
+  check "the login screen runs" wait_for 30 pgrep -u greeter -f quickshell\|qs
+  grep -q '^\[initial_session\]' /etc/greetd/config.toml && bad "somebody is signed in by themselves" || ok "nobody is signed in by themselves"
+  fabric-setup status | grep '^autologin' | grep -q 'off' && ok "autologin is off" || bad "autologin"
+}
+choices() {
+  local id=reminders
+  fabric-user-init; sudo -iu second fabric-user-init
+  as_second() { sudo -iu second "$@"; }
+  fabric-plugin disable "$id" && ok "switch off without a password" || bad "disable"
+  fabric-plugin on "$id" && bad "still on for the first user" || ok "off for the first user"
+  as_second fabric-plugin on "$id" && ok "still on for the second user" || bad "off for the second user, too"
+  sudo pacman -Rn --noconfirm "fabric-plugin-$id" || bad "remove for the machine"
+  as_second fabric-plugin adopt --check | grep -q "$id" && bad "the second user's update brings $id back" || ok "a removal holds for both"
+}
+
+# --- upgrade ----------------------------------------------------------------------
+profile() {
+  mkdir -p ~/profile ~/.config/fabric
+  printf '{"right":{"remove":["keyboard"]}}\n' >~/profile/bar.json
+  printf '# mine\nalias mine=true\n' >>~/.bashrc
+  ln -sf ~/profile/bar.json ~/.config/fabric/bar.json
+  mkdir -p ~/.config/btop; echo 'color_theme = "Default"' >~/.config/btop/btop.conf
+  fabric-user-init; fabric-plugin disable reminders
+  sha256sum ~/profile/bar.json ~/.bashrc ~/.config/btop/btop.conf >"$M/mine"; ok "profile"
+}
+upgrade() {
+  session
+  sudo pacman -U --noconfirm "$M"/pkgs/*.zst && ok "the upgrade installs" || { bad "the upgrade"; return 1; }
+  fabric-plugin adopt; fabric-user-init && ok "user setup" || bad "user setup"
+  systemctl --user daemon-reload; systemctl --user start fabric-session.target
+  hyprctl reload >/dev/null; fabric-shell-restart --if-running && ok "the shell restarts" || bad "shell restart"
+}
+kept() {
+  sha256sum -c --quiet "$M/mine" && ok "the user's files are untouched" || bad "the user's files changed"
+  [[ -L ~/.config/fabric/bar.json ]] && ok "the link into the profile stays" || bad "the link is gone"
+  fabric-plugin on reminders && bad "a switched-off plugin is on again" || ok "a switched-off plugin stays off"
+  check "fabric-config check" fabric-config check
+}
+
+# --- beside another desktop ---------------------------------------------------------
+other() {   # kde|gnome, signed in at boot; with an app for every kind of file
+  mkdir -p ~/.local/share/applications
+  printf '[Desktop Entry]\nType=Application\nName=Theirs\nExec=true %%f\nMimeType=text/plain;inode/directory;text/html;image/png;\n' >~/.local/share/applications/theirs.desktop
+  case $1 in
+    kde) sudo pacman -S --noconfirm --needed plasma-desktop sddm konsole && sudo systemctl enable sddm
+         sudo mkdir -p /etc/sddm.conf.d; printf '[Autologin]\nUser=tester\nSession=plasma\n' | sudo tee /etc/sddm.conf.d/test.conf ;;
+    gnome) sudo pacman -S --noconfirm --needed gnome-shell gdm gnome-session gnome-console && sudo systemctl enable gdm
+         printf '[daemon]\nAutomaticLoginEnable=True\nAutomaticLogin=tester\n' | sudo tee /etc/gdm/custom.conf ;;
+  esac >/dev/null
+  update-desktop-database ~/.local/share/applications || bad "their app"
+}
+desk() { case $1 in kde) echo plasmashell ;; gnome) echo gnome-shell ;; esac; }
+beside() {   # kde|gnome before|after
+  check "$1 runs ($2)" wait_for 50 pgrep -u tester -x "$(desk "$1")"
+  sleep 5; session
+  { dconf dump / 2>/dev/null
+    for t in text/plain inode/directory text/html image/png; do echo "$t $(XDG_CURRENT_DESKTOP=${1^^} xdg-mime query default $t)"; done
+    tr '\0' '\n' <"/proc/$(pgrep -u tester -x "$(desk "$1")" | head -1)/environ" | grep -E '^(XDG_CURRENT_DESKTOP|QT_|GTK_|FABRIC)' | sort
+  } >"$M/desk.$2"
+  [[ $2 == after ]] || return 0
+  if diff "$M/desk.before" "$M/desk.after"; then ok "$1 is as before"; else bad "$1 changed: $(diff "$M/desk.before" "$M/desk.after" | grep '^[<>]' | head -5 | paste -sd'|')"; fi
+  local u; u=$(systemctl --user list-units 'fabric*' 'wayland-pipewire*' --no-legend --plain | awk '{print $1}' | paste -sd' ')
+  [[ -z $u ]] && ok "no Fabric service in $1" || bad "in $1 run: $u"
+}
+guest_of() {
+  local dm=sddm; [[ $1 != gnome ]] || dm=gdm
+  [[ $(readlink /etc/systemd/system/display-manager.service) == *"/$dm.service" ]] && ok "$dm stays the login screen" || bad "the login screen changed"
+  fabric-setup status | grep '^greeter' | grep -q 'off: ' && ok "the greeter module says why it is off" || bad "greeter module"
+}
+pick() {
+  case $1 in
+    kde) sudo sed -i 's/^Session=.*/Session=fabric/' /etc/sddm.conf.d/test.conf ;;
+    gnome) sudo mkdir -p /var/lib/AccountsService/users
+      printf '[User]\nSession=fabric\nSystemAccount=false\n' | sudo tee /var/lib/AccountsService/users/tester >/dev/null ;;
+  esac
+}
+own_hyprland() {
+  sudo pacman -S --noconfirm --needed hyprland uwsm foot greetd >/dev/null || { bad "Hyprland"; return 1; }
+  mkdir -p ~/.config/hypr; echo 'hl.config({ general = { gaps_out = 33 } })' >~/.config/hypr/hyprland.lua
+  sha256sum ~/.config/hypr/hyprland.lua >"$M/own"
+  printf '[terminal]\nvt = 1\n[default_session]\ncommand = "agreety --cmd /bin/sh"\nuser = "greeter"\n[initial_session]\ncommand = "uwsm start -- hyprland.desktop"\nuser = "tester"\n' |
+    sudo tee /etc/greetd/config.toml >/dev/null
+  sudo systemctl enable greetd; install; setup; fabric-user-init
+  fabric-setup status | grep '^greeter' | grep -q 'off: ' && ok "their greetd stays" || bad "their greetd was taken"
+}
+still_own() {
+  check "their Hyprland runs" wait_for 40 pgrep -u tester -x Hyprland
+  sleep 4; session
+  sha256sum -c --quiet "$M/own" && ok "their hyprland.lua is untouched" || bad "their hyprland.lua changed"
+  hyprctl getoption general:gaps_out | grep -q 33 && ok "their settings apply" || bad "their settings do not apply: $(hyprctl getoption general:gaps_out | head -1)"
+  layer fabric-bar && bad "Fabric's bar is there" || ok "no Fabric bar"
+  local u; u=$(systemctl --user list-units 'fabric*' --no-legend --plain | awk '{print $1}' | paste -sd' ')
+  [[ -z $u ]] && ok "no Fabric service" || bad "running: $u"
+  check "Fabric is a session of its own" test -f /usr/share/wayland-sessions/fabric.desktop
+}
+
+# --- out again ----------------------------------------------------------------------
+remove() {
+  fabric-user-init --remove || bad "fabric-user-init --remove"
+  sudo fabric-setup revert --all && ok "every module goes back" || bad "revert --all"
+  # shellcheck disable=SC2046  # one argument per package
+  sudo pacman -Rn --noconfirm $(fabric_packages) && ok "the packages go" || bad "pacman -Rn"
+  etc >"$M/etc.after"
+}
+gone() {
+  # Packages that came as dependencies stay, and so do their files.
+  local left; mapfile -t left < <(foreign etc.before etc.after)
+  if ((${#left[@]})); then bad "left in /etc: ${left[*]}"; else ok "/etc is as before"; fi
+  # The image has [fabric] from its preparation; fabric-setup did not add it.
+  grep -rIl 'Fabric OS' /etc 2>/dev/null | grep -v pre-fabric | grep . && bad "Fabric files in /etc" || ok "no Fabric file in /etc"
+  [[ ! -e /var/lib/fabric/setup ]] && ok "no setup state" || bad "/var/lib/fabric/setup: $(ls /var/lib/fabric/setup | paste -sd' ')"
+  check "pacman still updates" sudo pacman -Syu --noconfirm
+}
+
+stage=$1; shift
+"$stage" "$@"
+exit 0
