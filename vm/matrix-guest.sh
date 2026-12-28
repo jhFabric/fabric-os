@@ -77,9 +77,12 @@ install() {   # [core|published]: only the system; what [fabric] serves
   etc >"$M/etc.before"
   case ${1:-} in
     core) list=("$M"/pkgs/fabric-{os,greeter}-[0-9r]*.zst) ;;
-    published) mapfile -t list < <(pacman -Slq fabric | grep '^fabric-') ;;
   esac
-  if [[ ${1:-} == published ]]; then sudo pacman -S --noconfirm "${list[@]}" yaru-icon-theme
+  # As docs/install.md says.
+  # shellcheck disable=SC2046  # one argument per package
+  if [[ ${1:-} == published ]]; then
+    sudo pacman -Syu --noconfirm fabric-os &&
+      sudo pacman -S --needed --noconfirm $(jq -r 'to_entries[] | select(.value.tier == "core") | "fabric-plugin-" + .key' /usr/share/fabric/plugin-index.json)
   else sudo pacman -U --noconfirm "${list[@]}"; fi || { bad "the packages install"; return 1; }
   ok "the packages install"
   etc >"$M/etc.packages"
@@ -180,7 +183,8 @@ profile() {
 }
 upgrade() {
   session
-  sudo pacman -U --noconfirm "$M"/pkgs/*.zst && ok "the upgrade installs" || { bad "the upgrade"; return 1; }
+  local list=() f; for f in "$M"/pkgs/*.zst; do ! pacman -Qq "$(basename "$f" | sed 's/-[0-9][^-]*-[0-9]*-any.pkg.*//')" >/dev/null 2>&1 || list+=("$f"); done
+  sudo pacman -U --noconfirm "${list[@]}" && ok "the upgrade installs" || { bad "the upgrade"; return 1; }
   fabric-plugin adopt; fabric-user-init && ok "user setup" || bad "user setup"
   systemctl --user daemon-reload; systemctl --user start fabric-session.target
   # As fabric-update does; twice, the second time from this version to itself.

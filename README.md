@@ -1,7 +1,8 @@
 # Fabric OS
 
 A desktop on **Arch Linux, Hyprland and Quickshell** that changes only when
-its user decides it should.
+its user decides it should. An update may bring a new core plugin once; what was
+removed stays removed (ADR 0012).
 
 ## Principles
 
@@ -13,8 +14,8 @@ its user decides it should.
   explicit package removals and migration from earlier releases.
 - **Defaults are read, not copied.** Fabric OS's defaults live in
   `/usr/share/fabric`; the user's files hold only what the user changed.
-- **Plain Arch.** A pacman package on an ordinary Arch install; Arch
-  repositories, the AUR and the signed Fabric repository.
+- **Plain Arch.** pacman packages on an ordinary Arch install, from Arch's
+  repositories and the signed Fabric repository. Nothing needs the AUR (ADR 0009).
 - **Proven before it ships.** `make check` passes; install, setup, login,
   lock, firewall and boot changes are tested in the VM (`vm/`) first.
 - **One place for every change.** Core, plugin, dependency, `fabric-setup`,
@@ -42,7 +43,9 @@ See [personal configuration](docs/config-safety.md) for validation and recovery,
    `contrib/install-base/install-base.sh` builds exactly that layout from the
    live ISO: `--wipe-disk` takes the whole disk, `--keep-partitions` reuses
    two existing partitions (ESP and root) beside Windows and leaves the rest.
-2. As your user (in `wheel`):
+2. Without a checkout, from the signed packages: [docs/install.md](docs/install.md),
+   also for an Arch that has another desktop. From a checkout, as your user (in
+   `wheel`):
 
 ```bash
 git clone https://github.com/jhFabric/fabric-os && cd fabric-os

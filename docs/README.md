@@ -1,8 +1,9 @@
 # Fabric OS
 
 Fabric OS is a desktop system on plain Arch Linux, Hyprland and Quickshell.
-It changes only when its user decides it should: nothing installs apps that
-were not asked for, and nothing removes the user's apps.
+It changes only when its user decides it should: with an update or a setting.
+An update may bring a new core plugin once; what was removed stays removed, and
+nothing removes the user's own apps.
 
 This folder is the system's own documentation, the one *Menu › Knowledge* opens.
 It describes Fabric OS itself, independent of any particular machine.
@@ -10,6 +11,18 @@ It describes Fabric OS itself, independent of any particular machine.
 > Status: v0.2.0. How Fabric OS is built — the three layers, the package, the
 > configuration layers and the update contract — is in `adr/`. Changes per
 > version: `CHANGELOG.md`.
+
+## Reference
+
+| Page | What it answers |
+|---|---|
+| [Install, update, remove](install.md) | onto a fresh or an existing Arch, and off again |
+| [Host modules](host-modules.md) | what `fabric-setup` changes on the machine |
+| [Files](files.md) | every settings and state file, and which one wins |
+| [Configuration](config-safety.md) | broken files, settings that no longer fit |
+| [Plugins](plugins.md) | your own plugin, `plugin.json` |
+| [Commands](commands.md), [IPC](ipc.md) | every command, every call to the shell |
+| [Session](session-safety.md), [delivery](delivery-safety.md), [backups](backup-safety.md), [users](users.md) | how lock and sleep, plugin delivery, file backups and accounts work |
 
 ## The menu (META + SPACE)
 
@@ -36,5 +49,5 @@ Other programs follow through hooks in `~/.config/fabric/hooks/theme.d/`.
 
 ## Commands
 
-Every menu action is a `fabric-*` command in `/usr/bin`; each prints
-its usage when run without arguments.
+Every menu action is a `fabric-*` command in `/usr/bin`; each answers `--help`
+([all of them](commands.md)).

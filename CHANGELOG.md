@@ -7,6 +7,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- Documentation: installing from the packages, plugins, every settings and state
+  file, and generated lists of all commands and IPC calls (`docs/README.md`).
 - `fabric-config check` finds personal settings that no longer fit: a key bound
   twice, a changed key whose binding is gone, names that do not exist, outdated
   copies. New findings show once as a notification after the login.
