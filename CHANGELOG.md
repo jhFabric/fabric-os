@@ -131,6 +131,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- With GDM signing in by itself, Fabric starts at once. Before, GDM showed its
+  login screen again after ten seconds and Hyprland failed.
 - Beside another login screen (SDDM), `fabric-setup` left a machine hanging on
   the boot splash. The last frame now stays only for Fabric's own login screen.
 - Without the boot splash set up, no note about recolouring it at every login.

@@ -96,6 +96,13 @@ test), `FABRIC_VM_USB` another stick image, so one stick can move between VMs.
 into the running VM; on a fresh install without passwordless sudo give it the
 VM user's password in `FABRIC_VM_PASSWORD`.
 
+`vm/matrix.sh` tests whole machines without a window: `prepare` installs a fresh
+Arch once, then each case works on a copy of it. The cases are a fresh machine
+with lock, suspend and removal, beside KDE, GNOME and somebody's own Hyprland,
+without plugins, two users, and the upgrade from `[fabric]`. All seven take
+about 12 minutes; `vm/matrix.sh list` names them, `vm/matrix.sh kde` runs one.
+Run it before a release that touches packages, setup, login, lock or sleep.
+
 ## Keybindings
 
 The rule: every system shortcut is META (the Windows key,

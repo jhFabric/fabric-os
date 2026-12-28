@@ -192,7 +192,7 @@ kept() {
 }
 
 # --- beside another desktop ---------------------------------------------------------
-other() {   # kde|gnome, signed in at boot; with an app for every kind of file
+other() {   # kde|gnome, signed in at boot; with an app chosen for every kind of file
   mkdir -p ~/.local/share/applications
   printf '[Desktop Entry]\nType=Application\nName=Theirs\nExec=true %%f\nMimeType=text/plain;inode/directory;text/html;image/png;\n' >~/.local/share/applications/theirs.desktop
   case $1 in
@@ -201,7 +201,8 @@ other() {   # kde|gnome, signed in at boot; with an app for every kind of file
     gnome) sudo pacman -S --noconfirm --needed gnome-shell gdm gnome-session gnome-console && sudo systemctl enable gdm
          printf '[daemon]\nAutomaticLoginEnable=True\nAutomaticLogin=tester\n' | sudo tee /etc/gdm/custom.conf ;;
   esac >/dev/null
-  update-desktop-database ~/.local/share/applications || bad "their app"
+  mkdir -p ~/.config
+  printf '[Default Applications]\ntext/plain=theirs.desktop\ninode/directory=theirs.desktop\ntext/html=theirs.desktop\nimage/png=theirs.desktop\n' >~/.config/mimeapps.list
 }
 desk() { case $1 in kde) echo plasmashell ;; gnome) echo gnome-shell ;; esac; }
 beside() {   # kde|gnome before|after

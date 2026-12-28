@@ -492,9 +492,16 @@ class Config(unittest.TestCase):
         fake = self.root / "bin"
         fake.mkdir(exist_ok=True)
         (fake / "uwsm").write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
-        (fake / "uwsm").chmod(0o755)
-        p = subprocess.run(["libexec/fabric-session"], text=True, capture_output=True,
-                           env={"PATH": f"{fake}:/usr/bin", "XDG_RUNTIME_DIR": str(self.root)})
+        (fake / "busctl").write_text(f'#!/bin/sh\necho "$@" >>{self.root}/busctl\nexit 1\n')
+        (fake / "systemctl").write_text('#!/bin/sh\necho "$SPLASH"\n')
+        for f in fake.iterdir():
+            f.chmod(0o755)
+        env = {"PATH": f"{fake}:/usr/bin", "XDG_RUNTIME_DIR": str(self.root)}
+        # GDM's own sign-in ends the boot splash only for a session that runs.
+        p = subprocess.run(["libexec/fabric-session"], text=True, capture_output=True, env=env | {"SPLASH": "activating"})
+        self.assertEqual(p.stdout.split()[:4], ["start", "-g", "-1", "-e"])
+        self.assertIn("RegisterSession", (self.root / "busctl").read_text())
+        p = subprocess.run(["libexec/fabric-session"], text=True, capture_output=True, env=env | {"SPLASH": "active"})
         self.assertEqual(p.stdout.split(), ["start", "-e", "-D", "Fabric:Hyprland", "-N", "Fabric", "--",
                          "start-hyprland", "--", "--config", f"{self.root}/fabric-hyprland.lua"])
         self.assertEqual((self.root / "fabric-hyprland.lua").read_text(),
