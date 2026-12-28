@@ -5,6 +5,7 @@
 #
 #   fabric-crash-watch              watch the journal and notify
 #   fabric-crash-watch show PID     the crash's details (coredumpctl info)
+#   fabric-crash-watch stopped      for the unit: end what the watcher left
 #
 # Only your own processes count: a system service's crash is the system's
 # business and has its own log (Menu › Toolbox › System Manager › System
@@ -59,7 +60,7 @@ watch() {
   if switched_off; then exit 0; fi
   local lock=$FABRIC_RUNTIME/fabric-crash-watch.lock
   exec 9>"$lock"
-  flock -n 9 || exit 0
+  flock -w 2 9 || exit 0
   # The lock is this process's alone: what it starts closes fd 9 (9>&-),
   # or a notice still waiting for a click would keep the next session's
   # watcher out.
@@ -88,8 +89,20 @@ watch() {
     done
 }
 
+# systemd ends the watcher's main process only (KillMode=process), so open
+# notices stay. Its journalctl would go on too, with the loop and the lock.
+stopped() {
+  local cgroup pid
+  cgroup=$(sed -n 's/^0:://p' /proc/self/cgroup)
+  [[ $cgroup == */fabric-crash.service ]] || return 0
+  while read -r pid; do
+    [[ $(cat "/proc/$pid/comm" 2>/dev/null) != journalctl ]] || kill "$pid"
+  done <"/sys/fs/cgroup$cgroup/cgroup.procs"
+}
+
 case ${1:-} in
   "") watch ;;
+  stopped) stopped ;;
   show)
     [[ ${2:-} =~ ^[0-9]+$ ]] || fab_usage 2
     coredumpctl info "$2" ;;

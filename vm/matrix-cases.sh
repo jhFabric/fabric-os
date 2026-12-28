@@ -8,7 +8,7 @@ case_fresh() {
   stage desktop; stage crash
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a crash
   local i
-  for i in 1 2 3; do
+  for ((i = 1; i <= ${FABRIC_MATRIX_CYCLES:-3}; i++)); do
     stage suspend; sleep 6
     ctl cmd system_wakeup; sleep 4
     stage resumed "$i"

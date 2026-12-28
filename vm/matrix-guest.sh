@@ -111,6 +111,7 @@ desktop() {
   local e; e=$(hyprctl configerrors | tr -d '\n '); [[ -z $e || $e == noerrors ]] && ok "no Hyprland errors" || bad "Hyprland: $e"
   e=$(systemctl --failed --no-legend --plain; systemctl --user --failed --no-legend --plain)
   [[ -z $e ]] && ok "no failed service" || bad "failed: $(awk '{print $1}' <<<"$e" | paste -sd' ')"
+  for e in fabric-crash fabric-lock-on-sleep; do check "$e runs" systemctl --user is-active -q "$e"; done
   qs -c fabric ipc call menu open "" >/dev/null 2>&1; check "menu" wait_for 5 layer fabric-menu
   qs -c fabric ipc call menu close >/dev/null 2>&1
   e=$(journalctl --user -b -u fabric-shell -o cat | grep -E 'ReferenceError|TypeError|is not a type|Failed to load' | sort -u | head -5)
@@ -182,6 +183,9 @@ upgrade() {
   sudo pacman -U --noconfirm "$M"/pkgs/*.zst && ok "the upgrade installs" || { bad "the upgrade"; return 1; }
   fabric-plugin adopt; fabric-user-init && ok "user setup" || bad "user setup"
   systemctl --user daemon-reload; systemctl --user start fabric-session.target
+  # As fabric-update does; twice, the second time from this version to itself.
+  for _ in 1 2; do systemctl --user try-restart fabric-lock-on-sleep.service fabric-crash.service; sleep 3; done
+  [[ $(pgrep -u tester -xc journalctl) == 1 ]] && ok "one crash watcher" || bad "crash watchers: $(pgrep -u tester -xc journalctl)"
   hyprctl reload >/dev/null; fabric-shell-restart --if-running && ok "the shell restarts" || bad "shell restart"
 }
 kept() {

@@ -131,6 +131,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- Stopping or restarting the crash notices ends their old watcher. It went on
+  and kept the new one from starting, also after an update.
 - With GDM signing in by itself, Fabric starts at once. Before, GDM showed its
   login screen again after ten seconds and Hyprland failed.
 - Beside another login screen (SDDM), `fabric-setup` left a machine hanging on

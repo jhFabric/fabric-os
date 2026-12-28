@@ -14,6 +14,8 @@
 # Options: -j N   cases at the same time (default 3; each takes 4 GiB)
 #          -k     keep the disk copies and logs of cases that passed too
 #
+# FABRIC_MATRIX_CYCLES  how often "fresh" suspends (default 3; 50 before 1.0)
+#
 # Needs KVM, qemu-desktop, edk2-ovmf, socat and the key ~/.ssh/venus-to-fabric-vm
 # (vm/archinstall.sh). No window opens. Everything lives in $FABRIC_MATRIX_DIR
 # (default ~/.local/share/fabric-os/matrix), apart from the VM of vm/run.sh.
@@ -151,7 +153,7 @@ run_case() {   # NAME PORT
 cases=() fresh=
 while (($#)); do
   case $1 in
-    -h|--help) sed -n '3,25s/^# \{0,1\}//p' "$0"; exit ;;
+    -h|--help) sed -n '3,27s/^# \{0,1\}//p' "$0"; exit ;;
     -j) jobs=${2:?-j N}; shift ;;
     -k) keep=1 ;;
     --fresh) fresh=--fresh ;;
