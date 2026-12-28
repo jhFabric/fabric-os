@@ -183,8 +183,21 @@ profile() {
 }
 upgrade() {
   session
-  local list=() f; for f in "$M"/pkgs/*.zst; do ! pacman -Qq "$(basename "$f" | sed 's/-[0-9][^-]*-[0-9]*-any.pkg.*//')" >/dev/null 2>&1 || list+=("$f"); done
-  sudo pacman -U --noconfirm "${list[@]}" && ok "the upgrade installs" || { bad "the upgrade"; return 1; }
+  # As a machine gets it: the installed version's own command, from a [fabric]
+  # that holds the new packages. New dependencies must come along.
+  local repo=/var/tmp/fabric-repo old; old=$(pacman -Q fabric-os)
+  command install -d -m755 $repo; command install -m644 "$M"/pkgs/*.zst $repo
+  (cd $repo && repo-add -q fabric.db.tar.gz ./*.zst) || { bad "the repository"; return 1; }
+  sudo sed -i "/^\\[fabric\\]/,/^\$/ { s|^Server.*|Server = file://$repo|; s|^SigLevel.*|SigLevel = Never| }" /etc/pacman.conf
+  # pkg/publish.sh keeps one file per version; here they are built anew.
+  sudo find /var/cache/pacman/pkg -name 'fabric-*' -delete
+  yes '' 2>/dev/null | fabric-update fabric; local rc=${PIPESTATUS[1]}
+  [[ $rc == 0 && $(pacman -Q fabric-os) != "$old" ]] && ok "fabric-update brings the upgrade" || { bad "the upgrade"; return 1; }
+  local missing=() f n
+  for f in $repo/fabric-*.pkg.tar.zst; do n=$(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgname = //p')
+    ! pacman -Qq "$n" >/dev/null 2>&1 || [[ $f == *"/$(pacman -Q "$n" | tr ' ' -)-any.pkg.tar.zst" ]] || missing+=("$n"); done
+  ((${#missing[@]} == 0)) && ok "every installed package is new" || bad "still old: ${missing[*]}"
+  pacman -Qq fabric-keyring >/dev/null && ok "the signing keys came along" || bad "fabric-keyring"
   fabric-plugin adopt; fabric-user-init && ok "user setup" || bad "user setup"
   systemctl --user daemon-reload; systemctl --user start fabric-session.target
   # As fabric-update does; twice, the second time from this version to itself.
