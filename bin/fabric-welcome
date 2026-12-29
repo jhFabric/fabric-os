@@ -1,0 +1,173 @@
+#!/usr/bin/env bash
+# fabric-welcome — what Fabric OS sets up in a user's own home, by choice.
+#
+#   fabric-welcome                   open the welcome menu
+#   fabric-welcome --login           open it after a login while the choice is
+#                                    still open (fabric-user-init runs this)
+#   fabric-welcome pick NAME         tick or untick a row of the welcome menu
+#   fabric-welcome apply             do what is ticked; the menu does not come
+#                                    back by itself
+#   fabric-welcome set NAME [on|off] switch one at once (Menu › Setup › User);
+#                                    without on/off it flips
+#   fabric-welcome is|picked|can NAME
+#                                    exit 0 when it is on, is ticked, can be
+#                                    switched (for the menu)
+#
+# NAME is one of
+#   terminal   one line in ~/.bashrc loads Fabric's bash defaults
+#   look       the icon theme Yaru, no event sounds and no bell (GNOME's settings)
+#   keyring    a keyring without a password, so apps store sign-ins without
+#              asking. An existing keyring is never touched, so this one can
+#              only be switched on, and only while there is none.
+#
+# A new user has all three ticked, the keyring only on an encrypted disk.
+set -uo pipefail
+. "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
+
+STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
+DONE=$STATE/user-init      # finished steps of fabric-user-init; "choices-open" until apply
+PICKS=$STATE/welcome       # NAME on|off, only what was changed
+BEFORE=$STATE/look-before  # the settings that `look` replaced
+NAMES=(terminal look keyring)
+RC=$HOME/.bashrc
+LINE='[[ -r /usr/share/fabric/bash/bashrc ]] && . /usr/share/fabric/bash/bashrc  # Fabric OS'
+SKEL=${FABRIC_SKEL:-/etc/skel}
+ICONS=${FABRIC_ICONS:-/usr/share/icons}
+KEYRINGS=${XDG_DATA_HOME:-$HOME/.local/share}/keyrings
+put=${FABRIC_LIB:-/usr/lib/fabric}/fabric-host-files
+
+marked() { grep -qx "$1" "$DONE" 2>/dev/null; }
+mark() { mkdir -p "$STATE"; marked "$1" || echo "$1" >>"$DONE"; }
+unmark() { [[ ! -e $DONE ]] || sed -i "/^$1\$/d" "$DONE"; }
+
+encrypted_home() {
+  local src
+  src=$(findmnt -no SOURCE -T "$HOME" | sed 's/\[.*//')
+  [[ $(lsblk -nso TYPE "$src" 2>/dev/null) == *crypt* ]]
+}
+
+# --- the three ------------------------------------------------------------------
+is_terminal() { grep -qsF /usr/share/fabric/bash/bashrc "$RC"; }
+can_terminal() { [[ ! -L $RC ]]; }   # a link belongs to whoever placed it (dotfiles)
+terminal_on() {
+  local tmp from=$RC rc
+  # Installs before v0.1 wrote a whole ~/.bashrc of Fabric's.
+  if [[ ! -e $RC || $(head -1 "$RC") == '# ~/.bashrc :: Fabric OS'* ]]; then from=$SKEL/.bashrc; fi
+  tmp=$(mktemp) || return
+  { cat "$from" && printf '\n%s\n' "$LINE"; } >"$tmp" && "$put" put "$tmp" "$RC"; rc=$?
+  rm -f "$tmp"; return $rc
+}
+terminal_off() {
+  local tmp rc
+  tmp=$(mktemp) || return
+  grep -vF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$RC" >"$tmp"
+  "$put" put "$tmp" "$RC"; rc=$?
+  rm -f "$tmp"; return $rc
+}
+
+LOOK=("org.gnome.desktop.interface icon-theme" "org.gnome.desktop.sound event-sounds"
+      "org.gnome.desktop.sound input-feedback-sounds" "org.gnome.desktop.wm.preferences audible-bell")
+is_look() { marked desktop-settings; }
+can_look() { command -v gsettings >/dev/null; }
+look_on() {
+  local k value
+  if [[ ! -e $BEFORE ]]; then
+    for k in "${LOOK[@]}"; do
+      # shellcheck disable=SC2086  # schema and key
+      value=$(gsettings get $k 2>/dev/null) && echo "$k $value"
+    done >"$BEFORE.new" && mv "$BEFORE.new" "$BEFORE"
+  fi
+  if [[ -d $ICONS/Yaru-prussiangreen ]]; then gsettings set ${LOOK[0]} Yaru-prussiangreen 2>/dev/null; fi
+  # Hyprland's bell is muted in its config; these are GTK's sounds.
+  for k in "${LOOK[@]:1}"; do
+    # shellcheck disable=SC2086
+    gsettings set $k false 2>/dev/null
+  done
+  mark desktop-settings
+}
+look_off() {
+  local schema key value
+  if [[ -s $BEFORE ]]; then
+    while read -r schema key value; do gsettings set "$schema" "$key" "$value" 2>/dev/null; done <"$BEFORE"
+  else   # switched on before there was a record
+    for key in "${LOOK[@]}"; do
+      # shellcheck disable=SC2086
+      gsettings reset $key 2>/dev/null
+    done
+  fi
+  rm -f "$BEFORE"; unmark desktop-settings
+}
+
+is_keyring() { [[ -e $KEYRINGS/default ]]; }
+can_keyring() { ! is_keyring; }
+keyring_on() {
+  mkdir -p "$KEYRINGS" && chmod 700 "$KEYRINGS" || return
+  # The keyring first: `default` says it is there.
+  (umask 077; printf '[keyring]\ndisplay-name=Default keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+    "$(date +%s)" >"$KEYRINGS/Default_keyring.keyring") && echo Default_keyring >"$KEYRINGS/default"
+}
+
+# --- choosing -------------------------------------------------------------------
+known() { [[ " ${NAMES[*]} " == *" ${1:-} "* ]] || fab_usage 2; }
+picked() {
+  local own; own=$(sed -n "s/^$1 //p" "$PICKS" 2>/dev/null)
+  case $own in
+    on) ;;
+    off) return 1 ;;
+    *) [[ $1 != keyring ]] || encrypted_home ;;
+  esac
+}
+pick() {
+  local want=on
+  if picked "$1"; then want=off; fi
+  mkdir -p "$STATE"; touch "$PICKS"
+  sed -i "/^$1 /d" "$PICKS" && echo "$1 $want" >>"$PICKS"
+}
+switch() {   # NAME on|off
+  if [[ $2 == on ]]; then "is_$1" && return; else "is_$1" || return 0; fi
+  "can_$1" || return
+  "$1_$2"
+}
+apply() {
+  local n failed=()
+  for n in "${NAMES[@]}"; do
+    "can_$n" || continue
+    if picked "$n"; then switch "$n" on; else switch "$n" off; fi || failed+=("$n")
+  done
+  if ((${#failed[@]})); then
+    notify-send -a "Fabric OS" "Not everything was set up" "${failed[*]}" 2>/dev/null
+    echo "fabric-welcome: failed: ${failed[*]}" >&2
+    return 1
+  fi
+  unmark choices-open
+  rm -f "$PICKS"
+}
+login() {
+  local i
+  marked choices-open || return 0
+  for ((i = 0; i < 300; i++)); do
+    if [[ $(fabric-ipc lock state 2>/dev/null) == unlocked ]]; then
+      # The shell can answer before its menu is read.
+      fabric-ipc menu open welcome >/dev/null 2>&1; sleep 1
+      if grep -q 'namespace: fabric-menu' < <(hyprctl layers); then return 0; fi
+    fi
+    sleep 1
+  done
+}
+
+case ${1:-} in
+  -h|--help) fab_usage 0 ;;
+  "") exec fabric-ipc menu open welcome ;;
+  --login) login ;;
+  is|can) known "${2:-}"; "$1_$2" ;;
+  picked|pick) known "${2:-}"; "$1" "$2" ;;
+  apply) apply ;;
+  set)
+    known "${2:-}"
+    want=${3:-}
+    if [[ -z $want ]]; then if "is_$2"; then want=off; else want=on; fi; fi
+    [[ $want == on || $want == off ]] || fab_usage 2
+    [[ $2:$want != keyring:off ]] || fab_die "A keyring stays: it can hold sign-ins."
+    switch "$2" "$want" ;;
+  *) fab_usage 2 ;;
+esac

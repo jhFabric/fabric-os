@@ -45,6 +45,7 @@ Safe to delete while logged out; the last column says what is lost.
 | File | Holds | Lost |
 |---|---|---|
 | `user-init` | finished steps of the first login | they run again |
+| `welcome`, `look-before` | ticks of the welcome menu until *Apply*; the icons and sounds from before | the defaults are ticked again; switching off resets to GNOME's defaults |
 | `config/` | the last working copy of each settings file | the fallback for a broken file |
 | `config-check.json` | findings already shown | they show once more |
 | `favourites.json`, `launcher*.json`, `emoji-recent` | favourites, order in the launcher, recent emojis | these |

@@ -36,9 +36,6 @@ done
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
 DONE=$STATE/user-init
-SHARE=/usr/share/fabric
-# Where a missing ~/.bashrc comes from (FABRIC_SKEL only for tests).
-SKEL=${FABRIC_SKEL:-/etc/skel}
 mkdir -p "$STATE"
 touch "$DONE"
 
@@ -57,14 +54,7 @@ aside() {
 }
 
 if (( remove )); then
-  rc=$HOME/.bashrc
-  if [[ -f $rc && ! -L $rc ]] && grep -qF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$rc"; then
-    tmp=$(mktemp)
-    grep -vF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$rc" >"$tmp" || true
-    /usr/lib/fabric/fabric-host-files put "$tmp" "$rc"
-    rm -f "$tmp"
-    say "~/.bashrc: Fabric's line removed"
-  fi
+  if [[ ! -L $HOME/.bashrc ]] && fabric-welcome is terminal && fabric-welcome set terminal off; then say "~/.bashrc: Fabric's line removed"; fi
   # The stub of a login from before the Fabric session.
   stub=$CONFIG/hypr/hyprland.lua
   if [[ -f $stub && ! -L $stub ]] && grep -qF 'dofile("/usr/share/fabric/hypr/hyprland.lua")' "$stub"; then aside "$stub"; fi
@@ -78,25 +68,10 @@ if (( remove )); then
   exit 0
 fi
 
-# --- bash: one line in ~/.bashrc loads Fabric's defaults ---------------------
-line='[[ -r /usr/share/fabric/bash/bashrc ]] && . /usr/share/fabric/bash/bashrc  # Fabric OS'
-rc=$HOME/.bashrc
-if [[ -L $rc ]]; then
-  : # A link belongs to whoever placed it (a dotfiles repository): left alone.
-elif ! grep -qsF '/usr/share/fabric/bash/bashrc' "$rc"; then
-  source_rc=$rc
-  if [[ ! -e $rc || $(head -1 "$rc") == '# ~/.bashrc :: Fabric OS'* ]]; then
-    source_rc=$SKEL/.bashrc
-  fi
-  (
-    tmp=$(mktemp)
-    trap 'rm -f "$tmp"' EXIT
-    cat "$source_rc" >"$tmp"
-    printf '\n%s\n' "$line" >>"$tmp"
-    /usr/lib/fabric/fabric-host-files put "$tmp" "$rc"
-  )
-  say "~/.bashrc: loads $SHARE/bash/bashrc"
-fi
+# --- Terminal, look and keyring: the user's choice (fabric-welcome) ----------
+# A new user gets asked in the first Fabric session. Whoever was set up before
+# there was a choice has all three.
+[[ -s $DONE ]] || mark choices-open
 
 # --- Quickshell: Fabric's shell comes from /usr/share/fabric/shell -----------
 # Installs before v0.1 copied the shell into ~/.config/quickshell/fabric,
@@ -132,19 +107,16 @@ if ! done_before standalone-translator; then
 fi
 
 # --- Colour theme: the palette the shell and the apps read ------------------
-if [[ ! -e $CONFIG/fabric/palette.yaml ]] && command -v fabric-theme >/dev/null; then
-  fabric-theme apply --no-reload >/dev/null 2>&1 && say "colour theme: $(fabric-theme current 2>/dev/null)"
-fi
-# An update that taught fabric-theme a new app (KWrite's editor theme came
-# after the first installs) reaches existing users here: when the generator
-# changed since the last run, the user's chosen theme is applied once more.
-# Only what fabric-theme generates is rewritten; the choice stays the user's.
-if command -v fabric-theme >/dev/null && [[ -e $CONFIG/fabric/palette.yaml ]]; then
+# Without one, the default theme is applied. An update that taught fabric-theme
+# a new app reaches existing users here, too: when the generator changed since
+# the last run, the user's chosen theme is applied once more. Only what
+# fabric-theme generates is rewritten; the choice stays the user's.
+if command -v fabric-theme >/dev/null; then
   generator=$(sha256sum "$(command -v fabric-theme)" | cut -d' ' -f1)
-  if [[ $(cat "$STATE/theme-generator" 2>/dev/null) != "$generator" ]] || (( force )); then
+  if [[ ! -e $CONFIG/fabric/palette.yaml || $(cat "$STATE/theme-generator" 2>/dev/null) != "$generator" ]] || (( force )); then
     if fabric-theme apply --no-reload >/dev/null 2>&1; then
-      mkdir -p "$STATE" && printf '%s\n' "$generator" >"$STATE/theme-generator"
-      say "colour theme applied again for this Fabric OS version"
+      printf '%s\n' "$generator" >"$STATE/theme-generator"
+      say "colour theme: $(fabric-theme current 2>/dev/null)"
     fi
   fi
 fi
@@ -162,33 +134,7 @@ if command -v fabric-plugin >/dev/null; then
   fabric-plugin hypr --reload || { echo "Fabric plugin bindings unavailable" >&2; exit 1; }
 fi
 
-# --- Desktop settings: once, so the user's own choices stay ----------------
-if ! done_before desktop-settings && command -v gsettings >/dev/null; then
-  if [[ -d /usr/share/icons/Yaru-prussiangreen ]]; then
-    gsettings set org.gnome.desktop.interface icon-theme Yaru-prussiangreen 2>/dev/null || true
-  fi
-  # No system sounds: Hyprland's bell is muted in its config; this turns off
-  # GTK's event and input sounds.
-  gsettings set org.gnome.desktop.sound event-sounds false 2>/dev/null || true
-  gsettings set org.gnome.desktop.sound input-feedback-sounds false 2>/dev/null || true
-  gsettings set org.gnome.desktop.wm.preferences audible-bell false 2>/dev/null || true
-  say "icon theme and system sounds set"
-  mark desktop-settings
-fi
-
-# --- Keyring without a password of its own ----------------------------------
-# After an autologin nobody types a password that could unlock a keyring, so
-# apps (browsers, web apps, editors) could not store secrets. The disk
-# encryption protects it. An existing keyring is never touched.
-K=${XDG_DATA_HOME:-$HOME/.local/share}/keyrings
-if [[ ! -e $K/default ]]; then
-  mkdir -p "$K" && chmod 700 "$K"
-  printf '[keyring]\ndisplay-name=Default keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
-    "$(date +%s)" >"$K/Default_keyring.keyring"
-  chmod 600 "$K/Default_keyring.keyring"
-  echo Default_keyring >"$K/default"
-  say "keyring without a password"
-fi
+if (( force )) && fabric-welcome is look; then fabric-welcome set look off; fabric-welcome set look on; say "icon theme and system sounds set"; fi
 
 # --- No mouse pointer over the shutdown splash --------------------------------
 if ! done_before pointer-off && systemctl --user cat fabric-pointer-off.service >/dev/null 2>&1; then
@@ -223,4 +169,9 @@ if ! done_before session-units && systemctl --user cat fabric-session.target >/d
   mark session-units
 fi
 
+# --- What is still to choose --------------------------------------------------
+if grep -qx choices-open "$DONE"; then
+  if (( quiet )); then setsid -f fabric-welcome --login >/dev/null 2>&1 || true
+  else say "terminal, look and keyring: chosen in the Fabric session (fabric-welcome)"; fi
+fi
 exit 0

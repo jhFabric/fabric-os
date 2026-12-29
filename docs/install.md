@@ -34,7 +34,10 @@ fabric-setup
 - The packages change no setting of the machine. `fabric-setup` does, in modules:
   `status` shows first what a run would take and what it refuses, and why
   ([host modules](host-modules.md)). `--autologin USER` also signs USER in.
-- `fabric-user-init` runs by itself at each user's first Fabric login.
+- `fabric-user-init` runs by itself at each user's first Fabric login. A menu then
+  asks what Fabric may set up in the home folder: the terminal, icons and sounds,
+  the keyring. *Later* or Escape changes nothing; it asks again at the next login.
+  *Menu › Setup › User* changes the choice (`fabric-welcome`).
 
 Then reboot. Beside another login screen choose the session *Fabric* there.
 

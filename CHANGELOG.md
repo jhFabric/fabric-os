@@ -7,6 +7,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- The first Fabric session asks what to set up for the user: Fabric in the terminal,
+  icons and sounds, a keyring without a password. Before, all three came unasked.
+  *Menu › Setup › User* switches them later. Existing users keep what they have.
+- A new user's first login no longer rebuilds the boot image twice at the same time.
 - Two channels: new states go to `[fabric-testing]` first (`sudo fabric-setup apply
   testing`), a tag releases them to `[fabric]`. The last three builds stay there.
   The package `fabric-keyring` brings the signing keys (ADR 0022).

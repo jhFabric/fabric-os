@@ -239,7 +239,8 @@ if (( ! update )); then
 fi
 
 fab_step "This user (fabric-user-init)"
-fabric-user-init
+if systemctl --user is-active -q fabric-session.target; then fabric-user-init
+else echo "  runs at your next Fabric login"; fi
 
 # Arch's quickshell sometimes lags behind a Qt update; a fresh install meets
 # that at once (fabric-update handles it from then on).

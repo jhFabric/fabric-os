@@ -637,6 +637,7 @@ Singleton {
         menu.cursor = 0
       }
       menu.loadProvider(menu.current)
+      guardTimer.restart()         // its ticks may have changed
       if (prompt && prompt.action === "fabric-command --save") cmdUser.refresh()
       if (offerKeybind && stayResult.text.trim()) menu.commandSaved(JSON.parse(stayResult.text))
     }
@@ -810,7 +811,7 @@ Singleton {
       .concat(clips.length ? [{ kind: "action", node: { action: "fabric-clipboard wipe" },
                                 label: "Clear history", icon: "\uF1F8", image: "", description: "" }] : [])
     else if (f !== "") all = flatten(current, "", [])
-    else return (current.items || []).filter(shown).map(n => itemRow(n))
+    else return (current.items || []).filter(shown).map(n => itemRow(n, current.explain ? n.description || "" : undefined))
     if (f === "") return all
     const words = f.split(/\s+/)
     // A command that runs the same as a menu row (Reboot) shows once.
@@ -924,6 +925,8 @@ Singleton {
   function back() {
     // The launcher is its own tool: leaving it closes it, never back into the menu.
     if (inLauncher) close()
+    // Opened on its own (the welcome menu): nothing above it.
+    else if (filter === "" && stack.length === 1 && current.hidden && current.items) close()
     // An edit prompt was filled by the menu, not typed: Escape leaves it.
     else if (filter !== "" && promptContext === "") filter = ""
     else if (stack.length) {
@@ -1005,6 +1008,7 @@ Singleton {
     } else if (row.kind === "info") {
       return
     } else {
+      if (row.node.stay) { runStaying(["bash", "-c", row.node.action]); return }
       close()
       Run.cmd(row.node.action)
     }
@@ -1091,7 +1095,7 @@ Singleton {
         // those get the wide card.
         // The launcher is wide enough for its categories, Files for paths.
         width: menu.inLauncher ? (menu.categoryName === "Files" ? 560 : 460)
-             : (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) ? 520 : 300
+             : (menu.current && ["clipboard", "emoji", "keybindings", "prompt", "list"].includes(menu.current.provider)) || menu.current && menu.current.explain ? 520 : 300
         height: column.implicitHeight + 2 * win.pad
         anchors.centerIn: parent
         color: Theme.background
@@ -1272,7 +1276,7 @@ Singleton {
                 // under the cursor does (two lines at most).
                 Text {
                   width: parent.width
-                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file") && !row.modelData.keys
+                  visible: text !== "" && (menu.filter !== "" || row.selected || row.modelData.kind === "file" || !!menu.current && !!menu.current.explain) && !row.modelData.keys
                   text: row.modelData.description
                   color: Theme.muted
                   elide: Text.ElideRight

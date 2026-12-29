@@ -30,6 +30,10 @@ DEST=/usr/share/plymouth/themes/fabric
 frac() { awk -v r=$((16#${1:0:2})) -v g=$((16#${1:2:2})) -v b=$((16#${1:4:2})) \
   'BEGIN { printf "%.3f, %.3f, %.3f", r / 255, g / 255, b / 255 }'; }
 
+# One at a time: two mkinitcpio runs would write the same boot image.
+exec 9>/run/fabric-plymouth-theme.lock
+flock 9
+
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 python3 -I "$SRC/make-images.py" "$tmp" "$2" "$3" "$4" "$SRC/logo.png" >/dev/null

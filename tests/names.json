@@ -249,10 +249,13 @@
   "setup.user.fido2",
   "setup.user.fingerprint",
   "setup.user.git",
+  "setup.user.keyring",
+  "setup.user.look",
   "setup.user.nopasswd",
   "setup.user.password",
   "setup.user.readme",
   "setup.user.ssh-agent",
+  "setup.user.terminal",
   "toolbox",
   "toolbox.ai",
   "toolbox.ai.dictation",
@@ -307,7 +310,13 @@
   "update.fabric",
   "update.firmware",
   "update.flatpak",
-  "update.pacman"
+  "update.pacman",
+  "welcome",
+  "welcome.apply",
+  "welcome.keyring",
+  "welcome.later",
+  "welcome.look",
+  "welcome.terminal"
  ],
  "commands": [
   "barcode",
