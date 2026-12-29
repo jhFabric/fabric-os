@@ -98,6 +98,7 @@ class LockHold(unittest.TestCase):
         self.say("locked", "false")
         self.fake("systemctl", f"""
 case "$*" in
+  *MainPID*) cat "$HOME/shell" 2>/dev/null || echo MainPID=0 ;;
   *ActiveState*) [[ $(cat "$HOME/unit") != error ]] && cat "$HOME/unit" ;;
   "--user start fabric-lock-hold.service") exec {CLIENT} ;;
   *) exit 1 ;;
@@ -223,6 +224,62 @@ esac""")
         p = subprocess.run(["fabric-ipc", "lock", "lock"], env=self.env, text=True, capture_output=True, timeout=20)
         self.assertEqual(p.returncode, 75)
         self.assertNotIn("start fabric-lock-hold", (self.d/"calls").read_text())
+
+    def hung_shell(self, age=60):
+        """A process that never answers, as the active shell."""
+        shell = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(shell.wait)
+        self.addCleanup(shell.kill)
+        self.say("unit", "active")
+        since = int((time.monotonic() - age) * 1e6)
+        self.say("shell", f"MainPID={shell.pid}\nActiveState=active\nActiveEnterTimestampMonotonic={since}")
+        self.fake("qs", "exec sleep 5")
+        self.marker.unlink(missing_ok=True)
+        return shell
+
+    def request(self):
+        start = time.monotonic()
+        p = subprocess.run(["fabric-ipc", "lock", "lock"], env=self.env, text=True, capture_output=True, timeout=20)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertLess(time.monotonic() - start, 13)
+        return p.returncode
+
+    def test_a_hung_shell_is_covered_then_ended(self):
+        shell = self.hung_shell()
+        seen = []
+
+        def state():
+            self.say("locked", "true")
+            seen.append(Path(f"/proc/{shell.pid}/stat").read_text().split()[2])
+        double = self.compositor("locked")
+        double.on_lock = state
+        self.assertEqual(self.request(), 0)
+        self.assertEqual(seen, ["T"], "the shell could lock at the same moment")
+        self.assertEqual(shell.wait(5), -9)
+        self.never_unlocks(double)
+        self.assertEqual(len(list(self.d.glob("fabric-recover-mock.*"))), 1, "the next shell must take the lock over")
+
+    def test_a_hung_shell_that_holds_the_lock_is_only_ended(self):
+        shell = self.hung_shell()
+        self.say("locked", "true")
+        double = self.compositor("locked")
+        self.assertEqual(self.request(), 0)
+        self.assertEqual(shell.wait(5), -9)
+        self.assertEqual(double.requests, [])
+
+    def test_a_hung_shell_never_stays_stopped(self):
+        shell = self.hung_shell()
+        self.compositor("finished")
+        self.assertEqual(self.request(), 75)
+        self.assertEqual(shell.wait(5), -9)
+
+    def test_a_starting_shell_is_left_alone(self):
+        shell = self.hung_shell(age=5)
+        double = self.compositor("locked")
+        self.assertEqual(self.request(), 75)
+        self.assertIsNone(shell.poll())
+        self.assertNotEqual(Path(f"/proc/{shell.pid}/stat").read_text().split()[2], "T")
+        self.assertEqual(double.requests, [])
 
     def test_units(self):
         shell = (UNITS/"fabric-shell.service").read_text()

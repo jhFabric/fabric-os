@@ -1,6 +1,7 @@
 """Bounded Fabric IPC. Never put payloads, arguments or raw replies in diagnostics."""
 import glob
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -141,6 +142,29 @@ def shell_failed():
     return run("systemctl", "--user", "show", "-p", "ActiveState", "--value", "fabric-shell.service") == "failed"
 
 
+def shell_pid(settled=0):
+    """The active shell's PID once it has run for `settled` seconds, else None."""
+    values = run("systemctl", "--user", "show", "-p", "MainPID", "-p", "ActiveState",
+                 "-p", "ActiveEnterTimestampMonotonic", "fabric-shell.service")
+    fields = dict(line.split("=", 1) for line in values.splitlines() if "=" in line)
+    try:
+        pid, since = int(fields["MainPID"]), int(fields["ActiveEnterTimestampMonotonic"]) / 1e6
+    except (KeyError, ValueError):
+        return None
+    if pid and fields.get("ActiveState") == "active" and time.monotonic() - since >= settled:
+        return pid
+
+
+def shell_frozen():
+    """True while replace_hung_shell() has stopped the shell: it cannot lock meanwhile."""
+    pid = shell_pid()
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rpartition(")")[2].split()[0] == "T"
+    except (OSError, IndexError):
+        return False
+
+
 def compositor_locked():
     try:
         return run("hyprctl", "locked").strip() == "true"
@@ -151,7 +175,7 @@ def compositor_locked():
 def hold_lock():
     """Cover the session without a shell (libexec/fabric-lock-hold)."""
     try:
-        if not shell_failed():
+        if not (shell_failed() or shell_frozen()):
             return False
         run("systemctl", "--user", "start", "fabric-lock-hold.service", timeout=27)
     except Failure:
@@ -159,11 +183,39 @@ def hold_lock():
     return compositor_locked()
 
 
-def request_lock(budget=6):
+def replace_hung_shell():
+    """Cover the session, then end a shell that no longer answers.
+
+    It is stopped first: Hyprland gives a second client the lock of the first,
+    so the shell must not wake up and lock while fabric-lock-hold asks. Its end
+    counts as a crash, and the next shell takes the lock over with a password
+    field. A shell that is still starting is left alone.
+    True when the session is covered."""
+    try:
+        pid = shell_pid(settled=30)
+        if not pid:
+            return False
+        process = os.pidfd_open(pid)
+        try:
+            if shell_pid() != pid:
+                return False
+            signal.pidfd_send_signal(process, signal.SIGSTOP)
+            try:
+                return hold_lock()
+            finally:
+                signal.pidfd_send_signal(process, signal.SIGKILL)
+        finally:
+            os.close(process)
+    except (Failure, OSError):
+        return False
+
+
+def request_lock(budget=6, silence=3):
     """Lock now, or leave the request to the next shell when none can take it.
 
     The file is written before the first call. Until a shell accepts, either
     this process, the start script or adopt_requests() still holds the request.
+    A shell that hangs (no answer for `silence` seconds) is replaced.
     True when the session is covered without a shell; the file then stays, for
     the next shell to take the lock over."""
     kept = keep_request()
@@ -172,6 +224,13 @@ def request_lock(budget=6):
     except Failure as e:
         if kept and e.code == 69 and hold_lock():
             return True
+        silent = kept and e.code == 124
+    if silent:
+        try:
+            return deliver_lock(kept, silence)
+        except Failure as e:
+            if e.code == 124 and replace_hung_shell():
+                return True
     try:
         deliver_lock(kept, budget)
     except Failure:

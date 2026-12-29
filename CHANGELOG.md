@@ -136,6 +136,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Fixed
+- The lock key and closing the lid also lock when the shell hangs: the screen is
+  covered, the hung shell replaced. Before, the desktop stayed open.
+- The lock key on a locked screen no longer types an L into the password.
 - Stopping or restarting the crash notices ends their old watcher. It went on
   and kept the new one from starting, also after an update.
 - With GDM signing in by itself, Fabric starts at once. Before, GDM showed its

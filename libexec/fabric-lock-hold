@@ -2,7 +2,8 @@
 """Lock the session when no shell is left to do it.
 
 fabric-lock-hold.service runs this once fabric-shell.service has failed for
-good (too many crashes in a minute), and for a lock request made after that.
+good (too many crashes in a minute), for a lock request made after that, and
+for one that a hung shell does not answer (replace_hung_shell() has stopped it).
 It asks the compositor for its session lock (ext-session-lock-v1, spoken
 directly so that neither Quickshell nor another package is needed), waits for
 the confirmation and ends without unlocking: Hyprland then keeps every screen
@@ -23,7 +24,7 @@ import time
 
 base = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(base / ("share/python" if (base / "share/python").is_dir() else "../share/fabric/python")))
-from fabric_session import Failure, compositor_locked, main, recovery_marker, shell_failed
+from fabric_session import Failure, compositor_locked, main, recovery_marker, shell_failed, shell_frozen
 
 MANAGER = "ext_session_lock_manager_v1"
 # Hyprland confirms a lock without surfaces after five seconds; the session
@@ -98,7 +99,7 @@ def lock(compositor):
 
 
 def hold():
-    if not shell_failed():
+    if not (shell_failed() or shell_frozen()):
         return "a shell is running or starting, nothing to do"
     marker = recovery_marker()
     if not marker:

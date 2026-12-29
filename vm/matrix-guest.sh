@@ -128,6 +128,16 @@ crash() {
   # Nobody knows what a crash left open: it comes back locked (ADR 0016).
   check "a killed shell is back within 10 s, locked" wait_for 10 new_shell
 }
+hang() {   # a shell that no longer answers, then the lock key's command
+  session
+  local old start; old=$(shell_pid)
+  sleep 31   # a shell that has just started is left alone
+  kill -STOP "$old"; start=$SECONDS
+  fabric-ipc lock lock && ok "a hung shell: the lock request succeeds" || bad "the lock request with a hung shell"
+  [[ $(hyprctl locked) == true ]] && ok "covered after $((SECONDS - start)) s" || bad "a hung shell leaves the desktop open"
+  new_shell() { local p; p=$(shell_pid); [[ $p != 0 && $p != "$old" ]] && lock_is secure; }
+  check "a new shell takes the lock over" wait_for 10 new_shell
+}
 suspend() {
   session
   lock_is unlocked || { bad "not unlocked before suspend"; return; }

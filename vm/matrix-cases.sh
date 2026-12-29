@@ -7,6 +7,8 @@ case_fresh() {
   stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot after the setup"; return; }
   stage desktop; stage crash
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a crash
+  # The lock key on the locked screen types nothing into the password.
+  stage hang; ctl key meta_l-shift-l; ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a hang and the lock key
   local i
   for ((i = 1; i <= ${FABRIC_MATRIX_CYCLES:-3}; i++)); do
     stage suspend; sleep 6

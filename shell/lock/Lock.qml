@@ -260,7 +260,11 @@ Scope {
           Component.onCompleted: takeFocus()
           onEnabledChanged: if (enabled) takeFocus()
           onAccepted: { const t = text; text = ""; root.submit(t) }
-          onKey: (e) => { if (e.key === Qt.Key_Escape) { text = ""; e.accepted = true } }
+          // Hyprland passes its own shortcuts on while locked: the lock key would type an L.
+          onKey: (e) => {
+            if (e.modifiers & Qt.MetaModifier) e.accepted = true
+            else if (e.key === Qt.Key_Escape) { text = ""; e.accepted = true }
+          }
           Row {
             anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
             spacing: 9

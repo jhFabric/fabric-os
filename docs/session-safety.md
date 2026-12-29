@@ -22,7 +22,8 @@ so systemd would see neither the failure nor a reason to lock. Crash
 evidence is the [journal entry](#crashes-without-a-core-dump).
 Recovery requires Hyprland's existing
 allow_session_lock_restore setting and a working new client. A wedged process
-stays in place.
+stays in place until a [lock request](#a-lock-request-while-the-shell-hangs)
+finds it.
 
 One NetworkEvents singleton shares nmcli monitor across Network and
 WireGuard widgets. UpdateNotice owns one session bus monitor. The sleep
@@ -123,6 +124,15 @@ lid) keep a request until a shell has taken it:
 Once systemd has given up on the shell there is no next start to wait for.
 The request then locks [without a shell](#when-the-shell-gives-up) and its file
 stays for the shell that is started later.
+
+### A lock request while the shell hangs
+
+A shell that has run for 30 seconds and gives no answer for three counts as
+hung. The command then stops the process (SIGSTOP), so that it cannot lock at
+the same moment, has fabric-lock-hold.service cover the session and kills the
+shell. systemd starts a new one, which takes the lock over and shows the password
+field. Open programs keep running. `fabric-lid close` does the same. The idle
+lock belongs to the shell itself and does not work while it hangs.
 
 An exiting shell writes the recovery marker itself, before it replies, for
 callers without a file (the idle lock, raw qs). Status 0 of `lock lock` means
@@ -236,8 +246,9 @@ unaffected. `tests/nvidia-resume.py` checks the line and these semantics.
 Remove the pragma from both files once a driver release fixes the semaphore
 bug (see the reports above).
 
-When the shell is hung anyway, recover it from a text console
-(Ctrl+Alt+F3) or over SSH, as the session user:
+When the shell is hung anyway, the lock key (Super+Shift+L)
+[replaces it](#a-lock-request-while-the-shell-hangs). Or recover it from a text
+console (Ctrl+Alt+F3) or over SSH, as the session user:
 
 ```bash
 systemctl --user kill --kill-whom=main -s KILL fabric-shell.service
