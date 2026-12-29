@@ -78,6 +78,7 @@ install:
 	install -Dm644 -t $(DESTDIR)/etc/profile.d system/profile.d/*.sh
 	install -Dm644 -t $(USR)/share/doc/fabric-os docs/*.md CHANGELOG.md
 	install -Dm644 -t $(USR)/share/doc/fabric-os/adr docs/adr/*.md
+	install -Dm644 -t $(USR)/share/doc/fabric-os/internals docs/internals/*.md
 	python3 docs/gen-reference.py . $(USR)/share/doc/fabric-os
 	install -d $(USR)/share/doc/fabric-os/wiki
 	cp -r --no-preserve=ownership docs/wiki/OS docs/wiki/Philosophy $(USR)/share/doc/fabric-os/wiki/

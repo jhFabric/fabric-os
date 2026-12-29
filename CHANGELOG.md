@@ -7,6 +7,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- `docs/internals/` describes how the shell, menu, keys, clipboard, screens, themes,
+  boot, security and the profile repository work.
 - `fabric-doctor` checks the plugins (broken ones, missing requirements, services
   that run although their plugin is off) and whether the profile repository is
   fully linked.

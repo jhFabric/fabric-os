@@ -25,6 +25,14 @@ It describes Fabric OS itself, independent of any particular machine.
 | [Releases](release.md) | testing and stable, releasing, the signing key |
 | [Session](session-safety.md), [delivery](delivery-safety.md), [backups](backup-safety.md), [users](users.md) | how lock and sleep, plugin delivery, file backups and accounts work |
 
+### How the parts work
+
+[Shell](internals/shell.md) · [menu and launcher](internals/menu.md) ·
+[key bindings](internals/keybindings.md) · [clipboard](internals/clipboard.md) ·
+[screens and screenshots](internals/screens.md) · [colour themes](internals/themes.md) ·
+[boot and login screen](internals/boot.md) · [security](internals/security.md) ·
+[your own layer](internals/userspace.md)
+
 ## The menu (META + SPACE)
 
 | Section | What it holds |

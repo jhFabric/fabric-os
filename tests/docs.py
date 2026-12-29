@@ -34,7 +34,7 @@ class Docs(unittest.TestCase):
     def test_links(self):
         def anchors(text):
             return {re.sub(r"[^\w\- ]", "", h.lower()).strip().replace(" ", "-") for h in re.findall(r"^#+ (.+)$", text, re.M)}
-        pages = [REPO / "README.md", *(REPO / "docs").glob("*.md")]
+        pages = [REPO / "README.md", *(REPO / "docs").glob("*.md"), *(REPO / "docs/internals").glob("*.md")]
         for page in pages:
             for link in re.findall(r"\]\(([^)\s]+)\)", page.read_text()):
                 if "://" in link:

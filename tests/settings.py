@@ -35,8 +35,9 @@ class Settings(unittest.TestCase):
         (t/"log").touch()
         self.dns([])
         (t/"locales").write_text("de_AT.UTF-8 UTF-8\nde_DE.UTF-8 UTF-8\n")
+        subprocess.run(["make", "-s", "plugin-index", f"OUT={t/'index.json'}"], cwd=REPO, check=True)
         self.env = dict(T=str(t), HOME=str(t/"home"), LC_ALL="C.UTF-8", FABRIC_SH=str(REPO/"share/sh"),
-                        FABRIC_LOCALES=str(t/"locales"),
+                        FABRIC_LOCALES=str(t/"locales"), FABRIC_PLUGIN_INDEX=str(t/"index.json"),
                         FABRIC_DNS_FILE=str(t/"old-dns.conf"), PATH=f"{t/'bin'}:{REPO/'bin'}:/usr/bin")
 
     def dns(self, servers):
