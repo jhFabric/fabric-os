@@ -325,6 +325,61 @@
     "media": {
       "type": "object"
     },
+    "accounts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "group",
+          "name",
+          "package",
+          "source",
+          "command"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "group": {
+            "type": "string",
+            "pattern": "^[a-z]+$"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[^|]+$"
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "enum": [
+              "aur",
+              "repo"
+            ]
+          },
+          "command": {
+            "type": "string",
+            "minLength": 1
+          },
+          "login": {
+            "type": "string",
+            "minLength": 1
+          },
+          "launcher": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "command"
+            ]
+          }
+        }
+      }
+    },
     "thirdParty": {
       "type": "array",
       "items": {

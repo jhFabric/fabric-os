@@ -34,7 +34,9 @@ class Settings(unittest.TestCase):
             (t/"bin"/name).chmod(0o755)
         (t/"log").touch()
         self.dns([])
+        (t/"locales").write_text("de_AT.UTF-8 UTF-8\nde_DE.UTF-8 UTF-8\n")
         self.env = dict(T=str(t), HOME=str(t/"home"), LC_ALL="C.UTF-8", FABRIC_SH=str(REPO/"share/sh"),
+                        FABRIC_LOCALES=str(t/"locales"),
                         FABRIC_DNS_FILE=str(t/"old-dns.conf"), PATH=f"{t/'bin'}:{REPO/'bin'}:/usr/bin")
 
     def dns(self, servers):
@@ -101,6 +103,45 @@ class Settings(unittest.TestCase):
         self.assertIn(".png\tAlpha\timage/png", self.call("fabric-default", "types"))
         self.call("fabric-default", "open", "image/png", "nonsense", ok=False)
         self.call("fabric-default", "nonsense", ok=False)
+
+    def test_accounts_and_services_come_from_the_plugins(self):
+        self.env.update(FABRIC_PLUGIN_SYSTEM=str(REPO/"plugins"))
+        ids = [row.split("\t")[2] for row in self.call("fabric-account", "list", "ai").splitlines()]
+        self.assertEqual(ids, ["claude", "codex", "gemini", "mistral"])
+        self.assertIn("\tnextcloud", self.call("fabric-account", "list", "files"))
+        conf = self.t/"home/.config/fabric"
+        conf.mkdir(parents=True)
+        (conf/"plugins.json").write_text('{"disabled": ["agents"]}')
+        self.assertEqual(self.call("fabric-account", "list", "ai"), "")
+        for name in ("tidal-hifi", "spotify-launcher"):
+            (self.t/"bin"/name).write_text("#!/bin/sh\n")
+            (self.t/"bin"/name).chmod(0o755)
+        choices = self.call("../plugins/streaming/bin/fabric-streaming", "choices").splitlines()
+        self.assertEqual(choices, ["TIDAL\tapp · current\ttidal", "Spotify\tapp\tspotify"])
+        self.call("../plugins/streaming/bin/fabric-streaming", "name", "nonsense", ok=False)
+
+    def test_the_doctor_looks_at_plugins_and_profile(self):
+        self.env.update(FABRIC_PLUGIN_SYSTEM=str(REPO/"plugins"), USER="me")
+        # The doctor finds the user's home through getent, as under sudo.
+        for name, body in {"getent": 'echo "me:x:1000:1000::$HOME:/bin/bash"', "journalctl": "exit 1",
+                           "systemctl": '[[ " $* " == *" is-active "*"old.service"* ]]'}.items():
+            (self.t/"bin"/name).write_text("#!/bin/bash\n" + body + "\n")
+            (self.t/"bin"/name).chmod(0o755)
+        own, conf, profile = self.t/"home/.local/share/fabric/plugins", self.t/"home/.config/fabric", self.t/"profile"
+        for name, more in {"lonely": {"requires": ["nowhere"]}, "old": {"units": ["old.service"]}, "typo": {"comands": []}}.items():
+            (own/name).mkdir(parents=True)
+            (own/name/"plugin.json").write_text(json.dumps({"id": name, "name": name, "version": "1.0.0", "api": 1, **more}))
+        conf.mkdir(parents=True)
+        profile.mkdir()
+        (conf/"plugins.json").write_text('{"disabled": ["old"]}')
+        (profile/"link.sh").write_text('#!/bin/sh\necho "  ok        ~/a"\necho "  link      ~/b"\n')
+        (profile/"link.sh").chmod(0o755)
+        (conf/"themes").symlink_to(profile/"home/themes")
+        out = self.call("fabric-doctor", ok=False)
+        for text in ("lonely: needs nowhere, which is off or not installed", "old is off, but old.service runs",
+                     "typo: unknown key 'comands'", "not linked yet", "link      ~/b"):
+            self.assertIn(text, out)
+        self.assertNotIn("~/a", out)
 
 
 if __name__ == "__main__":

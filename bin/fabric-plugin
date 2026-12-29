@@ -85,6 +85,10 @@
 #                                  by the plugin through Features.values
 #     "hypr": "hypr.lua",          key bindings and window rules, loaded by
 #                                  Hyprland while the plugin is on
+#     "accounts": [ {"id", "group", "name", "package", "source", "command", "login"} ]
+#                                  accounts for Menu › Setup › Accounts
+#                                  (fabric-account): what to install ("source":
+#                                  aur or repo), its command and its login
 #     "thirdParty": [ {"name", "package", "url"} ]   the programs it wraps
 #     "systemUnits": [ "cups.socket" ]   system units enabled when it is
 #                                  installed through fabric-plugin

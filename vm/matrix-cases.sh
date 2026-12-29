@@ -10,13 +10,16 @@ case_fresh() {
   ctl key ret; sleep 2; ctl shot "$W/welcome-unticked.png" >/dev/null
   ctl key up; ctl key up; ctl key ret; stage answered
   stage desktop
-  setting "matrix-two" "fabric-network hostname set matrix-two" "hostnamectl hostname"
+  stage agents; ctl shot "$W/agents.png" >/dev/null; stage agents_off
+  stage settings_before
+  setting "fabric-vm-two" "fabric-network hostname set fabric-vm-two" "hostnamectl hostname"
   setting "Asia/Tokyo" "fabric-region timezone set tokyo" "fabric-region timezone"
   setting "en_GB.UTF-8" "fabric-region formats set en_GB" "sed -n s/^LC_TIME=//p /etc/locale.conf"
   stage old_dns
   setting "Custom: 1.1.1.1 9.9.9.9" "fabric-network dns custom 1.1.1.1,9.9.9.9" "fabric-network dns"
   stage old_dns_gone
   setting "DHCP" "fabric-network dns dhcp" "fabric-network dns"
+  stage settings_back
   stage crash
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a crash
   # The lock key on the locked screen types nothing into the password.

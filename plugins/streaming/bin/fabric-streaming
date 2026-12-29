@@ -13,8 +13,9 @@
 #   fabric-streaming use SERVICE       the one META+SHIFT+M and the media
 #                                      panel open (setting "streaming")
 #
-# SERVICE is tidal or spotify; without it, the chosen one.
-# The desktop app wins when installed (tidal-hifi, spotify); otherwise the
+# SERVICE is an id of "media" in plugin.json (tidal, spotify); without it, the
+# chosen one.
+# The desktop app wins when installed (its "apps"); otherwise the
 # web app, created on first use.
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
@@ -22,7 +23,10 @@ set -uo pipefail
 FABRIC_APP=Streaming
 
 WS=streaming
-SERVICES=(tidal spotify)
+# What each service is: "media" in plugin.json, a fork's before the packaged one.
+MANIFEST=${XDG_DATA_HOME:-$HOME/.local/share}/fabric/plugins/streaming/plugin.json
+[[ -f $MANIFEST ]] || MANIFEST=${FABRIC_PLUGIN_SYSTEM:-/usr/share/fabric/plugins}/streaming/plugin.json
+mapfile -t SERVICES < <(jq -r '.media.services[].id' "$MANIFEST")
 
 
 chosen() {
@@ -32,21 +36,18 @@ chosen() {
   echo "$s"
 }
 
-# NAME, APP (desktop command, empty: web app only), CLASS (its window class
-# as a jq regex), URL and ICON (the web app's address and icon), DOMAINS
-# (where its login and consent pages live: the web app keeps them inside
-# instead of handing them to the browser).
+# NAME, APP (the first desktop command that is installed, empty: the web app),
+# CLASS (its window class as a jq regex), URL and ICON (the web app's address
+# and icon), DOMAINS (where its login and consent pages live: the web app keeps
+# them inside instead of handing them to the browser).
 describe() {
-  case $1 in
-    tidal) NAME=TIDAL APP=tidal-hifi CLASS='^tidal-hifi$' URL=https://listen.tidal.com
-           DOMAINS="*.tidal.com,accounts.google.com,appleid.apple.com" ;;
-    spotify) NAME=Spotify CLASS='^[Ss]potify$' URL=https://open.spotify.com
-             APP=spotify; command -v spotify >/dev/null || APP=spotify-launcher
-             DOMAINS="*.spotify.com,accounts.google.com,appleid.apple.com,www.facebook.com" ;;
-    *) fab_fail "Unknown service: $1 (${SERVICES[*]})" ;;
-  esac
+  local apps app
+  [[ " ${SERVICES[*]} " == *" $1 "* ]] || fab_fail "Unknown service: $1 (${SERVICES[*]})"
+  IFS=$'\t' read -r NAME CLASS URL DOMAINS apps < <(jq -r --arg id "$1" '.media.services[] | select(.id == $id)
+    | [.name, .window, .url, (.domains | join(",")), (.apps | join(" "))] | join("\t")' "$MANIFEST")
   ICON="https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/$1.png"
-  if [[ -z $APP ]] || ! command -v "$APP" >/dev/null; then APP=""; fi
+  APP=
+  for app in $apps; do if command -v "$app" >/dev/null; then APP=$app; break; fi; done
 }
 
 window() {

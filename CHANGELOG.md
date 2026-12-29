@@ -7,6 +7,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- `fabric-doctor` checks the plugins (broken ones, missing requirements, services
+  that run although their plugin is off) and whether the profile repository is
+  fully linked.
 - The first Fabric session asks what to set up for the user: Fabric in the terminal,
   icons and sounds, a keyring without a password. Before, all three came unasked.
   *Menu › Setup › User* switches them later. Existing users keep what they have.
@@ -74,6 +77,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- A plugin can bring accounts for *Menu › Setup › Accounts* (`accounts` in
+  `plugin.json`). The AI labs belong to Agents now and go with it when it is off.
+  The streaming services are described in the plugin's `plugin.json`.
 - Time zone, formats, host name and DNS are changed by the system's own services.
   The desktop's prompt asks for the password instead of sudo in the terminal.
   NetworkManager keeps custom DNS servers itself; the file from before goes with

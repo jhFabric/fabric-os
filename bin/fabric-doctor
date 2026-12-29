@@ -5,7 +5,11 @@
 #   failed systemd units (system and user)
 #   error-level journal lines since boot, grouped by source and message
 #   Hyprland config errors
-#   personal settings that do not fit (fabric-config check)
+#   personal settings that do not fit, copies that hide a newer version
+#   (fabric-config check)
+#   plugins: broken ones, missing requirements, services that run although
+#   their plugin is off
+#   the profile repository ~/.config/fabric is linked to (link.sh --dry-run)
 #   integrity: *.pacnew / *.pacsave in /etc, orphaned packages,
 #   packages whose files differ from what pacman installed (--deep)
 #
@@ -129,6 +133,35 @@ if (( EUID == 0 )) && [[ $user != root ]]; then
 fi
 if out=$("${as_user[@]}" fabric-config check 2>&1); then fine "your own settings fit this Fabric OS"
 else fail "your own settings need a look (nothing was changed):"; show <<<"$out"; fi
+
+head_ "Plugins"
+if ! reg=$("${as_user[@]}" fabric-plugin list --json 2>/dev/null); then fail "fabric-plugin list does not answer"
+else
+  found=$({
+    "${as_user[@]}" fabric-plugin list --json 2>&1 >/dev/null | sed 's/^fabric-config: //'
+    jq -r '([.[] | select(.enabled) | .id]) as $on | .[] | select(.enabled) | .id as $id
+      | ((.requires // []) - $on)[] | "\($id): needs \(.), which is off or not installed"' <<<"$reg"
+    # The user's units; as root they are asked for through the user's manager.
+    flag=(--user); (( EUID == 0 )) && [[ $user != root ]] && flag=(--user -M "$user@")
+    while IFS=$'\t' read -r id unit; do
+      systemctl "${flag[@]}" is-active -q "$unit" 2>/dev/null && echo "$id is off, but $unit runs (systemctl --user disable --now $unit)"
+    done < <(jq -r '.[] | select(.enabled | not) | .id as $id | .units[]? | [$id, .] | @tsv' <<<"$reg")
+  } | sort -u)
+  if [[ -z $found ]]; then fine "$(jq '[.[] | select(.enabled)] | length' <<<"$reg") on, all complete"
+  else fail "plugins that need a look (fabric-plugin list):"; show <<<"$found"; fi
+fi
+
+# A profile kept in a repository of its own: ~/.config/fabric links into it.
+profile=$(find "${home:-$HOME}/.config/fabric" -maxdepth 1 -type l -printf '%l\n' 2>/dev/null | while IFS= read -r target; do
+  [[ $target == /* ]] || continue
+  while [[ $target != / ]]; do target=$(dirname "$target"); [[ -x $target/link.sh ]] && echo "$target" && break; done
+done | sort -u | head -1)
+if [[ -n $profile ]]; then
+  head_ "Profile (${profile/#$home/\~})"
+  if ! out=$("${as_user[@]}" timeout 30 "$profile/link.sh" --dry-run 2>&1); then fail "link.sh --dry-run fails:"; tail -3 <<<"$out" | show
+  elif out=$(grep -E '^  (link|relink|adopt|REPLACE|remove|register|MISSING) ' <<<"$out"); then fail "not linked yet ($profile/link.sh does it):"; show <<<"$out"
+  else fine "every file is linked"; fi
+fi
 
 head_ "Integrity"
 pac=$(find /etc -xdev \( -name '*.pacnew' -o -name '*.pacsave' \) 2>/dev/null | sort)

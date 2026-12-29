@@ -49,7 +49,7 @@ formats_now() { locale 2>/dev/null | sed -n 's/^LC_TIME="\{0,1\}\([^"]*\)"\{0,1\
 locale_match() {
   local q=$1 hits
   [[ -n $q ]] || { echo "Type a locale, e.g. de_DE" >&2; return 1; }
-  hits=$(grep -i -- '\.UTF-8 UTF-8$' /usr/share/i18n/SUPPORTED | cut -d' ' -f1 | grep -i -- "^${q%.UTF-8}")
+  hits=$(grep -i -- '\.UTF-8 UTF-8$' "${FABRIC_LOCALES:-/usr/share/i18n/SUPPORTED}" | cut -d' ' -f1 | grep -i -- "^${q%.UTF-8}")
   local exact; exact=$(grep -ix -- "${q%.UTF-8}.UTF-8" <<<"$hits")
   [[ -n $exact ]] && { echo "$exact"; return; }
   local n; n=$(grep -c . <<<"$hits")

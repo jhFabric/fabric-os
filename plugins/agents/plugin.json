@@ -1,7 +1,7 @@
 {
   "id": "agents",
   "name": "Agents",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "api": 1,
   "tier": "core",
   "fromCore": true,
@@ -11,6 +11,101 @@
   "description": "Start and resume Claude Code, Codex and Mistral Vibe sessions from the bar.",
   "widgets": {
     "agents": "Agents.qml"
+  },
+  "accounts": [
+    {
+      "id": "claude",
+      "group": "ai",
+      "name": "Claude (Claude Code)",
+      "package": "claude-code",
+      "source": "aur",
+      "command": "claude",
+      "login": "claude",
+      "launcher": {
+        "id": "claude",
+        "name": "Claude Code",
+        "command": "fabric-claude",
+        "picker": "--agents",
+        "latest": "--continue",
+        "workspace": "~/Agents/Claude",
+        "usage": "fabric-claude-usage",
+        "force": "--force",
+        "page": "https://claude.ai/settings/usage",
+        "icon": "󰚩"
+      }
+    },
+    {
+      "id": "codex",
+      "group": "ai",
+      "name": "Codex (OpenAI)",
+      "package": "openai-codex",
+      "source": "repo",
+      "command": "codex",
+      "login": "codex login",
+      "launcher": {
+        "id": "codex",
+        "name": "Codex",
+        "command": "fabric-codex",
+        "picker": "--resume",
+        "latest": "--continue",
+        "workspace": "~/Agents/Codex",
+        "usage": "fabric-codex-usage",
+        "logo": "openai-light.svg"
+      }
+    },
+    {
+      "id": "gemini",
+      "group": "ai",
+      "name": "Gemini (Google)",
+      "package": "gemini-cli",
+      "source": "repo",
+      "command": "gemini",
+      "login": "gemini"
+    },
+    {
+      "id": "mistral",
+      "group": "ai",
+      "name": "Mistral (Vibe)",
+      "package": "mistral-vibe",
+      "source": "aur",
+      "command": "vibe",
+      "login": "vibe",
+      "launcher": {
+        "id": "vibe",
+        "name": "Mistral Vibe",
+        "command": "fabric-vibe",
+        "picker": "--resume",
+        "latest": "--continue",
+        "workspace": "~/Agents/Mistral",
+        "logo": "mistral-light.svg"
+      }
+    }
+  ],
+  "menu": {
+    "items": [
+      {
+        "id": "setup",
+        "items": [
+          {
+            "id": "accounts",
+            "items": [
+              {
+                "id": "ai",
+                "before": "files",
+                "label": "AI labs",
+                "icon": "󰚩",
+                "description": "Claude, Codex, Gemini, Mistral: activating installs the CLI and logs in",
+                "provider": "list",
+                "list": "fabric-account list ai",
+                "action": "fabric-dialog fabric-account open",
+                "itemIcon": "󰚩",
+                "empty": "Nothing here"
+              }
+            ]
+          }
+        ]
+      }
+    ]
   },
   "thirdParty": [
     {

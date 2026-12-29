@@ -2,7 +2,7 @@
 # Fabric OS :: what vm/matrix.sh runs inside a test machine: one stage a call.
 # Never run this on a real system: it installs, removes and reboots at will.
 set -u
-[[ $(</etc/hostname) == fabric-vm ]] || { echo "only for the test machine"; exit 1; }
+[[ $(</etc/hostname) == fabric-vm* ]] || { echo "only for the test machine"; exit 1; }
 M=/var/tmp/matrix
 
 add_repo() {
@@ -182,6 +182,23 @@ setting_done() {   # COMMAND and what it prints then
   wait_for 40 eval '! systemctl --user is-active -q matrix-setting'
   local want=$1 got; shift
   got=$("$@" 2>&1); [[ $got == "$want" ]] && ok "$*: $want" || bad "$*: $got instead of $want"
+}
+# The Agents panel reads its providers from the plugin's plugin.json.
+agents() {
+  session; mkdir -p ~/.config/fabric; echo '{"right": {"add": ["agents"]}}' >~/.config/fabric/bar.json; sleep 3
+  fabric-ipc bar toggle agents; sleep 2
+  fabric-account list ai | grep -q "claude$" && ok "the AI labs come from the plugin" || bad "no AI labs"
+  local e; e=$(journalctl --user -b -u fabric-shell -o cat | grep -E 'Agents.qml|TypeError|ReferenceError' | sort -u | head -3)
+  [[ -z $e ]] && ok "the Agents panel" || bad "Agents: $e"
+}
+agents_off() { session; fabric-ipc bar toggle agents; rm ~/.config/fabric/bar.json; sleep 1; }
+
+SETTINGS=(/etc/hostname /etc/locale.conf /etc/locale.gen /etc/localtime)
+settings_before() { rm -rf "$M/settings"; mkdir "$M/settings"; sudo cp -a "${SETTINGS[@]}" "$M/settings/"; }
+settings_back() {
+  local f; for f in "${SETTINGS[@]}"; do sudo cp -aT --remove-destination "$M/settings/${f##*/}" "$f"; done
+  sudo systemctl restart systemd-hostnamed systemd-timedated systemd-localed
+  sudo hostnamectl hostname --transient ""; setting_done fabric-vm hostnamectl hostname
 }
 old_dns() {   # custom servers from before r399
   printf '%s\n' '# Fabric OS: Menu › Setup › Control Center › Network › DNS' '[global-dns-domain-*]' servers=9.9.9.9 |

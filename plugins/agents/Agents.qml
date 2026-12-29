@@ -10,11 +10,10 @@ import qs.components
 BarButton {
   id: root
 
-  readonly property var providers: [
-    { id: "claude", label: "Claude Code", command: "fabric-claude", picker: "--agents", latest: "--continue", usage: "fabric-claude-usage", force: "--force", page: "https://claude.ai/settings/usage", workspace: "~/Agents/Claude", glyph: 0xF06A9 },
-    { id: "codex", label: "Codex", command: "fabric-codex", picker: "--resume", latest: "--continue", workspace: "~/Agents/Codex", usage: "fabric-codex-usage", logo: Qt.resolvedUrl("openai-light.svg") },
-    { id: "vibe", label: "Mistral Vibe", command: "fabric-vibe", picker: "--resume", latest: "--continue", workspace: "~/Agents/Mistral", logo: Qt.resolvedUrl("mistral-light.svg") }
-  ]
+  // The accounts of plugin.json that have a launcher (fabric-account reads the
+  // same list).
+  FileView { id: manifest; path: decodeURIComponent(Qt.resolvedUrl("plugin.json").toString().slice(7)); blockLoading: true }
+  readonly property var providers: JSON.parse(manifest.text()).accounts.filter(a => a.launcher).map(a => a.launcher)
   property var provider: providers[0]
   readonly property bool showUsage: selection.initialized && !!provider.usage
 
@@ -46,9 +45,9 @@ BarButton {
   property var usage: null
   readonly property real session: usage && usage.limits && usage.limits.length ? usage.limits[0].percent : 0
 
-  icon: provider.logo || ""
-  text: provider.glyph ? Theme.glyph(provider.glyph) : ""
-  tooltip: provider.label
+  icon: provider.logo ? Qt.resolvedUrl(provider.logo) : ""
+  text: provider.icon || ""
+  tooltip: provider.name
   textColor: !showUsage ? Theme.foreground : session >= 0.95 ? Theme.danger : session >= 0.8 ? Theme.accent : Theme.foreground
   active: popup.opened
   onClicked: (button) => {
@@ -145,7 +144,7 @@ BarButton {
           height: 28
           Label {
             anchors.centerIn: parent
-            text: root.provider.label
+            text: root.provider.name
             color: Theme.selected
             font.pixelSize: 14
           }
@@ -193,7 +192,7 @@ BarButton {
           spacing: 1
           Row {
             spacing: 8
-            Label { text: root.provider.label; font.pixelSize: 14 }
+            Label { text: root.provider.name; font.pixelSize: 14 }
             Label {
               topPadding: 3
               text: root.showUsage && root.usage && root.usage.tier ? root.usage.tier : ""

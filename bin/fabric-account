@@ -5,8 +5,8 @@
 # happens inside the provider's own program — Fabric keeps no credentials.
 #
 #   fabric-account list GROUP   the accounts of a group as menu rows
-#                               (name<TAB>status<TAB>id); GROUP is ai, files,
-#                               mail or code
+#                               (name<TAB>status<TAB>id); GROUP is files,
+#                               mail, code or one of a plugin (ai)
 #   fabric-account open ID      inactive: install and log in; active: choose
 #                               open, log in again, or deactivate (runs in a
 #                               terminal, fabric-dialog)
@@ -19,18 +19,15 @@ set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
 # id | group | shown name | package | aur or repo | command it installs | login command (empty: open it)
+# The plugins that are on add theirs ("accounts" in plugin.json).
 ACCOUNTS=$(cat <<'EOF'
-claude|ai|Claude (Claude Code)|claude-code|aur|claude|claude
-codex|ai|Codex (OpenAI)|openai-codex|repo|codex|codex login
-gemini|ai|Gemini (Google)|gemini-cli|repo|gemini|gemini
-mistral|ai|Mistral (Vibe)|mistral-vibe|aur|vibe|vibe
 nextcloud|files|Nextcloud|nextcloud-client|repo|nextcloud|
 syncthing|files|Syncthing|syncthing|repo|syncthing|
 thunderbird|mail|Thunderbird (mail accounts)|thunderbird|repo|thunderbird|
 github|code|GitHub|github-cli|repo|gh|gh auth login
 EOF
+fabric-plugin list --json | jq -r '.[] | select(.enabled) | .accounts[]? | [.id, .group, .name, .package, .source, .command, .login // ""] | join("|")'
 )
-
 
 # Sets ID NAME PKG SRC CMD LOGIN for one account.
 load() {
