@@ -14,6 +14,8 @@
 # Options: -j N   cases at the same time (default 3; each takes 4 GiB)
 #          -k     keep the disk copies and logs of cases that passed too
 #
+# FABRIC_MATRIX_FROM    the commit "migrate" starts from (default r363, the
+#                       oldest version on a machine in use)
 # FABRIC_MATRIX_CYCLES  how often "fresh" suspends (default 3; 50 before 1.0)
 #
 # Needs KVM, qemu-desktop, edk2-ovmf, socat and the key ~/.ssh/venus-to-fabric-vm
@@ -30,7 +32,7 @@ VMUSER=tester PASS=fabric
 CODE=/usr/share/edk2/x64/OVMF_CODE.4m.fd VARS=/usr/share/edk2/x64/OVMF_VARS.4m.fd
 OPT=(-i "$KEY" -o IdentitiesOnly=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null
      -o LogLevel=ERROR -o ConnectTimeout=3 -o BatchMode=yes -o ServerAliveInterval=5 -o ServerAliveCountMax=6)
-jobs=3 keep=0
+jobs=3 keep=0 FROM=${FABRIC_MATRIX_FROM:-a93e306}
 
 die() { echo "matrix: $*" >&2; exit 1; }
 say() { printf '%s  %-10s %s\n' "$(date +%H:%M:%S)" "$NAME" "$*"; }
@@ -138,6 +140,10 @@ run_case() {   # NAME PORT
     guest mkdir -p /var/tmp/matrix/pkgs
     scp -q -P "$PORT" "${OPT[@]}" vm/matrix-guest.sh "$VMUSER@localhost:/var/tmp/matrix/"
     scp -q -P "$PORT" "${OPT[@]}" "$DIR"/pkgs/*.zst "$VMUSER@localhost:/var/tmp/matrix/pkgs/"
+    if [[ $1 == migrate ]]; then
+      guest mkdir -p /var/tmp/matrix/old
+      scp -q -P "$PORT" "${OPT[@]}" "$DIR/old-$FROM"/*.zst "$VMUSER@localhost:/var/tmp/matrix/old/"
+    fi
     "case_$1"
   else note "FAIL - the machine does not start"; fi
   if grep -q '^FAIL' "$W/log"; then
@@ -153,7 +159,7 @@ run_case() {   # NAME PORT
 cases=() fresh=
 while (($#)); do
   case $1 in
-    -h|--help) sed -n '3,27s/^# \{0,1\}//p' "$0"; exit ;;
+    -h|--help) sed -n '3,29s/^# \{0,1\}//p' "$0"; exit ;;
     -j) jobs=${2:?-j N}; shift ;;
     -k) keep=1 ;;
     --fresh) fresh=--fresh ;;
@@ -168,6 +174,13 @@ if [[ ${cases[*]} == prepare ]]; then prepare $fresh; exit; fi
 ((${#cases[@]})) || mapfile -t cases < <(names)
 echo "Building the packages of $(git rev-parse --short HEAD)"
 rm -rf "$DIR/pkgs"; pkg/build.sh "$DIR/pkgs" >"$DIR/build.log" 2>&1 || die "build failed ($DIR/build.log)"
+if [[ " ${cases[*]} " == *" migrate "* && ! -e $DIR/old-$FROM/built ]]; then
+  echo "Building the packages of $FROM"
+  rm -rf "${DIR:?}/old-$FROM" "$DIR/source"; git worktree prune
+  git worktree add -q --detach "$DIR/source" "$FROM" && "$DIR/source/pkg/build.sh" "$DIR/old-$FROM" >>"$DIR/build.log" 2>&1 &&
+    touch "$DIR/old-$FROM/built" || die "build of $FROM failed ($DIR/build.log)"
+  git worktree remove --force "$DIR/source"
+fi
 
 port=2300 failed=0
 for c in "${cases[@]}"; do

@@ -40,6 +40,15 @@ case_upgrade() {
   stage desktop; stage upgrade; stage kept; stage desktop
 }
 
+# From the oldest version still on a machine, set up by its own fabric-setup.
+case_migrate() {
+  stage install old; stage setup --autologin tester; stage profile; stage own_key
+  reboot || { note "FAIL - reboot"; return; }
+  stage old_desktop; stage upgrade; stage kept
+  reboot || { note "FAIL - reboot after the upgrade"; return; }
+  stage desktop; stage kept; stage migrated; stage channel
+}
+
 # Beside another desktop: it stays the default and stays as it was.
 case_kde() { beside kde; }
 case_gnome() { beside gnome; }

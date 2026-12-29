@@ -72,10 +72,11 @@ layer() { hyprctl layers | grep -q "namespace: $1"; }
 fabric_packages() { pacman -Qq | grep '^fabric-'; }
 
 # --- packages and setup ---------------------------------------------------------
-install() {   # [core|published]: only the system; what [fabric] serves
+install() {   # [core|published|old]: only the system; what [fabric] serves; an older build
   local list=("$M"/pkgs/*.zst)
   etc >"$M/etc.before"
   case ${1:-} in
+    old) list=("$M"/old/*.zst) ;;
     core) list=("$M"/pkgs/fabric-{os,greeter,keyring}-[0-9r]*.zst) ;;
   esac
   # As docs/install.md says.
@@ -190,6 +191,40 @@ profile() {
   mkdir -p ~/.config/btop; echo 'color_theme = "Default"' >~/.config/btop/btop.conf
   fabric-user-init; fabric-plugin disable reminders
   sha256sum ~/profile/bar.json ~/.bashrc ~/.config/btop/btop.conf >"$M/mine"; ok "profile"
+}
+own_key() {   # the user's Hyprland file, as a link into their profile
+  mkdir -p ~/.config/hypr
+  echo 'hl.bind("SUPER + F9", hl.dsp.exec_cmd("true"), { description = "Mine" })' >~/profile/user.lua
+  ln -s ~/profile/user.lua ~/.config/hypr/user.lua; sha256sum ~/profile/user.lua >>"$M/mine"
+}
+old_desktop() {
+  check "the old shell runs" wait_for 60 systemctl --user is-active -q fabric-shell
+  session
+  check "the old shell answers" wait_for 20 lock_is unlocked
+  hyprctl binds | grep -q 'description: Mine' && ok "their key works before" || bad "their key before"
+}
+migrated() {
+  session
+  hyprctl binds | grep -q 'description: Mine' && ok "their key works" || bad "their key is gone"
+  local s; s=$(fabric-setup status); echo "$s"
+  grep -q 'not recorded' <<<"$s" && bad "modules not recorded" || ok "every module is recorded"
+  for m in repo greeter autologin firewall services; do check "$m stays on" grep -Eq "^$m +on" <<<"$s"; done
+  etc >"$M/etc.a"; sudo fabric-setup >/dev/null || bad "fabric-setup after the upgrade"; etc >"$M/etc.b"
+  cmp -s "$M/etc.a" "$M/etc.b" && ok "fabric-setup changes nothing more" || echo "fabric-setup renews: $(changed etc.a etc.b | paste -sd' ')"
+  # shellcheck disable=SC2046  # one argument per package
+  check "every Fabric package is intact" pacman -Qkq $(fabric_packages)
+  fabric-doctor --session && ok "fabric-doctor" || bad "fabric-doctor"
+}
+channel() {   # the released repository back, then testing on and off
+  sudo sed -i "/^\\[fabric\\]/,/^\$/ { s|^Server.*|Server = https://github.com/jhFabric/fabric-os/releases/download/repo|; s|^SigLevel.*|SigLevel = Required DatabaseRequired| }" /etc/pacman.conf
+  sudo rm -f /var/lib/pacman/sync/fabric.*   # the unsigned one of the upgrade
+  cp /etc/pacman.conf "$M/pacman.conf"
+  sudo fabric-setup apply testing && ok "testing on" || bad "testing on"
+  [[ $(pacman-conf --repo-list | grep fabric | paste -sd' ') == "fabric-testing fabric" ]] && ok "testing comes first" || bad "the order of the repositories"
+  local s; s=$(sudo pacman -Sy 2>&1 && pacman -Sl fabric-testing 2>&1 && pacman -Sl fabric 2>&1) || bad "the repositories: $s"
+  grep -q '^fabric-testing fabric-os ' <<<"$s" && grep -q '^fabric fabric-os ' <<<"$s" && ! grep -q '^error' <<<"$s" &&
+    ok "both serve fabric-os, signed" || bad "the repositories: $(grep -v plugin <<<"$s")"
+  sudo fabric-setup revert testing; cmp /etc/pacman.conf "$M/pacman.conf" && ok "testing off, pacman.conf as before" || bad "testing left something"
 }
 upgrade() {
   session

@@ -32,7 +32,9 @@ in `/var/cache/pacman/pkg`: `sudo pacman -U FILE …` with `fabric-os` and
 
 ## The signing key
 
-The private key is the repository secret `FABRIC_REPO_KEY`. The public keys are in
+The private key is the secret `FABRIC_REPO_KEY` of the GitHub environment `publish`.
+Only runs of `main` and of tags `v*.r*` may use that environment, so no other
+branch gets at the key. The public keys are in
 `share/keys/` and reach the machines with the package `fabric-keyring`.
 
 To change it:

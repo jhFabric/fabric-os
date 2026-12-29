@@ -64,6 +64,8 @@ jobs:
     if: needs.build.outputs.action == 'add' || needs.build.outputs.action == 'remove'
     runs-on: ubuntu-latest
     container: archlinux:latest
+    # Holds the signing key, for main and release tags only (docs/release.md).
+    environment: publish
     permissions:
       contents: write
     steps:

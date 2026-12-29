@@ -32,4 +32,5 @@ changed without a command on every machine.
   pacman does not go back by itself.
 - `quickshell.yml` still publishes Quickshell alone, to `[fabric]`.
 - Whoever holds the signing key can ship code to every machine. It is a secret of
-  the GitHub repository; a copy belongs outside GitHub.
+  the GitHub environment `publish`, which only `main` and release tags may use; a
+  copy belongs outside GitHub.
