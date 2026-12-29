@@ -209,7 +209,9 @@ old_dns_gone() {
   check "the old DNS file is gone" test ! -e /etc/NetworkManager/conf.d/20-fabric-dns.conf
   sudo systemctl restart NetworkManager; sleep 3
   setting_done "Custom: 1.1.1.1 9.9.9.9" fabric-network dns
-  resolvectl dns | grep -q '1\.1\.1\.1' && ok "the resolver uses them" || bad "resolver: $(resolvectl dns | paste -sd' ')"
+  # Without systemd-resolved, NetworkManager writes resolv.conf itself.
+  local used; used=$(resolvectl dns 2>/dev/null; cat /etc/resolv.conf)
+  grep -q '1\.1\.1\.1' <<<"$used" && ok "the resolver uses them" || bad "resolver: $(paste -sd' ' <<<"$used")"
 }
 
 bare() {
