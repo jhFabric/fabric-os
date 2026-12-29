@@ -204,11 +204,12 @@ are not part of Fabric OS. Rows:
 | Keyboard | Layout: a prompt (`de deadacute`, `de,us`) checked against xkb's list, written to `~/.config/fabric/hypr/keyboard.lua`; Keybindings opens `user.lua` | `fabric-keyboard` |
 | Region | Timezone and Formats: prompts that match a part of the name (`berlin`, `de_DE`); Formats sets the five format variables and keeps `LANG`, and generates a missing locale | `fabric-region` |
 | Appearance | Light / Dark; Color Theme (choose — Plateau, the Atelier schemes, Catppuccin, Nord, each light and dark —, new, remove own); Icons (own themes first, new own theme, install the most used themes from Arch/AUR); Wallpaper; Fonts (Google Fonts, Arch and AUR, installed — Enter removes); Cursor | `fabric-theme`, `fabric-icons`, `fabric-font`, `fabric-cursor` |
-| Defaults › Filetypes | the app per file ending, chosen in a terminal (apps that open the type first) | `fabric-mime` |
+| Defaults › Filetypes | the app per file ending, chosen in a terminal (apps that open the type first) | `fabric-default` |
 | User | README (user management is planned) and Git | `fabric-edit`, `fabric-git` |
-| Network | Wi-Fi panel; DNS: DHCP or Custom servers (NetworkManager's global DNS, `/etc/NetworkManager/conf.d/20-fabric-dns.conf`); Hostname (also follows in `/etc/hosts`); Wi-Fi QR while on Wi-Fi | `fabric-network` |
+| Network | Wi-Fi panel; DNS: DHCP or Custom servers (NetworkManager's global DNS, kept by NetworkManager); Hostname (`hostnamectl`); Wi-Fi QR while on Wi-Fi | `fabric-network` |
 
-Anything that needs root runs in `fabric-dialog` and asks for sudo there. The
+Anything that needs root runs in `fabric-dialog`; it asks for sudo there, or a
+system service asks through the desktop's password prompt (polkit). The
 menu's `checked` field (a shell condition, run on every open like `when`) puts
 a tick on a row while it holds. Fabric's `hyprland.lua` loads the files the
 menu writes under `~/.config/fabric/hypr/` after its defaults and before

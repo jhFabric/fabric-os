@@ -74,6 +74,11 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- Time zone, formats, host name and DNS are changed by the system's own services.
+  The desktop's prompt asks for the password instead of sudo in the terminal.
+  NetworkManager keeps custom DNS servers itself; the file from before goes with
+  the next change of them. `/etc/hosts` is no longer edited.
+- `fabric-mime` is part of `fabric-default` (`types`, `pick`, `open`).
 - `fabric-update` also starts new background services and renews running ones, so
   an update needs no new login.
 - Launcher commands, the firewall in the menu and the crash notices are part of

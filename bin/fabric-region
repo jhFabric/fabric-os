@@ -4,11 +4,11 @@
 #   fabric-region timezone                  print the time zone
 #   fabric-region timezone check <text>     the matching zone and its time, or
 #                                           fail with the reason (a menu preview)
-#   fabric-region timezone set <text>       switch to it (sudo)
+#   fabric-region timezone set <text>       switch to it (asks for the password)
 #   fabric-region formats                   print the locale used for formats
 #   fabric-region formats check <text>      the matching locale with a sample
 #   fabric-region formats set <text>        use it for dates, times, numbers,
-#                                           money, paper and units (sudo); the
+#                                           money, paper and units (password); the
 #                                           language (LANG) stays
 #
 # <text> is a part of the name: "berlin", "new york"; "de_DE", "en_GB".
@@ -37,7 +37,7 @@ zone_check() {
 
 zone_set() {
   local z; z=$(zone_match "$1") || exit 1
-  sudo timedatectl set-timezone "$z" && echo "Time zone: $z, $(date +%H:%M)."
+  timedatectl set-timezone "$z" && echo "Time zone: $z, $(date +%H:%M)."
 }
 
 # ---------------------------------------------------------------- formats
@@ -73,12 +73,8 @@ formats_check() {
 
 formats_set() {
   local l; l=$(locale_match "$1") || exit 1
-  if ! generated "$l"; then
-    echo "Making $l available (locale-gen)…"
-    sudo sed -i "s/^#\s*\(${l//./\\.} UTF-8\)/\1/" /etc/locale.gen
-    grep -q "^${l//./\\.} UTF-8" /etc/locale.gen || echo "$l UTF-8" | sudo tee -a /etc/locale.gen >/dev/null
-    sudo locale-gen
-  fi
+  # A locale that is not there yet: localectl enables and generates it.
+  generated "$l" || echo "Making $l available…"
   # localectl replaces the whole set: keep LANG and every other variable.
   local args=() line
   while IFS= read -r line; do
@@ -87,7 +83,7 @@ formats_set() {
     args+=("${line//\"/}")
   done < <(grep -E '^[A-Z_]+=' /etc/locale.conf 2>/dev/null)
   for v in "${FORMAT_VARS[@]}"; do args+=("$v=$l"); done
-  sudo localectl set-locale "${args[@]}" && echo "Formats: $l. Apps use it from the next login."
+  localectl set-locale "${args[@]}" && echo "Formats: $l. Apps use it from the next login."
 }
 
 case ${1:-}/${2:-} in

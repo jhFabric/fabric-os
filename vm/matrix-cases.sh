@@ -9,7 +9,15 @@ case_fresh() {
   # Untick the first row, then up past the top: Apply is the last but one.
   ctl key ret; sleep 2; ctl shot "$W/welcome-unticked.png" >/dev/null
   ctl key up; ctl key up; ctl key ret; stage answered
-  stage desktop; stage crash
+  stage desktop
+  setting "matrix-two" "fabric-network hostname set matrix-two" "hostnamectl hostname"
+  setting "Asia/Tokyo" "fabric-region timezone set tokyo" "fabric-region timezone"
+  setting "en_GB.UTF-8" "fabric-region formats set en_GB" "sed -n s/^LC_TIME=//p /etc/locale.conf"
+  stage old_dns
+  setting "Custom: 1.1.1.1 9.9.9.9" "fabric-network dns custom 1.1.1.1,9.9.9.9" "fabric-network dns"
+  stage old_dns_gone
+  setting "DHCP" "fabric-network dns dhcp" "fabric-network dns"
+  stage crash
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a crash
   # The lock key on the locked screen types nothing into the password.
   stage hang; ctl key meta_l-shift-l; ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked a hang and the lock key
@@ -23,6 +31,14 @@ case_fresh() {
   done
   stage remove; reboot || { note "FAIL - reboot after the removal"; return; }
   stage gone
+}
+
+# WANTED "COMMAND" "QUERY": the password typed into the desktop's prompt.
+setting() {
+  # shellcheck disable=SC2086  # words of a command
+  stage setting $2; sleep 1; ctl type "$PASS"; ctl key ret
+  # shellcheck disable=SC2086
+  stage setting_done "$(printf %q "$1")" $3
 }
 
 # The packages without any plugin still make a desktop.

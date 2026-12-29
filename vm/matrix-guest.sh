@@ -172,6 +172,29 @@ resumed() {
 }
 unlocked() { session; check "the password unlocks after $*" wait_for 10 lock_is unlocked; }
 
+# Settings that a system service changes after the desktop's password prompt.
+setting() {   # COMMAND…: returns when the prompt is there; the case types the password
+  session
+  systemd-run --user -q --collect --unit=matrix-setting -E WAYLAND_DISPLAY -E PATH "$@" || { bad "start: $*"; return; }
+  check "$2 $3 asks in the desktop" wait_for 10 layer fabric-polkit
+}
+setting_done() {   # COMMAND and what it prints then
+  wait_for 40 eval '! systemctl --user is-active -q matrix-setting'
+  local want=$1 got; shift
+  got=$("$@" 2>&1); [[ $got == "$want" ]] && ok "$*: $want" || bad "$*: $got instead of $want"
+}
+old_dns() {   # custom servers from before r399
+  printf '%s\n' '# Fabric OS: Menu › Setup › Control Center › Network › DNS' '[global-dns-domain-*]' servers=9.9.9.9 |
+    sudo tee /etc/NetworkManager/conf.d/20-fabric-dns.conf >/dev/null
+  sudo systemctl reload NetworkManager; setting_done "Custom: 9.9.9.9" fabric-network dns
+}
+old_dns_gone() {
+  check "the old DNS file is gone" test ! -e /etc/NetworkManager/conf.d/20-fabric-dns.conf
+  sudo systemctl restart NetworkManager; sleep 3
+  setting_done "Custom: 1.1.1.1 9.9.9.9" fabric-network dns
+  resolvectl dns | grep -q '1\.1\.1\.1' && ok "the resolver uses them" || bad "resolver: $(resolvectl dns | paste -sd' ')"
+}
+
 bare() {
   session
   local left; left=$(fabric_packages | grep '^fabric-plugin-' | paste -sd' ')

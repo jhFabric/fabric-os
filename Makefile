@@ -126,6 +126,7 @@ check:
 	@fakeroot bash tests/publish.sh
 	@bash tests/packages.sh
 	@python3 tests/welcome.py
+	@python3 tests/settings.py
 	@python3 tests/install-prerequisites.py
 	@python3 tests/fabric-setup-repo.py
 	@python3 tests/fabric-setup-modules.py

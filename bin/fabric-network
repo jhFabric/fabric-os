@@ -2,26 +2,34 @@
 # Fabric OS :: DNS, host name and Wi-Fi sharing (Menu › Setup › Control Center › Network).
 #
 #   fabric-network dns                     print "DHCP" or "Custom: <servers>"
-#   fabric-network dns dhcp                use the servers DHCP hands out (sudo)
+#   fabric-network dns dhcp                use the servers DHCP hands out
 #   fabric-network dns check "<servers>"   check a list (menu preview)
-#   fabric-network dns custom "<servers>"  use these servers everywhere (sudo)
+#   fabric-network dns custom "<servers>"  use these servers everywhere
 #   fabric-network hostname check <name>   check a host name (menu preview)
-#   fabric-network hostname set <name>     rename the machine (sudo)
+#   fabric-network hostname set <name>     rename the machine
 #   fabric-network wifi-connected          exit 0 while on Wi-Fi
 #   fabric-network wifi-qr                 the Wi-Fi's name, password and a QR
 #                                          code a phone can scan
 #
-# Custom DNS is NetworkManager's global DNS (one conf.d file), which also
-# reaches systemd-resolved; removing the file returns to DHCP.
+# Custom DNS is NetworkManager's global DNS, which also reaches
+# systemd-resolved. NetworkManager keeps it itself. Changes to DNS and the host
+# name ask for the password through the desktop's prompt (polkit).
 set -uo pipefail
 case ${1:-} in -h|--help) . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh" ;; esac
 
-files=/usr/lib/fabric/fabric-host-files
-CONF=/etc/NetworkManager/conf.d/20-fabric-dns.conf
+NM=(org.freedesktop.NetworkManager /org/freedesktop/NetworkManager org.freedesktop.NetworkManager)
+# Before r399 the servers were in a file of their own, which wins over what
+# NetworkManager keeps: the next change removes it.
+OLD=${FABRIC_DNS_FILE:-/etc/NetworkManager/conf.d/20-fabric-dns.conf}
+
+servers() {   # the servers for every domain, one per line
+  if [[ -f $OLD ]]; then sed -n 's/^servers=//p' "$OLD" | tr ',' '\n'
+  else busctl -j get-property "${NM[@]}" GlobalDnsConfiguration 2>/dev/null | jq -r '.data.domains.data["*"].data.servers.data[]?'; fi
+}
 
 dns_now() {
-  if [[ -f $CONF ]]; then echo "Custom: $(sed -n 's/^servers=//p' "$CONF" | tr ',' ' ')"
-  else echo "DHCP"; fi
+  local s; s=$(servers | paste -sd' ')
+  echo "${s:+Custom: }${s:-DHCP}"
 }
 
 valid_ip() {
@@ -39,18 +47,20 @@ dns_check() {
   echo "Use ${ok[*]} (now $(dns_now))"
 }
 
-reload_nm() { sudo systemctl reload NetworkManager && echo "DNS: $(dns_now)."; }
+dns_set() {   # SERVER…; none: back to DHCP
+  local value=(0)
+  (($# == 0)) || value=(1 domains "a{sv}" 1 "*" "a{sv}" 1 servers as $# "$@")
+  if [[ -f $OLD ]]; then
+    sudo /usr/lib/fabric/fabric-host-files dns-file && sudo systemctl reload NetworkManager || exit 1
+  fi
+  busctl set-property "${NM[@]}" GlobalDnsConfiguration "a{sv}" "${value[@]}" || exit 1
+  echo "DNS: $(dns_now)."
+}
 
-dns_set() {
-  case $1 in
-    dhcp) sudo "$files" dns dhcp && reload_nm ;;
-    custom)
-      dns_check "$2" >/dev/null || { dns_check "$2"; exit 1; }
-      local list; list=$(printf '%s\n' "${2//,/ }" | tr ' ' ',')
-      printf '%s\n' '# Fabric OS: Menu › Setup › Control Center › Network › DNS' '[global-dns-domain-*]' "servers=$list" \
-        | sudo "$files" dns custom || exit 1
-      reload_nm ;;
-  esac
+dns_custom() {
+  dns_check "$1" >/dev/null || { dns_check "$1"; exit 1; }
+  # shellcheck disable=SC2086  # a list of addresses, checked above
+  dns_set ${1//,/ }
 }
 
 host_check() {
@@ -66,7 +76,8 @@ host_set() {
   host_check "$new" >/dev/null || { host_check "$new"; exit 1; }
   old=$(hostnamectl hostname 2>/dev/null || cat /etc/hostname)
   [[ $new != "$old" ]] || return 0
-  sudo "$files" hostname "$old" "$new" || exit 1
+  hostnamectl hostname "$new" || exit 1
+  ! grep -qE "^127\.0\.1\.1\s(.*\s)?$old(\s|\$)" /etc/hosts || echo "/etc/hosts still names $old: Menu › Setup › Config › System files."
   echo "Host name: $new. Programs started from now on see it; some only after a reboot."
 }
 
@@ -81,11 +92,11 @@ wifi_qr() {
 
 case ${1:-}/${2:-} in
   dns/) dns_now ;;
-  dns/dhcp) dns_set dhcp ;;
+  dns/dhcp) dns_set ;;
   dns/check) dns_check "${3:-}" ;;
-  dns/custom) dns_set custom "${3:-}" ;;
-  dns/is-dhcp) [[ ! -f $CONF ]] ;;
-  dns/is-custom) [[ -f $CONF ]] ;;
+  dns/custom) dns_custom "${3:-}" ;;
+  dns/is-dhcp) [[ -z $(servers) ]] ;;
+  dns/is-custom) [[ -n $(servers) ]] ;;
   hostname/) hostnamectl hostname ;;
   hostname/check) host_check "${3:-}" ;;
   hostname/set) host_set "${3:-}" ;;

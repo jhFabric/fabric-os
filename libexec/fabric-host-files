@@ -4,7 +4,6 @@ from contextlib import ExitStack
 from pathlib import Path
 import fcntl
 import os
-import re
 import stat
 import subprocess
 import sys
@@ -182,28 +181,12 @@ def main(args):
                 pam(action, module)
         case ["splash"]:
             splash(Path("/boot/loader/entries"), Path("/proc/cmdline").read_text())
-        case ["hostname", old, new]:
-            if not re.fullmatch(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?", new):
-                raise ValueError("invalid hostname")
-            hosts = Path("/etc/hosts")
-            data = regular(hosts)
-            backup(Path("/etc/hostname"))
-            if old and data:
-                name = re.compile(rb"(?<=\s)" + re.escape(old.encode()) + rb"(?=\s|$)")
-                result = []
-                for line in data.splitlines(keepends=True):
-                    body, sep, comment = line.partition(b"#")
-                    if body.split()[:1] == [b"127.0.1.1"]:
-                        body = name.sub(new.encode(), body)
-                    result.append(body + sep + comment)
-                update(hosts, b"".join(result))
-            subprocess.run(["hostnamectl", "hostname", new], check=True)
-        case ["dns", ("dhcp" | "custom") as mode]:
+        case ["dns-file"]:   # from before r399; NetworkManager keeps the servers now
             path = Path("/etc/NetworkManager/conf.d/20-fabric-dns.conf")
             header = "# Fabric OS: Menu › Setup › Control Center › Network › DNS\n".encode()
             if path.exists() and not regular(path).startswith(header):
                 raise ValueError(f"{path}: unmanaged DNS file")
-            update(path, sys.stdin.buffer.read() if mode == "custom" else None)
+            update(path, None)
         case _:
             raise ValueError("invalid operation")
 
