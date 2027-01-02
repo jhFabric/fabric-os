@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Fabric OS :: may the desktop ask power-profiles-daemon? Exit status 0 when it
+# is there and no other power manager is switched on. Asking over D-Bus starts
+# the daemon, and its unit stops the others (Conflicts=).
+case ${1:-} in -h|--help) sed -n '2,4s/^# \{0,1\}//p' "$0"; exit ;; esac
+command -v powerprofilesctl >/dev/null || exit 1
+! systemctl is-enabled -q tlp.service tuned.service auto-cpufreq.service system76-power.service 2>/dev/null

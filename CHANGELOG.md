@@ -162,6 +162,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   desktop, with its menu row. The update clears it from the boot image.
 
 ### Fixed
+- Another power manager (TLP, tuned, auto-cpufreq) keeps running: the battery panel and
+  the menu no longer start `power-profiles-daemon` beside it and show no profiles then.
 - The lock key and closing the lid also lock when the shell hangs: the screen is
   covered, the hung shell replaced. Before, the desktop stayed open.
 - The lock key on a locked screen no longer types an L into the password.

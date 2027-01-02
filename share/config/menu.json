@@ -134,31 +134,31 @@
               "id": "power-profile",
               "label": "Power Profile",
               "icon": "󰉁",
-              "when": "command -v powerprofilesctl",
+              "when": "/usr/lib/fabric/fabric-power-profiles",
               "items": [
                 {
                   "id": "power-saver",
                   "label": "Power saver",
                   "icon": "󰹡",
                   "action": "powerprofilesctl set power-saver",
-                  "checked": "[[ $(powerprofilesctl get) == power-saver ]]",
-                  "when": "powerprofilesctl list | grep -q \"power-saver:\""
+                  "checked": "/usr/lib/fabric/fabric-power-profiles && [[ $(powerprofilesctl get) == power-saver ]]",
+                  "when": "/usr/lib/fabric/fabric-power-profiles && powerprofilesctl list | grep -q \"power-saver:\""
                 },
                 {
                   "id": "balanced",
                   "label": "Balanced",
                   "icon": "󰗑",
                   "action": "powerprofilesctl set balanced",
-                  "checked": "[[ $(powerprofilesctl get) == balanced ]]",
-                  "when": "powerprofilesctl list | grep -q \"balanced:\""
+                  "checked": "/usr/lib/fabric/fabric-power-profiles && [[ $(powerprofilesctl get) == balanced ]]",
+                  "when": "/usr/lib/fabric/fabric-power-profiles && powerprofilesctl list | grep -q \"balanced:\""
                 },
                 {
                   "id": "performance",
                   "label": "Performance",
                   "icon": "󰓅",
                   "action": "powerprofilesctl set performance",
-                  "checked": "[[ $(powerprofilesctl get) == performance ]]",
-                  "when": "powerprofilesctl list | grep -q \"performance:\""
+                  "checked": "/usr/lib/fabric/fabric-power-profiles && [[ $(powerprofilesctl get) == performance ]]",
+                  "when": "/usr/lib/fabric/fabric-power-profiles && powerprofilesctl list | grep -q \"performance:\""
                 }
               ]
             },

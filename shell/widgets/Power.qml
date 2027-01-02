@@ -18,6 +18,14 @@ BarButton {
   property real cpu: 0
   property real mem: 0
   property var lastCpu: null
+  // PowerProfiles starts its daemon at the first look, which would stop another
+  // power manager: nothing below names it before this is true.
+  property bool profiles: false
+  Process {
+    command: ["/usr/lib/fabric/fabric-power-profiles"]
+    running: true
+    onExited: (code) => root.profiles = code === 0
+  }
 
   function profileGlyph(p) {
     return p === PowerProfile.Performance ? Theme.glyph(0xF04C5)
@@ -36,14 +44,14 @@ BarButton {
   // Only machines with a battery show it.
   visible: hasBattery
   // Glyph only; the percentage is in the panel.
-  text: hasBattery ? batteryGlyph() : profileGlyph(PowerProfiles.profile)
+  text: batteryGlyph()
   textColor: hasBattery && !charging && percent <= 15 ? Theme.danger : Theme.foreground
   active: popup.opened
   // Right: the next power profile (power saver, balanced, performance where
   // the machine has it, and around).
   onClicked: (button) => {
     if (button === Qt.LeftButton) popup.toggle()
-    else if (button === Qt.RightButton) {
+    else if (button === Qt.RightButton && profiles) {
       const order = [PowerProfile.PowerSaver, PowerProfile.Balanced]
       if (PowerProfiles.hasPerformanceProfile) order.push(PowerProfile.Performance)
       PowerProfiles.profile = order[(order.indexOf(PowerProfiles.profile) + 1) % order.length]
@@ -88,9 +96,9 @@ BarButton {
               : !root.charging && root.battery.timeToEmpty > 0 ? root.duration(root.battery.timeToEmpty) + " left" : ""
       }
 
-      Heading { text: "Power profile" }
+      Heading { text: "Power profile"; visible: root.profiles }
       Repeater {
-        model: [
+        model: !root.profiles ? [] : [
           { p: PowerProfile.PowerSaver, name: "Power saver" },
           { p: PowerProfile.Balanced, name: "Balanced" },
           { p: PowerProfile.Performance, name: "Performance" }
