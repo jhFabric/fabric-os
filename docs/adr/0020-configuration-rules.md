@@ -6,7 +6,7 @@ Status: accepted (2026-12-27). Replaces the update contract of
 ## Context
 
 ADR 0003 promised that an update never writes to a home folder or to `/etc`.
-Three things have to happen with an update all the same. It also left open
+Two things have to happen with an update all the same. It also left open
 what happens to a personal setting whose counterpart in Fabric OS changes: it
 silently did nothing.
 
@@ -15,8 +15,7 @@ silently did nothing.
 **What an update may do beyond its own files:**
 
 1. deliver a new default plugin, once per machine;
-2. rebuild the boot image when num lock at the disk password is on;
-3. regenerate the theme, only into files Fabric OS wrote and nobody changed
+2. regenerate the theme, only into files Fabric OS wrote and nobody changed
    since (checked by checksum). A file that was changed belongs to the user
    from then on; that is also how one app is taken out of the theme.
 

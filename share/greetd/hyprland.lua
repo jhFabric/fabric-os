@@ -33,19 +33,6 @@ do
   end
 end
 
--- Num lock on a desktop chassis, as in the session (share/hypr/hyprland.lua).
-local numlock_desktop = false
-do
-  local f = io.open("/sys/class/dmi/id/chassis_type")
-  if f then
-    local t = tonumber(f:read("l") or "")
-    f:close()
-    for _, d in ipairs({ 3, 4, 5, 6, 7, 13, 15, 16, 17, 23, 24, 35, 36 }) do
-      if t == d then numlock_desktop = true end
-    end
-  end
-end
-
 hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 
@@ -55,9 +42,8 @@ hl.config({
     no_donation_nag = true,
   },
   input = {
-    kb_layout          = layout,
-    kb_variant         = variant,
-    numlock_by_default = numlock_desktop,
+    kb_layout  = layout,
+    kb_variant = variant,
   },
   animations = {
     enabled = false,

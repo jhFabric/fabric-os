@@ -136,7 +136,6 @@ class Config(unittest.TestCase):
             p = self.call("lua", "-e", mock, "share/hypr/hyprland.lua")
             self.assertNotIn("private runtime value", p.stdout)
             self.assertIn("keyboard.lua", p.stdout)
-            self.assertNotIn("numlock.lua", p.stdout)
             self.assertEqual([s for s in p.stdout.splitlines() if s.endswith("applied")],
                              [s+" applied" for s in ("cursor","plugins","user","display","scale")])
 

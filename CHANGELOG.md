@@ -152,6 +152,10 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - Bluetooth panel: a × on a paired device removes its pairing; a right click
   no longer forgets the device.
 
+### Removed
+- Switching num lock on by itself, at the disk password, the login screen and in the
+  desktop, with its menu row. The update clears it from the boot image.
+
 ### Fixed
 - The lock key and closing the lid also lock when the shell hangs: the screen is
   covered, the hung shell replaced. Before, the desktop stayed open.

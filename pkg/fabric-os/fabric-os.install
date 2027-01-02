@@ -15,6 +15,15 @@ post_upgrade() {   # NEW OLD
   /usr/lib/fabric/fabric-delivery init
   # Until r368 the package held the logind files and sudo rules (ADR 0019).
   if (( $(vercmp "$2" 0.2.0.r369) < 0 )); then /usr/bin/fabric-setup carry || true; fi
+  # Until r402 a boot hook switched num lock on.
+  if (( $(vercmp "$2" 0.2.0.r403) < 0 )); then
+    local conf=/etc/mkinitcpio.conf.d/zz-fabric-numlock.conf placed=0
+    [[ ! -e $conf ]] || placed=1
+    rm -f "$conf" /etc/initcpio/{install,hooks}/fabric-numlock /etc/fabric/numlock
+    rm -rf /var/lib/fabric/setup/numlock
+    # A failed build keeps the old image, which still boots.
+    if (( placed )); then echo "==> Rebuilding the boot images"; mkinitcpio -P >/dev/null || true; fi
+  fi
 }
 
 pre_remove() {

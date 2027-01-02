@@ -39,7 +39,6 @@ def prepare(case, units, fabric_greetd=False):
     greeter.write_text("#!/bin/sh\n")
     greeter.chmod(0o755)
     etc = case.root/"etc"
-    (etc/"mkinitcpio.conf.d/zz-fabric-numlock.conf").unlink()
     (etc/"mkinitcpio.conf").write_text("HOOKS=(base udev block encrypt filesystems)\n")
     (etc/"systemd/system").mkdir(parents=True)
     if fabric_greetd:

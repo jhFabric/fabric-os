@@ -33,7 +33,7 @@ OS then does not write through it and says so.
 | `doctor-accepted` | points `fabric-doctor` no longer names | `fabric-doctor` |
 | `hypr/user.lua` | own Hyprland configuration | you |
 | `hypr/keybindings.lua` | changed keys | `fabric-keybindings` |
-| `hypr/keyboard.lua`, `numlock.lua`, `cursor.lua`, `scales.lua`, `display-mode.lua`, `theme.lua` | the setting of that name | the command of that name |
+| `hypr/keyboard.lua`, `cursor.lua`, `scales.lua`, `display-mode.lua`, `theme.lua` | the setting of that name | the command of that name |
 | `hypr/plugins.lua` | made anew at every login | `fabric-plugin hypr` |
 
 A plugin may keep a file of its own here; its page in Knowledge names it.

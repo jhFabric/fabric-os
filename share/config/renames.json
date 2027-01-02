@@ -20,7 +20,8 @@
     "system.snapshots": "toolbox.system.snapshots",
     "system": "onoff",
     "tools": "toolbox",
-    "wiki": "knowledge"
+    "wiki": "knowledge",
+    "setup.control.keyboard.numlock": null
   },
   "commands": {}
 }

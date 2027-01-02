@@ -19,7 +19,6 @@
 #   greeter    greetd with Fabric's login screen, start into the desktop
 #   autologin  sign one user in after boot
 #   splash     Plymouth with the prompt for the disk password
-#   numlock    num lock at that prompt on a desktop machine
 #   firewall   ufw: incoming denied, outgoing allowed
 #   network    DNS through systemd-resolved, .local names through Avahi
 #   power      power profiles; the power key opens the menu, a closed lid does
@@ -33,7 +32,7 @@
 #   --no-autologin     ask for user and password. Without either, the present
 #                      choice stays.
 #   --no-firewall, --no-splash, --no-repo
-#                      leave these modules out (--no-splash: numlock too)
+#                      leave these modules out
 #
 # The package only puts files in place; it enables nothing (Arch's rule), and
 # a package update never runs this command. Each module keeps the state from
@@ -50,7 +49,7 @@ STATE=/var/lib/fabric/setup
 THEME=/usr/share/plymouth/themes/fabric
 lib=/usr/lib/fabric
 files=$lib/fabric-host-files
-MODULES=(repo testing greeter autologin splash numlock firewall network power services snapshots)
+MODULES=(repo testing greeter autologin splash firewall network power services snapshots)
 
 # --- what a module keeps: STATE/MODULE/… --------------------------------------
 #   on                 the module is on
@@ -172,11 +171,6 @@ people() { getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|
 login_user() {   # the user of greetd's [initial_session], if any
   awk '/^\[/ { s = ($0 == "[initial_session]") }
        s && /^user[[:space:]]*=/ { gsub(/^[^"]*"|".*$/, ""); print; exit }' "$ETC/greetd/config.toml" 2>/dev/null || true
-}
-desktop_machine() {
-  case $(cat "$ETC/fabric/numlock" 2>/dev/null) in on) return 0 ;; off) return 1 ;; esac
-  case $(cat "$SYS/class/dmi/id/chassis_type" 2>/dev/null) in 3|4|5|6|7|13|15|16|24|35|36) return 0 ;; esac
-  return 1
 }
 rebuild=0
 
@@ -423,32 +417,6 @@ off_splash() {
   rebuild=1
 }
 
-conflict_numlock() {
-  local h
-  h=$(hooks)
-  [[ $h == *" encrypt "* || $h == *" encryptssh "* ]] || echo "no disk password from a busybox boot image"
-}
-suggest_numlock() { desktop_machine; }
-NUMLOCK=$ETC/mkinitcpio.conf.d/zz-fabric-numlock.conf
-old_numlock() { [[ -e $NUMLOCK ]]; }
-adopt_numlock() { record "$NUMLOCK" /nonexistent; seal "$NUMLOCK"; }
-on_numlock() {
-  # The initcpio hook fabric-numlock, before plymouth and encrypt; it follows
-  # the chassis, or /etc/fabric/numlock ("on" or "off").
-  local placed
-  placed=$("$lib/fabric-initcpio-sync" fabric-numlock)
-  [[ -z $placed ]] || { echo "$placed"; rebuild=1; }
-  if ! cmp -s "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$NUMLOCK"; then
-    put "$SHARE/mkinitcpio/zz-fabric-numlock.conf" "$NUMLOCK"
-    rebuild=1
-  fi
-}
-off_numlock() {
-  restore "$NUMLOCK"
-  [[ -e $NUMLOCK ]] || rm -f -- "$ETC"/initcpio/{install,hooks}/fabric-numlock
-  rebuild=1
-}
-
 conflict_firewall() {
   local u
   command -v ufw >/dev/null || { echo "ufw is not installed"; return; }
@@ -645,7 +613,6 @@ title() {
     greeter) echo "Login screen (greetd)" ;;
     autologin) echo "Automatic login" ;;
     splash) echo "Boot splash: Plymouth with the LUKS prompt" ;;
-    numlock) echo "Num lock at the boot's password prompt" ;;
     firewall) echo "Firewall (ufw): incoming denied, outgoing allowed" ;;
     network) echo "Name resolution: systemd-resolved, one mDNS stack (Avahi)" ;;
     power) echo "Power profiles" ;;
@@ -718,7 +685,7 @@ while (( $# )); do
     run:--autologin) autologin=${2:?--autologin needs a user}; autologin_given=1; shift ;;
     run:--no-autologin) autologin=""; autologin_given=1 ;;
     run:--no-firewall) skip+=(firewall) ;;
-    run:--no-splash) skip+=(splash numlock) ;;
+    run:--no-splash) skip+=(splash) ;;
     run:--no-repo) skip+=(repo) ;;
     revert:--all) all=1 ;;
     *:-*) echo "fabric-setup: unknown option $1" >&2; exit 2 ;;

@@ -18,10 +18,6 @@
 #                    power, splash and snapshots place them in /etc)
 #   system/   -> /usr/lib/systemd/..., /etc/profile.d,
 #                /usr/share/libalpm/hooks
-#   share/initcpio -> /usr/share/fabric/initcpio, not /usr/lib/initcpio:
-#                fabric-setup places the hooks in /etc/initcpio
-#                (libexec/fabric-initcpio-sync), so an update rebuilds the
-#                boot images only when a hook changed
 #   docs/     -> /usr/share/doc/fabric-os
 #   plugins/<id>/ -> /usr/share/fabric/plugins/<id>; its bin/, applications/
 #                    and hicolor/ go where the core's do, nautilus/ to
@@ -34,7 +30,7 @@ PREFIX  ?= /usr
 DESTDIR ?=
 USR      = $(DESTDIR)$(PREFIX)
 SHARE    = $(USR)/share/fabric
-DATA     = config hypr bash themes plymouth mkinitcpio initcpio logind sudoers quickshell keys python sh
+DATA     = config hypr bash themes plymouth mkinitcpio logind sudoers quickshell keys python sh
 
 # The login screen is the package fabric-greeter (install-greeter).
 GREETER  = libexec/fabric-greeter libexec/fabric-greeter-sessions

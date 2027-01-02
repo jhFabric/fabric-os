@@ -171,8 +171,6 @@ class Case:
             (lib/"fabric-repo-sync").chmod(0o755)
         (lib/"fabric-host-files").write_text(HOST_FILES_DOUBLE)
         (lib/"fabric-host-files").chmod(0o755)
-        (lib/"fabric-initcpio-sync").write_text("#!/usr/bin/env bash\nexit 0\n")
-        (lib/"fabric-initcpio-sync").chmod(0o755)
 
         self.bin = root/"bin"
         self.bin.mkdir()
@@ -189,8 +187,6 @@ class Case:
         (etc/"greetd/config.toml").write_text("# fixture\n")
         (etc/"systemd/resolved.conf.d").mkdir(parents=True)
         (etc/"mkinitcpio.conf.d").mkdir(parents=True)
-        shutil.copy(root/"share/mkinitcpio/zz-fabric-numlock.conf",
-                    etc/"mkinitcpio.conf.d/zz-fabric-numlock.conf")
         (etc/"resolv.conf").symlink_to("../run/systemd/resolve/stub-resolv.conf")
         (etc/"nsswitch.conf").write_text(
             "hosts: mymachines mdns_minimal [NOTFOUND=return] resolve [!UNAVAIL=return] files\n")

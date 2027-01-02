@@ -29,9 +29,7 @@ used, what is open to the network and which outside code is fetched.
 - **Setup steps** (`sudo fabric-setup`, `./install.sh`) run explicitly by the
   user.
 - **Package hooks and one boot service** run as root without a prompt:
-  `80-fabric-initcpio.hook` runs `fabric-initcpio-sync --refresh` after an
-  update of Fabric's initcpio hooks, which rewrites the hooks already placed in
-  `/etc/initcpio` and then runs `mkinitcpio -P`; `80-fabric-plugins.hook`
+  `80-fabric-plugins.hook`
   writes a time stamp to `/var/lib/fabric`; `fabric-hardware.service` runs
   `fabric-hardware --write` at boot.
 

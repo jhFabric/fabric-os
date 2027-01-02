@@ -11,7 +11,6 @@ them and needs no root; `fabric-setup --help` names them.
 | `greeter` | yes | another display manager is enabled, or greetd has a configuration of its own |
 | `autologin` | only with `--autologin USER` | the disk is not encrypted, or several people have an account |
 | `splash` | yes | no `encrypt` hook, `sd-encrypt`, a boot loader other than systemd-boot, another Plymouth theme |
-| `numlock` | on a desktop machine | no `encrypt` hook |
 | `firewall` | yes | firewalld, nftables or iptables is enabled |
 | `network` | no | NetworkManager has another `dns=`, openresolv, a `resolv.conf` written by hand |
 | `power` | yes | tlp, tuned or auto-cpufreq is enabled |

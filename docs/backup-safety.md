@@ -3,8 +3,7 @@
 An explicit setup can change the login configuration, services, resolver,
 firewall, package policy and boot images. Test in a disposable VM first.
 `fabric-setup status` names conflicts, `fabric-setup revert` undoes a module
-([host modules](host-modules.md)). A package upgrade can
-also refresh a previously enabled initcpio hook.
+([host modules](host-modules.md)).
 
 For configuration files replaced by Fabric, the internal
 `/usr/lib/fabric/fabric-host-files` helper preserves the first adjacent

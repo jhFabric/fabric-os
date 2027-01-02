@@ -328,23 +328,6 @@ hl.config({
 ---- INPUT ----
 ---------------
 
--- Num lock on at login on a desktop chassis, whose keyboard usually has a
--- number pad; off on a laptop and anything else. Menu › Setup › Control ›
--- Keyboard › Num lock overrides it (fabric-numlock writes
--- ~/.config/fabric/hypr/numlock.lua). The boot's password prompt follows the
--- same rule (initcpio hook fabric-numlock).
-local numlock_desktop = false
-do
-  local f = io.open("/sys/class/dmi/id/chassis_type")
-  if f then
-    local t = tonumber(f:read("l") or "")
-    f:close()
-    for _, d in ipairs({ 3, 4, 5, 6, 7, 13, 15, 16, 17, 23, 24, 35, 36 }) do
-      if t == d then numlock_desktop = true end
-    end
-  end
-end
-
 -- The machine's keyboard layout (localectl, /etc/vconsole.conf). German without
 -- a variant gets the one with a single dead key. "us" without any setting. The
 -- login screen reads the same file (share/greetd/hyprland.lua).
@@ -369,7 +352,6 @@ end
 
 hl.config({
     input = {
-        numlock_by_default = numlock_desktop,
         kb_layout  = kb_layout,
         kb_variant = kb_variant,
         kb_model   = "",
@@ -1073,13 +1055,12 @@ hl.window_rule({
 ---- SET FROM THE MENU ----
 ---------------------------
 
--- Menu › Setup writes its choices (keyboard layout, num lock, colour theme,
--- cursor) to
+-- Menu › Setup writes its choices (keyboard layout, colour theme, cursor) to
 -- ~/.config/fabric/hypr/<name>.lua; they come after the defaults above and
 -- before user.lua, so the user's own file still has the last word.
 do
   local dir = os.getenv("HOME") .. "/.config/fabric/hypr/"
-  for _, name in ipairs({ "keyboard", "numlock", "theme", "cursor" }) do
+  for _, name in ipairs({ "keyboard", "theme", "cursor" }) do
     layer(dir .. name .. ".lua")
   end
 end

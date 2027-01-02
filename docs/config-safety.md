@@ -120,7 +120,7 @@ QML parse errors are reported by Qt with the source path. Each menu guard
 runs with a separate syntax context and a bounded runtime.
 
 Hyprland reads scales and the keybinding overrides during registration.
-It then loads keyboard, numlock, theme, cursor, generated plugin bindings,
+It then loads keyboard, theme, cursor, generated plugin bindings,
 personal user.lua, remaining custom bindings, display mode and saved
 scales in the established order. Each optional file is protected. Failures
 leave later layers eligible to load. Personal modules inside user.lua are
