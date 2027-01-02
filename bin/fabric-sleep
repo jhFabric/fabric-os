@@ -7,7 +7,7 @@ import sys
 
 base = Path(__file__).resolve().parents[1] / "share"
 sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
-from fabric_session import Failure, confirmed_lock, ipc, main, run
+from fabric_session import Failure, confirmed_lock, ipc, main, replaced_shell_lock, run
 
 if sys.argv[1:2] in (["-h"], ["--help"]):
     print(__doc__.strip())
@@ -36,7 +36,12 @@ def sleep(action=""):
     ready = runtime/"fabric-sleep-ready"
     if not pid.isdecimal() or pid == "0" or not watched(ready, pid):
         raise Failure("sleep monitor unavailable", 75)
-    confirmed_lock(sleep=True, budget=6)
+    try:
+        confirmed_lock(sleep=True, budget=6)
+    except Failure as e:
+        if e.code != 124:
+            raise
+        replaced_shell_lock()
     if not watched(ready, pid) or run("systemctl", "--user", "show", "-p", "MainPID", "--value",
                                        "fabric-lock-on-sleep.service") != pid:
         raise Failure("sleep monitor changed", 75)

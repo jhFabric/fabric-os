@@ -286,6 +286,20 @@ def confirmed_lock(sleep=False, budget=4):
         raise Failure("screen coverage unconfirmed", 75)
 
 
+def replaced_shell_lock(budget=15):
+    """For sleep with a shell that gave no answer: replace it if it hangs, then
+    wait until the one that runs now holds the lock and the sleep guard."""
+    request_lock()
+    deadline = time.monotonic() + budget
+    while True:
+        try:
+            return confirmed_lock(sleep=True)
+        except Failure:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(.2)
+
+
 def diagnose():
     from pathlib import Path
     if not os.environ.get("XDG_RUNTIME_DIR"):

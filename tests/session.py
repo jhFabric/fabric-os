@@ -314,6 +314,34 @@ esac""")
         self.assertEqual(p.returncode, 1)
         self.assertNotIn("PRIVATE_REFUSAL", p.stdout + p.stderr)
 
+    def test_sleep_replaces_only_a_silent_shell(self):
+        self.power()
+        for code, replaced in ((124, 1), (75, 0), (69, 0)):
+            names = command("fabric-sleep")
+            (self.d/"slept").unlink(missing_ok=True)
+            (self.d/"fabric-sleep-ready").write_text("17")
+            with mock.patch.dict(os.environ, self.env), \
+                    mock.patch.dict(names, confirmed_lock=mock.Mock(side_effect=fabric_session.Failure("x", code)),
+                                    replaced_shell_lock=mock.Mock(), ipc=lambda *a: "secure"):
+                if replaced:
+                    names["sleep"]("suspend")
+                else:
+                    self.assertRaises(fabric_session.Failure, names["sleep"], "suspend")
+                self.assertEqual(names["replaced_shell_lock"].call_count, replaced, code)
+            self.assertEqual((self.d/"slept").exists(), bool(replaced), code)
+
+    def test_a_replaced_shell_must_confirm(self):
+        late = [fabric_session.Failure("starting", 69)] * 3
+        for answers, budget, ok in ((late + [None], 15, True), (late * 9, 2, False)):
+            with mock.patch.object(fabric_session, "time", Clock()), \
+                    mock.patch.object(fabric_session, "request_lock") as request, \
+                    mock.patch.object(fabric_session, "confirmed_lock", side_effect=answers + late * 9):
+                if ok:
+                    fabric_session.replaced_shell_lock(budget)
+                else:
+                    self.assertRaises(fabric_session.Failure, fabric_session.replaced_shell_lock, budget)
+                request.assert_called_once_with()
+
     def confirmation(self, at, sleep=False, budget=4, stall=0):
         """confirmed_lock against a compositor that confirms at a virtual time.
 

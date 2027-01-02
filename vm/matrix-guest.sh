@@ -171,6 +171,12 @@ hung_suspend() {   # the same with a shell that no longer answers
   date +%s >"$M/slept"
   systemd-run --user --collect -q -p "StandardError=truncate:$M/sleep.out" fabric-sleep suspend
 }
+hung_outside() {   # the same past Fabric: nothing can lock in time
+  sleep 31; session; lock_is unlocked || { bad "not unlocked before the outside suspend"; return; }
+  kill -STOP "$(shell_pid)"; date +%s >"$M/slept"; : >"$M/sleep.out"
+  sudo systemd-run --collect -q systemctl suspend -i
+}
+locked_soon() { session; check "locked within 20 s after $*" wait_for 20 lock_is secure; }
 resumed() {
   session
   journalctl -k --since "@$(cat "$M/slept")" -o cat | grep -q 'PM: suspend entry' && ok "suspend $1 happened" || bad "suspend $1: $(cat "$M/sleep.out")"

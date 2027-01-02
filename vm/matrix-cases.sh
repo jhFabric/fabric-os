@@ -35,6 +35,11 @@ case_fresh() {
   stage resumed hung
   ctl type "$PASS"; ctl key ret; sleep 4
   stage unlocked wake with a hung shell
+  stage hung_outside; sleep 15
+  ctl cmd system_wakeup; sleep 4
+  stage locked_soon a wake past Fabric; stage resumed outside
+  ctl type "$PASS"; ctl key ret; sleep 4
+  stage unlocked a wake past Fabric
   stage remove; reboot || { note "FAIL - reboot after the removal"; return; }
   stage gone; stage entry_kept
   stage again; reboot || { note "FAIL - reboot after installing again"; return; }

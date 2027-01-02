@@ -187,7 +187,7 @@ asks for the state every 50 ms until the compositor has confirmed it and
 reads the state once more. It does not rely on the confirmation signal, which
 is lost when it comes before the subscription.
 Only the final secure reply with the authentication guard held allows
-systemctl. The guard
+systemctl. A shell that gives no answer is replaced first, as for the lock key. The guard
 invalidates outstanding password and fingerprint attempts. Resume enables
 new attempts. If the watcher disappears, a delayed check requires both
 an idle request lock and logind reporting no transition before restoring
@@ -213,9 +213,11 @@ PID than the service's is void.
 direct third-party power calls can bypass Fabric's gate. Logind can proceed
 at its deadline even with the descriptor open. If the watcher dies the
 descriptor closes immediately. External sleep may therefore resume unlocked.
-With a hung or absent shell, the desktop stays open after wake for as long as
-the shell is hung or absent. A shell started later locks only if a recovery
-marker exists; the external sleep alone does not create one.
+With a hung shell the desktop is open after the wake until the watcher has
+[replaced the shell](#a-lock-request-while-the-shell-hangs), a few seconds; then it
+is locked. `loginctl lock-session` does the same. With an absent shell it stays open
+until one starts, and that one locks only if a recovery marker exists; the external
+sleep alone does not create one.
 `fabric-doctor --session` reports the unconfirmed sleep as
 `fabric-sleep-unconfirmed`. The lid binding requests confirmed lock before
 panel power-off. Idle requests a lock independently. Neither overrides

@@ -8,7 +8,7 @@ from gi.repository import Gio, GLib
 
 base = Path(__file__).resolve().parents[1] / "share"
 sys.path.insert(0, str(base / ("fabric/python" if (base / "fabric/python").is_dir() else "python")))
-from fabric_session import Failure, confirmed_lock, ipc
+from fabric_session import Failure, confirmed_lock, ipc, request_lock
 
 if sys.argv[1:2] in (["-h"], ["--help"]):
     print(__doc__.strip())
@@ -58,11 +58,21 @@ def cover(sleep, limit):
             time.sleep(.2)
 
 
+def lock_or_replace(lock):
+    """Without an answer the shell may hang: request_lock replaces it then."""
+    try:
+        lock()
+    except Failure as e:
+        if e.code != 124:
+            raise
+        request_lock()
+
+
 def signal(connection, sender, path, interface, member, args):
     global fd
     try:
         if member == "Lock":
-            cover(False, 4)
+            lock_or_replace(lambda: cover(False, 4))
         elif args.unpack()[0]:
             ready.unlink(missing_ok=True)
             cover(True, budget)
@@ -75,7 +85,7 @@ def signal(connection, sender, path, interface, member, args):
             acquire()
             if failed.exists():
                 try:
-                    confirmed_lock()
+                    lock_or_replace(confirmed_lock)
                 except Failure:
                     print("resume lock unavailable", file=sys.stderr)
             try:
