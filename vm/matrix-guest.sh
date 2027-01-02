@@ -474,6 +474,10 @@ each_plugin() {   # off and on again, one at a time, then all at once
   layer fabric-bar && lock_is unlocked && [[ $(shell_pid) == "$before" && -z $(shell_errors) ]] && ok "all off: the same shell still works" || bad "all off: $(shell_errors | head -3)"
   for id in "${ids[@]}"; do fabric-plugin enable "$id" >/dev/null; done; sleep 2
 }
+apps() {   # open|closed after WHAT
+  session; sleep 1; local is=closed; if layer fabric-menu; then is=open; fi
+  [[ $is == "$1" ]] && ok "the apps are $1 after ${*:2}" || bad "the apps are $is after ${*:2}"
+}
 ms() { echo $(($(date +%s%N) / 1000000)); }
 times() {   # from the request until the compositor has the surface
   session

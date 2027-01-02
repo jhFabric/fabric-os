@@ -63,7 +63,11 @@ case_noplugins() {
 # Every plugin off and on, a plugin for another API, and screens that come and go.
 case_plugins() {
   stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot"; return; }
-  stage desktop; stage times; stage each_plugin; stage other_api
+  stage desktop
+  ctl key meta_l; stage apps open tapping META
+  ctl key meta_l; stage apps closed tapping it again
+  ctl key meta_l-j; stage apps closed META with another key
+  stage times; stage each_plugin; stage other_api
   stage screens unlocked; stage lock_now; stage screens secure
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked with changing screens
 }

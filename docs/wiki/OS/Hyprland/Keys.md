@@ -5,6 +5,7 @@ loaded, with its description, so the list below is only the start.
 
 | Key | What it does |
 |---|---|
+| META, tapped alone | Apps |
 | META+SPACE | Menu (type to search apps, commands and menu entries) |
 | META+ESCAPE / power key | System menu: lock, suspend, log out, reboot, shut down |
 | META+RETURN | Terminal |

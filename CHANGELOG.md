@@ -7,6 +7,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 ## Unreleased
 
 ### Added
+- Tapping META alone opens the apps. Until now the key was described but not bound.
 - `docs/internals/` describes how the shell, menu, keys, clipboard, screens, themes,
   boot, security and the profile repository work.
 - `fabric-doctor` checks the plugins (broken ones, missing requirements, services

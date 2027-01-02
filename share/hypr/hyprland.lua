@@ -571,8 +571,10 @@ hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd([[uwsm app -- "$(xdg-mime que
 -- File manager (META+E), Pad (META+SHIFT+W), calculator (META+R) and the
 -- other app keys come with their plugins' hypr files (ADR 0010).
 
--- Fabric OS menu: META+SPACE the menu (tapping META alone opens the apps:
--- Fabric-Userspace-Jonas), META+ESCAPE and the power key On/Off.
+-- Fabric OS menu: META+SPACE the menu, META+ESCAPE and the power key On/Off.
+-- Tapping META alone opens the apps: on release, so META with another key
+-- stays what it is.
+hl.bind("SUPER + Super_L", menu_key("apps"), { release = true, description = "Apps (tap META)" })
 hl.bind(mainMod .. " + SPACE", menu_key("root"), { description = "Menu" })
 hl.bind(mainMod .. " + ESCAPE", menu_key("onoff"), { description = "On/Off menu" })
 -- The power key opens the same menu (logind ignores the key: defaults/logind),
