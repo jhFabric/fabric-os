@@ -1,6 +1,6 @@
 # ADR 0018 — The login screen is a package of its own
 
-Status: accepted (Jonas, 2026-12-26)
+Status: accepted (Jonas, 2026-12-26, changed 2027-01-02)
 
 ## Context
 
@@ -12,16 +12,15 @@ update: after a logout nobody could sign in.
 ## Decision
 
 `fabric-greeter` holds the login screen, its Hyprland config and the greetd
-config that `fabric-setup` installs, and depends on greetd. It goes in two
-steps:
+config that `fabric-setup` installs, and depends on greetd. `fabric-os` depends
+on `fabric-greeter`, for good: the update that moved the files installed it on
+every machine, and no later update can take it away. Where another display
+manager signs people in, `fabric-setup` leaves that one in place and the
+package stays unused.
 
-1. `fabric-os` depends on `fabric-greeter`. The update that moves the files
-   installs the new package in the same transaction, on every machine.
-2. When `fabric-setup` can set up a machine that keeps another display
-   manager, the dependency becomes optional. pacman keeps an installed package
-   when a dependency on it turns optional, so machines that have it stay as
-   they are. The update to step 2 must check that greetd's configured login
-   screen is still installed, for machines that skipped step 1.
+Changed 2027-01-02 (Jonas): a second step was to make the dependency optional.
+It would have saved two small packages beside another display manager, and a
+machine without the package would have had no login screen after a logout.
 
 ## Consequences
 

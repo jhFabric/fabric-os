@@ -30,5 +30,5 @@ plain files in `/var/lib/fabric/setup`.
 The logind files and sudo rules left the package for the modules `power`,
 `splash` and `snapshots`. Its upgrade script hands them over once, the one case
 in which an update writes to `/etc`: otherwise the power key would switch
-machines off after an update. `fabric-os` still depends on `fabric-greeter`
-until every machine has it (ADR 0018). Printing stays in `services` until plugins can name their units.
+machines off after an update. `fabric-os` depends on `fabric-greeter`
+(ADR 0018). Printing stays in `services` until plugins can name their units.
