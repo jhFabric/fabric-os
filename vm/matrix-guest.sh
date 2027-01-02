@@ -304,7 +304,7 @@ kept() {
   sha256sum -c --quiet "$M/mine" && ok "the user's files are untouched" || bad "the user's files changed"
   # Fabric's line may have come in below what the user wrote, once.
   cmp -n "$(stat -c %s "$M/bashrc")" "$M/bashrc" ~/.bashrc && [[ $(grep -cF '/usr/share/fabric/bash/bashrc  # Fabric OS' ~/.bashrc) == 1 ]] &&
-    ok "the user's ~/.bashrc stays, with Fabric's line" || bad "~/.bashrc"
+    ok "the user's .bashrc stays, with Fabric's line" || bad "the user's .bashrc"
   [[ -L ~/.config/fabric/bar.json ]] && ok "the link into the profile stays" || bad "the link is gone"
   fabric-plugin on reminders && bad "a switched-off plugin is on again" || ok "a switched-off plugin stays off"
   check "fabric-config check" fabric-config check
