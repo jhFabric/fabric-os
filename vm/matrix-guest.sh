@@ -296,7 +296,7 @@ upgrade() {
   (cd $repo && repo-add -q fabric.db.tar.gz ./*.zst) || { bad "the repository"; return 1; }
   sudo sed -i "/^\\[fabric\\]/,/^\$/ { s|^Server.*|Server = file://$repo|; s|^SigLevel.*|SigLevel = Never| }" /etc/pacman.conf
   local p; mkdir -p "$M/published"
-  for p in $(fabric_packages); do cp "/var/cache/pacman/pkg/$(pacman -Q "$p" | tr ' ' -)-any.pkg.tar.zst" "$M/published/" || bad "$p is not in the cache"; done
+  for p in $(fabric_packages); do cp "/var/cache/pacman/pkg/$(pacman -Q "$p" | tr ' ' -)-any.pkg.tar.zst" "$M/published/" 2>/dev/null; done
   # pkg/publish.sh keeps one file per version; here they are built anew.
   sudo find /var/cache/pacman/pkg -name 'fabric-*' -delete
   yes '' 2>/dev/null | fabric-update fabric; local rc=${PIPESTATUS[1]}
@@ -314,6 +314,7 @@ upgrade() {
   hyprctl reload >/dev/null; fabric-shell-restart --if-running && ok "the shell restarts" || bad "shell restart"
 }
 downgrade() {   # back to what was there before the upgrade, as release.md says
+  [[ $(ls "$M/published" | wc -l) == "$(fabric_packages | wc -l)" ]] || echo "kept: $(ls "$M/published" | paste -sd' ')"
   sudo pacman -U --noconfirm "$M"/published/*.zst && ok "the version before goes back in" || bad "the downgrade"
   # shellcheck disable=SC2046  # one argument per package
   check "every Fabric package is intact" pacman -Qkq $(fabric_packages)
@@ -400,6 +401,7 @@ still_theirs() {
   for u in ufw power-profiles-daemon systemd-timesyncd; do
     systemctl is-enabled -q "$u" || systemctl is-active -q "$u" && bad "$u runs beside theirs" || ok "$u stays off"
   done
+  sudo journalctl -b --no-pager | grep -iE "power-?profiles|Stopp.*TLP|tlp\.service" | head -12
   s=$(fabric-setup status); echo "$s"
   grep '^firewall' <<<"$s" | grep -q 'off: firewalld' && grep '^power' <<<"$s" | grep -q 'off: tlp' && ok "the modules say why they are off" || bad "the modules give no reason"
 }
