@@ -141,6 +141,7 @@ BarButton {
               anchors.fill: parent
               source: root.player ? root.player.trackArtUrl : ""
               fillMode: Image.PreserveAspectCrop
+              sourceSize: Qt.size(Math.round(72 * Screen.devicePixelRatio), Math.round(72 * Screen.devicePixelRatio))
               asynchronous: true
               visible: status === Image.Ready
             }
