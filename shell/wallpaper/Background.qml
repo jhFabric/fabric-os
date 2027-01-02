@@ -55,7 +55,9 @@ PanelWindow {
     fillMode: Image.PreserveAspectCrop
     asynchronous: true
     smooth: true
-    cache: false
+    // Shared: screens of one size hold one decoded picture, not one each.
+    // Qt drops it when no slot shows it any more.
+    cache: true
     sourceSize: win.decodeSize
     opacity: this === win.shown ? 1 : 0
     onStatusChanged: win.ready(this)

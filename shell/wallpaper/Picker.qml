@@ -130,7 +130,7 @@ PanelWindow {
             x: -win.skew * frame.height / 2
             width: frame.width + win.skew * frame.height
             height: frame.height
-            source: card.near ? "file://" + card.modelData : ""
+            source: win.visible && card.near ? "file://" + card.modelData : ""   // nothing kept while closed
             sourceSize.height: win.bigH * (win.screen ? win.screen.devicePixelRatio : 1)
             fillMode: Image.PreserveAspectCrop
             asynchronous: true

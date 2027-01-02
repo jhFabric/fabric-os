@@ -22,4 +22,8 @@ for request in "$marker" "$marker".*; do
   export FABRIC_RECOVER_LOCK=1
   rm -f -- "$request" || true
 done
+# Quickshell's allocator (jemalloc) keeps an arena per few threads and backs each
+# with 2 MB pages that it hardly fills: about 100 MB with two screens. A value
+# set in the session wins.
+export MALLOC_CONF=${MALLOC_CONF-thp:never,narenas:2}
 exec qs -n -c fabric

@@ -134,6 +134,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - META+SHIFT+D is push-to-talk like META+D; the longer dictation it started
   and stopped is the launcher command *Voxtype Speech to Phrase*.
 - META+SHIFT+Q closes every window; META+SHIFT+DELETE no longer does.
+- The shell needs less memory: screens of one size share one decoded wallpaper, the
+  closed wallpaper picker keeps no pictures, album covers load at the size shown, and
+  the allocator keeps fewer and smaller reserves.
 - The desktop background keeps one picture per screen in memory instead of
   two; the picture before the last change is released after the fade.
 - The bar's indicators ask for their states once for all screens instead of
