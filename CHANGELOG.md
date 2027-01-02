@@ -77,6 +77,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- `fabric-setup` sets pacman's colours and the Pac-Man progress bar again, in the module
+  `repo`; switching it off takes them back.
 - A plugin can bring accounts for *Menu › Setup › Accounts* (`accounts` in
   `plugin.json`). The AI labs belong to Agents now and go with it when it is off.
   The streaming services are described in the plugin's `plugin.json`.

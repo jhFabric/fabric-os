@@ -13,7 +13,8 @@
 #                                    modules (every other command does it first)
 #
 # Modules:
-#   repo       pacman: the signed [fabric] repository
+#   repo       pacman: the signed [fabric] repository, colours and the Pac-Man
+#              progress bar
 #   testing    pacman: [fabric-testing] first, every new state of Fabric OS
 #              before it is released
 #   greeter    greetd with Fabric's login screen, start into the desktop
@@ -182,6 +183,31 @@ conflict_repo() { :; }
 suggest_repo() { true; }
 old_repo() { grep -qx '\[fabric\]' "$ETC/pacman.conf" 2>/dev/null; }
 adopt_repo() { :; }
+pacman_look() {   # on|off: Color and ILoveCandy in [options]; off takes back only what on did
+  local conf=$ETC/pacman.conf color candy
+  if [[ $1 == on ]]; then
+    color=$(awk '/^\[/ { o = ($0 == "[options]") } o && /^Color[[:space:]]*$/ { print "there"; exit }
+                 o && /^#Color[[:space:]]*$/ { c = 1 } END { if (c) print "commented" }' "$conf" | head -1)
+    candy=$(awk '/^\[/ { o = ($0 == "[options]") } o && /^ILoveCandy[[:space:]]*$/ { print "there"; exit }' "$conf")
+    [[ $color != there || $candy != there ]] || return 0
+    [[ $color == there ]] || note values/color "${color:-absent}"
+    [[ $candy == there ]] || note values/candy absent
+  else
+    color=$(noted values/color) candy=$(noted values/candy)
+    [[ -n $color$candy ]] || return 0
+  fi
+  awk -v way="$1" -v color="$color" -v candy="$candy" '
+    /^\[/ { o = ($0 == "[options]") }
+    way == "on" && o && color == "commented" && !done && /^#Color[[:space:]]*$/ { $0 = "Color"; done = 1 }
+    way == "on" && $0 == "[options]" && color == "" { print; $0 = "Color" }
+    way == "off" && o && candy == "absent" && /^ILoveCandy[[:space:]]*$/ { next }
+    way == "off" && o && color == "absent" && /^Color[[:space:]]*$/ { next }
+    way == "off" && o && color == "commented" && /^Color[[:space:]]*$/ { $0 = "#Color" }
+    { print }
+    way == "on" && o && candy == "" && !sweet && /^Color[[:space:]]*$/ { print "ILoveCandy"; sweet = 1 }' "$conf" >"$tmp"
+  "$files" put "$tmp" "$conf"
+  echo "  $conf: Color, ILoveCandy $1"
+}
 on_repo() {
   # CI builds Fabric OS and its plugins from main and publishes a signed
   # repository as the GitHub release "repo" (ADR 0009). The signing key ships
@@ -200,6 +226,7 @@ on_repo() {
     "$files" put "$tmp" "$conf"
     echo "  $conf: [fabric]"
   fi
+  pacman_look on
   # Without its database every pacman -S fails. The helper fetches only that
   # one, never core or extra (a partial upgrade), names a problem in one line
   # and setup goes on; the next run tries again.
@@ -219,6 +246,7 @@ off_repo() {
   # Both repositories are signed with the key that goes.
   if is_on testing; then switch_off testing; M=repo; fi
   drop_section fabric
+  pacman_look off
   fpr=$(<"$SHARE/keys/repo.fingerprint")
   pacman-key --delete "$fpr" &>/dev/null && echo "  pacman keyring: key $fpr removed" || true
 }

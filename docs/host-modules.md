@@ -6,7 +6,7 @@ them and needs no root; `fabric-setup --help` names them.
 
 | Module | A first run takes it | It is refused when |
 |---|---|---|
-| `repo` | yes | never |
+| `repo` (also `Color` and `ILoveCandy` in `pacman.conf`) | yes | never |
 | `testing` | no | the module `repo` is off |
 | `greeter` | yes | another display manager is enabled, or greetd has a configuration of its own |
 | `autologin` | only with `--autologin USER` | the disk is not encrypted, or several people have an account |

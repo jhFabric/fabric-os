@@ -72,6 +72,22 @@ UNITS = {"greetd.service": "disabled", "systemd-resolved.service": "disabled",
          "fabric-hardware.service": "disabled",
          "power-profiles-daemon.service": "disabled", "fstrim.timer": "enabled"}
 
+# pacman's colours and progress bar: set once, and back to the byte.
+for start in ("#Color\n", "", "Color\n", "Color\nILoveCandy\n", "#Color\nILoveCandy\n"):
+    with repo.setup_case("look") as case:
+        prepare(case, {})
+        text = case.conf.read_text().replace("Color\nILoveCandy\n", start).replace("[core]\n", "[core]\n#Color\n")
+        case.conf.write_text(text)
+        for _ in range(2):
+            setup(case, "apply", "repo")
+            assert case.result.returncode == 0, repo.output(case)
+            options, rest = case.conf.read_text().split("[core]", 1)
+            assert [options.splitlines().count(w) for w in ("Color", "ILoveCandy", "#Color")] == [1, 1, 0], (start, options)
+            assert rest.startswith("\n#Color\n"), rest
+        setup(case, "revert", "repo")
+        assert case.conf.read_text() == text, (start, case.conf.read_text())
+print("ok - pacman: colours and progress bar, and the file as it was")
+
 with repo.setup_case("round") as case:
     prepare(case, UNITS)
     before = state(case)

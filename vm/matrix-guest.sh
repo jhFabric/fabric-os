@@ -123,6 +123,7 @@ desktop() {
 }
 defaults() {   # what the first login set up, without a question
   session
+  [[ $(grep -cxE 'Color|ILoveCandy' /etc/pacman.conf) == 2 ]] && ok "pacman's colours and progress bar" || bad "pacman's look"
   check "the keyring" wait_for 20 test -s ~/.local/share/keyrings/default
   [[ $(gsettings get org.gnome.desktop.interface icon-theme) == *Yaru* ]] && ok "icon theme" || bad "icon theme"
   [[ $(gsettings get org.gnome.desktop.sound event-sounds) == false ]] && ok "no system sounds" || bad "system sounds"
