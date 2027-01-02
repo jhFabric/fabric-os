@@ -17,6 +17,8 @@
 # pacman and Flatpak show what changes; AUR packages go through fabric-yay,
 # which checks their build files (fabric-aur-check) and asks only for sudo.
 #
+# A download that breaks off is tried again, twice at most; finished files are kept.
+#
 # The Arch repositories come first and stop the update when they fail. A
 # failed AUR package (a checksum that does not match, a build that breaks)
 # or Flatpak does not: the steps after it still run, and the end names what
@@ -28,6 +30,25 @@ snapshot() {
   echo "==> Snapshot of /"
   fabric-snapshot pre-update || echo -e "\e[33mContinuing without a snapshot.\e[0m"
   echo
+}
+
+# Runs pacman (or yay for the repositories), again after a failed download. Any
+# other failure, and a "no", ends it at once. libalpm names the reason in
+# brackets, in the user's language. Questions go to stderr, so that stays visible.
+downloading() {
+  local said rc pause reason reasons=""
+  for reason in "failed to retrieve some files" "download library error"; do
+    reasons+="($(TEXTDOMAINDIR=/usr/share/locale gettext libalpm "$reason" 2>/dev/null || printf %s "$reason"))"$'\n'
+  done
+  said=$(mktemp) || return
+  for pause in 5 20 ""; do
+    { "$@" 2>&1 >&3 | tee "$said" >&2; rc=${PIPESTATUS[0]}; } 3>&1
+    [[ $rc != 0 && -n $pause ]] && grep -qF "${reasons%$'\n'}" "$said" || break
+    echo; echo -e "\e[33mA download failed. Next try in $pause seconds (Ctrl+C stops).\e[0m"
+    sleep "$pause" || break
+  done
+  rm -f "$said"
+  return "$rc"
 }
 
 # Quickshell must match the installed Qt; Arch does not always rebuild it
@@ -84,12 +105,12 @@ case ${1:-all} in
     snapshot
     echo "==> Arch repositories"
     if command -v yay >/dev/null; then
-      fabric-yay -Syu --repo || exit
+      downloading fabric-yay -Syu --repo || exit
       echo; echo "==> AUR"
       # The AUR updates still open after a failed run are the ones that failed.
       fabric-yay -Sua || failed+=("AUR $(yay -Qua 2>/dev/null | awk '{ print $1 }' | paste -sd' ' || true)")
     else
-      sudo pacman -Syu --noconfirm || exit
+      downloading sudo pacman -Syu --noconfirm || exit
     fi
     if command -v flatpak >/dev/null; then
       echo; echo "==> Flatpak"
@@ -102,7 +123,7 @@ case ${1:-all} in
   pacman)
     snapshot
     echo "==> Arch repositories"
-    sudo pacman -Syu || exit
+    downloading sudo pacman -Syu || exit
     quickshell || failed+=("Quickshell")
     fabric_applied
     kernel_note
@@ -117,7 +138,7 @@ case ${1:-all} in
     grep -q '^[[:space:]]*\[fabric\]' "$conf" || fab_die "[fabric] is not in /etc/pacman.conf: run sudo fabric-setup"
     snapshot
     echo "==> Fabric OS"
-    sudo pacman -Syu --config "$conf" ||
+    downloading sudo pacman -Syu --config "$conf" ||
       fab_die "Not updated. If a package is missing above, the new version needs it from Arch: use Update › All."
     fabric_applied
     summary ;;

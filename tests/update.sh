@@ -24,7 +24,27 @@ rm "$T/log"; touch "$T/fail"
 bin/fabric-update fabric >/dev/null 2>"$T/err" && fail "a failed update exits 0"
 grep -q 'Update › All' "$T/err" || fail "hint"
 grep -q adopt "$T/log" && fail "went on after a failure"
+# A failed download is tried again twice, anything else is not.
+printf '#!/bin/sh\necho "$1" >>"$T/slept"\n' >"$T/bin/sleep"
+cat >"$T/bin/sudo" <<'S'
+#!/bin/bash
+echo x >>"$T/tries"; n=$(wc -l <"$T/tries"); printf 'Proceed? ' >&2; echo progress
+[[ $n -lt $(<"$T/works") ]] || { echo r3 >"$T/version"; exit 0; }
+echo "error: failed to commit transaction ($(<"$T/why"))" >&2; exit 1
+S
+chmod +x "$T/bin/sleep"; export LC_ALL=C.UTF-8
+tries() {   # WHY WORKS_AT EXIT TRIES
+  rm -f "$T/tries" "$T/slept"; echo "$1" >"$T/why"; echo "$2" >"$T/works"
+  local rc=0; bin/fabric-update fabric >"$T/out" 2>"$T/err" || rc=1
+  [[ $rc == "$3" && $(wc -l <"$T/tries") == "$4" ]] || fail "$1, works at try $2: exit $rc after $(wc -l <"$T/tries") tries"
+  grep -q 'Proceed?' "$T/err" && grep -q progress "$T/out" || fail "pacman's output"
+}
+tries "failed to retrieve some files" 2 0 2
+tries "failed to retrieve some files" 3 0 3; [[ $(paste -sd' ' "$T/slept") == "5 20" ]] || fail "pauses"
+tries "failed to retrieve some files" 9 1 3
+tries "download library error" 2 0 2
+tries "conflicting files" 2 1 1
 sed -i '/fabric/d' "$FABRIC_PACMAN_CONF"; rm "$T/log"
 bin/fabric-update fabric >/dev/null 2>&1 && fail "without [fabric]"
 [[ ! -e $T/log ]] || fail "snapshot without [fabric]"
-echo "fabric-only update: ok"
+echo "fabric-only update and retries: ok"

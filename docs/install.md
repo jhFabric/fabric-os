@@ -62,6 +62,7 @@ What an update may change is fixed in the
   `fabric-config check`; renamed rows, commands and keys are followed.
 - `CHANGELOG.md` beside this page names the changes.
 
+A failed download is tried again, twice at most.
 Before each update `fabric-update` makes a snapshot where snapper is set up.
 A single package goes back with `sudo pacman -U /var/cache/pacman/pkg/NAME`.
 

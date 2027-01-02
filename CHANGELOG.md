@@ -78,6 +78,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- `fabric-update` tries a failed download again, twice at most.
 - *Suspend* is called *Sleep* in the menu and the launcher, and sits directly in On/Off.
 - A hanging fingerprint reader no longer holds up the shutdown for 90 seconds:
   `fprintd` gets 5 seconds to stop.
