@@ -102,9 +102,10 @@ VM user's password in `FABRIC_VM_PASSWORD`.
 
 `vm/matrix.sh` tests whole machines without a window: `prepare` installs a fresh
 Arch once, then each case works on a copy of it. The cases are a fresh machine
-with lock, suspend and removal, beside KDE, GNOME and somebody's own Hyprland,
-without plugins, two users, the upgrade from `[fabric]`, and the move from an old
-version. All eight take about 15 minutes; `vm/matrix.sh list` names them, `vm/matrix.sh kde` runs one.
+with lock, suspend, removal and a second installation, beside KDE, GNOME, somebody's
+own Hyprland and their own services, without plugins and with each one switched off,
+two users, the upgrade from `[fabric]` and back, and the move from an old
+version. All ten take about 20 minutes; `vm/matrix.sh list` names them, `vm/matrix.sh kde` runs one.
 Run it before a release that touches packages, setup, login, lock or sleep.
 
 ## Keybindings

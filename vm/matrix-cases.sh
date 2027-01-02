@@ -31,6 +31,8 @@ case_fresh() {
   done
   stage remove; reboot || { note "FAIL - reboot after the removal"; return; }
   stage gone
+  stage again; reboot || { note "FAIL - reboot after installing again"; return; }
+  stage desktop
 }
 
 # WANTED "COMMAND" "QUERY": the password typed into the desktop's prompt.
@@ -47,6 +49,21 @@ case_noplugins() {
   stage desktop; stage bare
 }
 
+# Every plugin off and on, a plugin for another API, and screens that come and go.
+case_plugins() {
+  stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot"; return; }
+  stage desktop; stage each_plugin; stage other_api
+  stage screens unlocked; stage lock_now; stage screens secure
+  ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked with changing screens
+}
+
+# A power manager, a firewall and a clock of their own stay in charge.
+case_services() {
+  stage their_services; stage install; stage setup --autologin tester; stage still_theirs
+  reboot || { note "FAIL - reboot"; return; }
+  stage desktop; stage still_theirs
+}
+
 # Two people: choices stay personal, the login screen asks.
 case_users() {
   stage install; stage second_user; stage setup; reboot || { note "FAIL - reboot"; return; }
@@ -58,6 +75,8 @@ case_upgrade() {
   stage install published; stage setup --autologin tester; stage profile
   reboot || { note "FAIL - reboot"; return; }
   stage desktop; stage upgrade; stage kept; stage desktop
+  stage downgrade; reboot || { note "FAIL - reboot after the downgrade"; return; }
+  stage desktop; stage kept
 }
 
 # From the oldest version still on a machine, set up by its own fabric-setup.

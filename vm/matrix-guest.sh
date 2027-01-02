@@ -74,7 +74,7 @@ fabric_packages() { pacman -Qq | grep '^fabric-'; }
 # --- packages and setup ---------------------------------------------------------
 install() {   # [core|published|old]: only the system; what [fabric] serves; an older build
   local list=("$M"/pkgs/*.zst)
-  etc >"$M/etc.before"
+  etc >"$M/etc.before"; pacman -Qq >"$M/packages.before"
   case ${1:-} in
     old) list=("$M"/old/*.zst) ;;
     core) list=("$M"/pkgs/fabric-{os,greeter,keyring}-[0-9r]*.zst) ;;
@@ -89,6 +89,8 @@ install() {   # [core|published|old]: only the system; what [fabric] serves; an 
   etc >"$M/etc.packages"
   local foreign; mapfile -t foreign < <(foreign etc.before etc.packages)
   if ((${#foreign[@]})); then bad "the packages changed: ${foreign[*]}"; else ok "the packages change no setting"; fi
+  local tools; tools=$(comm -13 "$M/packages.before" <(pacman -Qq) | grep -xE 'gcc|make|cmake|ninja|clang|rust|go|base-devel|yay|paru' | paste -sd' ')
+  [[ -z $tools ]] && ok "no compiler, no AUR helper" || bad "came along: $tools"
 }
 # shellcheck disable=SC2120  # the caller is the dispatcher at the end
 setup() {   # [--autologin USER]
@@ -293,6 +295,8 @@ upgrade() {
   command install -d -m755 $repo; command install -m644 "$M"/pkgs/*.zst $repo
   (cd $repo && repo-add -q fabric.db.tar.gz ./*.zst) || { bad "the repository"; return 1; }
   sudo sed -i "/^\\[fabric\\]/,/^\$/ { s|^Server.*|Server = file://$repo|; s|^SigLevel.*|SigLevel = Never| }" /etc/pacman.conf
+  local p; mkdir -p "$M/published"
+  for p in $(fabric_packages); do cp "/var/cache/pacman/pkg/$(pacman -Q "$p" | tr ' ' -)-any.pkg.tar.zst" "$M/published/" || bad "$p is not in the cache"; done
   # pkg/publish.sh keeps one file per version; here they are built anew.
   sudo find /var/cache/pacman/pkg -name 'fabric-*' -delete
   yes '' 2>/dev/null | fabric-update fabric; local rc=${PIPESTATUS[1]}
@@ -308,6 +312,11 @@ upgrade() {
   for _ in 1 2; do systemctl --user try-restart fabric-lock-on-sleep.service fabric-crash.service; sleep 3; done
   [[ $(pgrep -u tester -xc journalctl) == 1 ]] && ok "one crash watcher" || bad "crash watchers: $(pgrep -u tester -xc journalctl)"
   hyprctl reload >/dev/null; fabric-shell-restart --if-running && ok "the shell restarts" || bad "shell restart"
+}
+downgrade() {   # back to what was there before the upgrade, as release.md says
+  sudo pacman -U --noconfirm "$M"/published/*.zst && ok "the version before goes back in" || bad "the downgrade"
+  # shellcheck disable=SC2046  # one argument per package
+  check "every Fabric package is intact" pacman -Qkq $(fabric_packages)
 }
 kept() {
   sha256sum -c --quiet "$M/mine" && ok "the user's files are untouched" || bad "the user's files changed"
@@ -377,6 +386,69 @@ still_own() {
   check "Fabric is a session of its own" test -f /usr/share/wayland-sessions/fabric.desktop
 }
 
+# --- somebody's own services ----------------------------------------------------------
+THEIRS=(tlp firewalld chronyd)
+their_services() {
+  sudo systemctl disable --now systemd-timesyncd
+  sudo pacman -Syu --noconfirm --needed tlp firewalld chrony >/dev/null && sudo systemctl enable --now "${THEIRS[@]}" && ok "their services" || bad "their services"
+}
+still_theirs() {
+  local u s
+  for u in "${THEIRS[@]}"; do
+    systemctl is-enabled -q "$u" && systemctl is-active -q "$u" && ok "$u stays on" || bad "$u: $(systemctl is-enabled "$u"), $(systemctl is-active "$u")"
+  done
+  for u in ufw power-profiles-daemon systemd-timesyncd; do
+    systemctl is-enabled -q "$u" || systemctl is-active -q "$u" && bad "$u runs beside theirs" || ok "$u stays off"
+  done
+  s=$(fabric-setup status); echo "$s"
+  grep '^firewall' <<<"$s" | grep -q 'off: firewalld' && grep '^power' <<<"$s" | grep -q 'off: tlp' && ok "the modules say why they are off" || bad "the modules give no reason"
+}
+
+# --- plugins and screens --------------------------------------------------------------
+shell_errors() { journalctl --user -b -u fabric-shell -o cat | grep -E 'ReferenceError|TypeError|is not a type|Failed to load' | sort -u; }
+key_list() { hyprctl binds -j | jq -r '.[] | "\(.modmask) \(.key) \(.keycode) \(.description)"' | sort; }
+each_plugin() {   # off and on again, one at a time, then all at once
+  session
+  local ids id e before; mapfile -t ids < <(fabric-plugin list --json | jq -r 'if type == "array" then .[].id else keys[] end')
+  ((${#ids[@]} > 10)) || { bad "the plugin list: ${ids[*]}"; return; }
+  key_list >"$M/keys.before"; before=$(shell_pid)
+  for id in "${ids[@]}"; do
+    fabric-plugin disable "$id" >/dev/null || { bad "$id off"; continue; }
+    sleep 1.5; e=$(hyprctl configerrors | tr -d '\n '; fabric-config check 2>&1 | grep -v 'Your configuration fits'; shell_errors)
+    e=${e#noerrors}; e=$(sed '/^$/d' <<<"$e" | head -3)
+    [[ -z $e ]] && ! fabric-plugin on "$id" && ok "without $id" || bad "without $id: $e"
+    fabric-plugin enable "$id" >/dev/null || bad "$id on"
+  done
+  sleep 2; key_list >"$M/keys.after"
+  cmp -s "$M/keys.before" "$M/keys.after" && ok "every key is back" || bad "keys: $(diff "$M/keys.before" "$M/keys.after" | grep '^[<>]' | head -4 | paste -sd'|')"
+  for id in "${ids[@]}"; do fabric-plugin disable "$id" >/dev/null; done; sleep 2
+  layer fabric-bar && lock_is unlocked && [[ $(shell_pid) == "$before" && -z $(shell_errors) ]] && ok "all off: the same shell still works" || bad "all off: $(shell_errors | head -3)"
+  for id in "${ids[@]}"; do fabric-plugin enable "$id" >/dev/null; done; sleep 2
+}
+other_api() {   # a plugin package for a plugin API this system does not have
+  local d=/var/tmp/future out; mkdir -p $d
+  printf '%s\n' 'pkgname = fabric-plugin-future' 'pkgbase = fabric-plugin-future' 'pkgver = 1-1' 'pkgdesc = test' \
+    'arch = any' 'size = 0' 'depend = fabric-plugin-api=99' >$d/.PKGINFO
+  (cd $d && bsdtar -cf future-1-1-any.pkg.tar.zst --zstd .PKGINFO)
+  out=$(LC_ALL=C sudo pacman -U --noconfirm $d/future-1-1-any.pkg.tar.zst 2>&1)
+  grep -q 'fabric-plugin-api=99' <<<"$out" && ! pacman -Qq fabric-plugin-future >/dev/null 2>&1 && ok "a plugin for another API is refused" || bad "another API: $out"
+}
+screens() {   # unlocked|secure: a second screen comes and goes ten times
+  session
+  wait_for 5 lock_is "$1" || { bad "not $1"; return; }
+  local pid kids n; pid=$(shell_pid) kids=$(pgrep -cP "$pid")
+  for n in $(seq 10); do
+    hyprctl output create headless matrix-screen >/dev/null; sleep 1
+    [[ $(hyprctl monitors -j | jq length) == 2 ]] || bad "screen $n did not come"
+    hyprctl output remove matrix-screen >/dev/null; sleep 0.7
+  done
+  sleep 2
+  [[ $(shell_pid) == "$pid" ]] && lock_is "$1" && ok "ten screens later the shell is the same ($1)" || bad "the shell after ten screens ($1)"
+  n=$(hyprctl layers | grep -c 'namespace: fabric-bar'); [[ $n == 1 ]] && ok "one bar" || bad "$n bars"
+  n=$(pgrep -cP "$pid"); ((n <= kids)) && ok "no process left over" || bad "processes: $kids before, $n after"
+}
+lock_now() { session; fabric-ipc lock lock; wait_for 10 lock_is secure && ok "locked" || bad "locked"; }
+
 # --- out again ----------------------------------------------------------------------
 remove() {
   fabric-user-init --remove || bad "fabric-user-init --remove"
@@ -393,6 +465,12 @@ gone() {
   grep -rIl 'Fabric OS' /etc 2>/dev/null | grep -v pre-fabric | grep . && bad "Fabric files in /etc" || ok "no Fabric file in /etc"
   [[ ! -e /var/lib/fabric/setup ]] && ok "no setup state" || bad "/var/lib/fabric/setup: $(ls /var/lib/fabric/setup | paste -sd' ')"
   check "pacman still updates" sudo pacman -Syu --noconfirm
+}
+again() {   # installed a second time: the same as the first
+  cp "$M/etc.setup" "$M/etc.first"
+  install; setup --autologin tester
+  local other; mapfile -t other < <(foreign etc.first etc.setup)
+  if ((${#other[@]})); then bad "the second installation differs: ${other[*]}"; else ok "installed again it is the same"; fi
 }
 
 stage=$1; shift
