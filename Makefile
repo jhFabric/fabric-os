@@ -100,6 +100,7 @@ install-plugin:
 	if [ -n "$$(ls -A $(PLUGIN)/hicolor 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps $(PLUGIN)/hicolor/*.svg; fi
 	if [ -n "$$(ls -A $(PLUGIN)/nautilus 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/nautilus-python/extensions $(PLUGIN)/nautilus/*.py; fi
 	if [ -n "$$(ls -A $(PLUGIN)/dbus 2>/dev/null)" ]; then install -Dm644 -t $(USR)/share/dbus-1/services $(PLUGIN)/dbus/*.service; fi
+	if [ -d $(PLUGIN)/systemd ]; then cd $(PLUGIN)/systemd && find . -type f -exec install -Dm644 {} $(abspath $(USR))/lib/systemd/user/{} \;; fi
 
 check:
 	@python3 tests/plugin-schema.py

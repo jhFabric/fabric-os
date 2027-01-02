@@ -4,7 +4,8 @@ Dictation with [Voxtype](https://voxtype.io) (MIT, `voxtype-bin` from the
 AUR): hold META+SHIFT+D (or META+D) and talk, let go and the text is typed
 into the focused window; the launcher command *Voxtype Speech to Phrase*
 starts and stops a longer recording. Voxtype runs as its own user service (`voxtype.service`) with the model in memory; the
-speech never leaves the machine.
+speech never leaves the machine. The plugin adds one setting to that service
+(`voxtype.service.d/fabric-memory.conf`): Voxtype's display then keeps less memory.
 
 ## Menu › Toolbox › Local AI › Dictation
 
