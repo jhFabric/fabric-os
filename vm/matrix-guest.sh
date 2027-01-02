@@ -240,7 +240,7 @@ profile() {
   ln -sf ~/profile/bar.json ~/.config/fabric/bar.json
   mkdir -p ~/.config/btop; echo 'color_theme = "Default"' >~/.config/btop/btop.conf
   fabric-user-init; fabric-plugin disable reminders
-  sha256sum ~/profile/bar.json ~/.bashrc ~/.config/btop/btop.conf >"$M/mine"; ok "profile"
+  sha256sum ~/profile/bar.json ~/.config/btop/btop.conf >"$M/mine"; cp ~/.bashrc "$M/bashrc"; ok "profile"
 }
 own_key() {   # the user's Hyprland file, as a link into their profile
   mkdir -p ~/.config/hypr
@@ -302,6 +302,9 @@ upgrade() {
 }
 kept() {
   sha256sum -c --quiet "$M/mine" && ok "the user's files are untouched" || bad "the user's files changed"
+  # Fabric's line may have come in below what the user wrote, once.
+  cmp -n "$(stat -c %s "$M/bashrc")" "$M/bashrc" ~/.bashrc && [[ $(grep -cF '/usr/share/fabric/bash/bashrc  # Fabric OS' ~/.bashrc) == 1 ]] &&
+    ok "the user's ~/.bashrc stays, with Fabric's line" || bad "~/.bashrc"
   [[ -L ~/.config/fabric/bar.json ]] && ok "the link into the profile stays" || bad "the link is gone"
   fabric-plugin on reminders && bad "a switched-off plugin is on again" || ok "a switched-off plugin stays off"
   check "fabric-config check" fabric-config check
