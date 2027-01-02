@@ -568,7 +568,9 @@ class Config(unittest.TestCase):
         # one D; only the pressed key's own half stops, and a typed D nothing.
         script = """
             fabric = { mainMod = "SUPER" }
-            io.open = function() return { close = function() end } end
+            local files = {}
+            io.open = function(p, mode) if mode == "w" then files[p] = true end return { close = function() end } end
+            os.remove = function(p) local was = files[p]; files[p] = nil; return was end
             local press, release, sent = {}, {}, {}
             hl = { dsp = { exec_cmd = function(c) return c end },
                    dispatch = function(c) sent[#sent + 1] = c end,
@@ -579,10 +581,11 @@ class Config(unittest.TestCase):
             for _, keys in ipairs({ "SUPER + SHIFT + D", "SUPER + D" }) do
               press[keys](); let_go(); let_go()
             end
+            press["SUPER + D"](); dofile("plugins/dictation/hypr.lua"); let_go()   -- a reload while it is held
             print(table.concat(sent, ","))
         """
         self.assertEqual(self.call("lua", "-e", script).stdout.strip(),
-                         ",".join(["voxtype record start", "voxtype record stop"] * 2))
+                         ",".join(["voxtype record start", "voxtype record stop"] * 3))
 
     def test_lua_plugins_file_broken(self):
         # A broken generated plugins.lua does not stop the later layers.

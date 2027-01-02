@@ -67,6 +67,9 @@ case_plugins() {
   ctl key meta_l; stage apps open tapping META
   ctl key meta_l; stage apps closed tapping it again
   ctl key meta_l-j; stage apps closed META with another key
+  stage dictation_stub
+  ctl cmd sendkey meta_l-d 1500; sleep 3; stage dictated
+  ctl cmd sendkey meta_l-d 6000; sleep 2; stage reload; sleep 6; stage dictated with a reload in between
   stage times; stage each_plugin; stage other_api
   stage screens unlocked; stage lock_now; stage screens secure
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked with changing screens

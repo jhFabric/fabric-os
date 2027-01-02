@@ -474,6 +474,14 @@ each_plugin() {   # off and on again, one at a time, then all at once
   layer fabric-bar && lock_is unlocked && [[ $(shell_pid) == "$before" && -z $(shell_errors) ]] && ok "all off: the same shell still works" || bad "all off: $(shell_errors | head -3)"
   for id in "${ids[@]}"; do fabric-plugin enable "$id" >/dev/null; done; sleep 2
 }
+dictation_stub() {   # a Voxtype that only notes what it is told
+  printf '#!/bin/sh\necho "$*" >>%s/voxtype\n' "$M" | sudo tee /usr/bin/voxtype >/dev/null; sudo chmod 755 /usr/bin/voxtype; : >"$M/voxtype"
+}
+dictated() {   # WHAT: one start and one stop since the last call
+  local got; got=$(paste -sd, "$M/voxtype"); : >"$M/voxtype"
+  [[ $got == "record start,record stop" ]] && ok "dictation stops when the key is let go, $*" || bad "dictation, $*: '$got'"
+}
+reload() { session; hyprctl reload >/dev/null; }
 apps() {   # open|closed after WHAT
   session; sleep 1; local is=closed; if layer fabric-menu; then is=open; fi
   [[ $is == "$1" ]] && ok "the apps are $1 after ${*:2}" || bad "the apps are $is after ${*:2}"

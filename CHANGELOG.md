@@ -167,6 +167,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   desktop, with its menu row. The update clears it from the boot image.
 
 ### Fixed
+- Dictation: the recording went on after the key was let go when Hyprland reloaded its
+  configuration meanwhile, as an update does.
 - Sleep with a hanging shell: suspend from a command and `loginctl lock-session` replace
   the shell as the lock key does, and a sleep started elsewhere is locked seconds after the wake.
 - Another power manager (TLP, tuned, auto-cpufreq) keeps running: `fabric-setup` masks
