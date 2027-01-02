@@ -151,7 +151,7 @@ launcher commands, not keys.
   `share/hypr/hyprland.lua`; a profile's own META+Q calls it first).
 - META+SHIFT+M shows or hides the streaming service (see *Media and
   streaming*); the media keys control the player that started last.
-- META+SHIFT+L locks. With Menu › Setup › User › Fingerprint on, a known
+- META+SHIFT+L locks. With Menu › Setup › Security › Fingerprint on, a known
   finger unlocks the lock screen as well as sudo and polkit; the password
   always works.
 - Fabric-Userspace-Jonas's `bindings.lua` loads after Fabric's file and swaps

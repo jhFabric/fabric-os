@@ -801,7 +801,8 @@ Singleton {
     if (current.provider === "prompt") return [promptRow(current)]
     if (argument) return argumentRows(argument)
     if (current.provider === "list") {
-      all = listRows(current)
+      // Fixed rows of the menu (Users: Add user) follow the list.
+      all = listRows(current).concat((current.items || []).filter(shown).map(n => itemRow(n)))
       if (f === "" || all[0].kind === "info") return all
     }
     else if (current.provider === "apps") return launcherRows(f)
@@ -841,10 +842,15 @@ Singleton {
   readonly property var renamed: ({
     "setup.launcher.commands": "toolbox.commands",
     "setup.cosmetics": "setup.appearance",
-    "setup.security.fingerprint": "setup.user.fingerprint",
-    "setup.security.fido2": "setup.user.fido2",
-    "setup.security.ssh-agent": "setup.user.ssh-agent",
-    "setup.security.docker": "setup.user.docker",
+    "setup.security.sshd": "setup.security.ssh.server",
+    "setup.security.ssh-agent": "setup.security.ssh.agent",
+    "setup.security.docker": "setup.security.passwordless.docker",
+    "setup.user.ssh-agent": "setup.security.ssh.agent",
+    "setup.user.docker": "setup.security.passwordless.docker",
+    "setup.user.nopasswd": "setup.security.passwordless.sudo",
+    "setup.user.fingerprint": "setup.security.fingerprint",
+    "setup.user.fido2": "setup.security.fido2",
+    "setup.user.add": "setup.user.accounts.add",
     "tools.toggle": "setup.control.toggle",
     "tools.features": "setup.plugins.core",
     "setup.plugins.settings.files": "setup.plugins.core.files",

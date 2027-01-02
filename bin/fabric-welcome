@@ -7,7 +7,7 @@
 #   fabric-welcome pick NAME         tick or untick a row of the welcome menu
 #   fabric-welcome apply             do what is ticked; the menu does not come
 #                                    back by itself
-#   fabric-welcome set NAME [on|off] switch one at once (Menu › Setup › User);
+#   fabric-welcome set NAME [on|off] switch one at once;
 #                                    without on/off it flips
 #   fabric-welcome is|picked|can NAME
 #                                    exit 0 when it is on, is ticked, can be

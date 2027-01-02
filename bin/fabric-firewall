@@ -14,8 +14,8 @@
 #                             the policy fabric-setup set)
 #   fabric-firewall disable   switch it off, after a warning
 #
-# The rules for SSH belong to Setup › Security › SSHD (fabric-ssh-firewall);
-# removing them here closes SSH until SSHD is switched off and on again.
+# The rules for SSH belong to Setup › Security › SSH › Server (fabric-ssh-firewall);
+# removing them here closes SSH until the SSH server is switched off and on again.
 set -uo pipefail
 . "${FABRIC_SH:-/usr/share/fabric/sh}/fabric.sh"
 
@@ -95,7 +95,7 @@ remove() {
   ((${#picked[@]})) || exit 130
   printf '  %s\n' "${picked[@]#*$'\t'}"
   if grep -qE '(^|[^0-9])22(/tcp)?([^0-9]|$)' < <(printf '%s\n' "${picked[@]#*$'\t'}"); then
-    red "  A rule for port 22 is SSH's (Setup › Security › SSHD)."
+    red "  A rule for port 22 is SSH's (Setup › Security › SSH › Server)."
   fi
   fab_confirm "Remove ${#picked[@]} rule(s)?" || exit 130
   # Highest number first: deleting one renumbers the ones after it.

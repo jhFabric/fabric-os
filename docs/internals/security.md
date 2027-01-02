@@ -42,7 +42,7 @@ typed before it erases anything.
 `fabric-setup` turns on ufw with incoming traffic denied and outgoing allowed.
 While the OpenSSH server is enabled, port 22/tcp is open **only to the local
 network**: `fabric-ssh-firewall on` (called by `fabric-setup` and by *Menu ›
-Setup › Security › SSHD*) allows it from the subnet of the interface holding
+Setup › Security › SSH › Server*) allows it from the subnet of the interface holding
 the default route, or from `FABRIC_SSH_FROM`, after removing any older SSH
 rule; without a network it leaves SSH closed. `fabric-ssh-firewall off` removes
 the rule when sshd is switched off. Fabric OS does not harden sshd itself.

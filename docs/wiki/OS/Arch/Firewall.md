@@ -2,7 +2,7 @@
 
 The firewall, ufw, is in Menu › Setup › Security › Firewall. `fabric-setup`
 switches it on with incoming connections denied and outgoing allowed, and
-Setup › Security › SSHD adds and removes the rule for SSH.
+Setup › Security › SSH › Server adds and removes the rule for SSH.
 
 | Row | What it does |
 |---|---|

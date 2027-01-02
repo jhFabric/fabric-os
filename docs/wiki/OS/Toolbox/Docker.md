@@ -11,6 +11,6 @@ without a web interface.
 - **Hosts** — the same rows for another machine over SSH (a Docker
   context, e.g. the home server); *Add a host* makes one.
 
-Docker without sudo is Menu › Setup › User › Sudoless Docker (only
+Docker without sudo is Menu › Setup › Security › Passwordless › Docker (only
 shown when a `docker` group exists); it makes the user a member of that
 group, which is equivalent to root access.

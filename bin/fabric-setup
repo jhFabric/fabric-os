@@ -432,7 +432,7 @@ old_firewall() { unit_enabled ufw.service && grep -qsF 'Fabric OS: no log for mu
 adopt_firewall() { note units/ufw.service disabled; }
 on_firewall() {
   # SSH stays reachable from the local network only while sshd is enabled
-  # (fabric-ssh-firewall; Menu › Setup › Security › SSHD changes it later).
+  # (fabric-ssh-firewall; Menu › Setup › Security › SSH › Server changes it later).
   local f file rest chain match
   ufw default deny incoming >/dev/null
   ufw default allow outgoing >/dev/null

@@ -14,7 +14,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   fully linked.
 - The first Fabric session asks what to set up for the user: Fabric in the terminal,
   icons and sounds, a keyring without a password. Before, all three came unasked.
-  *Menu › Setup › User* switches them later. Existing users keep what they have.
+  `fabric-welcome` switches them later. Existing users keep what they have.
 - A new user's first login no longer rebuilds the boot image twice at the same time.
 - Two channels: new states go to `[fabric-testing]` first (`sudo fabric-setup apply
   testing`), a tag releases them to `[fabric]`. The last three builds stay there.
@@ -49,8 +49,7 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   is read while that file does not exist. An existing login switches over with
   the next `sudo fabric-setup`; until then it works as before.
 - *Setup › User* manages accounts: add and delete users, give and take back
-  admin rights, passwordless sudo for yourself (`fabric-user`,
-  `docs/users.md`). The last admin cannot be removed.
+  admin rights (`fabric-user`, `docs/users.md`). The last admin cannot be removed.
 - Bluetooth devices that pair with a code: the shell asks in a message in the
   middle of the screen (`fabric-bluetooth-agent`).
 - *Update › Fabric OS* (`fabric-update fabric`) updates Fabric OS and its
@@ -120,8 +119,9 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   set; existing settings stay.
 - The login screen is the package `fabric-greeter`. `fabric-os` depends on it,
   so every update brings it along.
-- FIDO2, SSH Agent and Sudoless Docker moved from *Setup › Security* to
-  *Setup › User*; the old menu paths still work.
+- *Setup › User* holds the accounts, the password and Git only. What protects an
+  account is in *Setup › Security*: SSH (server and agent), FIDO2, Fingerprint,
+  Passwordless (sudo and Docker). The old menu paths still work.
 - NetworkManager's state is read once for the bars of all screens and the
   WireGuard tunnels (`shell/NetworkState.qml`); a change during a read is
   read again.
