@@ -69,6 +69,7 @@ install:
 	install -Dm644 -t $(USR)/share/wayland-sessions share/wayland-sessions/fabric.desktop
 	$(if $(wildcard share/icons/*.svg),install -Dm644 -t $(USR)/share/icons/hicolor/scalable/apps share/icons/*.svg)
 	install -Dm644 -t $(USR)/lib/systemd/system system/systemd/*.service
+	install -Dm644 -t $(USR)/lib/systemd/system/fprintd.service.d system/systemd/fprintd.service.d/*.conf
 	install -Dm644 -t $(USR)/lib/systemd/user system/systemd-user/*.service system/systemd-user/*.timer system/systemd-user/*.target
 	install -Dm644 -t $(USR)/share/libalpm/hooks system/libalpm-hooks/*.hook
 	install -Dm644 -t $(DESTDIR)/etc/profile.d system/profile.d/*.sh

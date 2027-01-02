@@ -77,6 +77,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   `selection`, `dim`, `link`, `scrim`, `scrimSoft`, `textXs` and `textMd`.
 
 ### Changed
+- A hanging fingerprint reader no longer holds up the shutdown for 90 seconds:
+  `fprintd` gets 5 seconds to stop.
 - `fabric-setup` sets pacman's colours and the Pac-Man progress bar again, in the module
   `repo`; switching it off takes them back.
 - A plugin can bring accounts for *Menu › Setup › Accounts* (`accounts` in

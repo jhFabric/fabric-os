@@ -124,6 +124,14 @@ desktop() {
 defaults() {   # what the first login set up, without a question
   session
   [[ $(grep -cxE 'Color|ILoveCandy' /etc/pacman.conf) == 2 ]] && ok "pacman's colours and progress bar" || bad "pacman's look"
+  # A fingerprint service that ignores the stop signal, as after a bad wake.
+  local t
+  printf '%s\n' '[Service]' "ExecStart=/usr/bin/bash -c 'trap \"\" TERM; while :; do sleep 1; done'" |
+    sudo tee /run/systemd/system/fprintd.service >/dev/null
+  sudo systemctl daemon-reload; sudo systemctl start fprintd; sleep 1
+  t=$SECONDS; sudo systemctl stop fprintd; t=$((SECONDS - t))
+  ((t >= 4 && t <= 8)) && ok "a hanging fprintd is gone after $t s" || bad "a hanging fprintd took $t s to stop"
+  sudo rm /run/systemd/system/fprintd.service; sudo systemctl daemon-reload; sudo systemctl reset-failed fprintd 2>/dev/null
   check "the keyring" wait_for 20 test -s ~/.local/share/keyrings/default
   [[ $(gsettings get org.gnome.desktop.interface icon-theme) == *Yaru* ]] && ok "icon theme" || bad "icon theme"
   [[ $(gsettings get org.gnome.desktop.sound event-sounds) == false ]] && ok "no system sounds" || bad "system sounds"
