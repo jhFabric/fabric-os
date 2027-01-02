@@ -46,7 +46,7 @@ start() {   # [extra qemu options]
     -drive file="$W/disk.qcow2",if=virtio,format=qcow2,discard=unmap,cache=unsafe \
     -nic "user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:$PORT-:22" \
     -device virtio-tablet -device virtio-keyboard -device virtio-vga -display none \
-    -monitor "unix:$W/monitor.sock,server,nowait" "$@" >>"$W/qemu.log" 2>&1 &
+    -monitor "unix:$W/monitor.sock,server,nowait" -qmp "unix:$W/qmp.sock,server,nowait" "$@" >>"$W/qemu.log" 2>&1 &
   QEMU=$!
 }
 stop() { [[ -z ${QEMU:-} ]] || { kill "$QEMU" 2>/dev/null; wait "$QEMU" 2>/dev/null; QEMU=; }; }

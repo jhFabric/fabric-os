@@ -478,8 +478,8 @@ dictation_stub() {   # a Voxtype that only notes what it is told
   printf '#!/bin/sh\necho "$*" >>%s/voxtype\n' "$M" | sudo tee /usr/bin/voxtype >/dev/null; sudo chmod 755 /usr/bin/voxtype; : >"$M/voxtype"
 }
 dictated() {   # WHAT: one start and one stop since the last call
-  local got; got=$(paste -sd, "$M/voxtype"); : >"$M/voxtype"
-  [[ $got == "record start,record stop" ]] && ok "dictation stops when the key is let go, $*" || bad "dictation, $*: '$got'"
+  sleep 1; local got; got=$(paste -sd, "$M/voxtype"); : >"$M/voxtype"
+  [[ $got == "record start,record stop" ]] && ok "dictation stops when the key is let go: $*" || bad "dictation, $*: '$got'"
 }
 reload() { session; hyprctl reload >/dev/null; }
 apps() {   # open|closed after WHAT

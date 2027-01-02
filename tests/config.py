@@ -564,28 +564,36 @@ class Config(unittest.TestCase):
                           ["SUPER + SHIFT + Q", ""], ["old", "nil"]])
 
     def test_dictation_keys(self):
-        # Both keys talk while held. Hyprland may run both release halves for
-        # one D; only the pressed key's own half stops, and a typed D nothing.
+        # Both keys talk while held, whichever key is let go first, and over a
+        # reload of the configuration. A typed D does nothing.
         script = """
             fabric = { mainMod = "SUPER" }
-            local files = {}
-            io.open = function(p, mode) if mode == "w" then files[p] = true end return { close = function() end } end
-            os.remove = function(p) local was = files[p]; files[p] = nil; return was end
-            local press, release, sent = {}, {}, {}
-            hl = { dsp = { exec_cmd = function(c) return c end },
-                   dispatch = function(c) sent[#sent + 1] = c end,
-                   bind = function(keys, f, o) (o.release and release or press)[keys] = f end }
-            dofile("plugins/dictation/hypr.lua")
-            local function let_go() for _, f in pairs(release) do f() end end
-            let_go()
-            for _, keys in ipairs({ "SUPER + SHIFT + D", "SUPER + D" }) do
-              press[keys](); let_go(); let_go()
+            local content
+            io.open = function(p, mode)
+              if p == "/usr/bin/voxtype" then return { close = function() end } end
+              if mode ~= "w" and not content then return nil end
+              return { read = function() return content end, write = function(_, t) content = t end, close = function() end }
             end
-            press["SUPER + D"](); dofile("plugins/dictation/hypr.lua"); let_go()   -- a reload while it is held
+            os.remove = function() content = nil end
+            local press, event, sent = {}, nil, {}
+            hl = { dsp = { exec_cmd = function(c) return c end },
+                   on = function(name, f) assert(name == "input.keyboard.key"); event = f end,
+                   dispatch = function(c) sent[#sent + 1] = c end,
+                   bind = function(keys, f) press[keys] = f end }
+            local function load() dofile("plugins/dictation/hypr.lua") end
+            local function down(keys) event(133, 0, 1); event(40, 0, 1); if keys then press[keys]() end end
+            local META, D = 133, 40
+            local function up(...) for _, c in ipairs({ ... }) do event(c, 0, 0) end end
+            load()
+            event(D, 0, 1); up(D)
+            down("SUPER + D"); up(D, META)
+            down("SUPER + SHIFT + D"); up(META, D)
+            down("SUPER + D"); load(); up(META, D); up(D)
+            down("SUPER + D"); down("SUPER + D"); up(D, META)   -- the first letting go was lost
             print(table.concat(sent, ","))
         """
-        self.assertEqual(self.call("lua", "-e", script).stdout.strip(),
-                         ",".join(["voxtype record start", "voxtype record stop"] * 3))
+        start, stop = "voxtype record start", "voxtype record stop"
+        self.assertEqual(self.call("lua", "-e", script).stdout.strip(), ",".join([start, stop] * 3 + [start, start, stop]))
 
     def test_lua_plugins_file_broken(self):
         # A broken generated plugins.lua does not stop the later layers.
