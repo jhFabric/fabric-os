@@ -581,19 +581,21 @@ class Config(unittest.TestCase):
                    dispatch = function(c) sent[#sent + 1] = c end,
                    bind = function(keys, f) press[keys] = f end }
             local function load() dofile("plugins/dictation/hypr.lua") end
-            local function down(keys) event(133, 0, 1); event(40, 0, 1); if keys then press[keys]() end end
+            local function down(keys) event(133, 5, 1); event(40, 6, 1); if keys then press[keys]() end end
             local META, D = 133, 40
-            local function up(...) for _, c in ipairs({ ... }) do event(c, 0, 0) end end
+            local function up(...) for _, c in ipairs({ ... }) do event(c, 7, 0) end end
             load()
-            event(D, 0, 1); up(D)
+            event(D, 5, 1); up(D)
             down("SUPER + D"); up(D, META)
             down("SUPER + SHIFT + D"); up(META, D)
             down("SUPER + D"); load(); up(META, D); up(D)
             down("SUPER + D"); down("SUPER + D"); up(D, META)   -- the first letting go was lost
+            down("SUPER + D"); event(D, 0, 1); event(D, 0, 0); event(50, 0, 1)   -- wtype types meanwhile
+            sent[#sent + 1] = "typed"; up(D, META)
             print(table.concat(sent, ","))
         """
         start, stop = "voxtype record start", "voxtype record stop"
-        self.assertEqual(self.call("lua", "-e", script).stdout.strip(), ",".join([start, stop] * 3 + [start, start, stop]))
+        self.assertEqual(self.call("lua", "-e", script).stdout.strip(), ",".join([start, stop] * 3 + [start, start, stop, start, "typed", stop]))
 
     def test_lua_plugins_file_broken(self):
         # A broken generated plugins.lua does not stop the later layers.

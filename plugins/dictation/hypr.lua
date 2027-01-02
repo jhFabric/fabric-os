@@ -17,7 +17,8 @@ local f = io.open(file)
 if f then held = tonumber(f:read("a")) f:close() end
 
 -- Comes before the bindings of the same key press.
-hl.on("input.keyboard.key", function(code, _, state)
+hl.on("input.keyboard.key", function(code, time, state)
+  if time == 0 then return end   -- typed by wtype: the text of the dictation before
   if state == 1 then last = code end
   if state ~= 0 or not held or code ~= held then return end
   held = nil

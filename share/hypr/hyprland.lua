@@ -373,6 +373,11 @@ hl.config({
     },
 })
 
+-- wtype types for Fabric and for Voxtype (dictation, emoji, paste). Without this
+-- its letters are shortcuts while META is still down on the real keyboard:
+-- dictated text switched workspaces and opened programs.
+hl.device({ name = "hl-virtual-keyboard-wtype", keybinds = false })
+
 hl.gesture({
     fingers = 3,
     direction = "horizontal",

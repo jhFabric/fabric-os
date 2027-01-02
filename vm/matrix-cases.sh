@@ -71,6 +71,7 @@ case_plugins() {
   ctl keys +meta_l 50 +d 1000 -d 50 -meta_l; stage dictated D first
   ctl keys +meta_l 50 +d 80 -meta_l 50 -d; stage dictated META first
   ctl keys +meta_l 50 +d; stage reload; ctl keys 500 -meta_l 50 -d; stage dictated with a reload in between
+  stage typing ready; ctl keys +meta_l 200; stage typing arrived; ctl keys +f 30 -f -meta_l
   stage times; stage each_plugin; stage other_api
   stage screens unlocked; stage lock_now; stage screens secure
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked with changing screens

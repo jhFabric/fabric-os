@@ -482,6 +482,17 @@ dictated() {   # WHAT: one start and one stop since the last call
   [[ $got == "record start,record stop" ]] && ok "dictation stops when the key is let go: $*" || bad "dictation, $*: '$got'"
 }
 reload() { session; hyprctl reload >/dev/null; }
+typing() {   # ready | arrived: text typed while META is down stays text
+  session
+  if [[ $1 == ready ]]; then
+    hyprctl activeworkspace -j | jq .id >"$M/workspace"; rm -f "$M/typed"
+    setsid foot --app-id=matrix.typed sh -c "stty -icanon; exec cat >$M/typed" >/dev/null 2>&1 & sleep 2; return
+  fi
+  wtype -- "Grüße, hallo welt 123"; sleep 1
+  local got; got="$(cat "$M/typed") on $(hyprctl activeworkspace -j | jq .id)"; layer fabric-menu && got+=" with the menu"
+  pkill -f matrix.typed
+  [[ $got == "Grüße, hallo welt 123 on $(<"$M/workspace")" ]] && ok "text typed while META is down arrives and runs no shortcut" || bad "typed while META is down: '$got'"
+}
 apps() {   # open|closed after WHAT
   session; sleep 1; local is=closed; if layer fabric-menu; then is=open; fi
   [[ $is == "$1" ]] && ok "the apps are $1 after ${*:2}" || bad "the apps are $is after ${*:2}"

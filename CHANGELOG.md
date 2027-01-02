@@ -171,6 +171,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   desktop, with its menu row. The update clears it from the boot image.
 
 ### Fixed
+- Text that Fabric or Voxtype types while META is still down (dictation, emoji) ran as shortcuts:
+  it switched workspaces and opened programs. It arrives as text now.
 - Dictation: the recording went on when META was let go before D, and when Hyprland reloaded
   its configuration meanwhile, as an update does.
 - Sleep with a hanging shell: suspend from a command and `loginctl lock-session` replace
