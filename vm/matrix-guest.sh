@@ -166,6 +166,11 @@ suspend() {
   # In the user's own services, as from the menu: an SSH login may not suspend.
   systemd-run --user --collect -q -p "StandardError=truncate:$M/sleep.out" fabric-sleep suspend
 }
+hung_suspend() {   # the same with a shell that no longer answers
+  sleep 31; session; kill -STOP "$(shell_pid)"
+  date +%s >"$M/slept"
+  systemd-run --user --collect -q -p "StandardError=truncate:$M/sleep.out" fabric-sleep suspend
+}
 resumed() {
   session
   journalctl -k --since "@$(cat "$M/slept")" -o cat | grep -q 'PM: suspend entry' && ok "suspend $1 happened" || bad "suspend $1: $(cat "$M/sleep.out")"
@@ -223,6 +228,21 @@ bare() {
   qs -c fabric ipc call menu close >/dev/null 2>&1
   notify-send matrix test; check "notification" wait_for 5 layer fabric-notifications
   fabric-ipc lock lock; check "lock" wait_for 8 lock_is secure
+}
+
+# Somebody else's installation on the same boot partition.
+OTHER=/boot/loader/entries/other.conf
+other_entry() {
+  printf 'title Other\nlinux /other/vmlinuz\ninitrd /other/initramfs.img\noptions root=UUID=11111111-2222-3333-4444-555555555555 rw\n' | sudo tee $OTHER >/dev/null
+  sudo sha256sum $OTHER | tee "$M/other" >/dev/null; ok "another boot entry"
+}
+entry_kept() { sudo sha256sum -c --quiet "$M/other" && ok "the other boot entry is untouched" || bad "the other boot entry: $(sudo cat $OTHER)"; }
+checkout() {   # install.sh from a clone, as a developer does
+  sudo pacman -Syu --noconfirm git >/dev/null; git clone -q "$M/repo.bundle" ~/fabric-os || { bad "the clone"; return; }
+  (cd ~/fabric-os && ./install.sh --yes --autologin) && ok "install.sh" || { bad "install.sh"; return; }
+  local want; want=.r$(git -C ~/fabric-os rev-list --count HEAD).g
+  [[ $(pacman -Q fabric-os) == *"$want"* ]] && ok "the package is this checkout" || bad "$(pacman -Q fabric-os) is not $want"
+  [[ -z $(git -C ~/fabric-os status --short) ]] && ok "the checkout stays clean" || bad "changed: $(git -C ~/fabric-os status --short | paste -sd' ')"
 }
 
 # --- two users --------------------------------------------------------------------
@@ -393,6 +413,18 @@ their_services() {
   sudo systemctl disable --now systemd-timesyncd
   sudo pacman -Syu --noconfirm --needed tlp firewalld chrony >/dev/null && sudo systemctl enable --now "${THEIRS[@]}" && ok "their services" || bad "their services"
 }
+sd_encrypt() {   # the disk is unlocked by systemd in the boot image
+  local id; id=$(sudo blkid -t TYPE=crypto_LUKS -o value -s UUID | head -1)
+  sudo sed -i 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf kms keyboard sd-vconsole block sd-encrypt filesystems fsck)/' /etc/mkinitcpio.conf
+  sudo sh -c "sed -i 's/cryptdevice=[^ ]*/rd.luks.name=$id=root/' /boot/loader/entries/*.conf"
+  [[ -n $id ]] && sudo grep -rq "rd.luks.name=$id" /boot/loader/entries && sudo mkinitcpio -P >/dev/null 2>&1 && ok "sd-encrypt" || bad "sd-encrypt"
+  boot_files >"$M/boot"
+}
+boot_files() { sudo sh -c 'sha256sum /etc/mkinitcpio.conf /boot/loader/entries/*.conf; ls /etc/mkinitcpio.conf.d'; }
+boot_kept() {
+  [[ $(boot_files) == "$(<"$M/boot")" ]] && ok "boot image and entries stay" || bad "the boot files changed"
+  fabric-setup status | grep '^splash' | grep -q 'off: .*sd-encrypt' && ok "the splash says why it is off" || bad "$(fabric-setup status | grep '^splash')"
+}
 still_theirs() {
   local u s
   for u in "${THEIRS[@]}"; do
@@ -409,6 +441,10 @@ still_theirs() {
 power_back() {   # TLP goes, the profiles come
   sudo systemctl disable --now tlp; sudo fabric-setup apply power && ok "the power module applies" || bad "apply power"
   systemctl is-enabled -q power-profiles-daemon && systemctl is-active -q power-profiles-daemon && ok "power profiles without TLP" || bad "no power profiles without TLP"
+  # Names looked up another way: the module refuses, by name too.
+  local out link; printf '[main]\ndns=none\n' | sudo tee /etc/NetworkManager/conf.d/theirs.conf >/dev/null; link=$(ls -l /etc/resolv.conf)
+  out=$(sudo fabric-setup apply network 2>&1) && bad "the network module took over" || ok "the network module refuses"
+  grep -q 'dns=none' <<<"$out" && [[ $(ls -l /etc/resolv.conf) == "$link" ]] && ok "and says why" || bad "network: $out"
 }
 
 # --- plugins and screens --------------------------------------------------------------
@@ -431,6 +467,18 @@ each_plugin() {   # off and on again, one at a time, then all at once
   for id in "${ids[@]}"; do fabric-plugin disable "$id" >/dev/null; done; sleep 2
   layer fabric-bar && lock_is unlocked && [[ $(shell_pid) == "$before" && -z $(shell_errors) ]] && ok "all off: the same shell still works" || bad "all off: $(shell_errors | head -3)"
   for id in "${ids[@]}"; do fabric-plugin enable "$id" >/dev/null; done; sleep 2
+}
+ms() { echo $(($(date +%s%N) / 1000000)); }
+times() {   # from the request until the compositor has the surface
+  session
+  local n at list=() first
+  for n in $(seq 11); do
+    at=$(ms); fabric-ipc menu open "" >/dev/null; until layer fabric-menu || (($(ms) - at > 5000)); do :; done; list+=($(($(ms) - at)))
+    fabric-ipc menu close >/dev/null; sleep 0.7
+  done
+  n=$(printf '%s\n' "${list[@]}" | sort -n | sed -n 6p); ((n < 1000)) && ok "the menu opens in $n ms (${list[*]})" || bad "the menu takes $n ms (${list[*]})"
+  at=$(ms); fabric-shell-restart; until layer fabric-bar && lock_is unlocked || (($(ms) - at > 20000)); do :; done; first=$(($(ms) - at))
+  ((first < 8000)) && ok "a restarted shell shows its bar after $first ms" || bad "a restarted shell takes $first ms"
 }
 other_api() {   # a plugin package for a plugin API this system does not have
   local d=/var/tmp/future out; mkdir -p $d

@@ -4,7 +4,8 @@
 
 # Fresh Arch: packages, setup, desktop, lock, suspend, and everything back out.
 case_fresh() {
-  stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot after the setup"; return; }
+  stage other_entry; stage install; stage setup --autologin tester; stage entry_kept
+  reboot || { note "FAIL - reboot after the setup"; return; }
   stage defaults
   stage desktop
   stage agents; ctl shot "$W/agents.png" >/dev/null; stage agents_off
@@ -29,8 +30,13 @@ case_fresh() {
     ctl type "$PASS"; ctl key ret; sleep 4
     stage unlocked wake "$i"
   done
+  stage hung_suspend; sleep 20
+  ctl cmd system_wakeup; sleep 5
+  stage resumed hung
+  ctl type "$PASS"; ctl key ret; sleep 4
+  stage unlocked wake with a hung shell
   stage remove; reboot || { note "FAIL - reboot after the removal"; return; }
-  stage gone
+  stage gone; stage entry_kept
   stage again; reboot || { note "FAIL - reboot after installing again"; return; }
   stage desktop
 }
@@ -52,16 +58,23 @@ case_noplugins() {
 # Every plugin off and on, a plugin for another API, and screens that come and go.
 case_plugins() {
   stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot"; return; }
-  stage desktop; stage each_plugin; stage other_api
+  stage desktop; stage times; stage each_plugin; stage other_api
   stage screens unlocked; stage lock_now; stage screens secure
   ctl type "$PASS"; ctl key ret; sleep 2; stage unlocked with changing screens
 }
 
 # A power manager, a firewall and a clock of their own stay in charge.
 case_services() {
-  stage their_services; stage install; stage setup --autologin tester; stage still_theirs
+  stage their_services; stage sd_encrypt; stage install; stage setup --autologin tester; stage still_theirs; stage boot_kept
   reboot || { note "FAIL - reboot"; return; }
   stage desktop; stage still_theirs; stage power_back
+}
+
+# From a clone with install.sh instead of the packages.
+case_checkout() {
+  git bundle create -q "$W/repo.bundle" HEAD && scp -q -P "$PORT" "${OPT[@]}" "$W/repo.bundle" "$VMUSER@localhost:/var/tmp/matrix/"
+  stage checkout; reboot || { note "FAIL - reboot"; return; }
+  stage desktop
 }
 
 # Two people: choices stay personal, the login screen asks.

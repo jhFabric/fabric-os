@@ -104,8 +104,8 @@ VM user's password in `FABRIC_VM_PASSWORD`.
 Arch once, then each case works on a copy of it. The cases are a fresh machine
 with lock, suspend, removal and a second installation, beside KDE, GNOME, somebody's
 own Hyprland and their own services, without plugins and with each one switched off,
-two users, the upgrade from `[fabric]` and back, and the move from an old
-version. All ten take about 20 minutes; `vm/matrix.sh list` names them, `vm/matrix.sh kde` runs one.
+two users, the upgrade from `[fabric]` and back, the move from an old version, and
+`install.sh` from a clone. All eleven take about 25 minutes; `vm/matrix.sh list` names them, `vm/matrix.sh kde` runs one.
 Run it before a release that touches packages, setup, login, lock or sleep.
 
 ## Keybindings
