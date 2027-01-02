@@ -70,7 +70,7 @@ Sections (regrouped 2026-12-15):
 | **Toolbox** | System Manager (Fastfetch, Btop, Disk tree, Snapshots, System check), Commands, Virtual machines (on every system; *Install* while the plugin is missing), Docker (projects, containers, images, hosts over SSH; *Install* while missing), Local AI (Dictation, Ollama models — *Install* while missing), then the plugins' tools: Translator, Format / Flash |
 | **Knowledge** | the system's docs (`docs/`, installed to `/usr/share/doc/fabric-os`) |
 | **Update** | All, Fabric OS — planned, Arch, AUR, Flatpak, Firmware |
-| **On/Off** | Session (Lock, Logout), Sleep (Suspend, Hibernate), Reboot (Into Windows, Into BIOS, Into a device, Reboot), Shutdown |
+| **On/Off** | Session (Lock, Logout), Sleep (Suspend), Reboot (Into Windows, Into BIOS, Into a device, Reboot), Shutdown |
 
 `fabric-ipc menu toggle <path>` opens it (`root`, a dotted path such
 as `apps.install.webapp` or `update.pacman`; `apps` alone is the launcher).

@@ -180,7 +180,9 @@ Use `fabric-ipc lock state` for unlocked, requested, secure, failed or unknown.
 An IPC error also means unknown. The compatibility isLocked query represents
 a conservative request state. Never use it to authorize sleep.
 
-Menu and launcher call `fabric-sleep suspend` or `fabric-sleep hibernate`.
+Menu and launcher call `fabric-sleep suspend`. `fabric-sleep hibernate` exists for
+the terminal only: whether a machine comes back depends on its graphics driver, and
+with NVIDIA and with AMD graphics it was seen to fail, with the open session lost.
 The command checks the watcher, holds a per-user lock (a second request
 ends with 75 and sends nothing), requests coverage,
 asks for the state every 50 ms until the compositor has confirmed it and

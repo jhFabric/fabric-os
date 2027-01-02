@@ -1391,13 +1391,6 @@
               "label": "Suspend",
               "icon": "",
               "action": "fabric-sleep suspend"
-            },
-            {
-              "id": "hibernate",
-              "label": "Hibernate",
-              "icon": "󰒲",
-              "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
-              "action": "fabric-sleep hibernate"
             }
           ]
         },

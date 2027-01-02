@@ -41,16 +41,6 @@
       "icon": "󰒲"
     },
     {
-      "id": "hibernate",
-      "name": "Hibernate",
-      "aliases": [
-        "Ruhezustand"
-      ],
-      "command": "fabric-sleep hibernate",
-      "when": "swapon --noheadings --show=TYPE | grep -qx file && grep -qw disk /sys/power/state",
-      "icon": "󰜗"
-    },
-    {
       "id": "logout",
       "name": "Logout",
       "aliases": [

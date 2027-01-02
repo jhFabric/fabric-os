@@ -42,7 +42,7 @@ It describes Fabric OS itself, independent of any particular machine.
 | Toolbox | System Manager, commands, virtual machines, Docker, local AI and plugin tools |
 | Knowledge | Hardware (this machine's parts), OS (Fabric OS, Arch, Hyprland, Quickshell, Bash, the plugins), Philosophy |
 | Update | Everything at once, or one source: Fabric OS, Arch repositories, AUR, Flatpak, firmware |
-| On/Off | Lock, logout, suspend, hibernate, reboot and shutdown |
+| On/Off | Lock, logout, suspend, reboot and shutdown |
 
 Typing in the menu searches its own rows. Apps › Launcher searches apps,
 commands and files in its two tabs.

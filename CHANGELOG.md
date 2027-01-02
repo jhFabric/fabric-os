@@ -157,6 +157,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Removed
+- *Hibernate* from the menu and the launcher: graphics drivers did not come back from it,
+  and the open session was lost. `fabric-sleep hibernate` stays for the terminal.
 - The questions of the first session and `fabric-welcome`. Fabric's prompt and bash
   defaults belong to the system; system sounds are off, without a setting.
 - Switching num lock on by itself, at the disk password, the login screen and in the

@@ -31,7 +31,10 @@
     "setup.user.keyring": null,
     "setup.user.readme": null,
     "welcome": null,
-    "setup.control.keyboard.numlock": null
+    "setup.control.keyboard.numlock": null,
+    "onoff.sleep.hibernate": null
   },
-  "commands": {}
+  "commands": {
+    "hibernate": null
+  }
 }

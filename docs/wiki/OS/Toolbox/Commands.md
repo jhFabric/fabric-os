@@ -10,7 +10,6 @@ tab, among the apps.
 | Pipette | color-picker, farbwähler | `fabric-pipette` |
 | Lock | Sperren, Bildschirm sperren | `fabric-ipc lock lock` |
 | Suspend | Standby, Bereitschaft, Energie sparen, Sleep | `fabric-sleep suspend` |
-| Hibernate | Ruhezustand | `fabric-sleep hibernate` |
 | Logout | Abmelden, Log out, Sign out | `uwsm stop` |
 | Reboot | Neustart, Neu starten, Restart | `systemctl reboot` |
 | Shutdown | Herunterfahren, Ausschalten, Power off | `systemctl poweroff` |
