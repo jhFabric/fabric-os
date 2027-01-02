@@ -7,7 +7,7 @@ loaded, with its description, so the list below is only the start.
 |---|---|
 | META, tapped alone | Apps |
 | META+SPACE | Menu (type to search apps, commands and menu entries) |
-| META+ESCAPE / power key | System menu: lock, suspend, log out, reboot, shut down |
+| META+ESCAPE / power key | System menu: lock, sleep, log out, reboot, shut down |
 | META+RETURN | Terminal |
 | META+SHIFT+RETURN | Browser |
 | META+SHIFT+N | Default editor |

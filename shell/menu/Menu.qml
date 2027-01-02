@@ -863,7 +863,8 @@ Singleton {
     "system.snapshots": "toolbox.system.snapshots",
     "system": "onoff",
     "tools": "toolbox",
-    "wiki": "knowledge"
+    "wiki": "knowledge",
+    "onoff.sleep.suspend": "onoff.sleep"
   })
 
   function newPath(path) {

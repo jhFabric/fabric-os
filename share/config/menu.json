@@ -1385,14 +1385,7 @@
           "id": "sleep",
           "label": "Sleep",
           "icon": "󰤄",
-          "items": [
-            {
-              "id": "suspend",
-              "label": "Suspend",
-              "icon": "",
-              "action": "fabric-sleep suspend"
-            }
-          ]
+          "action": "fabric-sleep suspend"
         },
         {
           "id": "reboot",

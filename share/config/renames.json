@@ -26,6 +26,7 @@
     "system": "onoff",
     "tools": "toolbox",
     "wiki": "knowledge",
+    "onoff.sleep.suspend": "onoff.sleep",
     "setup.user.terminal": null,
     "setup.user.look": null,
     "setup.user.keyring": null,

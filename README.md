@@ -224,7 +224,7 @@ and anything with more than one result are not its job: the calculator
 plugin's Qalculate! (META+R) does those.
 
 Shipped commands beyond the capture tools: the system actions (Lock,
-Suspend, Logout, Reboot, Shutdown, Reboot to BIOS/Windows) with
+Sleep, Logout, Reboot, Shutdown, Reboot to BIOS/Windows) with
 German aliases (*Neustart*, *Herunterfahren*, *Sperren* …); and `ssh`, which takes the rest of the line (`ssh user@10.0.0.2`,
 `ssh mothership`) and offers the hosts of `~/.ssh/config` while typing
 (`bin/fabric-ssh`, a terminal that stays open on a failed connection).

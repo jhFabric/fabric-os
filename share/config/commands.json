@@ -30,12 +30,12 @@
     },
     {
       "id": "suspend",
-      "name": "Suspend",
+      "name": "Sleep",
       "aliases": [
         "Standby",
         "Bereitschaft",
         "Energie sparen",
-        "Sleep"
+        "Suspend"
       ],
       "command": "fabric-sleep suspend",
       "icon": "󰒲"
