@@ -121,23 +121,13 @@ desktop() {
   e=$(journalctl --user -b -u fabric-shell -o cat | grep -E 'ReferenceError|TypeError|is not a type|Failed to load' | sort -u | head -5)
   [[ -z $e ]] && ok "no script errors in the shell" || bad "shell: $e"
 }
-asked() {   # the first session's question, before an answer
+defaults() {   # what the first login set up, without a question
   session
-  check "the welcome menu opens by itself" wait_for 20 layer fabric-menu
-  if fabric-welcome is terminal || fabric-welcome is look || fabric-welcome is keyring; then bad "set up before the answer"; else ok "nothing is set up unasked"; fi
-  check "encrypted disk: the keyring is ticked" fabric-welcome picked keyring
-}
-menu_closed() { ! layer fabric-menu; }
-answered() {   # after Enter on the first row and on Apply
-  session
-  check "the menu closes" wait_for 5 menu_closed
-  if fabric-welcome is terminal; then bad "an unticked row was set up"; else ok "an unticked row stays off"; fi
-  check "ticked: icons and sounds" fabric-welcome is look
-  check "ticked: the keyring" fabric-welcome is keyring
+  check "the keyring" wait_for 20 test -s ~/.local/share/keyrings/default
   [[ $(gsettings get org.gnome.desktop.interface icon-theme) == *Yaru* ]] && ok "icon theme" || bad "icon theme"
-  if grep -qx choices-open ~/.local/state/fabric/user-init; then bad "it would ask again"; else ok "it does not ask again"; fi
-  fabric-welcome set terminal on
-  bash -ic 'alias ll' 2>/dev/null | grep -q eza && ok "the terminal, switched on later" || bad "the terminal"
+  [[ $(gsettings get org.gnome.desktop.sound event-sounds) == false ]] && ok "no system sounds" || bad "system sounds"
+  bash -ic 'alias ll' 2>/dev/null | grep -q eza && ok "the terminal" || bad "the terminal"
+  layer fabric-menu && bad "a menu opened by itself" || ok "no question"
 }
 shell_pid() { systemctl --user show -p MainPID --value fabric-shell; }
 crash() {

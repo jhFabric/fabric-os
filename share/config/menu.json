@@ -26,7 +26,6 @@
     "checked (shell condition, the row shows a tick while it holds),",
     "stay: true on a prompt goes back one level after its action instead of closing,",
     "on a plain row the menu stays as it is.",
-    "explain: true on a submenu shows the description of each of its rows.",
     "description (second line, also searched).",
     "~/.config/fabric/menu.json has the same shape and is merged on top: an item",
     "with an existing id changes that item, a new id adds a row."
@@ -1480,57 +1479,6 @@
       "icon": "󰌌",
       "provider": "keybindings",
       "hidden": true
-    },
-    {
-      "id": "welcome",
-      "label": "Welcome to Fabric OS",
-      "icon": "󰈸",
-      "hidden": true,
-      "explain": true,
-      "items": [
-        {
-          "id": "terminal",
-          "label": "Fabric in the terminal",
-          "icon": "󰆍",
-          "description": "Prompt, short commands and history search",
-          "action": "fabric-welcome pick terminal",
-          "checked": "fabric-welcome picked terminal",
-          "when": "fabric-welcome can terminal",
-          "stay": true
-        },
-        {
-          "id": "look",
-          "label": "Fabric icons, no system sounds",
-          "icon": "󰏘",
-          "description": "Also in GNOME programs",
-          "action": "fabric-welcome pick look",
-          "checked": "fabric-welcome picked look",
-          "when": "fabric-welcome can look",
-          "stay": true
-        },
-        {
-          "id": "keyring",
-          "label": "Keyring without a password",
-          "icon": "󰌆",
-          "description": "Apps keep sign-ins. Only with an encrypted disk.",
-          "action": "fabric-welcome pick keyring",
-          "checked": "fabric-welcome picked keyring",
-          "when": "fabric-welcome can keyring",
-          "stay": true
-        },
-        {
-          "id": "apply",
-          "label": "Apply",
-          "icon": "",
-          "action": "fabric-welcome apply"
-        },
-        {
-          "id": "later",
-          "label": "Later",
-          "icon": "󰅐",
-          "action": "true"
-        }
-      ]
     }
   ]
 }

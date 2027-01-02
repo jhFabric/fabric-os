@@ -122,7 +122,7 @@ check:
 	@bash tests/quickshell.sh
 	@fakeroot bash tests/publish.sh
 	@bash tests/packages.sh
-	@python3 tests/welcome.py
+	@python3 tests/user-init.py
 	@python3 tests/settings.py
 	@python3 tests/install-prerequisites.py
 	@python3 tests/fabric-setup-repo.py

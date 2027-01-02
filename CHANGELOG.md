@@ -12,9 +12,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
 - `fabric-doctor` checks the plugins (broken ones, missing requirements, services
   that run although their plugin is off) and whether the profile repository is
   fully linked.
-- The first Fabric session asks what to set up for the user: Fabric in the terminal,
-  icons and sounds, a keyring without a password. Before, all three came unasked.
-  `fabric-welcome` switches them later. Existing users keep what they have.
+- A new user gets a keyring without a password on an encrypted disk only. An icon
+  theme the user chose before stays.
 - A new user's first login no longer rebuilds the boot image twice at the same time.
 - Two channels: new states go to `[fabric-testing]` first (`sudo fabric-setup apply
   testing`), a tag releases them to `[fabric]`. The last three builds stay there.
@@ -153,6 +152,8 @@ contract in `docs/adr/0003-configuration-layers-and-the-update-contract.md`.
   no longer forgets the device.
 
 ### Removed
+- The questions of the first session and `fabric-welcome`. Fabric's prompt and bash
+  defaults belong to the system; system sounds are off, without a setting.
 - Switching num lock on by itself, at the disk password, the login screen and in the
   desktop, with its menu row. The update clears it from the boot image.
 

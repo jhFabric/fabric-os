@@ -30,6 +30,7 @@
     "setup.user.look": null,
     "setup.user.keyring": null,
     "setup.user.readme": null,
+    "welcome": null,
     "setup.control.keyboard.numlock": null
   },
   "commands": {}

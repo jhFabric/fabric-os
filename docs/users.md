@@ -8,10 +8,8 @@ What protects your own account is in *Menu › Setup › Security*.
 - **Users** lists the accounts. Enter on one gives it admin rights, takes them
   back or deletes it.
 - **Users › Add user** asks for a name, admin rights and a password. Fabric's
-  defaults come at the first login (`fabric-user-init`), where a menu asks for
-  the terminal, icons and the keyring (`fabric-welcome`). Log out to sign in as
-  the new user. An autologin stays with the user
-  `fabric-setup` named.
+  defaults come at the first login (`fabric-user-init`). Log out to
+  sign in as the new user. An autologin stays with the user `fabric-setup` named.
 - **Admin rights** are membership in the group `wheel`. Fabric adds the sudo
   rule for that group (`/etc/sudoers.d/10-fabric-wheel`) when the system has
   none. Taking the rights back also ends passwordless sudo and Docker without

@@ -5,10 +5,7 @@
 # Fresh Arch: packages, setup, desktop, lock, suspend, and everything back out.
 case_fresh() {
   stage install; stage setup --autologin tester; reboot || { note "FAIL - reboot after the setup"; return; }
-  stage asked; ctl shot "$W/welcome.png" >/dev/null
-  # Untick the first row, then up past the top: Apply is the last but one.
-  ctl key ret; sleep 2; ctl shot "$W/welcome-unticked.png" >/dev/null
-  ctl key up; ctl key up; ctl key ret; stage answered
+  stage defaults
   stage desktop
   stage agents; ctl shot "$W/agents.png" >/dev/null; stage agents_off
   stage settings_before

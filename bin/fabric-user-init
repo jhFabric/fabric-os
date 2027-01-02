@@ -5,7 +5,7 @@
 #
 #   fabric-user-init            run what this user still lacks, and say what it did
 #   fabric-user-init --login    the same, silent; Hyprland runs it at every start
-#   fabric-user-init --force    also repeat the one-time steps (icon theme, sounds)
+#   fabric-user-init --force    also repeat the one-time steps (icon theme)
 #   fabric-user-init --remove   before removing Fabric OS: take back the line in
 #                               ~/.bashrc and the user services; settings,
 #                               themes and the keyring stay
@@ -36,6 +36,11 @@ done
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 STATE=${XDG_STATE_HOME:-$HOME/.local/state}/fabric
 DONE=$STATE/user-init
+RC=$HOME/.bashrc
+# Other places only for tests.
+SKEL=${FABRIC_SKEL:-/etc/skel}
+ICONS=${FABRIC_ICONS:-/usr/share/icons}
+put=${FABRIC_LIB:-/usr/lib/fabric}/fabric-host-files
 mkdir -p "$STATE"
 touch "$DONE"
 
@@ -54,7 +59,13 @@ aside() {
 }
 
 if (( remove )); then
-  if [[ ! -L $HOME/.bashrc ]] && fabric-welcome is terminal && fabric-welcome set terminal off; then say "~/.bashrc: Fabric's line removed"; fi
+  if [[ -f $RC && ! -L $RC ]] && grep -qF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$RC"; then
+    tmp=$(mktemp)
+    grep -vF '/usr/share/fabric/bash/bashrc  # Fabric OS' "$RC" >"$tmp" || true
+    "$put" put "$tmp" "$RC"
+    rm -f "$tmp"
+    say "~/.bashrc: Fabric's line removed"
+  fi
   # The stub of a login from before the Fabric session.
   stub=$CONFIG/hypr/hyprland.lua
   if [[ -f $stub && ! -L $stub ]] && grep -qF 'dofile("/usr/share/fabric/hypr/hyprland.lua")' "$stub"; then aside "$stub"; fi
@@ -68,10 +79,20 @@ if (( remove )); then
   exit 0
 fi
 
-# --- Terminal, look and keyring: the user's choice (fabric-welcome) ----------
-# A new user gets asked in the first Fabric session. Whoever was set up before
-# there was a choice has all three.
-[[ -s $DONE ]] || mark choices-open
+# --- bash: one line in ~/.bashrc loads Fabric's prompt and defaults -----------
+line='[[ -r /usr/share/fabric/bash/bashrc ]] && . /usr/share/fabric/bash/bashrc  # Fabric OS'
+if [[ -L $RC ]]; then
+  : # A link belongs to whoever placed it (a dotfiles repository): left alone.
+elif ! grep -qsF '/usr/share/fabric/bash/bashrc' "$RC"; then
+  from=$RC
+  # Installs before v0.1 wrote a whole ~/.bashrc of Fabric's.
+  if [[ ! -e $RC || $(head -1 "$RC") == '# ~/.bashrc :: Fabric OS'* ]]; then from=$SKEL/.bashrc; fi
+  tmp=$(mktemp)
+  if { cat "$from" && printf '\n%s\n' "$line"; } >"$tmp" && "$put" put "$tmp" "$RC"; then
+    say "~/.bashrc: loads Fabric's defaults"
+  else echo "fabric-user-init: ~/.bashrc unchanged" >&2; fi
+  rm -f "$tmp"
+fi
 
 # --- Quickshell: Fabric's shell comes from /usr/share/fabric/shell -----------
 # Installs before v0.1 copied the shell into ~/.config/quickshell/fabric,
@@ -134,7 +155,34 @@ if command -v fabric-plugin >/dev/null; then
   fabric-plugin hypr --reload || { echo "Fabric plugin bindings unavailable" >&2; exit 1; }
 fi
 
-if (( force )) && fabric-welcome is look; then fabric-welcome set look off; fabric-welcome set look on; say "icon theme and system sounds set"; fi
+# --- Icon theme: once, and only over GNOME's default ---------------------------
+if ! done_before desktop-settings && command -v gsettings >/dev/null; then
+  if [[ -d $ICONS/Yaru-prussiangreen && $(gsettings get org.gnome.desktop.interface icon-theme 2>/dev/null) == "'Adwaita'" ]]; then
+    gsettings set org.gnome.desktop.interface icon-theme Yaru-prussiangreen 2>/dev/null && say "icon theme: Yaru"
+  fi
+  mark desktop-settings
+fi
+
+# --- Fabric OS is silent ------------------------------------------------------
+if ! done_before silent && command -v gsettings >/dev/null; then
+  gsettings set org.gnome.desktop.sound event-sounds false 2>/dev/null || true
+  mark silent
+fi
+
+# --- Keyring without a password, on an encrypted disk ---------------------------
+# After an autologin nobody types a password that could unlock a keyring, so
+# apps would ask for one. The disk encryption protects it. Without encryption
+# the first app creates a keyring with a password. An existing one is never touched.
+K=${XDG_DATA_HOME:-$HOME/.local/share}/keyrings
+src=$(findmnt -no SOURCE -T "$HOME" | sed 's/\[.*//') || true
+if [[ ! -e $K/default && $(lsblk -nso TYPE "$src" 2>/dev/null) == *crypt* ]]; then
+  mkdir -p "$K" && chmod 700 "$K"
+  # The keyring first: `default` says it is there.
+  (umask 077; printf '[keyring]\ndisplay-name=Default keyring\nctime=%s\nmtime=0\nlock-on-idle=false\nlock-after=false\n' \
+    "$(date +%s)" >"$K/Default_keyring.keyring")
+  echo Default_keyring >"$K/default"
+  say "keyring without a password"
+fi
 
 # --- No mouse pointer over the shutdown splash --------------------------------
 if ! done_before pointer-off && systemctl --user cat fabric-pointer-off.service >/dev/null 2>&1; then
@@ -169,9 +217,7 @@ if ! done_before session-units && systemctl --user cat fabric-session.target >/d
   mark session-units
 fi
 
-# --- What is still to choose --------------------------------------------------
-if grep -qx choices-open "$DONE"; then
-  if (( quiet )); then setsid -f fabric-welcome --login >/dev/null 2>&1 || true
-  else say "terminal, look and keyring: chosen in the Fabric session (fabric-welcome)"; fi
-fi
+# --- The questions of r398 to r404 are gone ------------------------------------
+sed -i '/^choices-open$/d' "$DONE"
+rm -f "$STATE/welcome" "$STATE/look-before"
 exit 0
