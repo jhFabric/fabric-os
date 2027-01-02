@@ -18,6 +18,8 @@ case $command in
   is-enabled) s=$(cat "$units/${names[0]}" 2>/dev/null) || exit 1
               [[ " $* " == *" -q "* ]] || echo "$s"; [[ $s == enabled ]] ;;
   is-active) exit 1 ;;
+  mask) for n in "${names[@]}"; do echo masked >"$units/$n"; done ;;
+  unmask) for n in "${names[@]}"; do echo disabled >"$units/$n"; done ;;
   enable|disable) for n in "${names[@]}"; do echo "${command}d" >"$units/$n"; done ;;
   get-default) cat "$units/default" ;;
   set-default) echo "${names[0]}" >"$units/default" ;;
@@ -87,6 +89,30 @@ for start in ("#Color\n", "", "Color\n", "Color\nILoveCandy\n", "#Color\nILoveCa
         setup(case, "revert", "repo")
         assert case.conf.read_text() == text, (start, case.conf.read_text())
 print("ok - pacman: colours and progress bar, and the file as it was")
+
+# Beside another power manager the daemon is masked, and only what was masked here goes back.
+with repo.setup_case("power") as case:
+    prepare(case, UNITS | {"tlp.service": "enabled"})
+    daemon = case.root/"units/power-profiles-daemon.service"
+    out = setup(case)
+    assert case.result.returncode == 0, out
+    assert daemon.read_text() == "masked\n" and "tlp manages the power" in out, out
+    setup(case)
+    assert daemon.read_text() == "masked\n"
+    (case.root/"units/tlp.service").write_text("disabled\n")
+    out = setup(case, "apply", "power")
+    assert daemon.read_text() == "enabled\n", out
+with repo.setup_case("power-back") as case:
+    prepare(case, UNITS | {"tlp.service": "enabled"})
+    daemon = case.root/"units/power-profiles-daemon.service"
+    setup(case)
+    out = setup(case, "revert", "--all")
+    assert daemon.read_text() == "disabled\n", out
+    daemon.write_text("masked\n")
+    setup(case)
+    out = setup(case, "revert", "--all")
+    assert daemon.read_text() == "masked\n", out
+print("ok - beside another power manager the daemon is masked, and back")
 
 with repo.setup_case("round") as case:
     prepare(case, UNITS)

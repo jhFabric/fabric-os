@@ -577,6 +577,22 @@ conflict_power() {
     if unit_enabled "$u.service"; then echo "$u manages the power"; return; fi
   done
 }
+# Any program that asks for the power profile (xdg-desktop-portal at every
+# login, TLP itself) starts the daemon over D-Bus, and that stops the other
+# manager. Beside one it is masked; the note is outside the module, which is off.
+PPD_MASK=$STATE/power-profiles-masked
+mask_ppd() {
+  [[ $(systemctl is-enabled power-profiles-daemon.service 2>/dev/null) != masked ]] || return 0
+  : >"$PPD_MASK"
+  systemctl mask -q --now power-profiles-daemon.service
+  echo "  power-profiles-daemon.service: masked, so it does not replace it"
+}
+unmask_ppd() {
+  [[ -e $PPD_MASK ]] || return 0
+  systemctl unmask -q power-profiles-daemon.service
+  rm -f -- "$PPD_MASK"
+  echo "  power-profiles-daemon.service: no longer masked"
+}
 suggest_power() { true; }
 old_power() { [[ -n ${old_machine:-} ]] && unit_enabled power-profiles-daemon.service; }
 adopt_power() { note units/power-profiles-daemon.service unknown; }
@@ -585,6 +601,7 @@ LOGIND=(10-fabric-power-key.conf 20-fabric-lid-on-power.conf)
 reload_logind() { systemctl kill -s HUP systemd-logind 2>/dev/null || true; }
 on_power() {
   local f changed=0
+  unmask_ppd
   unit_on power-profiles-daemon.service --now
   for f in "${LOGIND[@]}"; do
     if cmp -s "$SHARE/logind/$f" "$ETC/systemd/logind.conf.d/$f"; then continue; fi
@@ -753,6 +770,7 @@ case $command in
       why=$("conflict_$m")
       if [[ -n $why ]]; then
         if (( first )); then fab_step "Left out: $m"; echo "  $why"; fi
+        if [[ $m == power && $why == *"manages the power" ]]; then mask_ppd; fi
       elif (( first )) && "suggest_$m"; then switch_on "$m"
       else offered+=("$m"); fi
     done
@@ -780,7 +798,7 @@ case $command in
     # The repository goes last, everything else in the opposite order.
     if (( all )); then for m in "${MODULES[@]}"; do if is_on "$m"; then names=("$m" "${names[@]}"); fi; done; fi
     for m in "${names[@]}"; do switch_off "$m"; done
-    if (( all )); then rm -rf -- "${STATE:?}"; fi ;;
+    if (( all )); then unmask_ppd; rm -rf -- "${STATE:?}"; fi ;;
   adopt) ;;
   carry)
     # Not for people: the package's upgrade script. Until r368 the logind files

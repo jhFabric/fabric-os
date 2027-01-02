@@ -61,7 +61,7 @@ case_plugins() {
 case_services() {
   stage their_services; stage install; stage setup --autologin tester; stage still_theirs
   reboot || { note "FAIL - reboot"; return; }
-  stage desktop; stage still_theirs
+  stage desktop; stage still_theirs; stage power_back
 }
 
 # Two people: choices stay personal, the login screen asks.

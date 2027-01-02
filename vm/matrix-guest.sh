@@ -406,6 +406,11 @@ still_theirs() {
   grep '^firewall' <<<"$s" | grep -q 'off: firewalld' && grep '^power' <<<"$s" | grep -q 'off: tlp' && ok "the modules say why they are off" || bad "the modules give no reason"
 }
 
+power_back() {   # TLP goes, the profiles come
+  sudo systemctl disable --now tlp; sudo fabric-setup apply power && ok "the power module applies" || bad "apply power"
+  systemctl is-enabled -q power-profiles-daemon && systemctl is-active -q power-profiles-daemon && ok "power profiles without TLP" || bad "no power profiles without TLP"
+}
+
 # --- plugins and screens --------------------------------------------------------------
 shell_errors() { journalctl --user -b -u fabric-shell -o cat | grep -E 'ReferenceError|TypeError|is not a type|Failed to load' | sort -u; }
 key_list() { hyprctl binds -j | jq -r '.[] | "\(.modmask) \(.key) \(.keycode) \(.description)"' | sort; }

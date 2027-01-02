@@ -13,7 +13,7 @@ them and needs no root; `fabric-setup --help` names them.
 | `splash` | yes | no `encrypt` hook, `sd-encrypt`, a boot loader other than systemd-boot, another Plymouth theme |
 | `firewall` | yes | firewalld, nftables or iptables is enabled |
 | `network` | no | NetworkManager has another `dns=`, openresolv, a `resolv.conf` written by hand |
-| `power` | yes | tlp, tuned or auto-cpufreq is enabled |
+| `power` | yes | tlp, tuned or auto-cpufreq is enabled; `power-profiles-daemon` is then masked, because any program asking for the power profile would start it in their place |
 | `services` | yes | never; time sync is left out beside chrony or ntpd |
 | `snapshots` | yes | snapper has no configuration for `/` |
 
